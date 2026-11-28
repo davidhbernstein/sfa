@@ -1,0 +1,237 @@
+---
+title: "Getting started with sfa: a cross-sectional workflow"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting started with sfa: a cross-sectional workflow}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+This vignette walks through one cross-sectional stochastic frontier analysis
+from start to finish: checking the residuals before fitting anything, fitting
+the model, reading the output, predicting efficiency with intervals, measuring
+how covariates move inefficiency, and comparing two candidate models. Panel
+models are covered in `vignette("intro_to_psfm")`, and the numerical choices
+behind the estimators in `vignette("sfa_numerical_notes")`.
+
+```{r setup}
+library(sfa)
+```
+
+## The data
+
+So that every estimate can be checked against the truth, the data are
+simulated here, from a production frontier with half-normal inefficiency whose
+scale depends on two firm characteristics: a continuous `z` and a 0/1 dummy
+`d`.
+$$
+y_i = 1 + 0.5\,x_{1i} + 0.3\,x_{2i} + v_i - u_i, \qquad
+v_i \sim N(0, 0.2^2), \qquad
+u_i \sim N^{+}\!\left(0, \sigma_{u,i}^2\right), \qquad
+\sigma_{u,i} = \exp(-1 + 0.5\,z_i + 0.4\,d_i).
+$$
+
+```{r data}
+set.seed(2026)
+n  <- 500
+x1 <- rnorm(n)
+x2 <- rnorm(n)
+z  <- rnorm(n)
+d  <- rbinom(n, 1, 0.5)
+sigma_u <- exp(-1 + 0.5 * z + 0.4 * d)
+u <- abs(rnorm(n, 0, sigma_u))
+v <- rnorm(n, 0, 0.2)
+firms <- data.frame(y = 1 + 0.5 * x1 + 0.3 * x2 + v - u, x1, x2, z, d)
+```
+
+With real data, replace `firms` by your own data frame. The package ships
+several, for example `data("panel89")` (a cross-section of U.S. banks' costs)
+and `data("FinnishElec")`.
+
+## Step 1: look at the residuals before fitting
+
+A stochastic frontier is identified from the asymmetry of the composed error.
+If the OLS residuals are not skewed the way the model needs, the maximum
+likelihood estimate of $\sigma_u$ is zero and there is nothing for the
+frontier to find (the "wrong skew" problem of Waldman, 1982). Check that
+first. For a production frontier the residuals should be skewed to the left.
+
+```{r skew}
+ols <- lm(y ~ x1 + x2, data = firms)
+skewness_test(resid(ols))
+```
+
+For a **cost** frontier ($y = x'\beta + v + u$) the expected skew is to the
+right. Pass `-resid(ols)`, or fit the model first with `inefdec = FALSE` and
+pass the fit, since a fit records which way it was told the inefficiency runs.
+
+`spec_test_all()` then asks which noise and inefficiency distributions the
+residuals are compatible with. It uses only moments of the residuals, so it
+needs no fit.
+
+```{r spec}
+spec_test_all(resid(ols))
+```
+
+Read the table as comparative evidence. The pairs near the top are the least
+contradicted by the data, but picking the largest of twelve p-values is itself
+a selection, so none of them is a significance level.
+
+Here the half-normal rows come out near the bottom, even though every $u_i$
+was drawn from a half-normal. The test looks at the distribution of the
+residuals as a whole and assumes one distribution for all firms. When the
+scale of $u_i$ varies with `z` and `d`, as it does here, $u$ as a whole is a
+*mixture* of half-normals with different scales, which has a heavier tail
+than any single half-normal. So a rejection can point to heteroskedastic
+inefficiency rather than to the wrong distribution. Step 2 tests for that
+directly.
+
+## Step 2: fit the model
+
+`sfm()` fits cross-sectional frontiers. Start with the homoskedastic
+half-normal model, `"NHN"`, and ask `uhet_test()` whether the scale of
+inefficiency depends on `z` and `d`. `keep_objective = TRUE` keeps the
+likelihood with the fit, which this test and the model-comparison tools in
+Step 5 need.
+
+```{r fit0}
+fit0 <- sfm(y ~ x1 + x2, model_name = "NHN", data = firms,
+            trace = 0, keep_objective = TRUE)
+uhet_test(fit0, ~ z + d, data = firms)
+```
+
+Use the corrected row. It accounts for the fact that the test is built on
+estimated parameters. It rejects homoskedasticity, so put the determinants
+into the model. The part of the formula after `|` models the scale of
+inefficiency: `| z + d` makes $\sigma_{u,i} = \exp(\delta_0 + \delta_1 z_i +
+\delta_2 d_i)$, the `"NHN_Z"` model.
+
+```{r fit}
+fit <- sfm(y ~ x1 + x2 | z + d, model_name = "NHN_Z", data = firms,
+           trace = 0, keep_objective = TRUE)
+summary(fit)
+```
+
+The frontier coefficients are on the rows `(Intercept)`, `x1` and `x2`. The
+determinants of $\sigma_u$ are on the rows prefixed `Zu.`, here estimated at
+`r round(coef(fit)["Zu.z"], 2)` for `z` (true 0.5) and
+`r round(coef(fit)["Zu.d"], 2)` for `d` (true 0.4). `coef()`, `vcov()`,
+`logLik()`, `AIC()`, `BIC()` and `nobs()` work as they do for `lm()`.
+
+If the fit reports a non-zero convergence code, or a parameter on a bound,
+`sfa_diagnostics(fit)` shows the gradient, the Hessian's eigenvalues and the
+likelihood around the estimate. Those settle whether the fit is a real
+maximum.
+
+```{r diag}
+sfa_diagnostics(fit)
+```
+
+Three things change the model rather than the data. `model_name` picks the
+inefficiency distribution (`?sfm` lists them, with a table of which to use
+when). `inefdec = FALSE` turns a production frontier into a cost frontier.
+`vhet = ~ w` lets the *noise* variance depend on covariates as well.
+
+## Step 3: efficiency, with intervals
+
+`efficiency()` predicts each firm's technical efficiency,
+$TE_i = \exp(-u_i)$, which lies between 0 and 1. The default is the
+Battese--Coelli predictor $E[\exp(-u_i) \mid \varepsilon_i]$. `type = "jlms"`
+gives $\exp(-E[u_i \mid \varepsilon_i])$ (Jondrow et al., 1982) instead.
+
+```{r eff}
+te <- efficiency(fit)
+summary(te)
+cor(te, exp(-u))
+```
+
+A point prediction hides how uncertain it is. $u_i$ is not estimated
+consistently from one observation, however large the sample, so every
+efficiency score comes with a posterior spread that does not shrink.
+`efficiency_ci()` gives intervals for $u_i$ and for $TE_i$ from that
+conditional distribution (Horrace and Schmidt, 1996).
+
+```{r ci}
+ci <- efficiency_ci(fit, level = 0.95)
+head(ci)
+mean(exp(-u) >= ci$te_lower & exp(-u) <= ci$te_upper)
+```
+
+The last line is the share of firms whose true efficiency falls inside its
+interval. It is available here only because the data are simulated.
+The intervals condition on the estimated parameters, so their coverage is
+close to the nominal level when those are estimated well.
+
+## Step 4: how the determinants move inefficiency
+
+The `Zu.` coefficients act on $\log\sigma_u$, not on inefficiency itself.
+`marginal_effects()` translates them into effects on $E[u_i]$ and
+$\mathrm{Var}(u_i)$. A continuous determinant gets a derivative. A 0/1 dummy
+like `d` gets the discrete change from 0 to 1, which is what a derivative
+would only approximate.
+
+```{r me}
+marginal_effects(fit, average = TRUE)
+```
+
+With `average = FALSE` the same effects come back firm by firm, together with
+each firm's $\sigma_{u,i}$, $E[u_i]$ and $\mathrm{Var}(u_i)$.
+
+## Step 5: compare candidate models
+
+Two common choices for the inefficiency distribution, half-normal and
+exponential, are not nested, so a likelihood-ratio test does not apply.
+Vuong's (1989) test, in the form Lai and Huang (2010) give for stochastic
+frontiers, compares non-nested models fitted to the same data, and
+the Takeuchi information criterion `TIC()` is a version of AIC that stays
+valid when the model is misspecified. Both need fits with
+`keep_objective = TRUE`.
+
+```{r compare}
+fit_ne <- sfm(y ~ x1 + x2 | z + d, model_name = "NE_Z", data = firms,
+              trace = 0, keep_objective = TRUE)
+c(half_normal = TIC(fit), exponential = TIC(fit_ne))
+vuong(fit, fit_ne)
+```
+
+Lower `TIC()` is better. A significant Vuong statistic favours the model it
+points to. An insignificant one says only that these data do not tell the two
+apart, which is common at moderate sample sizes.
+
+## Where to go next
+
+- `?sfm` lists every cross-sectional model, with a table of which to use when.
+  `?zsfm` (zero-inefficiency), `?lcsfm` (latent class), `?ttsfm` (two-tier),
+  `?selsfm` (sample selection) and `?ivsfm` (endogenous regressors) cover the
+  other cross-sectional settings.
+- `inefficiency_test()`, `cw_test()` and `gof_test()` are
+  further tests of the specification.
+- For panel data, see `vignette("intro_to_psfm")`.
+
+## References
+
+Battese, G. E. and Coelli, T. J. (1988). Prediction of firm-level technical
+efficiencies with a generalized frontier production function and panel data.
+*Journal of Econometrics*, 38(3), 387--399.
+
+Horrace, W. C. and Schmidt, P. (1996). Confidence statements for efficiency
+estimates from stochastic frontier models. *Journal of Productivity
+Analysis*, 7(2), 257--282.
+
+Jondrow, J., Lovell, C. A. K., Materov, I. S. and Schmidt, P. (1982). On the
+estimation of technical inefficiency in the stochastic frontier production
+function model. *Journal of Econometrics*, 19(2--3), 233--238.
+
+Lai, H. and Huang, C. J. (2010). Likelihood ratio tests for model selection
+of stochastic frontier models. *Journal of Productivity Analysis*, 34(1),
+3--13.
+
+Vuong, Q. H. (1989). Likelihood ratio tests for model selection and non-nested
+hypotheses. *Econometrica*, 57(2), 307--333.
+
+Waldman, D. M. (1982). A stationary point for the stochastic frontier
+likelihood. *Journal of Econometrics*, 18(2), 275--279.
