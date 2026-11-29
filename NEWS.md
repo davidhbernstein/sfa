@@ -842,6 +842,12 @@ wrong result came without an error or a warning.
 
 ## Documentation
 
+* New vignette, `vignette("getting_started")`: one cross-sectional analysis
+  from start to finish, on simulated data so each estimate can be checked
+  against the truth. It covers `skewness_test()` and `spec_test_all()` before
+  fitting, `uhet_test()`, `sfm()`, `summary()`, `sfa_diagnostics()`,
+  `efficiency()`, `efficiency_ci()`, `marginal_effects()`, `TIC()` and
+  `vuong()`.
 * `?gof_test` no longer calls the asymptotic chi-square p-value
   conservative. With the MLE plugged in, the statistic's null distribution lies
   between chi2(k - 1 - m) and chi2(k - 1) (Chernoff and Lehmann 1954), so the
