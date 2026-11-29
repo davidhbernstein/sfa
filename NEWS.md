@@ -872,6 +872,11 @@ wrong result came without an error or a warning.
   being tested.
 * `DESCRIPTION` now names the model families, with references. The data sets,
   `sfm()` and `psfm()` have descriptive titles.
+* New vignette, `vignette("sfa_from_sfaR_and_frontier")`, for users of
+  `frontier` and `sfaR`: the three packages' calls side by side for each model,
+  how their variance parameterizations, cost-frontier signs and efficiency
+  scores map onto `sfa`'s, and their estimates on one simulated dataset.
+  Neither package is needed to build it; their numbers are stored as text.
 
 # sfa 1.2.0
 
