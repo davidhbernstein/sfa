@@ -250,7 +250,7 @@ sfm <- function(formula,
     )
   )
 
-  .check_model_formula_pipes(formula, model_name)
+  .check_model_formula_pipes(formula, model_name, named_z = !is.null(uhet))
   .check_optim_method(Method)
 
   ## Robust divergence estimation (MLqE/Psi/MDPD, see R/robust_divergence.R)
@@ -293,7 +293,14 @@ sfm <- function(formula,
     z_z_vec <- DR1$z_z_vec
   }
 
-  Start_Cs <- start_cs(formula_x, data_orig, x_vars_vec, intercept, model_name, n_x_vars, start_val, n_z_vars, z_vars)
+  ## `uhet` without a pipe leaves the formula with no z block; the het path
+  ## builds its own starts, so take the generic ones from the base model.
+  start_model <- if (is.na(n_z_vars[1]) && model_name %in% c("NHN_Z", "NE_Z")) {
+    sub("_Z$", "", model_name)
+  } else {
+    model_name
+  }
+  Start_Cs <- start_cs(formula_x, data_orig, x_vars_vec, intercept, start_model, n_x_vars, start_val, n_z_vars, z_vars)
 
   beta_0 <- Start_Cs$beta_0
   beta_0_st <- Start_Cs$beta_0_st
@@ -314,7 +321,7 @@ sfm <- function(formula,
   }
   ## NHN_Z/NE_Z: moment starts for the scales, on the link the likelihood
   ## uses, as .sfm_het_fit() does (see notes/code_history/sfm.md, NHN_Z start).
-  if (model_name %in% c("NHN_Z", "NE_Z") && !is.numeric(start_val) &&
+  if (start_model %in% c("NHN_Z", "NE_Z") && !is.numeric(start_val) &&
     is.null(start_from)) {
     .mom <- .het_start_moments(inefdec_n * as.numeric(epsilon_hat),
       if (model_name == "NHN_Z") "halfnormal" else "exponential"
@@ -512,9 +519,10 @@ sfm <- function(formula,
         call. = FALSE
       )
     } else if (isTRUE(CF$wrong_skew)) {
+      sf <- .skew_frame(inefdec_n < 0)
       warning("sfm(estimator = \"cols\"): the OLS residuals are skewed the WRONG ",
-        "way (third central moment ", signif(CF$moments[["m3"]], 3), " >= 0). ",
-        "A production frontier implies negative skew, so the moment ",
+        "way (", sf$moment, " ", signif(CF$moments[["m3"]], 3), " >= 0). ",
+        sf$implies, ", so the moment ",
         "equations have no admissible solution and sigma_u is reported as 0 ",
         "-- read this as no evidence of inefficiency in these data rather ",
         "than as an estimate of zero. This is the Type I failure of Olson, ",
@@ -2053,7 +2061,7 @@ sfm <- function(formula,
       results$sigma_u_at_bound <- ws$at_bound
       results$residual_m3 <- ws$m3
       if (isTRUE(ws$wrong_skew) && isTRUE(ws$at_bound)) {
-        .warn_wrong_skew_boundary(ws, model_name, scale_nm[1])
+        .warn_wrong_skew_boundary(ws, model_name, scale_nm[1], cost = inefdec_n < 0)
       } else if (isFALSE(ws$wrong_skew) && isTRUE(ws$at_bound) &&
         !identical(model_name, "tHN")) {
         ## Correct skew means the boundary should NOT be the answer, so this
@@ -2061,7 +2069,8 @@ sfm <- function(formula,
         .warn_boundary_correct_skew(ws, model_name, scale_nm[1],
           conv = tryCatch(as.integer(results$opt$convergence),
             error = function(e) NA_integer_
-          )
+          ),
+          cost = inefdec_n < 0
         )
       }
     }

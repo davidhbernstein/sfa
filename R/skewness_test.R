@@ -56,6 +56,7 @@ skewness_test <- function(object,
   ## Accept a fit or a bare residual vector. From a fit, use the OLS residuals
   ## the fit itself recorded.
   prod_frontier <- TRUE
+  cost_fit <- FALSE ## wording only: the residuals are production-oriented
   if (inherits(object, "sfareg")) {
     e <- object$ols_residuals
     if (is.null(e)) {
@@ -67,7 +68,9 @@ skewness_test <- function(object,
     }
     ## sfm() stores them already multiplied by inefdec_n, so a cost frontier's
     ## residuals arrive on the production-frontier orientation.
-    nm <- "the fitted model's OLS residuals"
+    cost_fit <- isTRUE(.is_cost_fit(object))
+    nm <- if (!cost_fit) "the fitted model's OLS residuals" else
+      "the fitted model's OLS residuals, sign-flipped for a cost frontier"
   } else if (is.numeric(object)) {
     e <- object
     nm <- deparse(substitute(object))
@@ -112,7 +115,11 @@ skewness_test <- function(object,
       p.value = unname(p),
       estimate = c(`sample skewness` = unname(res$b1)),
       alternative = switch(alt,
-        less = "residuals are negatively skewed, as a production frontier implies",
+        less = if (!cost_fit) {
+          "residuals are negatively skewed, as a production frontier implies"
+        } else {
+          "sign-flipped residuals are negatively skewed, as a cost frontier implies"
+        },
         greater = "residuals are positively skewed",
         two.sided = "residuals are skewed in either direction"
       ),
