@@ -1394,7 +1394,7 @@
   out
 }
 
-.check_model_formula_pipes <- function(formula, model_name) {
+.check_model_formula_pipes <- function(formula, model_name, named_z = FALSE) {
   ## 1. Map model names to their maximum ALLOWED RHS parts (pipes + 1) 1 pipe
   ## = 2 parts, 2 pipes = 3 parts, 0 pipes = 1 part
   max_parts_map <- c(
@@ -1447,6 +1447,24 @@
       "The '", model_name, "' model allows a maximum of ", max_pipes, " pipe separator(s) (", allowed_parts, " parts).\n",
       "Found ", (rhs_parts - 1), " pipe separator(s) (", rhs_parts, " parts) instead."
     ), call. = FALSE)
+  }
+
+  ## These models are defined by their determinant block, which comes from the
+  ## second RHS part or from the named argument spliced into it.
+  needs_z <- list(
+    NHN_Z  = c("sigma_u", "uhet", "NHN"),
+    NE_Z   = c("sigma_u", "uhet", "NE"),
+    ZISF_Z = c("the probability of full efficiency", "ghet", "ZISF"),
+    LCM_Z  = c("the class probabilities", "classhet", "LCM")
+  )
+  if (model_name %in% names(needs_z) && rhs_parts < 2L && !isTRUE(named_z)) {
+    nz <- needs_z[[model_name]]
+    stop("model_name = \"", model_name, "\" needs determinants of ", nz[1],
+      ", and the formula has none. Give them as a pipe segment, ",
+      "y ~ x | z, or as ", nz[2], " = ~ z. For the model without ",
+      "determinants use model_name = \"", nz[3], "\".",
+      call. = FALSE
+    )
   }
 
   return(invisible(TRUE))
@@ -2919,12 +2937,33 @@
        m3 = m3)
 }
 
+## The skew messages report m3 of the production-oriented residuals, so on a
+## cost fit they must say that the sign was flipped.
+.skew_frame <- function(cost = FALSE) {
+  if (isTRUE(cost)) {
+    list(
+      moment = "third central moment of the sign-flipped residuals",
+      implies = paste0("A cost frontier implies positive skew in its residuals, ",
+        "which is negative skew once they are sign-flipped"),
+      right_way = "right way for a cost frontier"
+    )
+  } else {
+    list(
+      moment = "third central moment",
+      implies = "A production frontier implies negative skew",
+      right_way = "right way for a production frontier"
+    )
+  }
+}
+
 ## Helper: the warning text for the case above
-.warn_wrong_skew_boundary <- function(ws, model_name, scale_name = "sigma_u") {
+.warn_wrong_skew_boundary <- function(ws, model_name, scale_name = "sigma_u",
+                                      cost = FALSE) {
+  sf <- .skew_frame(cost)
   warning("sfm(model_name = \"", model_name, "\"): ", scale_name,
     " has collapsed to the boundary and the OLS residuals are skewed the WRONG ",
-    "way (third central moment ", signif(ws$m3, 3), " >= 0). A production ",
-    "frontier implies negative skew, so there is no interior maximum and the ",
+    "way (", sf$moment, " ", signif(ws$m3, 3), " >= 0). ", sf$implies,
+    ", so there is no interior maximum and the ",
     "boundary IS the maximum likelihood estimate -- this is the Type I failure ",
     "of Olson, Schmidt and Waldman (1980), not a numerical problem. Read it as ",
     "no evidence of inefficiency in these data rather than as an estimate of ",
@@ -3014,7 +3053,8 @@
 ## Helper: the OPPOSITE case -- the boundary reached with CORRECT skew (A60).
 ## Suspect rather than correct, so this asks the user to check.
 .warn_boundary_correct_skew <- function(ws, model_name, scale_name = "sigma_u",
-                                        conv = NA_integer_) {
+                                        conv = NA_integer_, cost = FALSE) {
+  sf <- .skew_frame(cost)
   conv_txt <- if (is.finite(conv) && !identical(as.integer(conv), 0L)) {
     paste0(" optim() also returned convergence code ", as.integer(conv),
       ", so it did not converge.")
@@ -3023,7 +3063,7 @@
   }
   warning("sfm(model_name = \"", model_name, "\"): ", scale_name,
     " has collapsed to the boundary, but the OLS residuals are skewed the ",
-    "right way for a production frontier (third central moment ",
+    sf$right_way, " (", sf$moment, " ",
     signif(ws$m3, 3), " < 0), which is evidence that inefficiency IS present. ",
     "The boundary is therefore unlikely to be the maximum likelihood estimate ",
     "and this fit may not be a maximum.", conv_txt,

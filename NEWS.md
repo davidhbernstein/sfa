@@ -721,6 +721,13 @@ wrong result came without an error or a warning.
 
 ### Errors and failures
 
+* **A `_Z` model given no determinants now says so.** `sfm("NHN_Z")`,
+  `sfm("NE_Z")`, `zsfm("ZISF_Z")` and `lcsfm("LCM_Z")` with no `| z` segment
+  stopped with R's bare "invalid 'times' argument". They now name the missing
+  block, how to give it, and the model without determinants.
+  `sfm("NHN_Z")` and `sfm("NE_Z")` failed the same way when the determinants
+  were given as `uhet = ~ z`, the documented alternative to the pipe; that call
+  now fits, and gives the same estimates as `"NHN"`/`"NE"` with the same `uhet`.
 * **Arguments from `sfaR` and `frontier` now get the `sfa` spelling instead of
   R's bare "unused argument".** `sfm()`, `psfm()`, `zsfm()` and `lcsfm()` answer
   `udist = "hnormal"` with `model_name = "NHN"`, `S = -1` and
@@ -787,6 +794,14 @@ wrong result came without an error or a warning.
   feasible region.**
 
 ### Messages and reporting
+
+* **The wrong-skew messages said "production frontier" on a cost fit.** The
+  third moment they report is of the sign-flipped residuals, so the numbers
+  were right but the text read as if the orientation had been ignored. The
+  `sfm()` boundary warnings, the corrected-OLS warning, `print()`'s boundary
+  note and `skewness_test()`'s alternative and data lines now say "cost
+  frontier" and that the residuals are sign-flipped. The test itself is
+  unchanged.
 
 * **`print.sfma()` could only ever report "k of k fitted".** Both sides of the
   "of" were built from the surviving model list, so a model-averaging run that
