@@ -397,7 +397,7 @@ selsfm <- function(selection,
   for (it in 1:100) {
     x <- xf(u); M <- exp(stats::dnorm(x, log = TRUE) - stats::pnorm(x, log.p = TRUE))
     g1 <- -u / su^2 - S * (r0 + S * u) / sv^2 + k * M
-    g2 <- -1 / ss^2 - k^2 * M * (x + M)
+    g2 <- -1 / ss^2 - k^2 * .mills_curv(M, x)
     step <- -g1 / g2
     for (h in 1:60) {
       un <- pmax(u + step, 0); gn <- lk(un)
@@ -417,7 +417,7 @@ selsfm <- function(selection,
   ## the window [mode - 9 s*, mode + 9 s*] intersected with u >= 0.
   x <- xf(u); M <- exp(stats::dnorm(x, log = TRUE) - stats::pnorm(x, log.p = TRUE))
   g1 <- -u / su^2 - S * (r0 + S * u) / sv^2 + k * M
-  g2 <- -1 / ss^2 - k^2 * M * (x + M)
+  g2 <- -1 / ss^2 - k^2 * .mills_curv(M, x)
   sl <- 1 / sqrt(-g2)
   sl <- ifelse(u <= 0 & g1 < 0, pmin(sl, 1 / abs(g1)), sl)
   lo <- pmax(u - 9 * ss, 0); hi <- u + 9 * ss
