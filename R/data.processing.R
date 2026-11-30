@@ -400,7 +400,8 @@ print.sfareg <- function(x, ...) {
       }
     } else {
       cat("NOTE: sigma_u is on the zero boundary, but the OLS residuals are",
-        " skewed the\n  right way for a production frontier, which is evidence",
+        " skewed the\n  ", .skew_frame(isTRUE(.is_cost_fit(x)))$right_way,
+        ", which is evidence",
         " that inefficiency\n  IS present. The boundary is therefore unlikely",
         " to be the MLE and this fit\n  may not be a maximum -- check",
         " convergence and refit from other starting\n  values. The Waldman",

@@ -1,0 +1,302 @@
+---
+title: "Moving to sfa from sfaR and frontier"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Moving to sfa from sfaR and frontier}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+This vignette is for readers who already fit stochastic frontiers with
+`frontier::sfa()` or `sfaR::sfacross()`. For each model it puts the three
+calls side by side, then shows how the three packages' outputs map onto one
+another: which parameterization each reports, which sign convention it uses
+for cost frontiers, and where its efficiency scores are.
+
+Neither `frontier` nor `sfaR` is needed to build this vignette. Their code is
+shown but not run (`eval = FALSE`). The numbers quoted for them were computed
+once, on the dataset generated below, by a script kept outside the package,
+and are reproduced here as text with the package versions that produced them.
+
+```{r setup}
+library(sfa)
+```
+
+## One dataset for all three packages
+
+The data are simulated, so each estimate can be checked against the truth.
+There are 500 observations, which the panel models below read as 100 firms
+over 5 periods. The frontier is $y = 1 + 0.5\,x_1 + 0.3\,x_2 + v - u$, with
+$v \sim N(0, 0.2^2)$ and $u$ truncated normal with mean $0.1 + 0.3\,z$ and
+scale 0.3, so that every model below has an interior maximum on these data.
+
+```{r data}
+set.seed(1)
+N <- 100; T <- 5; n <- N * T
+firms <- data.frame(id = rep(1:N, each = T), t = rep(1:T, N))
+firms$x1 <- rnorm(n)
+firms$x2 <- rnorm(n)
+firms$z  <- rnorm(n)
+u <- truncnorm::rtruncnorm(n, a = 0, mean = 0.1 + 0.3 * firms$z, sd = 0.3)
+v <- rnorm(n, 0, 0.2)
+firms$y <- 1 + 0.5 * firms$x1 + 0.3 * firms$x2 + v - u
+```
+
+## The calls, side by side
+
+`sfa` names the model with `model_name` rather than with a distribution
+argument. Cross-sectional models are fitted by `sfm()`, latent class models by
+`lcsfm()` and panel models by `psfm()`. Where a cell says "none", that package
+has no such model.
+
+### Normal--half-normal
+
+```{r nhn-calls, eval = FALSE}
+frontier::sfa(y ~ x1 + x2, data = firms)
+sfaR::sfacross(y ~ x1 + x2, data = firms, udist = "hnormal", S = 1)
+sfm(y ~ x1 + x2, model_name = "NHN", data = firms)
+```
+
+### Normal--truncated normal
+
+```{r ntn-calls, eval = FALSE}
+frontier::sfa(y ~ x1 + x2, data = firms, truncNorm = TRUE)
+sfaR::sfacross(y ~ x1 + x2, data = firms, udist = "tnormal", S = 1)
+sfm(y ~ x1 + x2, model_name = "NTN", data = firms)
+```
+
+### Normal--exponential (frontier: none)
+
+```{r ne-calls, eval = FALSE}
+sfaR::sfacross(y ~ x1 + x2, data = firms, udist = "exponential", S = 1)
+sfm(y ~ x1 + x2, model_name = "NE", data = firms)
+```
+
+### Battese and Coelli (1995): the mean of $u$ depends on $z$
+
+`frontier` writes the determinants of the mean after a `|`. In `sfa` a `|`
+models the *scale* of $u$ instead (see below), so the mean gets its own
+argument, `muhet`, as in `sfaR`.
+
+```{r bc95-calls, eval = FALSE}
+frontier::sfa(y ~ x1 + x2 | z, data = firms)
+sfaR::sfacross(y ~ x1 + x2, muhet = ~ z, data = firms, udist = "tnormal", S = 1)
+sfm(y ~ x1 + x2, model_name = "NTN", muhet = ~ z, data = firms)
+```
+
+### The scale of $u$ depends on $z$ (frontier: none)
+
+`sfa` takes either a pipe or the named argument. The two give the same fit.
+
+```{r uhet-calls, eval = FALSE}
+sfaR::sfacross(y ~ x1 + x2, uhet = ~ z, data = firms, udist = "hnormal", S = 1)
+sfm(y ~ x1 + x2 | z, model_name = "NHN_Z", data = firms)
+sfm(y ~ x1 + x2, model_name = "NHN", uhet = ~ z, data = firms)
+```
+
+### The scale of $v$ depends on $z$ (frontier: none)
+
+```{r vhet-calls, eval = FALSE}
+sfaR::sfacross(y ~ x1 + x2, vhet = ~ z, data = firms, udist = "hnormal", S = 1)
+sfm(y ~ x1 + x2, model_name = "NHN", vhet = ~ z, data = firms)
+```
+
+### Latent class, two classes (frontier: none)
+
+```{r lcm-calls, eval = FALSE}
+sfaR::sfalcmcross(y ~ x1 + x2, data = firms, lcmClasses = 2, S = 1)
+lcsfm(y ~ x1 + x2, model_name = "LCM", n_class = 2, data = firms)
+```
+
+### Battese and Coelli (1992), time-varying inefficiency (sfaR: none)
+
+`frontier` needs a `plm::pdata.frame`. `psfm()` accepts one too, or a plain
+data frame with the panel index named by `individual` and `time`.
+
+```{r bc92-calls, eval = FALSE}
+frontier::sfa(y ~ x1 + x2, data = plm::pdata.frame(firms, index = c("id", "t")),
+              timeEffect = TRUE)
+psfm(y ~ x1 + x2, model_name = "BC92", data = firms, individual = "id", time = "t")
+```
+
+### True random and true fixed effects (frontier and sfaR: none)
+
+```{r tre-calls, eval = FALSE}
+psfm(y ~ x1 + x2, model_name = "TRE", data = firms, individual = "id")
+psfm(y ~ x1 + x2, model_name = "TFE", data = firms, individual = "id")
+```
+
+### Arguments at a glance
+
+| To ask for | `frontier::sfa()` | `sfaR::sfacross()` | `sfa` |
+|---|---|---|---|
+| half-normal $u$ | default | `udist = "hnormal"` | `model_name = "NHN"` |
+| truncated normal $u$ | `truncNorm = TRUE` | `udist = "tnormal"` | `model_name = "NTN"` |
+| exponential $u$ | none | `udist = "exponential"` | `model_name = "NE"` |
+| a cost frontier | `ineffDecrease = FALSE` | `S = -1` | `inefdec = FALSE` |
+| mean of $u$ on $z$ | `y ~ x \| z` | `muhet = ~ z` | `muhet = ~ z` |
+| scale of $u$ on $z$ | none | `uhet = ~ z` | `y ~ x \| z` or `uhet = ~ z` |
+| scale of $v$ on $z$ | none | `vhet = ~ z` | `vhet = ~ z` |
+| latent classes | none | `sfalcmcross(lcmClasses = 2)` | `lcsfm(n_class = 2)` |
+| BC92 | `timeEffect = TRUE` on a panel | none | `psfm(model_name = "BC92")` |
+
+If you pass `sfm()`, `psfm()` or `zsfm()` one of the other packages'
+arguments, the error says what to write instead:
+
+```{r translate, error = TRUE}
+sfm(y ~ x1 + x2, data = firms, udist = "hnormal")
+```
+
+## Reading the output
+
+The three packages report the same model in different parameterizations.
+
+**Variance parameters.** For `"NHN"` and `"NTN"`, `sfa` reports
+$\lambda = \sigma_u/\sigma_v$ and $\sigma = \sqrt{\sigma_u^2 + \sigma_v^2}$.
+`frontier` reports $\sigma^2$ (`sigmaSq`) and
+$\gamma = \sigma_u^2/\sigma^2$ (`gamma`), so `sigmaSq` $= \sigma^2$ and
+`gamma` $= \lambda^2/(1 + \lambda^2)$. `sfaR` reports
+$\log\sigma_u^2$ (`Zu_(Intercept)`) and $\log\sigma_v^2$ (`Zv_(Intercept)`).
+To get standard deviations from each:
+
+```{r scales, eval = FALSE}
+## sfa, "NHN" or "NTN"
+lambda <- coef(fit)[["lambda"]]; sigma <- coef(fit)[["sigma"]]
+sigma_v <- sigma / sqrt(1 + lambda^2); sigma_u <- lambda * sigma_v
+## frontier
+sigma_u <- sqrt(coef(fit)[["gamma"]] * coef(fit)[["sigmaSq"]])
+sigma_v <- sqrt((1 - coef(fit)[["gamma"]]) * coef(fit)[["sigmaSq"]])
+## sfaR
+sigma_u <- sqrt(exp(coef(fit)[["Zu_(Intercept)"]]))
+sigma_v <- sqrt(exp(coef(fit)[["Zv_(Intercept)"]]))
+```
+
+`sfa`'s `"NE"` reports `sigu` and `sigv` directly, and `"NTN"`'s `mu` is the
+same number in all three packages.
+
+**Determinant blocks.** When a variance depends on covariates, `sfa`
+reports the coefficients under `Zu.` (for $u$) and `Zv.` (for $v$) on the
+log-*standard-deviation* scale, $\log\sigma_{u,i} = \delta' z_i$. `sfaR`
+reports them on the log-*variance* scale, $\log\sigma_{u,i}^2$, so its
+coefficients are twice `sfa`'s, slopes included. `sfm(..., z_link = "var")`
+reports them on `sfaR`'s scale instead. The coefficients of the mean of $u$
+(`Zmu.` in `sfa`, `Zmu_` in `sfaR`, `Z_` in `frontier`) carry no link and are
+the same in all three. `psfm()`'s `"TRE_Z"` and `"GTRE_Z"` use the variance
+scale; see `?psfm`.
+
+**Cost frontiers.** All three packages write the cost frontier as
+$y = x'\beta + v + u$ and, by default, report cost efficiency as
+$E[\exp(-u_i) \mid \varepsilon_i]$, between 0 and 1. On these data read as a
+cost frontier (`y` replaced by `-y`), the three packages' efficiency scores
+agree, all lying between 0.249 and 0.943. `frontier::efficiencies(fit,
+minusU = FALSE)` and `sfaR`'s `teBC_reciprocal` give the scores on the
+reciprocal scale, at or above 1.
+
+**Efficiency scores.**
+
+| Score | `frontier` | `sfaR` | `sfa` |
+|---|---|---|---|
+| $E[\exp(-u_i) \mid \varepsilon_i]$ (Battese and Coelli, 1988) | `efficiencies(fit)` | `efficiencies(fit)$teBC` | `efficiency(fit)`, also stored as `fit$exp_u_hat` |
+| $\exp(-E[u_i \mid \varepsilon_i])$ (Jondrow et al., 1982) | | `efficiencies(fit)$teJLMS` | `efficiency(fit, type = "jlms")` |
+| interval for $\exp(-u_i)$ | | `teBCLB`, `teBCUB` | `efficiency_ci(fit)` |
+
+For panel fits, `frontier::efficiencies()` returns a firm-by-period matrix,
+while `sfa`'s `efficiency()` returns one value per row of the data, in the
+data's order.
+
+## The same estimates from all three
+
+The `sfa` fits below are run as this vignette builds. The `frontier` and
+`sfaR` numbers beside them were computed on the same data with `frontier`
+1.1.8 and `sfaR` 1.0.1, under R 4.5.2, on 2026-11-28, with the calls shown
+above.
+
+```{r fits}
+fits <- list(
+  NHN  = sfm(y ~ x1 + x2, model_name = "NHN", data = firms, trace = 0),
+  NTN  = sfm(y ~ x1 + x2, model_name = "NTN", data = firms, trace = 0),
+  NE   = sfm(y ~ x1 + x2, model_name = "NE",  data = firms, trace = 0),
+  BC95 = sfm(y ~ x1 + x2, model_name = "NTN", muhet = ~ z, data = firms, trace = 0),
+  uhet = sfm(y ~ x1 + x2 | z, model_name = "NHN_Z", data = firms, trace = 0),
+  vhet = sfm(y ~ x1 + x2, model_name = "NHN", vhet = ~ z, data = firms, trace = 0))
+sapply(fits, function(f) round(as.numeric(logLik(f)), 4))
+```
+
+Standard deviations, for the models with no determinants. The data have
+$\mu_i = 0.1 + 0.3\,z_i$, so these three models are misspecified here. They
+are in the table to compare the packages, not to recover the truth.
+
+| model | package | logLik | $\sigma_u$ | $\sigma_v$ | $\mu$ |
+|---|---|---:|---:|---:|---:|
+| NHN | sfa | -141.6631 | 0.4778 | 0.1677 | |
+| NHN | sfaR | -141.6631 | 0.4778 | 0.1677 | |
+| NHN | frontier | -141.6631 | 0.4778 | 0.1677 | |
+| NTN | sfa | -140.9701 | 0.4128 | 0.1359 | 0.2821 |
+| NTN | sfaR | -140.9701 | 0.4128 | 0.1359 | 0.2821 |
+| NTN | frontier | -140.9700 | 0.4128 | 0.1359 | 0.2821 |
+| NE | sfa | -145.6308 | 0.2459 | 0.2312 | |
+| NE | sfaR | -145.6308 | 0.2459 | 0.2312 | |
+
+Battese and Coelli (1995), with $\mu_i = \delta_0 + \delta_z z_i$ (true
+$\delta_0 = 0.1$, $\delta_z = 0.3$, $\sigma_u = 0.3$, $\sigma_v = 0.2$):
+
+| package | logLik | $\sigma_u$ | $\sigma_v$ | $\delta_0$ | $\delta_z$ |
+|---|---:|---:|---:|---:|---:|
+| sfa | -90.5526 | 0.3357 | 0.1656 | 0.2281 | 0.2513 |
+| sfaR | -90.5526 | 0.3357 | 0.1656 | 0.2281 | 0.2513 |
+| frontier | -90.5525 | 0.3357 | 0.1656 | 0.2281 | 0.2513 |
+
+Determinants of a scale, on the log-SD scale (`sfaR`'s coefficients halved):
+
+| model | package | logLik | intercept | slope on $z$ | other SD |
+|---|---|---:|---:|---:|---:|
+| `uhet` ($\sigma_u$) | sfa | -95.7337 | -1.2572 | 0.4745 | $\sigma_v$ = 0.2253 |
+| `uhet` ($\sigma_u$) | sfaR | -95.7337 | -1.2572 | 0.4745 | $\sigma_v$ = 0.2253 |
+| `vhet` ($\sigma_v$) | sfa | -133.7371 | -1.4518 | 0.2854 | $\sigma_u$ = 0.3606 |
+| `vhet` ($\sigma_v$) | sfaR | -133.7371 | -1.4518 | 0.2854 | $\sigma_u$ = 0.3606 |
+
+Battese--Coelli efficiency scores against `sfa`'s `efficiency()`, over all
+500 observations:
+
+| model | compared with | correlation | largest absolute gap |
+|---|---|---:|---:|
+| NHN | sfaR | 1.0000 | 1.3e-08 |
+| NHN | frontier | 1.0000 | 4.2e-07 |
+| NTN | sfaR | 1.0000 | 4.4e-07 |
+| NTN | frontier | 1.0000 | 4.2e-06 |
+| NE | sfaR | 1.0000 | 2.8e-06 |
+| BC95 | sfaR | 1.0000 | 9.0e-08 |
+| BC95 | frontier | 1.0000 | 4.8e-06 |
+| uhet | sfaR | 1.0000 | 3.5e-09 |
+| vhet | sfaR | 1.0000 | 5.0e-07 |
+
+**Not compared on these data.** Latent class and panel models are left out
+of the tables, because these data do not identify them. They have one
+technology, so a two-class model has no second class to find, and $u$ is
+drawn independently in each period, so there is no persistent firm effect for
+a panel model to estimate. On data like these, fits of those models end at
+the edge of the parameter space, where different optimizers can stop at
+different points. Compare them on data that have the structure the model
+assumes.
+
+## References
+
+Battese, G. E. and Coelli, T. J. (1988). Prediction of firm-level technical
+efficiencies with a generalized frontier production function and panel data.
+*Journal of Econometrics*, 38(3), 387--399.
+
+Battese, G. E. and Coelli, T. J. (1992). Frontier production functions,
+technical efficiency and panel data: with application to paddy farmers in
+India. *Journal of Productivity Analysis*, 3(1--2), 153--169.
+
+Battese, G. E. and Coelli, T. J. (1995). A model for technical inefficiency
+effects in a stochastic frontier production function for panel data.
+*Empirical Economics*, 20(2), 325--332.
+
+Jondrow, J., Lovell, C. A. K., Materov, I. S. and Schmidt, P. (1982). On the
+estimation of technical inefficiency in the stochastic frontier production
+function model. *Journal of Econometrics*, 19(2--3), 233--238.

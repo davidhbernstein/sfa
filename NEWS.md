@@ -721,6 +721,13 @@ wrong result came without an error or a warning.
 
 ### Errors and failures
 
+* **A `_Z` model given no determinants now says so.** `sfm("NHN_Z")`,
+  `sfm("NE_Z")`, `zsfm("ZISF_Z")` and `lcsfm("LCM_Z")` with no `| z` segment
+  stopped with R's bare "invalid 'times' argument". They now name the missing
+  block, how to give it, and the model without determinants.
+  `sfm("NHN_Z")` and `sfm("NE_Z")` failed the same way when the determinants
+  were given as `uhet = ~ z`, the documented alternative to the pipe; that call
+  now fits, and gives the same estimates as `"NHN"`/`"NE"` with the same `uhet`.
 * **Arguments from `sfaR` and `frontier` now get the `sfa` spelling instead of
   R's bare "unused argument".** `sfm()`, `psfm()`, `zsfm()` and `lcsfm()` answer
   `udist = "hnormal"` with `model_name = "NHN"`, `S = -1` and
@@ -798,6 +805,14 @@ wrong result came without an error or a warning.
   posterior, `selsfm()` and `"PL80_MVTN"`. TRE fits can differ from before in
   the last digits (about 1e-4 of a standard error on the test example), because
   the curvature's last bit changed.
+
+* **The wrong-skew messages said "production frontier" on a cost fit.** The
+  third moment they report is of the sign-flipped residuals, so the numbers
+  were right but the text read as if the orientation had been ignored. The
+  `sfm()` boundary warnings, the corrected-OLS warning, `print()`'s boundary
+  note and `skewness_test()`'s alternative and data lines now say "cost
+  frontier" and that the residuals are sign-flipped. The test itself is
+  unchanged.
 
 * **`print.sfma()` could only ever report "k of k fitted".** Both sides of the
   "of" were built from the surviving model list, so a model-averaging run that
@@ -889,6 +904,11 @@ wrong result came without an error or a warning.
   being tested.
 * `DESCRIPTION` now names the model families, with references. The data sets,
   `sfm()` and `psfm()` have descriptive titles.
+* New vignette, `vignette("sfa_from_sfaR_and_frontier")`, for users of
+  `frontier` and `sfaR`: the three packages' calls side by side for each model,
+  how their variance parameterizations, cost-frontier signs and efficiency
+  scores map onto `sfa`'s, and their estimates on one simulated dataset.
+  Neither package is needed to build it; their numbers are stored as text.
 
 # sfa 1.2.0
 
