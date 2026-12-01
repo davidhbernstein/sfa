@@ -69,6 +69,16 @@ results**.
 Each fix below changes estimates on at least some data. Before the fix, the
 wrong result came without an error or a warning.
 
+* **`lcsfm("LCM")` and `lcsfm("LCM_Z")` could stop at a worse optimum with one
+  class's `sigma_u` at zero**, that class's `sigma_v` absorbing the composed
+  error. In simulations with two well-separated classes this happened in 4 of
+  1,200 fits, each 4.6 to 58.6 log-likelihood units below a maximum the
+  same function reaches from a better start, with no warning. When the fit
+  ends with a class scale below 2% of that class's composed scale, it now
+  reruns from three restarts of that class and keeps the best objective.
+  Other fits are unchanged and cost nothing extra. A `start_val` you supply is
+  used as given.
+
 * **`spec_test()`'s bootstrap p-value is equal-tailed.** It used to count
   bootstrap draws with |z*| >= |z|, which is valid only if the null
   distribution of z is symmetric about zero. It is not: under a correct

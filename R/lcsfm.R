@@ -360,34 +360,70 @@ lcsfm <- function(formula,
 
     Start.Time <- start.time()
 
-    Opt.Bobyqa <- opt.bobyqa(
-      fn = like.fn, start_v = start_v, lower.bobyqa = lower_bob,
-      maxit.bobyqa = maxit.bobyqa, bob.TF = TRUE, verbose = verbose
-    )
-    start_v <- Opt.Bobyqa$start_v
-    bob1 <- Opt.Bobyqa$bob1
+    ## The three-stage pipeline from one start, as a function so the boundary
+    ## restart below can rerun it.
+    .run_pipe <- function(sv) {
+      Opt.Bobyqa <- opt.bobyqa(
+        fn = like.fn, start_v = sv, lower.bobyqa = lower_bob,
+        maxit.bobyqa = maxit.bobyqa, bob.TF = TRUE, verbose = verbose
+      )
+      sv <- Opt.Bobyqa$start_v
+      ## lower.start() needs the block structure back; the optimizer stages return
+      ## a bare numeric and drop attributes, so re-attach it at each call.
+      attr(sv, "lcm_pos") <- .lcm_pos
+      Lower.Start <- lower.start(sv, model_name, differ = 1)
+      Opt.Psoptim <- opt.psoptim(
+        fn = like.fn, sv, lower.psoptim = Lower.Start$lower1,
+        rand.psoptim = rand.psoptim, upper.psoptim = Lower.Start$upper1,
+        maxit.psoptim, psopt.TF = PSopt, rand.order = FALSE, verbose = verbose
+      )
+      sv <- Opt.Psoptim$start_v
+      attr(sv, "lcm_pos") <- .lcm_pos
+      Lower.Start <- lower.start(sv, model_name, differ = 0.5)
+      Opt.Optim <- opt.optim(
+        fn = like.fn, start_v = sv, lower.optim = Lower.Start$lower1,
+        upper.optim = Lower.Start$upper1_open, maxit.optim = maxit.optim,
+        opt.TF = optHessian, method = Method, optHessian = TRUE, verbose = verbose
+      )
+      list(start_v = Opt.Optim$start_v, bob1 = Opt.Bobyqa$bob1,
+           opt00 = Opt.Psoptim$opt00, opt = Opt.Optim$opt)
+    }
+    start0 <- start_v
+    .fit <- .run_pipe(start_v)
 
-    ## lower.start() needs the block structure back; the optimizer stages return
-    ## a bare numeric and drop attributes, so re-attach it at each call.
-    attr(start_v, "lcm_pos") <- .lcm_pos
-    Lower.Start <- lower.start(start_v, model_name, differ = 1)
-    Opt.Psoptim <- opt.psoptim(
-      fn = like.fn, start_v, lower.psoptim = Lower.Start$lower1,
-      rand.psoptim = rand.psoptim, upper.psoptim = Lower.Start$upper1,
-      maxit.psoptim, psopt.TF = PSopt, rand.order = FALSE, verbose = verbose
-    )
-    start_v <- Opt.Psoptim$start_v
-    opt00 <- Opt.Psoptim$opt00
-
-    attr(start_v, "lcm_pos") <- .lcm_pos
-    Lower.Start <- lower.start(start_v, model_name, differ = 0.5)
-    Opt.Optim <- opt.optim(
-      fn = like.fn, start_v = start_v, lower.optim = Lower.Start$lower1,
-      upper.optim = Lower.Start$upper1_open, maxit.optim = maxit.optim,
-      opt.TF = optHessian, method = Method, optHessian = TRUE, verbose = verbose
-    )
-    start_v <- Opt.Optim$start_v
-    opt <- Opt.Optim$opt
+    ## A class whose final sigma_u or sigma_v has collapsed to ~0 is restarted
+    ## off the boundary three ways; the best objective is kept (gap A111).
+    if (isFALSE(is.numeric(start_val))) {
+      .x <- .fit$start_v
+      .col <- vapply(seq_len(J), function(j) {
+        sc <- abs(.x[(j - 1L) * blk + 1:2])
+        min(sc) < 0.02 * sqrt(sum(sc^2))
+      }, logical(1))
+      if (any(.col)) {
+        .best_f <- like.fn(.x)
+        for (k in 1:3) {
+          z <- as.numeric(.x)
+          for (j in which(.col)) {
+            ii <- (j - 1L) * blk + 1:2
+            sc <- abs(z[ii])
+            z[ii] <- switch(k,
+              rep(sqrt(sum(sc^2) / 2), 2), # split the composed scale evenly
+              abs(start0[ii]), # this class's default start
+              rev(sc)) # swap sigma_v and sigma_u
+          }
+          r <- tryCatch(.run_pipe(z), error = function(e) NULL)
+          f <- if (is.null(r)) Inf else like.fn(r$start_v)
+          if (is.finite(f) && f < .best_f) {
+            .fit <- r
+            .best_f <- f
+          }
+        }
+      }
+    }
+    start_v <- .fit$start_v
+    bob1 <- .fit$bob1
+    opt00 <- .fit$opt00
+    opt <- .fit$opt
 
     End.Time <- end.time(Start.Time)
 
