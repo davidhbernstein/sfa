@@ -3842,6 +3842,11 @@
 }
 
 
+## -d^2/dx^2 log Phi(x) = M (x + M), M the inverse Mills ratio, held to its
+## exact range (0, 1) against cancellation for very negative x.
+.mills_curv <- function(M, x) pmin(pmax(M * (x + M), 0), 1)
+
+
 ## Exact per-firm log-likelihood of the true random-effects frontier (TRE,
 ## TRE_Z), integration = "quadrature" (gap N4). With d ~ N(0, 1) the
 ## standardised firm effect, alpha = sig_r d,
@@ -3871,7 +3876,7 @@
     z2 <- -lam * z1
     M <- exp(dnorm(z2, log = TRUE) - pnorm(z2, log.p = TRUE))   # Mills ratio
     list(g1 = -d + rs(cc * (z1 + lam * M)),
-         g2 = -1 - rs(cc^2 * (1 + lam^2 * M * (z2 + M))))
+         g2 = -1 - rs(cc^2 * (1 + lam^2 * .mills_curv(M, z2))))
   }
   d <- rep(0, N)
   gd <- g(d)
@@ -3937,7 +3942,7 @@
     m <- stats::optimize(lk, c(-B, B), maximum = TRUE, tol = 1e-10)$maximum
     z <- li * (m - ei) / si
     M <- exp(dnorm(z, log = TRUE) - pnorm(z, log.p = TRUE))
-    sd_a <- 1 / sqrt(1 / sig_r^2 + sum(1 / si^2 + (li / si)^2 * M * (z + M)))
+    sd_a <- 1 / sqrt(1 / sig_r^2 + sum(1 / si^2 + (li / si)^2 * .mills_curv(M, z)))
     a <- m + sqrt(2) * sd_a * gh$nodes
     lw <- lk(a) + gh$nodes^2 + log(gh$weights)
     p <- exp(lw - max(lw)); p <- p / sum(p)

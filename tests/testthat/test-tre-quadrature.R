@@ -154,3 +154,24 @@ test_that("simulation_se() knows a quadrature TRE fit has no simulation variance
   expect_identical(attr(se, "seed_arg"), "rand.gtre")
   expect_true(any(se$simulation_se > 0, na.rm = TRUE))
 })
+
+test_that("the Mills curvature stays in [0, 1] and sigma_v -> 0 gives no NaN", {
+  ## M (x + M) is in (0, 1) exactly; for very negative x its two terms cancel
+  ## and rounding alone can carry it outside, which made the curvature of the
+  ## TRE quadrature positive and sqrt() NaN when bobyqa probed sigv at its
+  ## lower bound (psfm("TRE_Z") printed a bare "NaNs produced").
+  x <- -10^seq(0, 9, by = 0.05)
+  M <- exp(dnorm(x, log = TRUE) - pnorm(x, log.p = TRUE))
+  k <- sfa:::.mills_curv(M, x)
+  expect_true(all(k >= 0 & k <= 1))
+
+  set.seed(5)
+  N <- 20; Tt <- 8
+  gid <- rep(seq_len(N), each = Tt)
+  e <- rnorm(N * Tt, sd = 0.3) - abs(rnorm(N * Tt)) + rep(rnorm(N, sd = 0.7), each = Tt)
+  su <- exp(rnorm(N * Tt, sd = 0.3))
+  sv <- .Machine$double.eps                      # the lower bound bobyqa probes
+  gh <- sfa:::.gauss_hermite_nodes(24L)
+  expect_no_warning(ll <- sfa:::.tre_quad_loglik(e, gid, N, su / sv, sqrt(sv^2 + su^2), 0.7, gh))
+  expect_false(anyNA(ll))
+})

@@ -795,6 +795,17 @@ wrong result came without an error or a warning.
 
 ### Messages and reporting
 
+* **`psfm("TRE_Z")` could print a bare "NaNs produced".** When the optimizer
+  probed `sigv` at its lower bound, a curvature term that is negative by
+  construction rounded to positive in the quadrature likelihood, and its square
+  root was NaN. The fit already treated that point as a penalty, so no estimate
+  was affected; only the unexplained warning reached the user. The term,
+  `M (x + M)` with `M` the inverse Mills ratio, is now held to its exact range
+  (0, 1) wherever it is used: the TRE/TRE_Z likelihood and efficiency
+  posterior, `selsfm()` and `"PL80_MVTN"`. TRE fits can differ from before in
+  the last digits (about 1e-4 of a standard error on the test example), because
+  the curvature's last bit changed.
+
 * **The wrong-skew messages said "production frontier" on a cost fit.** The
   third moment they report is of the sign-flipped residuals, so the numbers
   were right but the text read as if the orientation had been ignored. The

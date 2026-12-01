@@ -78,7 +78,7 @@
     X <- A + b * cc
     Mi <- exp(dnorm(X, log = TRUE) - pnorm(X, log.p = TRUE))
     g1 <- -cc + b * rowSums(Mi)
-    g2 <- -1 - b^2 * rowSums(Mi * (X + Mi))
+    g2 <- -1 - b^2 * rowSums(.mills_curv(Mi, X))
     step <- -g1 / g2
     for (h in 1:40) {                  # damped: never step downhill
       cn <- cc + step; gn <- g(cn)
@@ -91,7 +91,7 @@
   }
   X <- A + b * cc
   Mi <- exp(dnorm(X, log = TRUE) - pnorm(X, log.p = TRUE))
-  sd_c <- 1 / sqrt(1 + b^2 * rowSums(Mi * (X + Mi)))
+  sd_c <- 1 / sqrt(1 + b^2 * rowSums(.mills_curv(Mi, X)))
   gh <- .gauss_hermite_nodes(n_nodes)
   L <- vapply(seq_along(gh$nodes), function(k)
     g(cc + sqrt(2) * sd_c * gh$nodes[k]) + gh$nodes[k]^2 + log(gh$weights[k]), numeric(n))
