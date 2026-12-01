@@ -84,7 +84,7 @@ Start from what your data and question look like:
 | Situation | Use |
 |---|---|
 | A cross-section, the standard case | `sfm()` with `"NHN"` or `"NE"`; then check the distribution (next rows) |
-| You are not sure which inefficiency distribution fits | `spec_test_all()` and `moment_range()` on OLS residuals before fitting; `vuong()` or `TIC()` to compare fits; `sfma()` to average over them |
+| You are not sure which inefficiency distribution fits | `spec_test_all()` and `moment_range()` on OLS residuals before fitting; `vuong()` or `TIC()` to compare fits; `sfma(..., weights = "tic")` to average over them |
 | Residuals are skewed the "wrong" way, so `sigma_u` collapses to 0 | `skewness_test()` and `inefficiency_test()` first; then `esfm()`, `sfm(estimator = "acols" \| "cmle")`, or `copsfm(vdist = "glogistic")` -- see `?sfa-wrongskew` |
 | Inefficiency depends on firm characteristics | `sfm(y ~ x \| z, model_name = "NHN_Z")` (or `"NE_Z"`); `muhet` with `"NTN"` for Battese and Coelli (1995) |
 | The noise variance depends on covariates | `vhet = ~ z_v` in `sfm()` |
@@ -99,6 +99,52 @@ Start from what your data and question look like:
 | A panel with persistent *and* transient inefficiency | `psfm()` with `"GTRE"` / `"GTRE_Z"` |
 | A panel, without a distribution for inefficiency | `psfm()` with `"SSFE"`, `"SSRE"`, `"SSCRE"`, `"CSS"`, `"LS"` or `"KSS"` |
 | Inefficiency with a time pattern | `psfm()` with `"BC92"`, `"K1990"` or `"K1990modified"`; `"PL80"` if it is time-invariant |
+
+## What each model supports
+
+The table above maps a situation to a call; this one lists what each call can
+do. "Determinants of u" are covariates in the scale of inefficiency (a `| z`
+pipe segment or the `uhet` argument); `vhet` and `muhet` put covariates in the
+noise variance and in the pre-truncation mean of u. In the efficiency column,
+`bc` is E[exp(-u) | e], `jlms` is exp(-E[u | e]) and `mode` uses the posterior
+mode: the `type` values `efficiency()` accepts. A dash means the call stops
+with an error that says why.
+
+| Model | Data | Determinants of u | `vhet` | `muhet` | `efficiency()` | `efficiency_ci()` | Tests on the fit | Estimators |
+|---|---|---|---|---|---|---|---|---|
+| `sfm("NHN")` | cross-section | `uhet` | ✓ | – | bc, jlms, mode | ✓ | skew, spec, ineff | ML, COLS, MOLS, ACOLS, CMLE; robust (`robust =`) |
+| `sfm("NE")` | cross-section | `uhet` | ✓ | – | bc, jlms, mode | ✓ | skew, spec | ML, COLS, MOLS, ACOLS, CMLE |
+| `sfm("NHN_Z")`, `sfm("NE_Z")` | cross-section | `\| z` | ✓ | – | bc, jlms, mode | ✓ | skew, spec | ML |
+| `sfm("NTN")` | cross-section | `uhet` | ✓ | ✓ | bc, jlms, mode | ✓ | skew, spec, ineff | ML |
+| `sfm("NG")` | cross-section | – | – | – | bc | – | skew, spec | ML, COLS, MOLS |
+| `sfm("NB")` | cross-section | – | – | – | bc | – | – | COLS, MOLS |
+| `sfm("NNAK")` | cross-section | – | – | – | bc | – | skew, spec | ML |
+| `sfm()`: `NR`, `NU`, `NGE`, `NLN`, `NW`, `TSL`, `THT`, `tHN`, `NGB2` | cross-section | – | – | – | bc, jlms | – | skew, spec | ML |
+| `zsfm("ZISF")`, `zsfm("ZISF_Z")` | cross-section | probability of full efficiency on `\| z` (`ZISF_Z`) | ✓ | – | bc, jlms | – | – | ML |
+| `lcsfm("LCM")`, `lcsfm("LCM_Z")` | cross-section | class probabilities on `\| z` (`LCM_Z`) | – | – | jlms | – | – | ML |
+| `ttsfm("TTNE")`, `ttsfm("TTHN")` | cross-section | `uhet`, `whet` | ✓ | – | – | – | – | ML |
+| `ttsfm("TTNLS")` | cross-section | `uhet` | – | – | – | – | – | nonlinear least squares |
+| `selsfm()` | cross-section | – | – | – | bc, jlms | – | – | two-step (`"greene"`), ML (`"kts"`) |
+| `ivsfm()` | cross-section | `uhet` | – | – | bc, jlms | – | – | LIML, control function, corrected 2SLS |
+| `copsfm()` | cross-section | – | – | – | bc, jlms | – | – | ML |
+| `npsfm()` | cross-section | nonparametric in `x` | – | – | `$exp_u_hat` | – | – | five kernel methods |
+| `psfm("TRE")`, `psfm("TFE")`, `psfm("PL80_MVTN")` | panel | – | – | – | bc, jlms | – | – | ML |
+| `psfm("TRE_Z")` | panel | `\| z` | – | – | bc, jlms | – | – | ML |
+| `psfm("GTRE")`, `psfm("GTRE_FML")` | panel | – | – | – | bc; persistent and transient | – | – | simulated ML; full ML |
+| `psfm("GTRE_Z")` | panel | `\| z \| zp` (transient and persistent) | – | – | bc; persistent and transient | – | – | simulated ML |
+| `psfm("GTRE_SEQ1")`, `psfm("GTRE_SEQ2")` | panel | – | – | – | – | – | – | multi-step, moment-based |
+| `psfm("TFE_WMLE")` | panel | – | – | – | bc | – | – | within ML |
+| `psfm("FD")` | panel | `\| z` | ✓ | – | bc, jlms | – | – | ML on first differences |
+| `psfm()`: `PL80`, `BC92`, `K1990`, `K1990modified` | panel | – | – | – | bc | – | – | ML |
+| `psfm()`: `SSFE`, `SSRE`, `SSCRE`, `CSS`, `LS`, `KSS` | panel | – | – | – | bc, jlms | – | – | least squares; no likelihood |
+
+"Tests on the fit": `skew` is `skewness_test()`, `spec` is `spec_test()` and
+`spec_test_all()`, and `ineff` is `inefficiency_test()`, each called on the
+fitted object. `skewness_test()`, `spec_test()` and `moment_range()` also take a
+vector of OLS residuals, so they apply before fitting any model. `vuong()` and
+`TIC()` need fits made with `keep_objective = TRUE`. `marginal_effects()`
+needs a model whose inefficiency depends on covariates: the `_Z` models, or
+`uhet`.
 
 ## The nine entry points
 

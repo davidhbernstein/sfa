@@ -881,6 +881,13 @@ wrong result came without an error or a warning.
   fitting, `uhet_test()`, `sfm()`, `summary()`, `sfa_diagnostics()`,
   `efficiency()`, `efficiency_ci()`, `marginal_effects()`, `TIC()` and
   `vuong()`.
+* The README has a new table, "What each model supports": for every model, the
+  data it takes, which variance and mean determinants it accepts, the
+  `efficiency()` types and intervals it can return, the tests that run on the
+  fit, and its estimators. Each cell was checked by running the call. The
+  "Which model should I use?" table now suggests `sfma(..., weights = "tic")`:
+  the default weights stop with an error when the candidates have equal numbers
+  of parameters, as half-normal and exponential do.
 * `?gof_test` no longer calls the asymptotic chi-square p-value
   conservative. With the MLE plugged in, the statistic's null distribution lies
   between chi2(k - 1 - m) and chi2(k - 1) (Chernoff and Lehmann 1954), so the
