@@ -3,8 +3,11 @@
 ## efficiency(type = "bc") -- the default -- refused every latent class fit.
 ##
 ## Each check rebuilds the posterior by direct numerical integration of the
-## model's own joint density at the FIT's parameters, so it pins the arithmetic
-## and holds wherever the optimizer lands.
+## model's own joint density at the FIT's parameters. The fits start at the
+## true parameters: the arithmetic is what is tested, and a default start can
+## end with a class's sigma_v near 0 on some platforms (CI, 2026-12-01), where
+## integrate() over u steps over the posterior's spike and the reference, not
+## the package, goes wrong.
 
 ## E[g(u) | e] for a mixture of NHN classes, by integrate(): weights w_j are
 ## the PRIOR class shares, so the class posterior falls out of the integral.
@@ -25,7 +28,9 @@ test_that("LCM stores E[exp(-u) | e] over the class mixture", {
   cls <- rbinom(n, 1, 0.4) + 1L
   y <- c(1, 3)[cls] + c(0.5, 1)[cls] * x1 + rnorm(n, 0, 0.2) -
     abs(rnorm(n, 0, c(0.5, 1)[cls]))
-  f <- lcsfm(y ~ x1, "LCM", data.frame(y, x1), n_class = 2)
+  ## (sigv, sigu, b0, b1) per class, then logit P(class 1) = qlogis(0.6).
+  f <- lcsfm(y ~ x1, "LCM", data.frame(y, x1), n_class = 2,
+             start_val = c(0.2, 0.5, 1, 0.5, 0.2, 1, 3, 1, qlogis(0.6)))
   p <- f$out[, "par"]
 
   te <- efficiency(f)
@@ -60,7 +65,8 @@ test_that("LCM_CN stores both E[u | e] and E[exp(-u) | e]", {
   cont <- rbinom(n, 1, 0.2)
   y <- 1 + 0.5 * x1 + ifelse(cont == 1, rnorm(n, 0, 1.2), rnorm(n, 0, 0.3)) -
     abs(rnorm(n, 0, 0.8))
-  f <- lcsfm(y ~ x1, model_name = "LCM_CN", data = data.frame(y, x1), n_class = 2)
+  f <- lcsfm(y ~ x1, model_name = "LCM_CN", data = data.frame(y, x1), n_class = 2,
+             start_val = c(0.3, 1.2, 0.8, 1, 0.5, qlogis(0.8)))
   p <- unname(f$out[, "par"])        # [sigv_1, sigv_2, sigu, beta0, beta1, logit]
 
   expect_length(f$exp_u_hat, n)
