@@ -53,7 +53,7 @@ This is not the same as fitting separate frontiers to known subgroups: the group
 }
 
 \subsection{Efficiency predictions}{
-\code{post.prob} is an \eqn{n \times J} matrix of posterior class probabilities. \code{jlms_class} holds the class-conditional Jondrow et al. (1982) predictions, and \code{jlms} is their posterior-weighted average. A firm's inefficiency is only defined relative to a frontier, and which frontier it faces is itself uncertain, so reporting the modal class alone would discard that. \code{class} gives the modal class, and \code{class_prob} the average prior class shares.
+\code{post.prob} is an \eqn{n \times J} matrix of posterior class probabilities. \code{jlms_class} holds the class-conditional Jondrow et al. (1982) predictions, and \code{jlms} is their posterior-weighted average. A firm's inefficiency is only defined relative to a frontier, and which frontier it faces is itself uncertain, so reporting the modal class alone would discard that. \code{class} gives the modal class, and \code{class_prob} the average prior class shares. \code{exp_u_hat} is the Battese and Coelli (1988) score \eqn{E[\exp(-u) \mid \varepsilon]}, averaged over the classes with the same posterior weights; it is what \code{\link{efficiency}} returns by default.
 }
 
 \subsection{The contaminated normal frontier (\code{"LCM_CN"})}{
@@ -63,7 +63,7 @@ It has a closed form, which is why it is cheap. Since \eqn{f_\varepsilon(e) = \i
 \deqn{f_\varepsilon(e) = \sum_j p_j\, f_{NHN}(e; \sigma_{vj}, \sigma_u),}
 a mixture of ordinary normal/half-normal densities sharing one \eqn{\sigma_u}. No extra integration is required, and the tests check the identity against direct numerical integration.
 
-The parameter vector is \eqn{(\sigma_{v1},\dots,\sigma_{vJ}, \sigma_u, \beta, \mathrm{logit})} rather than one block per class. There is one frontier and one \eqn{\sigma_u}, so there are no class-conditional efficiency predictions: \code{jlms}, \code{jlms_class} and \code{class} are not returned.
+The parameter vector is \eqn{(\sigma_{v1},\dots,\sigma_{vJ}, \sigma_u, \beta, \mathrm{logit})} rather than one block per class. There is one frontier and one \eqn{\sigma_u}, so there are no class-conditional efficiency predictions: \code{jlms_class} and \code{class} are not returned. \code{jlms} and \code{exp_u_hat} are, as mixtures over the noise components of the normal--half-normal posteriors.
 
 This is also the specification \code{\link{lcsfm_homogeneity}}'s asymptotic null is stated for: one scalar parameter differing between components. On \code{"LCM"}, where everything varies, the \eqn{\chi^2_{0:1}} null rejected 63.5\% of the time at a nominal 5\% under a true null; on \code{"LCM_CN"} it rejected 8.0\%. That is still mildly liberal, and the test says so, but usable.
 }
@@ -108,7 +108,9 @@ An object of class \code{"sfareg"} containing the following components:
 \item{start_v}{The final parameter vector, in the order of the rows of \code{out}.}
 \item{model_name}{The specification fitted: \code{"LCM"}, \code{"LCM_Z"} or \code{"LCM_CN"}.}
 \item{formula}{The formula used in the model specification.}
-\item{jlms, jlms_class, class}{\code{"LCM"} and \code{"LCM_Z"} only. The posterior-weighted Jondrow et al. (1982) inefficiency predictions; an \eqn{n \times J} matrix of the class-conditional ones; and each observation's modal class. See \sQuote{Efficiency predictions}.}
+\item{jlms}{The posterior-weighted Jondrow et al. (1982) inefficiency prediction \eqn{E[u \mid \varepsilon]}. See \sQuote{Efficiency predictions}.}
+\item{exp_u_hat}{The posterior-weighted Battese and Coelli (1988) efficiency \eqn{E[\exp(-u) \mid \varepsilon]}, read by \code{\link{efficiency}} and \code{predict(type = "efficiency")}.}
+\item{jlms_class, class}{\code{"LCM"} and \code{"LCM_Z"} only. An \eqn{n \times J} matrix of the class-conditional Jondrow et al. predictions, and each observation's modal class.}
 \item{post.prob}{An \eqn{n \times J} matrix of posterior class probabilities, whose rows sum to one.}
 \item{class_prob}{Average prior class probabilities, one per class.}
 \item{n_class}{The number of classes fitted.}
@@ -129,6 +131,8 @@ Orea, L. and Kumbhakar, S.C. (2004) 'Efficiency measurement using a latent class
 Caudill, S.B. (2003) 'Estimating a mixture of stochastic frontier regression models via the em algorithm: a multiproduct cost function application', \emph{Empirical Economics}, 28(3), pp. 581-598. doi:10.1007/s001810200142.
 
 Chen, H., Chen, J. and Kalbfleisch, J.D. (2001) 'A modified likelihood ratio test for homogeneity in finite mixture models', \emph{Journal of the Royal Statistical Society: Series B}, 63(1), pp. 19-29.
+
+Battese, G.E. and Coelli, T.J. (1988) 'Prediction of firm-level technical efficiencies with a generalized frontier production function and panel data', \emph{Journal of Econometrics}, 38(3), pp. 387-399. doi:10.1016/0304-4076(88)90053-X.
 
 Jondrow, J., Lovell, C.A.K., Materov, I.S. and Schmidt, P. (1982) 'On the estimation of technical inefficiency in the stochastic frontier production function model', \emph{Journal of Econometrics}, 19(2-3), pp. 233-238. doi:10.1016/0304-4076(82)90004-5.}
 \author{Christopher F. Parmeter and David H. Bernstein}

@@ -519,6 +519,13 @@ wrong result came without an error or a warning.
 * **`density_weights(log = TRUE)`** returns log weights. Rank weights on this
   scale.
 
+* **`efficiency()` now works on every `lcsfm()` fit.** `type = "bc"`, the
+  default, refused them all, because no latent class fit stored
+  E[exp(-u) | e]. Fits now store `exp_u_hat`, the Battese-Coelli score
+  averaged over classes with the posterior class probabilities, as `jlms`
+  already was; `predict(type = "efficiency")` uses it too. `"LCM_CN"` stored
+  no score at all and now stores both `jlms` and `exp_u_hat`.
+
 ### Panel models and data
 
 * **`psfm()` gains the simulated-ML draw controls `sfm()` has**: `sim_type`,
