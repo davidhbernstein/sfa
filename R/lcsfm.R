@@ -251,6 +251,21 @@ lcsfm <- function(formula,
     colnames(post) <- paste0("class", seq_len(J))
     .pen <- .cn_penalty(start_v)
 
+    ## Efficiency: each component is an NHN posterior with its own sigma_v and
+    ## the common sigma_u, so E[u | e] and E[exp(-u) | e] are the
+    ## component-probability-weighted mixtures of the closed forms.
+    sigv_cn <- pmax(abs(start_v[seq_len(J)]), .SFA_CONSTANTS$MIN_POSITIVE)
+    sigu_cn <- max(abs(start_v[J + 1L]), .SFA_CONSTANTS$MIN_POSITIVE)
+    eps_cn <- as.numeric(inefdec_n * (Y - Xm %*% start_v[(J + 2L):(J + 1L + n_b)]))
+    jlms_class <- bc_class <- matrix(0, nrow = length(Y), ncol = J)
+    for (j in seq_len(J)) {
+      ss <- sigv_cn[j]^2 + sigu_cn^2
+      ms <- -eps_cn * sigu_cn^2 / ss
+      st <- sqrt(sigu_cn^2 * sigv_cn[j]^2 / ss)
+      jlms_class[, j] <- .jlms_u(ms, st)
+      bc_class[, j] <- .te_battese_coelli(ms, st)
+    }
+
     results <- list(
       t(out), c(opt), End.Time, start_v, model_name, formula, post, J,
       ## MINUS .pen, not plus -- see the identical correction in the
@@ -267,6 +282,8 @@ lcsfm <- function(formula,
       "coefficients", "std.errors", "t.values", "call"
     )
     results$inefdec <- isTRUE(inefdec)
+    results$jlms <- rowSums(post * jlms_class)
+    results$exp_u_hat <- rowSums(post * bc_class)
     ## Appended, not rebuilt: re-listing a long vector against a long name
     ## vector to add one field is how a misalignment gets introduced.
     if (!is.null(.sm)) results$se_unresolved <- .sm
@@ -475,7 +492,7 @@ lcsfm <- function(formula,
     post.prob <- exp((lpi + lf) - log_f)
     colnames(post.prob) <- paste0("class", seq_len(J))
 
-    jlms_class <- matrix(0, nrow = length(Y), ncol = J)
+    jlms_class <- bc_class <- matrix(0, nrow = length(Y), ncol = J)
     for (j in seq_len(J)) {
       i0 <- (j - 1L) * blk
       sigv <- max(abs(opt$par[i0 + 1L]), .SFA_CONSTANTS$MIN_POSITIVE)
@@ -487,9 +504,12 @@ lcsfm <- function(formula,
       sigstar <- sqrt(sigu^2 * sigv^2 / sigsq)
       zz <- mustar / sigstar
       jlms_class[, j] <- .jlms_u(mustar, sigstar)
+      bc_class[, j] <- .te_battese_coelli(mustar, sigstar)
     }
     colnames(jlms_class) <- paste0("class", seq_len(J))
     jlms <- rowSums(post.prob * jlms_class)
+    ## E[exp(-u) | e] over the class mixture, for efficiency(type = "bc").
+    exp_u_hat <- rowSums(post.prob * bc_class)
     class_assign <- max.col(post.prob, ties.method = "first")
     ## Prior (unconditional) class shares, averaged over the sample -- the
     ## number a reader wants when asking how big each technology group is.
@@ -523,6 +543,7 @@ lcsfm <- function(formula,
       "coefficients", "std.errors", "t.values", "call"
     )
     results$inefdec <- isTRUE(inefdec)
+    results$exp_u_hat <- exp_u_hat
     ## Appended, not rebuilt: re-listing a long vector against a long name
     ## vector to add one field is how a misalignment gets introduced.
     if (!is.null(.sm)) results$se_unresolved <- .sm

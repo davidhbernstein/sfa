@@ -121,7 +121,7 @@ with an error that says why.
 | `sfm("NNAK")` | cross-section | – | – | – | bc | – | skew, spec | ML |
 | `sfm()`: `NR`, `NU`, `NGE`, `NLN`, `NW`, `TSL`, `THT`, `tHN`, `NGB2` | cross-section | – | – | – | bc, jlms | – | skew, spec | ML |
 | `zsfm("ZISF")`, `zsfm("ZISF_Z")` | cross-section | probability of full efficiency on `\| z` (`ZISF_Z`) | ✓ | – | bc, jlms | – | – | ML |
-| `lcsfm("LCM")`, `lcsfm("LCM_Z")` | cross-section | class probabilities on `\| z` (`LCM_Z`) | – | – | jlms | – | – | ML |
+| `lcsfm("LCM")`, `lcsfm("LCM_Z")`, `lcsfm("LCM_CN")` | cross-section | class probabilities on `\| z` (`LCM_Z`) | – | – | bc, jlms | – | – | ML |
 | `ttsfm("TTNE")`, `ttsfm("TTHN")` | cross-section | `uhet`, `whet` | ✓ | – | – | – | – | ML |
 | `ttsfm("TTNLS")` | cross-section | `uhet` | – | – | – | – | – | nonlinear least squares |
 | `selsfm()` | cross-section | – | – | – | bc, jlms | – | – | two-step (`"greene"`), ML (`"kts"`) |
