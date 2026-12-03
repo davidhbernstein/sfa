@@ -41,7 +41,7 @@ test_that("the printed NOTE does not cite Waldman under correct skew", {
   ## And it must say the opposite thing: the fit is suspect.
   expect_match(right, "evidence that inefficiency")
   expect_match(right, "may not be a maximum")
-  expect_match(right, "does NOT apply")
+  expect_match(right, "does not apply")
 })
 
 test_that("the boundary NOTE is silent when sigma_u is interior", {
@@ -74,7 +74,7 @@ test_that(".warn_boundary_correct_skew() reports the moment and the code", {
   ## say so explicitly. "does NOT apply" is the PRINT path's wording; the
   ## warning denies the same reading in its own words, so assert the warning's.
   expect_false(grepl("correct maximum likelihood estimate", w, fixed = TRUE))
-  expect_match(w, "Do NOT read it as no evidence of inefficiency", fixed = TRUE)
+  expect_match(w, "Do not read it as no evidence of inefficiency", fixed = TRUE)
   expect_match(w, "applies only under wrong skew", fixed = TRUE)
 
   ## conv 0 and conv NA both drop the convergence clause rather than printing
@@ -103,8 +103,8 @@ test_that("the two boundary warnings stay distinguishable", {
 
   expect_false(identical(a, b))
   ## The old message's defining claim is that the boundary IS the estimate.
-  expect_match(a, "boundary IS the maximum likelihood estimate", fixed = TRUE)
-  expect_false(grepl("boundary IS the maximum likelihood estimate", b,
+  expect_match(a, "boundary is the maximum likelihood estimate", fixed = TRUE)
+  expect_false(grepl("boundary is the maximum likelihood estimate", b,
     fixed = TRUE))
   ## The new one's defining claim is the opposite.
   expect_match(b, "unlikely to be the maximum likelihood estimate", fixed = TRUE)
@@ -123,7 +123,7 @@ test_that("tHN keeps its own reading of a collapsed sigma_u", {
     collapse = " ")
   expect_match(o, "known property of tHN")
   expect_false(grepl("may not be a maximum", o, fixed = TRUE))
-  expect_false(grepl("does NOT apply", o, fixed = TRUE))
+  expect_false(grepl("does not apply", o, fixed = TRUE))
   ## And exactly one NOTE, not the tHN one plus a contradicting one.
   expect_equal(lengths(regmatches(o, gregexpr("NOTE:", o, fixed = TRUE)))[[1]], 1L)
 

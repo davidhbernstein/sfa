@@ -654,7 +654,7 @@
 
 ## Helper: analytic gradient of the normal/half-normal negative summed
 ## log-likelihood, in sfm()'s own (lambda, sigma, beta) parameterization.
-.grad_nhn <- function(x, Y, data_i_vars, inefdec_n = 1) {
+.grad_nhn <- function(x, Y, data_i_vars, inefdec_n = 1, wts = NULL) {
   lam <- x[1]
   sig <- x[2]
   beta <- x[-c(1, 2)]
@@ -666,10 +666,11 @@
   a <- eps / sig
   b <- -lam * a
   m <- exp(dnorm(b, log = TRUE) - pnorm(b, log.p = TRUE))
+  w <- if (is.null(wts)) 1 else wts
   g <- c(
-    sum(a * m),
-    -sum((a^2 - 1 + lam * a * m) / sig),
-    -colSums((inefdec_n * Xm / sig) * (a + lam * m))
+    sum(w * a * m),
+    -sum(w * (a^2 - 1 + lam * a * m) / sig),
+    -colSums((inefdec_n * Xm / sig) * (w * (a + lam * m)))
   )
   g[!is.finite(g)] <- 0
   g

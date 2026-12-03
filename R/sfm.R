@@ -1179,9 +1179,8 @@ sfm <- function(formula,
     if (identical(use.nlminb, "auto")) use.nlminb <- model_name %in% .nlminb_safe
     if (identical(use.bobyqa, "auto")) use.bobyqa <- !(model_name %in% .nlminb_safe)
 
-    ## The analytic gradient is unweighted.
-    grad_fn <- if (model_name == "NHN" && robust == "mle" && is.null(.wts)) {
-      function(p) .grad_nhn(p, Y, data_i_vars, inefdec_n)
+    grad_fn <- if (model_name == "NHN" && robust == "mle") {
+      function(p) .grad_nhn(p, Y, data_i_vars, inefdec_n, .wts)
     } else {
       NULL
     }

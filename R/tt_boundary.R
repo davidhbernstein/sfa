@@ -106,7 +106,7 @@ tt_boundary_report <- function(object, data = NULL,
 
 print.sfa_tt_boundary <- function(x, ...) {
   cat("Two-tier noise-scale boundary report (", x$model_name, ")\n", sep = "")
-  cat("This is a likelihood comparison. No p-value is reported, and none\n")
+  cat("This is a likelihood comparison, not a test. No p-value is reported, and none\n")
   cat("should be inferred: the null lies on the boundary of the parameter space.\n\n")
   tb <- x$table
   tb$logLik <- round(tb$logLik, 4)

@@ -25,7 +25,7 @@ test_that("shapehet is refused where there is no shape parameter to vary", {
   for (m in c("NHN", "NE", "NTN", "NR")) {
     expect_error(
       sfm(y ~ x1 + x2, model_name = m, data = d, shapehet = ~z),
-      "parameterizes the SHAPE",
+      "parameterizes the shape",
       info = m
     )
   }

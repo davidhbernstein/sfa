@@ -123,9 +123,9 @@ wrong result came without an error or a warning.
   drop different rows from the frontier and the `| z` segment. With equal counts
   the two were misaligned; otherwise the fit failed.
 
-* **`shapehet` fits start and score correctly.** Most starting points carried
-  recycled values in the shape block, and efficiency scores used the shape
-  coefficients as frontier slopes and one shape for every observation.
+* **`shapehet` efficiency scores** used the shape coefficients as frontier slopes
+  and one shape for every observation. Most starting points also carried recycled
+  values in the shape block, and missing regressors misaligned it.
 
 * **`psfm("TFE_WMLE", gamma = TRUE)` scored efficiency with gamma in place of
   lambda.**

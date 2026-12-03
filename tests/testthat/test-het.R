@@ -59,7 +59,7 @@ test_that("muhet fits Battese-Coelli (1995) and needs NTN", {
   expect_lt(abs(coef(f)[["x1"]] - 0.5), 3 * f$std.errors[["x1"]])
   expect_false(is.null(f$het$mu))
 
-  expect_error(sfm(y ~ x1, "NHN", d, muhet = ~zm), "PRE-TRUNCATION MEAN")
+  expect_error(sfm(y ~ x1, "NHN", d, muhet = ~zm), "pre-truncation mean")
 })
 
 test_that("unsupported combinations refuse rather than ignore", {
