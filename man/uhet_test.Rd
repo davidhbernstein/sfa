@@ -31,7 +31,7 @@ a \emph{generated} dependent variable, so the first-step estimation error in
 \eqn{\psi} enters the second-step variance; the naive test omits it. Kim and
 Schmidt show the omitted term is \eqn{G r_i} with
 \eqn{G = E[z_i \nabla_\psi b_i]}, so the naive test is valid only when
-\eqn{G = 0} -- which holds when \eqn{z} is independent of \eqn{x}, and
+\eqn{G = 0}, which holds when \eqn{z} is independent of \eqn{x}, and
 generally fails when they are correlated, the case applied work is usually in.
 There is no distribution-free correction, which is why only the two cases the
 paper works through are implemented.
@@ -44,7 +44,7 @@ a nominal 5\%, while the corrected standard error matches the true sampling
 spread to within half a percent (ratio 0.995) and the test retains size 0.032.
 A test that never rejects also has no power against local alternatives.
 
-\bold{An honest caveat on size.} The corrected test is \emph{conservative} in
+\bold{A caveat on size.} The corrected test is \emph{conservative} in
 these simulations: on Kim and Schmidt's own base case (scaled exponential,
 \eqn{\sigma_v^2 = \lambda = 1}, \eqn{\rho = 0.5}, 1000 replications) it
 rejects 0.024, 0.036 and 0.028 of the time at \eqn{N = 200, 500, 1000} against
@@ -55,13 +55,13 @@ implementation was checked line by line against equations (5)--(13), the
 first-step scores agree with an analytic half-normal score to
 \eqn{10^{-11}}, \eqn{\hat\gamma} is unbiased and Gaussian (kurtosis 2.92), and
 an oracle test using the true sampling standard deviation has correct size
-(0.045) -- so the discrepancy is in the variance estimate, not in
+(0.045), so the discrepancy is in the variance estimate, not in
 \eqn{\hat\gamma} or the reference distribution: \eqn{cor(|\hat\gamma|, se)}
 is 0.375, which compresses the ratio to a standard deviation of 0.93.
 
 Two candidate explanations were tested and \bold{both refuted}. Replacing the
-robust second-step variance with the homoskedastic one -- the difference
-between the paper's \dQuote{OLS} and \dQuote{OLS-H} variants -- changes
+robust second-step variance with the homoskedastic one (the difference
+between the paper's \dQuote{OLS} and \dQuote{OLS-H} variants) changes
 nothing (0.023/0.027/0.036 against 0.022/0.036/0.031). Nor does using the
 Hessian information in place of the outer-product one when forming \eqn{r_i}
 (0.020/0.026/0.026). The discrepancy is therefore \bold{unexplained}, not

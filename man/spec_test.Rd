@@ -15,9 +15,9 @@ Tests an assumed \bold{pair} of distributions for the composed error \eqn{\varep
 spec_test_all(object, level = 0.05)}
 \arguments{
 \item{object}{An \code{"sfareg"} fit, whose \bold{OLS} residuals are used, or a numeric vector of residuals.}
-\item{noise}{Assumed distribution of \eqn{v}. Only its excess kurtosis enters, so any symmetric distribution with the same value behaves identically -- testing for Logistic noise is indistinguishable from testing for \eqn{t(9)}.}
+\item{noise}{Assumed distribution of \eqn{v}. Only its excess kurtosis enters, so any symmetric distribution with the same value behaves identically: testing for Logistic noise is indistinguishable from testing for \eqn{t(9)}.}
 \item{inefficiency}{Assumed distribution of \eqn{u}.}
-\item{null}{How to get the p-value. \code{"bootstrap"} (the default) simulates from the assumed pair; \code{"asymptotic"} uses the delta-method normal approximation, which is over-sized for every \eqn{u} and badly so for heavy-tailed \eqn{u} -- see \sQuote{Details}.}
+\item{null}{How to get the p-value. \code{"bootstrap"} (the default) simulates from the assumed pair; \code{"asymptotic"} uses the delta-method normal approximation, which is over-sized for every \eqn{u} and badly so for heavy-tailed \eqn{u}; see \sQuote{Details}.}
 \item{B}{Bootstrap replications. Cheap here: nothing is fitted, so each replicate is \eqn{n} draws and eight moments.}
 \item{level}{Size used for the reported verdict.}
 \item{seed}{Optional seed for the bootstrap. The RNG state is saved and restored.}
@@ -52,11 +52,11 @@ Across all 24 cells (normal, logistic and Laplace noise; half-normal and exponen
 
 \bold{The bootstrap p-value is equal-tailed}, \eqn{2\min\{P(z^* \ge z), P(z^* \le z)\}}, because under the null \eqn{z} is neither centred at zero nor symmetric: for a half-normal \eqn{u} it is shifted left with a long left tail. Before 1.3.0 the p-value counted \eqn{|z^*| \ge |z|}, which judged a statistic pushed to the right against the long left tail, and power could fall below size. The smallest attainable p-value is \eqn{2/(B+1)}, so take \code{B} of at least 199 for a 1\% test. Against half-normal data with a share \eqn{\delta} of units given exponential inefficiency (normal noise, half-normal scale \eqn{\sigma_u = 1} and \eqn{\sigma_v = 0.5}, 1000 replications, \code{B = 199}), rejection at 5\% at \eqn{\delta} = 0.25, 0.5 and 1 is 0.10, 0.21 and 0.33 at \eqn{n = 250}, and 0.58, 0.88 and 0.95 at \eqn{n = 2000}.
 
-\bold{Type II failure.} If \eqn{R > 1} the residuals are more skewed than the assumed \eqn{u} can be -- for instance \eqn{|\gamma_1| > 0.9953} under a half-normal. The pair is then refuted by the skewness alone, and \code{spec_test} says so instead of reporting a p-value that would suggest the question was close.
+\bold{Type II failure.} If \eqn{R > 1} the residuals are more skewed than the assumed \eqn{u} can be: for instance \eqn{|\gamma_1| > 0.9953} under a half-normal. The pair is then refuted by the skewness alone, and \code{spec_test} says so instead of reporting a p-value that would suggest the question was close.
 
 \bold{Reading \code{spec_test_all}.} These are not sequential tests: no one of them depends on another's outcome, so the procedure implies no multiplicity correction. But picking the largest of twelve p-values \emph{is} a selection, and the ranking should be read as comparative evidence rather than as a significance level.
 
-\bold{Relation to \code{\link{skewness_test}}.} That asks whether the residuals are skewed the way inefficiency makes them -- a test of whether there \emph{is} inefficiency. This asks whether the assumed distributions are the right ones. They answer different questions and are worth running together.
+\bold{Relation to \code{\link{skewness_test}}.} That asks whether the residuals are skewed the way inefficiency makes them: a test of whether there \emph{is} inefficiency. This asks whether the assumed distributions are the right ones. They answer different questions and are worth running together.
 
 \bold{Provenance.} The statistic here is \emph{reconstructed} from PP2021 equations (5) and (10); the Supplementary Appendix in which PP2023 derive it was not available. The reconstruction is verified two ways in the tests: \eqn{\Gamma} vanishes under correct specification across sixteen designs, and the tabulated constants \eqn{c_{u,1}} and \eqn{c_{u,2}} are reproduced exactly as \eqn{\gamma_1(u)^{-2/3}} and \eqn{1/\gamma_2(u)}. PP2021's own equation (13) is deliberately not used, since PP2023 record that its \eqn{H_k} terms are missing squares.
 }

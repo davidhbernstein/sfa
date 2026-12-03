@@ -126,9 +126,10 @@
   mf_f <- stats::model.frame(frontier, data = data, na.action = stats::na.pass)
   Z <- stats::model.matrix(stats::terms(mf_s), mf_s)
   X <- stats::model.matrix(stats::terms(mf_f), mf_f)
-  I <- as.numeric(stats::model.response(mf_s))
+  I_raw <- stats::model.response(mf_s)
   y <- as.numeric(stats::model.response(mf_f))
 
+  I <- if (is.factor(I_raw)) as.numeric(I_raw) - 1 else as.numeric(I_raw)
   ok <- stats::complete.cases(cbind(y, I, X, Z))
   if (!all(ok)) {
     y <- y[ok]; I <- I[ok]; X <- X[ok, , drop = FALSE]; Z <- Z[ok, , drop = FALSE]
@@ -143,7 +144,7 @@
   if (min(sum(I), sum(1 - I)) < ncol(X) + 2L) {
     stop("selsfm(model_name = \"kts\"): each technology needs more observations ",
       "than it has frontier parameters; got ", sum(1 - I), " and ", sum(I),
-      " for ", ncol(X), " coefficients. This model fits a SEPARATE frontier to ",
+      " for ", ncol(X), " coefficients. This model fits a separate frontier to ",
       "each regime, unlike Greene's, which fits one.", call. = FALSE)
   }
 
@@ -168,9 +169,12 @@
   if (isTRUE(is.numeric(start_val))) start_v <- start_val
   start_v[!is.finite(start_v)] <- 0
 
-  like.fn <- function(th) {
+  like.fn <- function(th, per_obs = FALSE) {
     ll <- tryCatch(.kts_loglik(th, y, X, X, Z, I, nd, S), error = function(e) NULL)
-    if (is.null(ll) || any(!is.finite(ll))) return(1e12)
+    if (is.null(ll) || any(!is.finite(ll))) {
+      return(if (isTRUE(per_obs)) rep(-1e12 / length(y), length(y)) else 1e12)
+    }
+    if (isTRUE(per_obs)) return(ll)
     -sum(ll)
   }
 
@@ -219,6 +223,8 @@
     "n_nodes", "nobs", "n_selected", "S",
     "coefficients", "std.errors", "t.values", "call")
   results$inefdec <- isTRUE(inefdec)
+  ## The four scales are estimated as logs and reported as sigmas.
+  results$par_scale <- replace(rep(1, length(par)), iss, par[iss])
   ## E[exp(-u) | y, I] for efficiency(type = "bc"); `efficiency` is exp(-jlms) (A102).
   results$exp_u_hat <- .kts_jlms(th, y, X, X, Z, I, nd, S, g = function(u) exp(-u))
   results

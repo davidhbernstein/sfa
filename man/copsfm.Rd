@@ -170,7 +170,7 @@ Their four specifications are four \code{(copula, vdist)} pairs, all with
 
 \subsection{Verification against the closed form, and two corrected moment formulas}{
 The paper derives the composed density in closed form for
-this case, as a sum of four Gauss hypergeometric terms -- Theorem 1 for a
+this case, as a sum of four Gauss hypergeometric terms: Theorem 1 for a
 production frontier and Theorem 2 for a cost frontier. This function computes
 it by quadrature instead, and the two agree to about \eqn{10^{-14}} in
 \eqn{\log f} across \eqn{\alpha_v}, \eqn{\theta} and both orientations; the
@@ -178,14 +178,13 @@ check is in \code{test-copsfm.R}. Note that the paper's summary moment formulas
 are not all consistent with its own appendix: Eq. (9)'s dependence term is half
 what the appendix's \eqn{\mathrm{cov}(U,V)} implies, and Eq. (10)'s leading
 term is \eqn{-2\delta_u^3} where an exponential's third central moment is
-\eqn{+2\delta_u^3}. Simulation follows the appendix. The density theorems --
-which are what is implemented here -- are correct.
+\eqn{+2\delta_u^3}. Simulation follows the appendix. The density theorems (which are what is implemented here) are correct.
 
 The same two slips appear in Eq. (10) and Eq. (11) of the earlier production
 paper (Bonanno, De Giovanni and Domma 2017), and the corrected expressions have
 since been derived and pinned. Writing \eqn{D = \psi(2\alpha_v) -
 \psi(\alpha_v)}, the covariance is \eqn{\mathrm{cov}(u,v) = \theta
-\delta_u \delta_v D / 2} -- twice the published value -- so for a production
+\delta_u \delta_v D / 2} (twice the published value), so for a production
 frontier
 \deqn{\mathrm{Var}(\epsilon) = \delta_u^2 + \delta_v^2[\psi'(\alpha_v) +
 \psi'(1)] - \theta \delta_u \delta_v D}
@@ -220,7 +219,7 @@ and (for FGM) \eqn{\theta = 0.7}:
  FGM \tab 16000 \tab 2.63 \tab [2.38, 2.95] \tab 0/12 \tab \bold{0.61}
 }
 
-\eqn{\sigma_u} and \eqn{\delta_v} are unaffected throughout -- their medians
+\eqn{\sigma_u} and \eqn{\delta_v} are unaffected throughout: their medians
 stay within 2\% of the truth at every size, as does \eqn{\hat\theta} by
 \eqn{n = 16000} (0.689 against 0.7). So the cost of a poorly determined
 \eqn{\alpha_v} falls on \eqn{\alpha_v} alone.
@@ -230,7 +229,7 @@ bound}, and the boundary point can genuinely attain a higher likelihood than
 the truth. On one such sample at \eqn{n = 2000} the profile log-likelihood rose
 from -2627.5 at \eqn{\alpha_v = 1.5} to -2622.5 at \eqn{\alpha_v = 20} (the
 truth attaining -2626.3), with \eqn{\hat\theta} falling from 0.73 to 0.38 along
-the way -- \eqn{\alpha_v} trades off against the dependence parameter and the
+the way: \eqn{\alpha_v} trades off against the dependence parameter and the
 intercept, not against the two scales. Read a boundary \eqn{\hat\alpha_v} as
 \dQuote{the noise is skewed, direction known, magnitude not}, and compare
 against \code{vdist = "logistic"} rather than reporting the number.
@@ -247,7 +246,7 @@ Against that, weigh what the next subsection establishes: the dependence
 parameter is estimated very imprecisely. On a Gaussian design at
 \eqn{n = 600} its sampling standard deviation is 0.385 against a truth of 0.5.
 Offering fifteen families does not make that better, and it makes one thing
-worse -- with fifteen candidates, some family will attain the highest
+worse: with fifteen candidates, some family will attain the highest
 likelihood on independent data by chance. On a sample generated with
 \emph{independent} \eqn{v} and \eqn{u}, the fitted log-likelihoods across
 families span only about 0.8, and the best of them reports \eqn{\theta = 1.83}
@@ -275,7 +274,7 @@ family at \eqn{n = 400} and refitted with it:
 }
 
 On data generated from a Gumbel copula with Spearman \eqn{\rho = 0.685} at
-\eqn{n = 2000}, \emph{every} family -- including the true one -- returns the
+\eqn{n = 2000}, \emph{every} family (including the true one) returns the
 independence boundary, and their log-likelihoods differ by less than 0.04. The
 likelihood is close to flat in the dependence parameter. This is a property of
 the model rather than of the implementation: each density is checked against the
@@ -296,7 +295,7 @@ On a Gaussian-copula design with true \eqn{\rho = 0.6}, \eqn{\sigma_U = 1},
 20000   \tab  0.571 \tab 0.971 \tab 0.389
 }
 
-It is consistent -- the estimates converge on the truth -- but at \eqn{n = 2000}
+It is consistent (the estimates converge on the truth) but at \eqn{n = 2000}
 the sign can come out wrong. The cause is joint identification rather than a
 bad optimiser: with \eqn{\beta} and the scales held at their true values the
 likelihood peaks exactly at \eqn{\rho = 0.6}, so \eqn{\rho} is well identified
@@ -308,7 +307,7 @@ Treat \eqn{\hat\rho} as informative only in large samples, and compare against
 an independent fit (\code{\link{sfm}}) before reading anything into it.
 
 \bold{And below a few hundred observations, the independent fit is often the better
-estimate -- even when the dependence is real.} Fitting the true copula gives a nearly
+estimate, even when the dependence is real.} Fitting the true copula gives a nearly
 unbiased but very noisy \eqn{\hat\sigma_U}; ignoring the copula gives a precise but
 biased one. RMSE of \eqn{\hat\sigma_U} (truth 1.0) on Gaussian-copula data, 25
 replications:

@@ -12,8 +12,8 @@
     "model, so it will resample from a data-generating process with that ",
     "component absent, and the bootstrap is in any case inconsistent on the ",
     "boundary of the parameter space. The resulting intervals will understate ",
-    "the uncertainty in the persistent split rather than represent it. See ",
-    "?psfm on what a collapsed scale means -- it is frequently the correct ",
+    "the uncertainty in the persistent split. See ",
+    "?psfm on what a collapsed scale means. It is frequently the correct ",
     "maximum likelihood estimate, but it is not a point to bootstrap around.",
     call. = FALSE
   )
@@ -69,7 +69,7 @@ psfm_bootstrap <- function(psfm_object,
         stop("psfm_bootstrap(): `inefdec` was not supplied, and the value used ",
           "for the original fit could not be recovered from psfm_object$call ",
           "(it reads `", paste(deparse(.arg), collapse = ""), "`, which no ",
-          "longer evaluates here). Pass `inefdec` explicitly -- it must match ",
+          "longer evaluates here). Pass `inefdec` explicitly; it must match ",
           "the fit, or the bootstrap will resample from a differently oriented ",
           "frontier.", call. = FALSE))
     }
@@ -371,7 +371,7 @@ psfm_bootstrap <- function(psfm_object,
   } else if (model_name %in% c("TFE", "TFE_WMLE")) {
     ## ---- 2b.
     if (is.null(psfm_object$r_hat_m)) {
-      stop("psfm_object$r_hat_m not found -- required to bootstrap a TFE fit ",
+      stop("psfm_object$r_hat_m not found; it is required to bootstrap a TFE fit ",
         "(the individual fixed effects are held fixed at their original ",
         "point estimates, not redrawn; see this function's header comment).",
         call. = FALSE
@@ -539,9 +539,8 @@ psfm_bootstrap <- function(psfm_object,
         msg = paste0(
           "refit landed on a degenerate variance-boundary mode ",
           "(", paste(rownames(MOD$out)[scale_row], collapse = "/"),
-          " < ", degenerate_scale_floor, "); excluded rather than ",
-          "letting it corrupt the bootstrap SE -- see this function's ",
-          "scale_row/degenerate_scale_floor comment"
+          " < ", degenerate_scale_floor, "); excluded, or it would ",
+          "corrupt the bootstrap SE"
         )
       ))
     }
@@ -587,7 +586,7 @@ psfm_bootstrap <- function(psfm_object,
     results <- pbapply::pblapply(X = seq_len(BOOT), FUN = boot_one, cl = cl)
   } else {
     message(
-      "Package 'pbapply' not installed -- running without a progress bar. ",
+      "Package 'pbapply' not installed; running without a progress bar. ",
       "Install it (install.packages(\"pbapply\")) to see live progress."
     )
     results <- parallel::parLapply(cl = cl, X = seq_len(BOOT), fun = boot_one)

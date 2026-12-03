@@ -12,8 +12,8 @@ Standard extractor methods for objects of class \code{"sfareg"}, which
 \code{\link{sfm}}, \code{\link{psfm}}, \code{\link{zsfm}},
 \code{\link{ttsfm}}, \code{\link{lcsfm}}, \code{\link{copsfm}},
 \code{\link{ivsfm}}, \code{\link{selsfm}} and \code{\link{esfm}} return.
-They let a fit be used with the usual R idioms -- \code{coef(fit)},
-\code{vcov(fit)}, \code{logLik(fit)}, \code{AIC(fit)}, \code{BIC(fit)} --
+They let a fit be used with the usual R idioms (\code{coef(fit)},
+\code{vcov(fit)}, \code{logLik(fit)}, \code{AIC(fit)}, \code{BIC(fit)})
 instead of reaching into the returned list by hand.
 
 \tabular{ll}{
@@ -61,15 +61,15 @@ fit that stores no Hessian. With neither it returns a matrix of \code{NA}s
 with a warning. The other three types are described below.
 
 The default path reports no standard error the fit itself withheld. Where the
-fit reports \code{NA} for a parameter's standard error -- a boundary corner,
+fit reports \code{NA} for a parameter's standard error (a boundary corner,
 an entry \code{$se_at_bound} or \code{$se_unresolved} records as
-unresolved -- that parameter's row and column of the returned matrix are
+unresolved), that parameter's row and column of the returned matrix are
 \code{NA} too, with a warning naming it; and on a fit flagged
 \code{$sigma_v_at_bound} or \code{$ntn_sigma_v_at_bound}, where
 \code{sigma_v} sits on its lower bound and no finite standard error exists
 for any coefficient, the whole matrix is \code{NA}. A Hessian polished at
 such a point often still inverts, so without this the generics built on
-\code{vcov} -- \code{confint}, \code{bread}, \code{lmtest::coeftest} --
+\code{vcov} (\code{confint}, \code{bread}, \code{lmtest::coeftest})
 reported exactly the standard errors the fit had declared not to exist, while
 \code{summary} printed \code{NA} for the same coefficient. The check is
 deliberately confined to this path: \code{"bhhh"}, \code{"sandwich"} and
@@ -92,17 +92,17 @@ these is available.
 }
 
 \subsection{Four covariances}{
-\code{vcov(type = "sandwich")} returns the heteroskedasticity-robust sandwich and \code{vcov(type = "clustered")} its cluster-robust form. Both are formed on the ESTIMATION scale -- the scale the scores and the Hessian live on -- and only then mapped to the scale \code{coef} reports. That mapping is why they are not left to \code{sandwich::sandwich()}: that function composes bread and meat itself and has no way to know the two scales differ. For \code{ttsfm}, \code{copsfm}, \code{ivsfm} and \code{psfm}'s \code{PL80} family they do differ, and for \code{ivsfm("IVLIML")} they differ in dimension as well, since it maximises over 11 parameters and reports 6.
+\code{vcov(type = "sandwich")} returns the heteroskedasticity-robust sandwich and \code{vcov(type = "clustered")} its cluster-robust form. Both are formed on the ESTIMATION scale (the scale the scores and the Hessian live on) and only then mapped to the scale \code{coef} reports. That mapping is why they are not left to \code{sandwich::sandwich()}: that function composes bread and meat itself and has no way to know the two scales differ. For \code{ttsfm}, \code{copsfm}, \code{ivsfm} and \code{psfm}'s \code{PL80} family they do differ, and for \code{ivsfm("IVLIML")} they differ in dimension as well, since it maximises over 11 parameters and reports 6.
 
-\code{sandwich::sandwich()} and \code{sandwich::vcovCL()} remain available and now return an estimation-scale covariance, which is internally consistent but not on the scale \code{coef} reports. Where a model reports what it estimates -- \code{sfm}, \code{zsfm}, \code{lcsfm}, \code{psfm}'s \code{TRE}/\code{GTRE} family -- the two routes agree exactly, and the cluster adjustment matches \code{vcovCL}'s default of \eqn{M/(M-1)}.
+\code{sandwich::sandwich()} and \code{sandwich::vcovCL()} remain available and now return an estimation-scale covariance, which is internally consistent but not on the scale \code{coef} reports. Where a model reports what it estimates (\code{sfm}, \code{zsfm}, \code{lcsfm}, \code{psfm}'s \code{TRE}/\code{GTRE} family) the two routes agree exactly, and the cluster adjustment matches \code{vcovCL}'s default of \eqn{M/(M-1)}.
 }
 
 \subsection{BHHH standard errors}{
-\code{vcov(fit, type = "bhhh")} returns the inverse of the outer product of the per-observation scores instead of the inverse Hessian. Its value is that it needs no Hessian at all: it is defined whenever the scores are, which is exactly the case where the default path fails. When the Hessian is singular \code{vcov} otherwise falls back to a \emph{diagonal} approximation built from the reported standard errors, discarding every covariance; BHHH keeps them. It requires \code{keep_objective = TRUE} for the same reason \code{estfun} does, and is returned on the same scale \code{coef} reports (see below). It is not the default, because it is only as good as the information-matrix equality and so disagrees with the Hessian under misspecification -- which is useful when the two are compared on purpose and misleading when they are not. At a parameter bound the scores in the constrained directions are not defined: the likelihood returns a stability penalty rather than a value, so \code{estfun} falls back to a one-sided difference on the admissible side, uses zero where neither side is admissible, and warns. BHHH errors built from such a fit understate the uncertainty in those directions.
+\code{vcov(fit, type = "bhhh")} returns the inverse of the outer product of the per-observation scores instead of the inverse Hessian. Its value is that it needs no Hessian at all: it is defined whenever the scores are, which is exactly the case where the default path fails. When the Hessian is singular \code{vcov} otherwise falls back to a \emph{diagonal} approximation built from the reported standard errors, discarding every covariance; BHHH keeps them. It requires \code{keep_objective = TRUE} for the same reason \code{estfun} does, and is returned on the same scale \code{coef} reports (see below). It is not the default, because it is only as good as the information-matrix equality and so disagrees with the Hessian under misspecification, which is useful when the two are compared on purpose and misleading when they are not. At a parameter bound the scores in the constrained directions are not defined: the likelihood returns a stability penalty rather than a value, so \code{estfun} falls back to a one-sided difference on the admissible side, uses zero where neither side is admissible, and warns. BHHH errors built from such a fit understate the uncertainty in those directions.
 }
 
 \subsection{Robust and clustered standard errors with the sandwich package}{
-\code{vcov} returns the inverse Hessian, which is valid only if the likelihood is correctly specified and the observations are independent -- neither being safe to assume in applied frontier work. Registering \code{bread} and \code{estfun} makes the \pkg{sandwich} package operate on these fits, so \code{sandwich::sandwich()} gives Huber--White errors and \code{sandwich::vcovCL()} gives clustered ones, and either can be handed to \code{lmtest::coeftest()}:
+\code{vcov} returns the inverse Hessian, which is valid only if the likelihood is correctly specified and the observations are independent, and neither is safe to assume in applied frontier work. Registering \code{bread} and \code{estfun} makes the \pkg{sandwich} package operate on these fits, so \code{sandwich::sandwich()} gives Huber--White errors and \code{sandwich::vcovCL()} gives clustered ones, and either can be handed to \code{lmtest::coeftest()}:
 
 \preformatted{fit <- sfm(y ~ x1 + x2, model_name = "NHN", data = d,
            keep_objective = TRUE)
@@ -116,7 +116,7 @@ Two requirements. The fit must have been made with \code{keep_objective = TRUE},
 }
 
 \subsection{The scale the scores live on}{
-\code{estfun} differences the retained likelihood at \code{fit$opt$par}, which is not always what \code{coef} reports: \code{ttsfm}, \code{copsfm} and \code{ivsfm} estimate \emph{log} sigmas and report sigmas, \code{ivsfm} reports \eqn{\rho = t/\sqrt{1 + t't}}, and \code{ivsfm("IVLIML")} additionally estimates reduced-form parameters it never reports. \code{vcov} therefore carries the fit's own Jacobian from the estimation scale onto the reported one -- the same delta method the reported standard errors already use -- and marginalises any parameters that are estimated but not reported by taking the corresponding block of the \emph{inverse}, not the inverse of the block. \code{estfun} itself returns the scores on the estimation scale, with that map attached as attributes, so its column count can exceed \code{length(coef(fit))}. From 1.3.0 this correction is applied on the Hessian path too: before it, \code{sqrt(diag(vcov(f)))} on a \code{copsfm} fit disagreed with the standard errors the same fit printed by a factor of \eqn{1/\hat\sigma_u}, and on an \code{ivsfm("IVLIML")} fit \code{vcov} failed outright.
+\code{estfun} differences the retained likelihood at \code{fit$opt$par}, which is not always what \code{coef} reports: \code{ttsfm}, \code{copsfm} and \code{ivsfm} estimate \emph{log} sigmas and report sigmas, \code{ivsfm} reports \eqn{\rho = t/\sqrt{1 + t't}}, and \code{ivsfm("IVLIML")} additionally estimates reduced-form parameters it never reports. \code{vcov} therefore carries the fit's own Jacobian from the estimation scale onto the reported one (the same delta method the reported standard errors already use) and marginalises any parameters that are estimated but not reported by taking the corresponding block of the \emph{inverse}, not the inverse of the block. \code{estfun} itself returns the scores on the estimation scale, with that map attached as attributes, so its column count can exceed \code{length(coef(fit))}. From 1.3.0 this correction is applied on the Hessian path too: before it, \code{sqrt(diag(vcov(f)))} on a \code{copsfm} fit disagreed with the standard errors the same fit printed by a factor of \eqn{1/\hat\sigma_u}, and on an \code{ivsfm("IVLIML")} fit \code{vcov} failed outright.
 
 The scores are taken by central differences with a per-parameter step, there being no analytic gradient for most of these models. Where one does exist (\code{NHN}) the two agree to about \eqn{3 \times 10^{-7}}, and they agree with \code{numDeriv} to the same order.
 }

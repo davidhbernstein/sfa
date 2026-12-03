@@ -153,9 +153,9 @@ print.sfa_influence <- function(x, n_top = 5, ...) {
   cat("  If it is large, deleting the top observations will not help: under\n")
   cat("  an unbounded influence function the next most extreme point takes\n")
   cat("  their place. Refit under a specification with bounded influence and\n")
-  cat("  compare -- Stead, Wheat and Greene's remedy is a Student's t noise\n")
+  cat("  compare: Stead, Wheat and Greene's remedy is a Student's t noise\n")
   cat("  term, model_name = \"tHN\" here; sfm(robust = ) is the other route.\n")
-  cat("  Compare on the SELF-STANDARDISED number: the raw sup |IF| depends on\n")
+  cat("  Compare on the self-standardised number: the raw sup |IF| depends on\n")
   cat("  the parameterisation and is not comparable across models.\n\n")
   invisible(x)
 }

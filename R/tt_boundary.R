@@ -106,7 +106,7 @@ tt_boundary_report <- function(object, data = NULL,
 
 print.sfa_tt_boundary <- function(x, ...) {
   cat("Two-tier noise-scale boundary report (", x$model_name, ")\n", sep = "")
-  cat("A LIKELIHOOD COMPARISON, NOT A TEST -- no p-value is reported, and none\n")
+  cat("This is a likelihood comparison. No p-value is reported, and none\n")
   cat("should be inferred: the null lies on the boundary of the parameter space.\n\n")
   tb <- x$table
   tb$logLik <- round(tb$logLik, 4)
@@ -115,12 +115,12 @@ print.sfa_tt_boundary <- function(x, ...) {
   cat("\n")
   if (x$collapsed) {
     cat("The returned fit has sigma_v <", format(x$tol),
-      "-- it has collapsed.\n", sep = " ")
+      "and has collapsed.\n", sep = " ")
   }
   if (isTRUE(x$returned_is_best)) {
     cat("No restart found a higher likelihood.")
     if (x$collapsed) {
-      cat(" On this evidence the collapse IS the maximum,\nnot a failure of the optimizer.")
+      cat(" On this evidence the collapse is the maximum,\nnot a failure of the optimizer.")
     }
     cat("\n")
   } else {

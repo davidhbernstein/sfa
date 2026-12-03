@@ -181,7 +181,7 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
     bhhh_hint <- if (bhhh_ok) {
       " type = \"bhhh\" needs no Hessian and is defined here."
     } else {
-      " type = \"bhhh\" needs no Hessian, but is ALSO undefined here: the outer product of the scores is singular too."
+      " type = \"bhhh\" needs no Hessian, but is also undefined here: the outer product of the scores is singular too."
     }
     H <- if (!is.null(object$opt)) object$opt$hessian else NULL
     if (is.null(H)) {
@@ -210,10 +210,10 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
       if (is.null(cluster)) {
         stop(what, ": `cluster` is required. It indexes the rows of the score ",
           "matrix, which is one row per ", if (!is.null(object$n_units)) {
-            "FIRM"
+            "firm"
           } else {
             "observation"
-          }, " for this fit -- length ", n, ".",
+          }, " for this fit (length ", n, ").",
           call. = FALSE
         )
       }
@@ -222,7 +222,7 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
       if (length(cl) != n) {
         stop(what, ": `cluster` has length ", length(cl), " but the score ",
           "matrix has ", n, " rows. Scores are per ",
-          if (!is.null(object$n_units)) "FIRM" else "observation",
+          if (!is.null(object$n_units)) "firm" else "observation",
           " for this fit, so the cluster vector must be that long and in the ",
           "same order.",
           call. = FALSE
@@ -261,7 +261,7 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
   .void <- .sfa_se_void(object)
   if (!is.null(.void)) {
     warning("vcov(): this fit sits on the boundary recorded in ", .void,
-      ", where no finite standard error exists for any coefficient -- which is ",
+      ", where no finite standard error exists for any coefficient, which is ",
       "why the fit reports NA for every one. Returning a matrix of NAs rather ",
       "than the inverse of a Hessian that happens to be invertible there. ",
       "For an alternative estimator, ask for one by name; see ?sfm and ",
@@ -338,7 +338,7 @@ logLik.sfareg <- function(object, ...) {
   if (!is.null(object$robust) && !identical(object$robust, "mle")) {
     warning("logLik(): the robust divergence estimators (robust = ",
       dQuote(object$robust, FALSE), ") minimise a divergence, not a negative ",
-      "log-likelihood, so logLik() -- and AIC()/BIC() with it -- is not ",
+      "log-likelihood, so logLik(), and AIC()/BIC() with it, is not ",
       "defined for this fit. Refit with robust = \"mle\" to compare models on ",
       "the likelihood.",
       call. = FALSE
@@ -436,6 +436,10 @@ nobs.sfareg <- function(object, ...) {
 ## The rows a fit actually used: complete cases across every pipe segment at
 ## once, response included, the rule data_proc2() applies (gap A44).
 .sfa_complete_rows <- function(object, dat) {
+  ## selsfm() estimates its frontier on the selected rows alone.
+  if (!is.null(object$used_rows) && nrow(dat) >= max(object$used_rows)) {
+    return(dat[object$used_rows, , drop = FALSE])
+  }
   vars <- tryCatch(
     intersect(all.vars(stats::formula(Formula::Formula(object$formula))), names(dat)),
     error = function(e) character()
@@ -588,16 +592,40 @@ nobs.sfareg <- function(object, ...) {
   if (is.null(newdata)) {
     dat <- .sfa_complete_rows(object, dat)
   }
-  mm <- stats::model.matrix(stats::delete.response(stats::terms(f1, data = dat)), data = dat)
+  tt <- stats::delete.response(stats::terms(f1, data = dat))
+  if (is.null(newdata)) {
+    mm <- stats::model.matrix(tt, data = dat)
+  } else {
+    ## Factor levels and the constants behind poly(), scale() and the like come
+    ## from the estimation sample. Rebuilt from `newdata` they would differ, and
+    ## each row would be predicted from the wrong columns.
+    ref <- tryCatch(
+      {
+        d0 <- .sfa_complete_rows(object, .sfa_data(object))
+        stats::model.frame(tt, data = d0)
+      },
+      error = function(e) NULL
+    )
+    if (is.null(ref)) {
+      mm <- stats::model.matrix(tt, data = dat)
+    } else {
+      tr <- stats::terms(ref)
+      mf <- stats::model.frame(tr, data = dat, xlev = stats::.getXlevels(tr, ref),
+        na.action = stats::na.pass
+      )
+      mm <- stats::model.matrix(tr, mf)
+    }
+  }
   cf <- object$coefficients
-  nm <- intersect(colnames(mm), names(cf))
+  ix <- .frontier_index(colnames(mm), names(cf))
+  nm <- names(ix)
   if (!length(nm)) {
     stop("None of this fit's coefficients match the frontier design matrix; ",
       "cannot form a prediction.",
       call. = FALSE
     )
   }
-  list(xb = as.numeric(mm[, nm, drop = FALSE] %*% cf[nm]), data = dat, formula = f1)
+  list(xb = as.numeric(mm[, nm, drop = FALSE] %*% cf[ix]), data = dat, formula = f1)
 }
 
 predict.sfareg <- function(object, newdata = NULL,

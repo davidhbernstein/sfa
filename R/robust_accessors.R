@@ -72,7 +72,7 @@
   X <- stats::model.matrix(object$formula, mf)
   y <- as.numeric(stats::model.response(mf))
   cf <- object$coefficients
-  beta <- cf[intersect(colnames(X), names(cf))]
+  beta <- cf[.frontier_index(colnames(X), names(cf))]
   if (length(beta) != ncol(X)) {
     stop("Could not match the frontier coefficients to the design matrix.",
       call. = FALSE)

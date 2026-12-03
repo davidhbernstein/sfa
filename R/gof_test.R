@@ -56,6 +56,7 @@ gof_test <- function(object, data = NULL, test = c("ks", "chisq"),
     )
   }
   data <- as.data.frame(data)
+  data <- .sfa_complete_rows(object, data)
   eps <- .sfa_eps_hat(object, data)
   n <- length(eps)
   if (length(cells) != 1L || !is.finite(cells) || cells < 3 || cells > n / 5) {
@@ -100,8 +101,8 @@ gof_test <- function(object, data = NULL, test = c("ks", "chisq"),
     )
     attr(out, "note") <- paste0(
       "The chi-square p-value uses the MLE with (k-1-m) degrees of freedom, ",
-      "which Wang, Amsler and Schmidt note is CONSERVATIVE: that reference ",
-      "distribution belongs to the minimum-chi-square estimator, not the MLE. ",
+      "but that reference distribution belongs to the minimum-chi-square ",
+      "estimator. With the MLE the test rejects too often. ",
       "Prefer null = \"bootstrap\"."
     )
     rownames(out) <- NULL
@@ -120,8 +121,8 @@ gof_test <- function(object, data = NULL, test = c("ks", "chisq"),
   boot_formula <- .plain_response(object$formula)
   yname <- .response_name(boot_formula)
   X <- stats::model.matrix(fx, data = data)
-  bn <- intersect(colnames(X), names(par))
-  fitted_part <- as.numeric(X[, bn, drop = FALSE] %*% par[bn])
+  ix <- .frontier_index(colnames(X), names(par))
+  fitted_part <- as.numeric(X[, names(ix), drop = FALSE] %*% par[ix])
   sgn <- if (inefdec) 1 else -1
 
   boot <- matrix(NA_real_, B, length(stat), dimnames = list(NULL, names(stat)))

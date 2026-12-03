@@ -134,7 +134,7 @@ meanefficiency <- function(object,
     stop("meanefficiency(): no distribution of u is implemented for ",
       "model_name \"",
       if (is.null(object$model_name)) "unknown" else object$model_name,
-      "\". Supported: NHN, NHN_Z, NE, NE_Z, NTN, NR, NG, NU, NGE, NLN, NW, NNAK.",
+      "\". Supported: NHN, NHN_Z, NE, NE_Z, NTN, NR, NG, NU, NGE, NLN, NW, NGB2, NNAK.",
       call. = FALSE
     )
   }
@@ -149,10 +149,20 @@ meanefficiency <- function(object,
   }
 
   integrand <- function(u) exp(-u) * spec$pdf(u)
+  sum_pieces <- function(br, tail = FALSE) {
+    br <- sort(br[is.finite(br) & br >= 0])
+    if (tail) br <- c(br, Inf)
+    sum(vapply(seq_len(length(br) - 1L), function(i) {
+      stats::integrate(integrand, br[i], br[i + 1L], rel.tol = 1e-10,
+        stop.on.error = FALSE
+      )$value
+    }, numeric(1)))
+  }
   num_mean <- function() {
-    stats::integrate(integrand, 0, Inf, rel.tol = 1e-10,
-      stop.on.error = FALSE
-    )$value
+    ## Split at quantiles of u: over (0, Inf) in one piece the quadrature can
+    ## step over a density concentrated on a short interval.
+    sum_pieces(unique(c(0, spec$qf(c(1e-8, 1e-4, 0.01, 0.25, 0.5, 0.75, 0.99,
+      1 - 1e-4, 1 - 1e-8)))), tail = TRUE)
   }
 
   closed_ok <- isTRUE(use_closed_form) && !is.null(spec$closed)
@@ -167,9 +177,7 @@ meanefficiency <- function(object,
     if (pr >= 1) return(te)
     hi <- spec$qf(pr)
     if (!is.finite(hi) || hi <= 0) return(NA_real_)
-    v <- stats::integrate(integrand, 0, hi, rel.tol = 1e-10,
-      stop.on.error = FALSE
-    )$value
+    v <- sum_pieces(unique(c(0, spec$qf(pr * c(1e-6, 1e-3, 0.1, 0.5, 0.9)), hi)))
     v / pr
   }, numeric(1))
 

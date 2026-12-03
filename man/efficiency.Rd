@@ -37,7 +37,7 @@ posterior, not in how well they are estimated.
 \eqn{E[\exp(-u)] \ge \exp(-E[u])} by Jensen's inequality, so \code{"bc"} is
 never below \code{"jlms"}; the gap widens as the posterior spreads out.
 \code{"mode"} is the only one that can equal exactly 1, and it does so for every
-observation whose posterior mean is negative -- typically much of the efficient
+observation whose posterior mean is negative, typically much of the efficient
 tail. That is a property of the predictor rather than a defect: where the
 posterior mean of \eqn{u} is negative the single most likely value really is the
 boundary. It is available only for the models whose posterior is a truncated
@@ -53,7 +53,7 @@ when the fit has both and the caller did not choose. \code{"TRE"} and
 
 Note the lengths differ: a persistent score has one value per firm, so it
 cannot be placed beside observation-level quantities without expanding it, and
-\code{logDepVar = FALSE} is refused for it outright -- the fitted frontier is
+\code{logDepVar = FALSE} is refused for it outright: the fitted frontier is
 observation-level and there is no ratio to form.
 
 \bold{Which scale.} The package elsewhere assumes throughout that the

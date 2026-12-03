@@ -138,12 +138,12 @@ psfm <- function(formula,
     ## FIML is built at a single T, so it cannot fit an unbalanced panel.
     if (identical(estimator, "fiml")) {
       t_i <- tryCatch(
-        as.numeric(table(as.character(data[, individual]))),
+        as.numeric(table(as.character(data[[individual]]))),
         error = function(e) NULL
       )
       if (!is.null(t_i) && length(t_i) && length(unique(t_i)) != 1L) {
         if (estimator_supplied) {
-          stop("estimator = \"fiml\" requires a BALANCED panel: the ",
+          stop("estimator = \"fiml\" requires a balanced panel: the ",
             "closed-skew-normal representation is built at a single T. Found T ",
             "ranging from ", min(t_i), " to ", max(t_i), ". Use estimator = ",
             "\"sml\", which handles unbalanced panels.",
@@ -289,7 +289,7 @@ psfm <- function(formula,
   if (!is.null(mundlak)) {
     if (model_name %in% c("TFE", "TFE_WMLE", "FD", "SSFE")) {
       stop("psfm(): `mundlak` is for models that treat the firm effect as ",
-        "RANDOM. model_name \"", model_name, "\" differences or dummies the ",
+        "random. model_name \"", model_name, "\" differences or dummies the ",
         "effect out, so the group means are collinear with what it has ",
         "already removed and add nothing.",
         call. = FALSE
@@ -434,7 +434,7 @@ psfm <- function(formula,
       results <- list(
         t(out), End.Time, model_name, formula, data, KS$alpha_it,
         SC$u_hat, SC$exp_u_hat,
-        out["par", ], out["st_err", ], out["t-val", ], call
+        .out_row(out, "par"), .out_row(out, "st_err"), .out_row(out, "t-val"), call
       )
       class(results) <- "sfareg"
       names(results) <- c(
@@ -474,7 +474,7 @@ psfm <- function(formula,
       results <- list(
         t(out), End.Time, model_name, formula, data, RE$alpha_i,
         RE$u_hat, RE$exp_u_hat,
-        out["par", ], out["st_err", ], out["t-val", ], call
+        .out_row(out, "par"), .out_row(out, "st_err"), .out_row(out, "t-val"), call
       )
       class(results) <- "sfareg"
       names(results) <- c(
@@ -520,7 +520,7 @@ psfm <- function(formula,
       results <- list(
         t(out), End.Time, model_name, formula, data, FT$alpha_it,
         SC$u_hat, SC$exp_u_hat,
-        out["par", ], out["st_err", ], out["t-val", ], call
+        .out_row(out, "par"), .out_row(out, "st_err"), .out_row(out, "t-val"), call
       )
       class(results) <- "sfareg"
       names(results) <- c(
@@ -933,7 +933,7 @@ psfm <- function(formula,
     # cor(H,exp(-unique(p_data_trial$h) ))
 
     if (model_name == "GTRE") {
-      results <- list(t(out), c(opt), data, End.Time, start_v, model_name, formula, U, H, out["par", ], out["st_err", ], out["t-val", ], call)
+      results <- list(t(out), c(opt), data, End.Time, start_v, model_name, formula, U, H, .out_row(out, "par"), .out_row(out, "st_err"), .out_row(out, "t-val"), call)
       class(results) <- "sfareg"
       names(results) <- c("out", "opt", "data", "total_time", "start_v", "model_name", "formula", "U", "H", "coefficients", "std.errors", "t.values", "call")
       results$inefdec <- isTRUE(inefdec)
@@ -942,7 +942,7 @@ psfm <- function(formula,
       if (!is.null(.sm)) results$se_unresolved <- .sm
     }
     if (model_name == "TRE") {
-      results <- list(t(out), c(opt), data, End.Time, start_v, model_name, formula, U, out["par", ], out["st_err", ], out["t-val", ], call)
+      results <- list(t(out), c(opt), data, End.Time, start_v, model_name, formula, U, .out_row(out, "par"), .out_row(out, "st_err"), .out_row(out, "t-val"), call)
       class(results) <- "sfareg"
       names(results) <- c("out", "opt", "data", "total_time", "start_v", "model_name", "formula", "U", "coefficients", "std.errors", "t.values", "call")
       results$inefdec <- isTRUE(inefdec)
@@ -2017,7 +2017,7 @@ psfm <- function(formula,
     u_hat <- .te$u
 
     ## Results
-    results <- list(t(out), c(opt), data, End.Time, start_v, model_name, formula, U, out["par", ], out["st_err", ], out["t-val", ], call)
+    results <- list(t(out), c(opt), data, End.Time, start_v, model_name, formula, U, .out_row(out, "par"), .out_row(out, "st_err"), .out_row(out, "t-val"), call)
     class(results) <- "sfareg"
     names(results) <- c("out", "opt", "data", "total_time", "start_v", "model_name", "formula", "U", "coefficients", "std.errors", "t.values", "call")
     results$inefdec <- isTRUE(inefdec)
@@ -2048,7 +2048,7 @@ psfm <- function(formula,
     gid <- match(id_chr, indiv)
     t_i <- as.numeric(table(gid))
     if (length(unique(t_i)) != 1L) {
-      stop("psfm(model_name = \"GTRE_FML\") requires a BALANCED panel: the ",
+      stop("psfm(model_name = \"GTRE_FML\") requires a balanced panel: the ",
         "closed-skew-normal representation is built at a single T. Found ",
         "T ranging from ", min(t_i), " to ", max(t_i), ". Use model_name = ",
         "\"GTRE\" (simulated ML), which handles unbalanced panels.",
@@ -2275,7 +2275,7 @@ psfm <- function(formula,
 
     results <- list(
       t(out), c(opt), End.Time, start_v, U, H, model_name, formula, data,
-      out["par", ], out["st_err", ], out["t-val", ], call, fml_starts
+      .out_row(out, "par"), .out_row(out, "st_err"), .out_row(out, "t-val"), call, fml_starts
     )
     class(results) <- "sfareg"
     names(results) <- c(
@@ -2414,7 +2414,7 @@ psfm <- function(formula,
     }
 
     beta <- opt$par[-c(1:2)] ## estimate the r_i's and then e(exp(u)|eps)'s
-    lamb <- opt$par[1]
+    lamb <- if (gamma == FALSE) opt$par[1] else .gamma_to_lambda(opt$par[1])
     sig <- opt$par[2]
     sig_u <- (lamb * sig) / sqrt(1 + lamb^2)
     sig_v <- sig_u / lamb
@@ -2470,7 +2470,7 @@ psfm <- function(formula,
       NULL
     }
     if (!is.null(.sm)) warning(.sm$message, call. = FALSE)
-    results <- list(t(out), c(opt), End.Time, start_v, r_hat_m, exp_u_hat, model_name, formula, data, out["par", ], out["st_err", ], out["t-val", ], call)
+    results <- list(t(out), c(opt), End.Time, start_v, r_hat_m, exp_u_hat, model_name, formula, data, .out_row(out, "par"), .out_row(out, "st_err"), .out_row(out, "t-val"), call)
     class(results) <- "sfareg"
     names(results) <- c("out", "opt", "total_time", "start_v", "r_hat_m", "exp_u_hat", "model_name", "formula", "data", "coefficients", "std.errors", "t.values", "call")
     results$inefdec <- isTRUE(inefdec)
@@ -2665,7 +2665,7 @@ psfm <- function(formula,
 
     results <- list(
       t(out), c(opt), End.Time, start_v, r_hat_m, exp_u_hat, u_hat, model_name,
-      formula, data, out["par", ], out["st_err", ], out["t-val", ], call
+      formula, data, .out_row(out, "par"), .out_row(out, "st_err"), .out_row(out, "t-val"), call
     )
     class(results) <- "sfareg"
     names(results) <- c(
@@ -2778,6 +2778,13 @@ psfm <- function(formula,
       data_i_vars_diff[[ii]] <- diff(as.matrix(data_i_vars[[ii]]), lag = 1)
       data_z_vars[[ii]] <- data.frame(data_i[[ii]][, c(z_vars)])
 
+      if (t[ii] < 2L) {
+        stop("psfm(model_name = \"FD\"): unit ", indiv[ii], " has only one ",
+          "usable observation, so it has no first difference. Drop units ",
+          "observed once.",
+          call. = FALSE
+        )
+      }
       if (t[ii] == 2) {
         SIGMA[[ii]] <- 2
       }
@@ -3023,7 +3030,7 @@ psfm <- function(formula,
       NULL
     }
     if (!is.null(.sm)) warning(.sm$message, call. = FALSE)
-    results <- list(t(out), c(opt), End.Time, start_v, model_name, formula, u_hat, h_hat, exp_u_hat, data, out["par", ], out["st_err", ], out["t-val", ], call)
+    results <- list(t(out), c(opt), End.Time, start_v, model_name, formula, u_hat, h_hat, exp_u_hat, data, .out_row(out, "par"), .out_row(out, "st_err"), .out_row(out, "t-val"), call)
     class(results) <- "sfareg"
     names(results) <- c("out", "opt", "total_time", "start_v", "model_name", "formula", "u_hat", "h_hat", "exp_u_hat", "data", "coefficients", "std.errors", "t.values", "call")
     results$inefdec <- isTRUE(inefdec)
@@ -3123,7 +3130,7 @@ psfm <- function(formula,
     out[1, ] <- start_v
     out[2, ] <- st_err
     out[3, ] <- t_val
-    results <- list(t(out), End.Time, other_parms, model_name, formula, data, out["par", ], out["st_err", ], out["t-val", ], call)
+    results <- list(t(out), End.Time, other_parms, model_name, formula, data, .out_row(out, "par"), .out_row(out, "st_err"), .out_row(out, "t-val"), call)
     class(results) <- "sfareg"
     names(results) <- c("out", "total_time", "other_parms", "model_name", "formula", "data", "coefficients", "std.errors", "t.values", "call")
     results$inefdec <- isTRUE(inefdec)
@@ -3169,7 +3176,7 @@ psfm <- function(formula,
     ## logLik()/AIC()/BIC() return NA with a warning.
     results <- list(
       t(out), End.Time, model_name, formula, data, alpha_hat, u_hat, exp_u_hat,
-      out["par", ], out["st_err", ], out["t-val", ], call
+      .out_row(out, "par"), .out_row(out, "st_err"), .out_row(out, "t-val"), call
     )
     class(results) <- "sfareg"
     names(results) <- c(
@@ -3372,7 +3379,7 @@ psfm <- function(formula,
 
     results <- list(
       t(out), opt, End.Time, model_name, formula, data, exp_u_hat,
-      out["par", ], out["st_err", ], out["t-val", ], call
+      .out_row(out, "par"), .out_row(out, "st_err"), .out_row(out, "t-val"), call
     )
     class(results) <- "sfareg"
     names(results) <- c(
@@ -3456,7 +3463,7 @@ psfm <- function(formula,
     other_parms <- as.matrix(c(Sigma_u, Sigma_v, Sigma_h, Sigma_r, Lambda, Sigma))
     rownames(other_parms) <- c("sigma_u", "sigma_v", "sigma_h", "sigma_r", "lambda", "sigma")
 
-    results <- list(t(out), End.Time, other_parms, model_name, formula, data, out["par", ], out["st_err", ], out["t-val", ], call)
+    results <- list(t(out), End.Time, other_parms, model_name, formula, data, .out_row(out, "par"), .out_row(out, "st_err"), .out_row(out, "t-val"), call)
     class(results) <- "sfareg"
     names(results) <- c("out", "total_time", "other_parms", "model_name", "formula", "data", "coefficients", "std.errors", "t.values", "call")
     results$inefdec <- isTRUE(inefdec)

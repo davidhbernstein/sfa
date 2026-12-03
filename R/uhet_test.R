@@ -49,7 +49,7 @@ uhet_test <- function(object, z, data = NULL) {
   }
   mn <- object$model_name
   if (!mn %in% c("NHN", "NE")) {
-    stop("uhet_test(): the correction is not distribution-free -- it depends ",
+    stop("uhet_test(): the correction is not distribution-free: it depends ",
       "on the assumed distribution of u through both the JLMS predictor and ",
       "the score. Kim and Schmidt work through the half-normal and ",
       "exponential cases, and those are what is implemented. Got model_name = ",
@@ -67,6 +67,7 @@ uhet_test <- function(object, z, data = NULL) {
       call. = FALSE
     )
   }
+  if (is.null(data)) data <- object[["data", exact = TRUE]]
   if (is.null(data)) {
     data <- tryCatch(eval(object$call$data, envir = parent.frame()),
       error = function(e) NULL
@@ -85,7 +86,8 @@ uhet_test <- function(object, z, data = NULL) {
   mf <- stats::model.frame(fx, data = data)
   Y <- as.numeric(stats::model.response(mf))
   X <- stats::model.matrix(fx, data = data)
-  bn <- intersect(colnames(X), names(psi))
+  ix <- .frontier_index(colnames(X), names(psi))
+  bn <- names(ix)
   if (length(bn) != ncol(X)) {
     stop("uhet_test(): could not match the design to the fitted coefficients.",
       call. = FALSE

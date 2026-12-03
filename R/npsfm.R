@@ -240,6 +240,7 @@ npsfm <- function(formula, data, method = c("FLW", "SVKZ", "PSZ", "KPST", "MY", 
     )
   }
 
+  .reject_offset(formula, "npsfm")
   mf <- stats::model.frame(parsed$formula_x, data = data, na.action = stats::na.omit)
   ydat <- as.numeric(stats::model.response(mf))
   xdat <- mf[, -1, drop = FALSE]

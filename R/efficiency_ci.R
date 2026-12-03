@@ -58,7 +58,7 @@ efficiency_ci <- function(object, level = 0.95, type = c("both", "u", "te")) {
     gap <- max(abs(as.numeric(v) - want))
     if (!is.finite(gap) || gap > 1e-8 * max(1, max(abs(want)))) {
       stop("efficiency_ci(): `object$", nm, "` is not what this fit's ",
-        "posterior gives -- they differ by ", format(gap, digits = 3),
+        "posterior gives: they differ by ", format(gap, digits = 3),
         ", so the stored values do not belong to these observations. Refit, ",
         "or remove the field to have it rebuilt from the posterior.",
         call. = FALSE

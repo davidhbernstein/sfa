@@ -16,7 +16,7 @@ standard R modelling generics.
 
 Beyond fitting, it provides the tools to *choose* among the fifteen
 cross-sectional inefficiency distributions rather than assume one, and to check
-whether the chosen specification is defensible -- see
+whether the chosen specification is defensible; see
 [Model selection and diagnostics](#model-selection-and-diagnostics).
 
 Written by David H. Bernstein, Christopher F. Parmeter and Alexander D. Stead.
@@ -158,7 +158,7 @@ Start from what your data and question look like:
 |---|---|
 | A cross-section, the standard case | `sfm()` with `"NHN"` or `"NE"`; then check the distribution (next rows) |
 | You are not sure which inefficiency distribution fits | `spec_test_all()` and `moment_range()` on OLS residuals before fitting; `vuong()` or `TIC()` to compare fits; `sfma(..., weights = "tic")` to average over them |
-| Residuals are skewed the "wrong" way, so `sigma_u` collapses to 0 | `skewness_test()` and `inefficiency_test()` first; then `esfm()`, `sfm(estimator = "acols" \| "cmle")`, or `copsfm(vdist = "glogistic")` -- see `?sfa-wrongskew` |
+| Residuals are skewed the "wrong" way, so `sigma_u` collapses to 0 | `skewness_test()` and `inefficiency_test()` first; then `esfm()`, `sfm(estimator = "acols" \| "cmle")`, or `copsfm(vdist = "glogistic")`. See `?sfa-wrongskew` |
 | Inefficiency depends on firm characteristics | `sfm(y ~ x \| z, model_name = "NHN_Z")` (or `"NE_Z"`); `muhet` with `"NTN"` for Battese and Coelli (1995) |
 | The noise variance depends on covariates | `sfm(y ~ x, model_name = "NHN", vhet = ~ z_v)`; `"NHN_Z"` only if inefficiency depends on covariates too |
 | Some firms are fully efficient | `zsfm()` |
@@ -234,7 +234,7 @@ needs a model whose inefficiency depends on covariates: the `_Z` models, or
 | `npsfm()` | Nonparametric frontiers | 5 |
 
 All but `npsfm()` return an object of class `"sfareg"`. `npsfm()` returns
-`"npsfareg"` instead — a kernel-estimated frontier has no parameter vector with
+`"npsfareg"` instead: a kernel-estimated frontier has no parameter vector with
 standard errors, so `coef()`, `vcov()` and `logLik()` would have nothing to
 return.
 
@@ -244,7 +244,7 @@ takes `formula`, `endogenous` and `instruments`. Both **reject** a `|` segment,
 because a pipe already means "variance determinant" everywhere else and reusing
 it would give one character two meanings.
 
-### `sfm()` — cross-sectional
+### `sfm()`: cross-sectional
 
 | `model_name` | Distribution of `u` |
 |---|---|
@@ -261,11 +261,11 @@ it would give one character two meanings.
 | `tHN` | half-normal, with Student-*t* noise |
 | `THT` | half *t*, with Student-*t* noise |
 | `TSL` | truncated skew-Laplace |
-| `NGB2` | generalized beta of the second kind — nests `NHN`, `NE`, `NG` and `NW` as limits, and the half-*t* exactly |
-| `NB` | binomial (Carree 2002) — **`estimator = "cols"` only**; the one `u` here that can be skewed *either* way |
+| `NGB2` | generalized beta of the second kind; nests `NHN`, `NE`, `NG` and `NW` as limits, and the half-*t* exactly |
+| `NB` | binomial (Carree 2002); **`estimator = "cols"` only**. The one `u` here that can be skewed *either* way |
 
-`sfm()` also offers `estimator = "cols"` — corrected OLS (Olson, Schmidt and
-Waldman 1980), closed-form and deterministic, for `NHN`, `NE`, `NG` and `NB` — and
+`sfm()` also offers `estimator = "cols"`, corrected OLS (Olson, Schmidt and
+Waldman 1980), closed-form and deterministic, for `NHN`, `NE`, `NG` and `NB`, and
 robust divergence-based alternatives to MLE via `robust = "mlqe" | "psi" | "mdpd"`
 for `NHN`.
 
@@ -273,7 +273,7 @@ The tuning parameter of those robust criteria does not have to be guessed:
 `hscore_select()` chooses it by minimising the Hyvarinen score, `calibrate_c()`
 gives a fixed weight-matching alternative, and `density_weights()` shows what
 the estimator did to each observation. `influence_sfa()` reports the influence
-function of any fit — which observations move it, and whether the specification
+function of any fit: which observations move it, and whether the specification
 lets any single one of them move it without bound.
 
 ```r
@@ -295,7 +295,7 @@ sfm(y ~ x1 + x2, muhet = ~ z_mu, model_name = "NTN")         # Battese–Coelli 
 `vhet` drives the noise scale, `uhet` the inefficiency scale (the same thing
 the `| z` segment does), and `muhet` the pre-truncation mean.
 
-### `psfm()` — panel
+### `psfm()`: panel
 
 | `model_name` | Estimator |
 |---|---|
@@ -316,10 +316,10 @@ the `| z` segment does), and `muhet` the pre-truncation mean.
 | `BC92` | Battese and Coelli (1992) time decay |
 | `K1990`, `K1990modified` | Kumbhakar (1990) time patterns |
 
-The last five are one family: each writes the firm effect as
+`SSFE`, `SSRE`, `LS`, `CSS` and `KSS` are one family: each writes the firm effect as
 `alpha_it = sum_r theta_ir * g_r(t)` and reads inefficiency off it as distance
 from the best firm, assuming no distribution for inefficiency at all. They
-differ only in how much of that structure is assumed rather than estimated —
+differ only in how much of that structure is assumed rather than estimated:
 `SSFE` fixes `L = 1` with a constant basis, `LS` frees the basis, `CSS` fixes
 `L = 3` to `{1, t, t^2}`, and `KSS` estimates both. `KSS` needs a balanced
 panel; the others do not.
@@ -331,27 +331,27 @@ for them.
 `psfm_bootstrap()` provides a parametric bootstrap for GTRE-family fits,
 parallelised over cores.
 
-### `zsfm()` — zero inefficiency
+### `zsfm()`: zero inefficiency
 
 `ZISF` and `ZISF_Z`: a mixture of a fully efficient regime and an inefficient
 frontier regime, with the regime probability optionally parameterised by
 covariates (`ZISF_Z`).
 
-### `lcsfm()` — latent class
+### `lcsfm()`: latent class
 
 `LCM` and `LCM_Z`: the latent class frontier (Greene 2005; Orea and Kumbhakar
-2004) — `n_class` unobserved technologies, each with its own frontier and its
+2004): `n_class` unobserved technologies, each with its own frontier and its
 own two scales, mixed by a multinomial logit whose covariates are optional
 (`LCM_Z`). Returns posterior class probabilities and posterior-weighted
 efficiency alongside the class-conditional predictions.
 
-### `ttsfm()` — two tier
+### `ttsfm()`: two tier
 
 `TTNE` (normal–exponential–exponential), `TTHN` (normal–half-normal–half-normal),
 and `TTNLS` (nonlinear least squares, no distributional assumption
 beyond the means of the two one-sided components).
 
-### `selsfm()` — sample selection
+### `selsfm()`: sample selection
 
 Two estimators, for two different reasons a selected sample misleads. Both take
 their two equations as separate arguments rather than through pipes:
@@ -369,7 +369,7 @@ selsfm(selection = adopt ~ z1 + z2,
        frontier  = y ~ x1 + x2, data = d, model_name = "kts")  # KTS
 ```
 
-They are not variants of one model. In **Greene** the units in the sample are
+In **Greene** the units in the sample are
 there for reasons correlated with the *noise*, so estimating on the selected
 sample alone is biased; the correction is a selectivity term, and because the
 selection equation is a probit on an observed binary outcome it can be
@@ -383,10 +383,10 @@ to run. Use `"greene"` when one regime is unobserved and selection is on the
 noise; use `"kts"` when both regimes are observed and the switch is on
 efficiency.
 
-### `ivsfm()` — endogenous regressors
+### `ivsfm()`: endogenous regressors
 
 Amsler, Prokhorov and Schmidt (2016): one or more regressors correlated with the
-statistical noise. Three estimators of the same model, not three models —
+statistical noise. Three estimators of the same model:
 `IVLIML` (full-information maximum likelihood), `IVCF` (two-step control
 function) and `C2SLS` (corrected 2SLS):
 
@@ -399,7 +399,7 @@ With `uhet` the model becomes that of Amsler, Prokhorov and Schmidt (2017), in
 which the environmental variables entering the inefficiency scale may themselves
 be endogenous.
 
-`endogeneity_test()` asks whether the correction was needed at all — a Wald test
+`endogeneity_test()` asks whether the correction was needed at all: a Wald test
 of `H0: rho = 0`, i.e. that the noise is uncorrelated with the reduced-form
 errors and a plain `sfm()` fit would already have been consistent.
 
@@ -409,7 +409,7 @@ fit <- ivsfm(y ~ x1 + x2, endogenous = ~ x2, instruments = ~ w1 + w2,
 endogeneity_test(fit)
 ```
 
-### `copsfm()` — dependence between `v` and `u`
+### `copsfm()`: dependence between `v` and `u`
 
 Drops the independence assumption between the noise and inefficiency
 components, coupling them with a copula and integrating the resulting density by
@@ -437,7 +437,7 @@ copsfm(y ~ x1 + x2, data = d, copula = "fgm",
 | `copula` | parameter | independence at | dependence it can express |
 |---|---|---|---|
 | `"gaussian"` | `rho` in (−1, 1) | 0 | both signs, no tail dependence |
-| `"fgm"` | `theta` in [−1, 1] | 0 | both signs, but weak — Spearman `rho` = `theta`/3 |
+| `"fgm"` | `theta` in [−1, 1] | 0 | both signs, but weak: Spearman `rho` = `theta`/3 |
 | `"frank"` | `theta` real | 0 | both signs, full range, no tail dependence |
 | `"clayton"` | `theta` > 0 | 0 | positive, **lower**-tail dependence |
 | `"gumbel"` | `theta` >= 1 | 1 | positive, **upper**-tail dependence |
@@ -448,8 +448,8 @@ negative association between noise and inefficiency, so each also has `90` and
 `270` rotations that reverse the sign (`"clayton270"`), and `180`, the survival
 copula, which preserves it.
 
-**Which of these actually work, measured rather than assumed.** Every density
-here is verified three ways — it equals the second mixed partial of its own CDF,
+**Which of these work.** Every density
+here is verified three ways: it equals the second mixed partial of its own CDF,
 it integrates to 1 over the unit square, and it is exactly 1 at the independence
 parameter. That establishes the *densities* are right. It does not establish
 that the dependence parameter is *recoverable*, and for most of them it is not.
@@ -466,20 +466,20 @@ Fitting each family to 25 samples generated from itself at n = 400:
 | `gumbel90` | no | **60%** |
 
 On data generated from a Gumbel copula with Spearman `rho` = 0.685 at n = 2000,
-*every* family — including the true one — returns the independence boundary, and
+*every* family (including the true one) returns the independence boundary, and
 their log-likelihoods differ by less than 0.04. The likelihood is flat in the
-dependence parameter. This is a property of the model, not of the code.
+dependence parameter. This is a property of the model.
 
-**So: prefer `"frank"` or `"clayton"`, and treat the others as exploratory.**
+**Prefer `"frank"` or `"clayton"`, and treat the others as exploratory.**
 `copsfm()` warns when you select a family that did not recover, quoting its
 measured collapse rate; the rotations that were never measured warn that they
 were not, rather than implying either outcome.
 More generally, the dependence parameter is estimated imprecisely even when it
-is recoverable — on a Gaussian design at n = 600 its sampling standard deviation
-is 0.385 against a truth of 0.5 — so a comparison across families is descriptive
+is recoverable (on a Gaussian design at n = 600 its sampling standard deviation
+is 0.385 against a truth of 0.5), so a comparison across families is descriptive
 rather than evidence for a dependence structure.
 
-### `npsfm()` — nonparametric
+### `npsfm()`: nonparametric
 
 Estimates the frontier by kernel regression instead of assuming it linear.
 
@@ -497,19 +497,19 @@ head(fitted(f))       # the estimated frontier
 head(f$exp_u_hat)     # technical efficiency
 ```
 
-`PSZ` and `MY` run one numerical optimization per observation — for `MY`, per
-observation per iteration — so expect them to be one to two orders of magnitude
+`PSZ` and `MY` run one numerical optimization per observation (for `MY`, per
+observation per iteration), so expect them to be one to two orders of magnitude
 slower than `FLW`. `npsfm()` takes a single-part formula and rejects a `| z`
 segment: its heteroskedasticity is nonparametric in the covariates themselves.
 
 Kernel regression comes from [**np**](https://CRAN.R-project.org/package=np),
 and `SZ`'s DEA step solves one linear program per unit with
-[**lpSolve**](https://CRAN.R-project.org/package=lpSolve). Both are in
+[**DEA**](https://CRAN.R-project.org/package=DEA). Both are in
 `Suggests`, not `Imports`, so they are only required if you actually call
 `npsfm()`:
 
 ```r
-install.packages(c("np", "lpSolve"))
+install.packages(c("np", "DEA"))
 ```
 
 ## Formula syntax
@@ -529,7 +529,7 @@ Omitted segments default to `1`, i.e. homoskedastic.
 
 > **The link function differs by model family.** `sfm()`'s `NHN_Z`/`NE_Z` and
 > `ttsfm()`'s `TTNE`/`TTHN` use `sigma = exp(z'delta)`, while `psfm()`'s
-> `GTRE_Z`/`TRE_Z` use `sigma = sqrt(exp(z'delta))` — that is, `delta`
+> `GTRE_Z`/`TRE_Z` use `sigma = sqrt(exp(z'delta))`, where `delta`
 > parameterises the *variance* rather than the standard deviation. Check which
 > convention applies before interpreting a coefficient on `z`.
 
@@ -543,17 +543,17 @@ defensible at all.
 |---|---|
 | `TIC()`, `vuong()` | Which of two non-nested specifications fits better, without assuming either is correct |
 | `spec_test()`, `spec_test_all()` | Is this *pair* of noise/inefficiency distributions defensible, from OLS residuals alone |
-| `moment_range()` | Can this pair *produce* the residuals' skewness and kurtosis at all — the range check that precedes the test |
-| `sfma()` | What if the data does not identify one — average over distributions instead of choosing |
+| `moment_range()` | Can this pair *produce* the residuals' skewness and kurtosis at all: the range check that precedes the test |
+| `sfma()` | What if the data does not identify one: average over distributions instead of choosing |
 | `lcsfm_homogeneity()` | Does a latent-class fit beat a single technology |
 | `gof_test()` | Is the assumed *inefficiency distribution* right, holding normal noise fixed |
 | `cw_test()` | The same question without ever forming the composed density, from OLS residuals |
 | `skewness_test()`, `inefficiency_test()` | Is there evidence of inefficiency at all (the wrong-skew problem) |
 | `uhet_test()` | Does inefficiency depend on firm characteristics (validly, from a two-step fit) |
-| `endogeneity_test()` | Was the endogeneity correction needed — is `rho` different from zero |
+| `endogeneity_test()` | Was the endogeneity correction needed: is `rho` different from zero |
 | `esfm()`, `symmetry_test()` | Fit a frontier when the residual skewness has the *wrong* sign |
 | `sfm(estimator = "acols")`, `sfm(estimator = "cmle")` | Two more answers to the same problem: corrected OLS without the third moment, and maximum likelihood under moment constraints. See `?sfa-wrongskew` for the whole suite |
-| `skewness_decomp()` | Where the composed error's skewness comes from — inefficiency, noise, or the dependence between them |
+| `skewness_decomp()` | Where the composed error's skewness comes from: inefficiency, noise, or the dependence between them |
 | `tt_boundary_report()` | Is a two-tier fit's collapsed `sigma_v` the maximum, or did the optimizer stop short |
 | `influence_sfa()` | Which observations move the fit, and can any single one move it without bound |
 | `hscore_select()`, `calibrate_c()`, `density_weights()` | Choosing and reading the robust-divergence tuning parameter |
@@ -604,7 +604,7 @@ fitted(fit); residuals(fit); predict(fit, newdata = ...)
 print(fit); summary(fit)
 ```
 
-`fit$out` is the source of truth — a **`p x 3`** matrix, one **row per
+`fit$out` is the source of truth: a **`p x 3`** matrix, one **row per
 parameter**, with columns `par`, `st_err` and `t-val`. Index it as
 `fit$out[, "par"]`, never `fit$out["par", ]`. Its **row** names vary by model:
 several report the `lambda = sigma_u/sigma_v`,
@@ -624,9 +624,8 @@ each state actually prints and what to change in which order.
 - **`sigma_u` is essentially zero.** This reads two opposite ways and the
   residual skew decides which, so check `fit$wrong_skew` before concluding
   anything. With the skew the **wrong** way (`wrong_skew = TRUE`) the boundary
-  *is* the maximum likelihood estimate -- OLS with no inefficiency -- and
-  refitting will not move it; this is usually a feature of the sample, not a
-  bug, and `skewness_test()` says whether the skew is significantly wrong at
+  is the maximum likelihood estimate (OLS with no inefficiency) and refitting
+  will not move it. This is usually a feature of the sample, and `skewness_test()` says whether the skew is significantly wrong at
   all. See the wrong-skew row of
   [Which model should I use?](#which-model-should-i-use). With the skew the
   **right** way the data say inefficiency is present, so the boundary is
@@ -645,9 +644,11 @@ each state actually prints and what to change in which order.
   simulated-ML panel models, `rand.gtre`).
 - **`TIC()`, `vuong()` or `influence_sfa()` says the likelihood was not kept.**
   Refit with `keep_objective = TRUE`.
-- **`fitted()`, `residuals()`, `predict()` or `efficiency(logDepVar = FALSE)`
-  fails for a fit made inside a function.** They rebuild the data from the
-  stored call. Pass the data explicitly as `newdata`.
+- **`fitted()`, `residuals()` or `predict()` fails on a fit saved by an earlier
+  version.** Fits made from 1.3.0 on carry their data; older ones rebuild it from
+  the stored call. Pass the data as `newdata`, or refit.
+- **Panel scores do not line up with the data.** `psfm()` sorts rows by unit (and
+  `time`), and per-row results follow `fit$data`.
 - **The dependent variable is in levels, not logs.** Use
   `efficiency(fit, logDepVar = FALSE)`. For a cost frontier, fit with
   `inefdec = FALSE`; efficiency is then minimum over actual cost.
@@ -665,8 +666,7 @@ known true parameters. Each returns a data frame with one response column per
 model family (`y_pcs`, `y_pcs_z`, `y_pcs_r`, `y_tre_z`, ...), so a given
 `model_name` is matched to the column generated under its own assumptions. These
 generators are how the package's estimators are checked against known truth,
-including `npsfm()`'s — `NPSFM_FLW` and `NPSFM_SVKZ` are registered in the
-root-n convergence framework and both pass.
+including `npsfm()`'s `"FLW"` and `"SVKZ"`.
 
 ## Included data
 

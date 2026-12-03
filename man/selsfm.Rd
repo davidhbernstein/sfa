@@ -43,7 +43,7 @@ selsfm(selection, frontier, data, model_name = c("greene", "kts"),
   own CDF, so no truncation point is needed.}
 \item{data}{A \code{data.frame} containing both equations' variables, with the
   unselected rows present. Unlike the rest of the package neither formula takes
-  a \code{|} segment -- the two equations are separate arguments -- and a pipe
+  a \code{|} segment (the two equations are separate arguments) and a pipe
   is an error rather than being silently ignored.}
 \item{Nsim}{\code{"greene"} only, like \code{sim_type}, \code{antithetics}
   and \code{seed}. Number of simulation draws per selected observation. \code{"auto"}
@@ -126,9 +126,9 @@ u_i \mid I_i \sim N^+(0, \sigma_{u,I_i}^2).}
 
 \eqn{\delta} is the parameter the model exists for: it is the \emph{dual role}
 of inefficiency, and \eqn{\delta > 0} means the less efficient are more likely
-to choose technology 1. Neither two-step order works -- the choice equation
+to choose technology 1. Neither two-step order works (the choice equation
 cannot be a probit because \eqn{u} is unobserved, and fitting the frontiers
-first ignores the endogeneity of the choice -- which is why the paper estimates
+first ignores the endogeneity of the choice), which is why the paper estimates
 in one step.
 
 Because \eqn{u}'s distribution depends on \eqn{I} while \eqn{I}'s probability

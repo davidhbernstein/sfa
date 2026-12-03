@@ -88,6 +88,18 @@ esfm <- function(formula, data, dist = c("halfnormal", "exponential"),
   if (length(inefdec) != 1L || !is.logical(inefdec) || is.na(inefdec)) {
     stop("esfm(): `inefdec` must be TRUE or FALSE.", call. = FALSE)
   }
+  if (!inherits(formula, "formula") || length(formula) != 3L) {
+    stop("esfm(): `formula` must be a two-sided formula, e.g. y ~ x1 + x2.",
+      call. = FALSE
+    )
+  }
+  if ("|" %in% all.names(formula)) {
+    stop("esfm(): `formula` must not contain a `|` segment; esfm() has no ",
+      "variance determinants.",
+      call. = FALSE
+    )
+  }
+  .reject_offset(formula, "esfm")
   mf <- stats::model.frame(formula, data = as.data.frame(data))
   Y <- as.numeric(stats::model.response(mf))
   X <- stats::model.matrix(formula, data = as.data.frame(data))
@@ -200,7 +212,7 @@ esfm <- function(formula, data, dist = c("halfnormal", "exponential"),
   dist <- fit$dist
   a0 <- .HMS[[dist]]$a0
   sgn <- if (isTRUE(fit$inefdec)) 1 else -1
-  b <- fit$out[colnames(X), "par"]
+  b <- fit$out[.frontier_index(colnames(X), rownames(fit$out)), "par"]
   w <- sgn * as.numeric(Y - X %*% b)
   if (gam == 0) {
     return(rep(1, length(w)))

@@ -39,8 +39,8 @@ finite criterion value if they are not.
 
 \emph{Silent grid loss.} The criterion is evaluated in log space (see
 \code{\link{hscore}}). Evaluated naively it is non-finite wherever any fitted
-density underflows, which discards candidates non-randomly -- those nearest
-maximum likelihood survive -- and so understates the robustness the data call
+density underflows, which discards candidates non-randomly (those nearest
+maximum likelihood survive) and so understates the robustness the data call
 for.
 
 \emph{Warm-start capture.} Walking the grid upward and warm-starting each fit

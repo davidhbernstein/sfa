@@ -55,7 +55,22 @@ extract.sfareg <- function(model,
   }
 
   nm <- rownames(out)
-  keep <- if (isTRUE(include.scales)) rep(TRUE, length(nm)) else !.sfa_is_scale(nm)
+  keep <- if (isTRUE(include.scales)) {
+    rep(TRUE, length(nm))
+  } else {
+    ## A frontier regressor may be called "k" or "mu"; keep it whatever its name.
+    k <- !.sfa_is_scale(nm)
+    fx <- tryCatch(
+      {
+        f1 <- stats::formula(Formula::Formula(model$formula), lhs = 1, rhs = 1)
+        d0 <- .sfa_complete_rows(model, .sfa_data(model))
+        .frontier_index(colnames(stats::model.matrix(f1, data = d0)), nm)
+      },
+      error = function(e) integer(0)
+    )
+    k[fx] <- TRUE
+    k
+  }
 
   co <- as.numeric(out[keep, "par"])
   se <- as.numeric(out[keep, "st_err"])

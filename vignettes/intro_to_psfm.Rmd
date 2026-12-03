@@ -25,7 +25,7 @@ library(sfa)
 ## Which panel model? An overview of `psfm()`
 
 `psfm()` is the panel-data entry point of the sfa package (`sfm()`,
-`zsfm()`, and `ttsfm()` are its cross-sectional counterparts -- see their
+`zsfm()`, and `ttsfm()` are its cross-sectional counterparts; see their
 own help pages, `?sfm`/`?zsfm`/`?ttsfm`). It fits one of twenty-one
 `model_name` choices, selected via the `model_name` argument. The most
 commonly used are listed here; `?psfm` has the full list, including the
@@ -49,8 +49,8 @@ added since this vignette was written:
 | `"KSS"` | fixed, factor structure | factor model, rank chosen by IC | Kneip, Sickles & Song (2012) |
 | `"SSRE"`, `"SSCRE"` | random / correlated random | GLS, Mundlak means for `SSCRE` | Schmidt & Sickles (1984) |
 
-The last four assume no distribution for inefficiency at all -- they identify
-it from the firm effects rather than from a one-sided likelihood -- so they
+The last four assume no distribution for inefficiency at all (they identify
+it from the firm effects rather than from a one-sided likelihood), so they
 carry no `sigma_u` and report slopes only. They are the right comparison when
 you want to know how much of your efficiency ranking is coming from the
 half-normal assumption.
@@ -58,7 +58,7 @@ half-normal assumption.
 Every model shares the same `formula`/`data`/`individual` calling
 convention, so switching between them is usually just a change of
 `model_name` (and, for the `_Z`/`FD` models, adding the relevant formula
-pipe -- see "Heteroskedastic inefficiency" below). This vignette walks
+pipe; see "Heteroskedastic inefficiency" below). This vignette walks
 through the most commonly used model, `GTRE`, in full, then shows the
 heteroskedastic (`GTRE_Z`) variant and the parametric bootstrap. See
 `?psfm` and each model's own documentation (e.g. `?data_gen_p`, which lists
@@ -83,7 +83,7 @@ session to the next, which is why every fit below sets them.
 Every fit in this vignette is deliberately sized to build quickly rather
 than to be a serious estimation exercise: a 70-firm, 6-period panel, only
 50 Halton draws (`halton_num`), and a handful of optimizer iterations. Real
-work should use a genuine panel and the defaults -- `halton_num` alone
+work should use a genuine panel and the defaults: `halton_num` alone
 defaults to `ceiling(sqrt(nrow(data))) + 100`, several times what is used
 here. Expect the numbers below to move if you rerun them at a realistic
 size.
@@ -94,7 +94,7 @@ size.
 Since 1.1.4 the default is `"fiml"`, full-information maximum likelihood
 through the model's closed-skew-normal representation, which integrates the
 persistent block exactly and needs no draws at all. The fit below pins
-`estimator = "sml"` -- simulated maximum likelihood over Halton draws -- so
+`estimator = "sml"` (simulated maximum likelihood over Halton draws), so
 that the `halton_num`/`rand.gtre` arguments have something to do.
 
 Which to use:
@@ -137,7 +137,7 @@ The results give the model parameter estimates in the classic
 $\lambda$-$\sigma$ framework as well as the mean efficiency scores. We see
 that most parameters are estimated well: $\hat\lambda \approx 2.7$ against a
 true $\lambda = \sigma_u/\sigma_v = 0.3/0.1 = 3$. The optimizer struggles
-more with $\sigma_r$ specifically -- its estimate (about 0.06) sits below
+more with $\sigma_r$ specifically: its estimate (about 0.06) sits below
 the true value of 0.1, with a $t$-value near 2.2 against 40 and 49 for
 $\beta_1$ and $\beta_2$. The persistent random effect is the component a
 short panel speaks least clearly about, and on a panel this small it is the
@@ -180,7 +180,7 @@ lengths, e.g. rep(c(2,5),times=c(5,2)).
 `GTRE` splits the time-invariant part of the error into two pieces: a
 symmetric firm random effect $r_i$ and a one-sided persistent inefficiency
 $h_i$. Only the *asymmetry* of $h$ distinguishes them, and in a fair share of
-samples the likelihood cannot do it and merges the two instead -- one scale
+samples the likelihood cannot do it and merges the two instead: one scale
 goes to zero and the other absorbs its variation. `psfm()` reports this in
 `$sigh_at_bound` and `$sigr_at_bound`, warns at fit time, and repeats it in
 `print()`/`summary()`:
@@ -192,7 +192,7 @@ c(sigh_at_bound = p.gtre_sml$sigh_at_bound,
 
 **This is usually the correct answer, not a failed fit.** On one simulated
 replication the boundary solution had a log-likelihood *higher than the true
-parameter vector* by 3.66 -- a likelihood ratio of about 39. It is the panel
+parameter vector* by 3.66: a likelihood ratio of about 39. It is the panel
 counterpart of cross-sectional wrong skewness (Waldman 1982), where
 $\sigma_u = 0$ is the maximum likelihood estimate rather than an optimizer
 failure. So `psfm()` reports it instead of preventing it: bounding either
@@ -222,14 +222,14 @@ What to do when it happens:
    stopping when you like the answer, biases the reported estimate away from
    a boundary that is often correct. If you want to know whether a particular
    collapse is simulation noise, fit the same data with
-   `estimator = "fiml"`, which uses no draws at all -- if that also lands on
+   `estimator = "fiml"`, which uses no draws at all; if that also lands on
    the boundary, the boundary is the maximum.
 5. **What actually helps is a wider panel**, and how much more firms help
    than periods depends on the estimator; `?psfm` gives the measured
    elasticities for both.
 
 You can tell in advance whether a panel can support the split at all. The
-quantity that governs it is *not* $\sigma_h/\sigma_r$ -- raising that only
+quantity that governs it is *not* $\sigma_h/\sigma_r$: raising that only
 decides which of the two scales dies. It is the persistent variance in the
 firm means relative to the transient variance still contaminating them:
 
@@ -276,14 +276,14 @@ aren't fit by maximizing a likelihood in the first place.
 
 ## Heteroskedastic inefficiency: the pipe formula and `GTRE_Z`
 
-The models above assume homoskedastic inefficiency -- a single $\sigma_u$
+The models above assume homoskedastic inefficiency: a single $\sigma_u$
 (and, for GTRE, $\sigma_h$) shared by every observation. `psfm()`'s `_Z`
 models instead let $\sigma_u$ (and, for `GTRE_Z`, $\sigma_h$) depend on
 covariates, via a formula with one or two extra parts separated by `|`:
 `y ~ x1 + x2 | z_u | z_h`. The first part is the usual frontier equation;
 the second parameterizes $\sigma_u$; the third (only for `GTRE_Z`)
 parameterizes $\sigma_h$. `GTRE` and `TRE` (no `_Z` suffix) do not accept
-any pipes -- if you want covariate-driven inefficiency, use `GTRE_Z`/`TRE_Z`
+any pipes; if you want covariate-driven inefficiency, use `GTRE_Z`/`TRE_Z`
 and name them explicitly (an older version of this package let a pipe on
 `model_name = "GTRE"` silently upgrade to `GTRE_Z`; this package now
 requires the `_Z` name to be written explicitly instead, so it's always
@@ -291,7 +291,7 @@ clear from the call itself which model was fit).
 
 ```{r setup6}
 ## data_trial already holds every column data_gen_p() produces, including the
-## y_gtre_zz/z_gtre/zp_gtre trio this model needs -- no need to simulate again.
+## y_gtre_zz/z_gtre/zp_gtre trio this model needs; no need to simulate again.
 p.gtre_z <- psfm(formula      = y_gtre_zz ~ x1 + x2 | z_gtre | zp_gtre,
                  model_name   = "GTRE_Z",
                  data         = data_trial,
@@ -309,11 +309,11 @@ summary(p.gtre_z)
 
 Note the coefficient layout: `sigv`, `sigr`, the frontier ($x$) block, then
 the $\sigma_u$ block (its own intercept plus `z_gtre`), then the $\sigma_h$
-block (its own intercept plus `zp_gtre`) -- each pipe segment gets its own
+block (its own intercept plus `zp_gtre`): each pipe segment gets its own
 intercept, which is why `(Intercept x)`/`(Intercept u)`/`(Intercept h)` are
 labeled separately rather than sharing one `(Intercept)` row. This
 `GTRE_Z`/`TRE_Z` link function is $\sigma = \sqrt{\exp(z'\delta)}$ ($\delta$
-parameterizes the *variance*, not the standard deviation) -- a genuine,
+parameterizes the *variance*, not the standard deviation), a genuine,
 existing difference from `sfm()`'s `NHN_Z`/`NE_Z`, which use
 $\sigma = \exp(z'\delta)$ directly. Check which convention applies before
 interpreting a fitted $z$-coefficient.
@@ -356,7 +356,7 @@ boot$se                    # bootstrap standard errors, one per parameter in coe
 boot$model$out             # a copy of p.tre$out with bootstrap SEs/t-values written in
 ```
 
-`BOOT = 5` above is only for a fast-building vignette -- a real analysis
+`BOOT = 5` above is only for a fast-building vignette: a real analysis
 should use at least 199, and ideally more, replications. Five is far too
 few to read the standard errors below as anything but a demonstration of
 the calling convention. Each replication refits the full model, so runtime
@@ -391,7 +391,7 @@ themselves, not just the parameters).
   once the fit is made with `keep_objective = TRUE`:
   `sandwich::sandwich(fit)` for Huber--White, `sandwich::vcovCL(fit, cluster =
   d$firm)` for clustered, either of which `lmtest::coeftest()` accepts.
-  `sandwich::vcovHC()` does *not* work and is not meant to -- its
+  `sandwich::vcovHC()` does *not* work and is not meant to: its
   finite-sample corrections are built from hat values, which are not defined
   for a nonlinear likelihood whose parameters include variance components.
 - **Other things worth knowing about**, each with its own help page:

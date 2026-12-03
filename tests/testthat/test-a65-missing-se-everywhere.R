@@ -50,7 +50,7 @@ test_that("zsfm('ZISF') names the standard errors it could not compute", {
   expect_true(any(grepl("no standard error could be computed", w, fixed = TRUE)))
   expect_match(r$message, "zsfm(model_name = \"ZISF\")", fixed = TRUE)
   ## The two readings are not distinguished, and the message says so.
-  expect_match(r$message, "EITHER a point that is not a maximum OR a boundary")
+  expect_match(r$message, "either a point that is not a maximum or a boundary")
   ## Internally consistent: "indefinite" iff a negative eigenvalue was read.
   expect_identical(isTRUE(r$indefinite), isTRUE(r$min_eigenvalue < 0))
 

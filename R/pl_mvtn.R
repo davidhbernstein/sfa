@@ -204,7 +204,7 @@
   gid <- match(id_chr, indiv)
   t_i <- as.numeric(table(gid))
   if (length(unique(t_i)) != 1L) {
-    stop("psfm(model_name = \"PL80_MVTN\") requires a BALANCED panel: Sigma is ",
+    stop("psfm(model_name = \"PL80_MVTN\") requires a balanced panel: Sigma is ",
       "a single T x T matrix shared by every firm. Found T ranging from ",
       min(t_i), " to ", max(t_i), ". Use model_name = \"PL80\" for the ",
       "time-invariant model, which handles unbalanced panels.",

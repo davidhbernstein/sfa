@@ -137,6 +137,7 @@ lcsfm_homogeneity <- function(object, null = c("bootstrap", "chisq01"),
   }
   ## Resolve it, rather than forwarding the unevaluated call element: a fit
   ## made as lcsfm(..., inefdec = flag) passed the symbol on (gap A43).
+  dat <- .sfa_complete_rows(object, dat)
   .cost <- .is_cost_fit(object)
   if (is.na(.cost)) {
     stop(.cost_fit_unknown("lcsfm_homogeneity()"), call. = FALSE)
@@ -268,7 +269,7 @@ lcsfm_homogeneity <- function(object, null = c("bootstrap", "chisq01"),
     restricted = .restricted,
     size_note = if (identical(null, "chisq01") && .restricted) {
       paste0("measured size at n = 400: 13.3% at nominal 10%, 8.0% at 5%, ",
-        "3.3% at 1% -- mildly liberal")
+        "3.3% at 1% (mildly liberal)")
     } else {
       NULL
     }
@@ -304,8 +305,8 @@ print.sfa_mlrt <- function(x, ...) {
   }
   cat("\n")
   if (x$statistic < 0) {
-    cat("  WARNING: the statistic is NEGATIVE, so the ", x$n_class,
-      "-class fit landed\n  BELOW the one-class fit. That is an optimizer ",
+    cat("  WARNING: the statistic is negative, so the ", x$n_class,
+      "-class fit landed\n  below the one-class fit. That is an optimizer ",
       "failure, not evidence\n  for homogeneity. Refit before reading the ",
       "p-value.\n\n",
       sep = ""
@@ -321,7 +322,7 @@ print.sfa_mlrt <- function(x, ...) {
   }
   if (!is.null(x$size_note)) {
     cat("\n  NOTE: \"LCM_CN\" is the restricted case the chi^2_{0:1} limit is\n")
-    cat("  stated for, so it applies here -- but it is not exact in finite\n")
+    cat("  stated for, so it applies here, but it is not exact in finite\n")
     cat("  samples. ", x$size_note, ".\n", sep = "")
     cat("  Use null = \"bootstrap\" if the p-value is close to your cutoff.\n")
   }
