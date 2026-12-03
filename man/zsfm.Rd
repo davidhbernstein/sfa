@@ -111,8 +111,8 @@ An object of class \code{"sfareg"} containing the following components:
 \item{start_v}{The starting values used in the optimization.}
 \item{model_name}{\code{"ZISF"} or \code{"ZISF_Z"}.}
 \item{formula}{The formula used in the model specification.}
-\item{jlms}{The Jondrow et al. (1982) inefficiency prediction \eqn{E[u \mid \varepsilon]} within the inefficient regime; see \sQuote{Efficiency predictions}.}
-\item{post.prob}{Posterior probability that each observation is fully efficient.}
+\item{jlms}{The Jondrow et al. (1982) inefficiency prediction \eqn{E[u \mid \varepsilon]} within the inefficient regime, a numeric vector; see \sQuote{Efficiency predictions}.}
+\item{post.prob}{Posterior probability that each observation is fully efficient, a numeric vector.}
 \item{u_hat}{\eqn{E[u \mid \varepsilon]} over both regimes, \code{(1 - post.prob) * jlms}; see \sQuote{Efficiency predictions}.}
 \item{exp_u_hat}{\eqn{E[\exp(-u) \mid \varepsilon]} over both regimes; see \sQuote{Efficiency predictions}.}
 \item{coefficients}{A vector of estimated parameters.}

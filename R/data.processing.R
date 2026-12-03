@@ -349,6 +349,7 @@ summary.sfareg <- function(object, ...) {
     ## across objectives that are not comparable.
     cat(.sfa_objective_label(object), -object$opt$value, "\n")
   }
+  .sfa_report_eta(object)
   .sfa_report_convergence(object)
   .sfa_report_boundary(object)
   ## return original object
@@ -366,8 +367,17 @@ print.sfareg <- function(x, ...) {
   if (is.numeric(x$opt$value)) {
     cat(.sfa_objective_label(x), -x$opt$value, "\n")
   }
+  .sfa_report_eta(x)
   .sfa_report_convergence(x)
   .sfa_report_boundary(x)
+}
+
+## BC92's decay parameter is in a row called "time"; say so under the table.
+.sfa_report_eta <- function(x) {
+  if (identical(x$model_name, "BC92") && "time" %in% rownames(x$out)) {
+    cat("NOTE: row \"time\" is the decay parameter eta (also fit$eta);",
+      " eta > 0 means\n  inefficiency falls over time.\n", sep = "")
+  }
 }
 
 ## A variance scale sitting on the zero boundary, shown by both print() and

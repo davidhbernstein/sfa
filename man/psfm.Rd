@@ -448,6 +448,7 @@ An object of class \code{"sfareg"} containing components that vary by model. All
 
 \bold{For PL80 and BC92 models:}
 \item{exp_u_hat}{Predicted technical efficiency for each observation, E[exp(-B_it*u_i)|epsilon_i] (generalizes Battese and Coelli's (1988, JoE) point estimator to the panel case, pooling all of a firm's observations to predict u_i and scaling by B_it per period).}
+\item{eta}{For \code{"BC92"} only: the decay parameter \eqn{\eta} as a named vector (\code{par}, \code{st_err}, \code{t-val}). It is the row of \code{out} called \code{time}, the name the \pkg{frontier} package uses; \eqn{\eta > 0} means inefficiency falls over time.}
 }
 
 \note{
