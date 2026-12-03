@@ -71,6 +71,12 @@ results**.
   same seed**, because `tmvtnorm` is no longer used. Every other column is
   unchanged.
 
+* **`zsfm()` returns `post.prob` and `jlms` as numeric vectors.** They were
+  `n x 1` matrices whose column was named after the response, so
+  `data.frame(p = fit$post.prob)` had a column called `y` and no `p`. The values
+  are unchanged; code that indexed `fit$post.prob[, 1]` must drop the `, 1`.
+  `lcsfm()`'s `post.prob` is still a matrix, one column per class.
+
 ## Changes that alter results
 
 Each fix below changes estimates on at least some data. Before the fix, the
@@ -591,6 +597,10 @@ wrong result came without an error or a warning.
 
 * **Fits keep their `data`.** `fitted()`, `residuals()`, `predict()` and
   `efficiency()` therefore work after the data have gone out of scope.
+
+* **`psfm("BC92")` fits carry `eta`**, the decay parameter with its standard
+  error and t-value. It is the row of `$out` called `time`, which keeps its
+  name; `print()` and `summary()` now say so under the table.
 
 ## Bug fixes
 

@@ -495,7 +495,10 @@ zsfm <- function(formula,
 
     if (model_name %in% c("ZISF", "ZISF_Z")) {
       results <- list(
-        t(out), c(opt), End.Time, start_v, model_name, formula, jlms, post.prob,
+        ## Plain vectors: as n x 1 matrices with column name "y" they named
+        ## their column "y" in a data.frame().
+        t(out), c(opt), End.Time, start_v, model_name, formula,
+        as.numeric(jlms), as.numeric(post.prob),
         out["par", ], out["st_err", ], out["t-val", ], call
       )
       class(results) <- "sfareg"

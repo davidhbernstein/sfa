@@ -3380,6 +3380,8 @@ psfm <- function(formula,
       "coefficients", "std.errors", "t.values", "call"
     )
     results$inefdec <- isTRUE(inefdec)
+    ## The row keeps frontier's name "time"; this is the same row as "eta".
+    if (model_name == "BC92") results$eta <- t(out)["time", ]
     if (!is.null(jac_rep)) results$par_scale <- jac_rep
     if (isTRUE(keep_objective)) {
       results$objective <- like.pl
