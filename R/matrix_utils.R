@@ -574,13 +574,8 @@
     )
   }
 
-  ## Already indexed: leave it alone, so existing pdata.frame callers keep
-  ## their exact current behaviour.
-  if (inherits(data, "pdata.frame")) {
-    return(data)
-  }
-
-  data <- as.data.frame(data)
+  is_indexed <- inherits(data, "pdata.frame")
+  if (!is_indexed) data <- as.data.frame(data)
 
   if (!(is.character(individual) && length(individual) == 1L)) {
     stop("`individual` must be a single column name given as a character string.",
@@ -607,6 +602,11 @@
         call. = FALSE
       )
     }
+  }
+
+  ## Already indexed: the names are checked above, the data left alone.
+  if (is_indexed) {
+    return(data)
   }
 
   ## Sort numerically where the column is numeric, so that period 10 follows
