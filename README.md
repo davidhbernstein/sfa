@@ -77,6 +77,79 @@ fit_p <- psfm(y_tre_z ~ x1 + x2 | z_gtre, model_name = "TRE_Z",
               data = pd, individual = "name")
 ```
 
+## Common tasks
+
+Each snippet assumes a data frame `dat` with log output `y`, log inputs `x1`
+and `x2`, and a firm characteristic `z`. The panel snippets assume a data frame
+`pan` that also has a firm identifier `firm` and a period `year`.
+
+```r
+library(sfa)
+
+## Fit a production frontier and get each firm's technical efficiency
+fit <- sfm(y ~ x1 + x2, model_name = "NHN", data = dat)
+efficiency(fit)                    # E[exp(-u) | e], Battese and Coelli (1988)
+efficiency(fit, type = "jlms")     # exp(-E[u | e]), Jondrow et al. (1982)
+efficiency_ci(fit, level = 0.95)   # an interval for each firm
+
+## A cost frontier: inefficiency raises cost rather than lowering output
+fit_cost <- sfm(y ~ x1 + x2, model_name = "NHN", data = dat, inefdec = FALSE)
+
+## The scale of inefficiency depends on z. A pipe segment needs a _Z model:
+## sfm(y ~ x1 + x2 | z) with the default "NHN" is an error.
+fit_z <- sfm(y ~ x1 + x2 | z, model_name = "NHN_Z", data = dat)
+marginal_effects(fit_z)            # effect of z on E[u], firm by firm
+
+## Battese and Coelli (1995): z shifts the MEAN of inefficiency
+fit_bc95 <- sfm(y ~ x1 + x2, model_name = "NTN", muhet = ~ z, data = dat)
+
+## The noise variance depends on z
+fit_v <- sfm(y ~ x1 + x2, model_name = "NHN", vhet = ~ z, data = dat)
+
+## Is there any inefficiency at all? (half-normal and truncated-normal fits)
+inefficiency_test(fit)
+```
+
+Reading the estimates. `fit$out` has one **row per parameter** and the columns
+`par`, `st_err` and `t-val`. Row names differ between models, so look them up
+rather than assuming them:
+
+```r
+rownames(fit$out)          # e.g. "lambda" "sigma" "(Intercept)" "x1" "x2"
+fit$out["x1", ]            # estimate, standard error and t-value for x1
+coef(fit)["x1"]
+```
+
+Panels. Name the firm column with `individual`. The time-pattern models also
+need `time`:
+
+```r
+fit_tre  <- psfm(y ~ x1 + x2, model_name = "TRE",  data = pan, individual = "firm")
+fit_bc92 <- psfm(y ~ x1 + x2, model_name = "BC92", data = pan,
+                 individual = "firm", time = "year")
+fit_bc92$out["time", ]     # eta, the decay rate; > 0: inefficiency falls over time
+
+## Persistent and transient inefficiency, scored separately
+fit_gtre <- psfm(y ~ x1 + x2, model_name = "GTRE", data = pan, individual = "firm")
+efficiency(fit_gtre, component = "persistent")
+efficiency(fit_gtre, component = "transient")
+```
+
+Coming from `frontier` or `sfaR`:
+
+| You wrote | In `sfa` |
+|---|---|
+| `frontier::sfa(y ~ x1 + x2)` | `sfm(y ~ x1 + x2, model_name = "NHN")` |
+| `frontier::sfa(y ~ x1 + x2 \| z)` (Battese and Coelli 1995) | `sfm(y ~ x1 + x2, model_name = "NTN", muhet = ~ z)`. In `frontier` the `\| z` moves the *mean* of `u`; in `sfa` a `\| z` moves its *scale* |
+| `sfaR::sfacross(y ~ x1 + x2, uhet = ~ z, udist = "hnormal")` | `sfm(y ~ x1 + x2 \| z, model_name = "NHN_Z")` |
+| `udist = "exponential"` / `"tnormal"` | `model_name = "NE"` / `"NTN"` |
+| `ineffDecrease = FALSE` (frontier), `S = -1` (sfaR) | `inefdec = FALSE` |
+| `efficiencies(fit)` | `efficiency(fit)` |
+
+The three packages report variance parameters on different scales.
+`vignette("sfa_from_sfaR_and_frontier")` shows how they correspond, with the
+same data fitted by all three.
+
 ## Which model should I use?
 
 Start from what your data and question look like:
