@@ -48,6 +48,13 @@ results**.
   - `psfm()` and `esfm()` accept only `TRUE` or `FALSE` for `inefdec`. Any other
     value used to fit a cost frontier.
   - `ivsfm(model_name = "C2SLS")` refuses `uhet`. It used to ignore it.
+  - `psfm()` refuses an `individual` or `time` that is not the name of a column
+    of `data` when `data` is a `plm::pdata.frame`, as it already did for a plain
+    data frame. A misspelled `time` used to return a fit: for `"BC92"`,
+    `"K1990"` and `"K1990modified"` the starting values with a log-likelihood of
+    0 and no efficiency scores, with only a base-R warning.
+    A column position (`individual = 1`), which happened to work on a
+    `pdata.frame`, is refused too: give the name.
 
 * **`logLik()` returns `NA` with a warning for robust fits**
   (`robust = "mlqe"`, `"psi"` or `"mdpd"`). Their objective is a divergence, not
