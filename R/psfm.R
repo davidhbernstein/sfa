@@ -575,7 +575,7 @@ psfm <- function(formula,
     DR2 <- data_proc2(
       data, data_x, fancy_vars, fancy_vars_z, data_z, y_var,
       x_vars_vec, halton_num, individual, N, model_name, rand.gtre,
-      sim_ctrl = sim_ctrl
+      sim_ctrl = sim_ctrl, fancy_vars_zp = DR1$fancy_vars_zp, data_zp = DR1$data_zp
     )
 
     data <- DR2$data

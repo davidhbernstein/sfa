@@ -139,6 +139,9 @@ wrong result came without an error or a warning.
 * **`meanefficiency()` could return 0** for `"NLN"`, `"NW"`, `"NGB2"` and `"NNAK"`
   when inefficiency is concentrated on a short interval.
 
+* **`logLik()`, `AIC()` and `BIC()` are `NA` for `ttsfm("TTNLS")`.** They treated
+  the residual sum of squares as a negative log-likelihood.
+
 * **`offset()` terms, and `weights` with `estimator = "cols"`, `"acols"` or
   `"cmle"`, are refused.** Both used to be ignored.
 
@@ -653,6 +656,12 @@ wrong result came without an error or a warning.
   unit seen once; and a message says when rows were sorted.
 * `texreg` with `include.scales = FALSE` keeps regressors named `k`, `mu` or `b`.
 * `esfm()` refuses a `|` segment.
+* `ttsfm()` and `psfm("GTRE_Z")` accept a transformed or factor term in the third
+  formula segment.
+* A factor level present only in rows dropped for missing values no longer stops
+  the fit.
+* `simulation_se()` and `hscore_select()` refit on the data stored on the fit, and
+  `tt_boundary_report()` keeps the fit's `z_link`.
 
 ### Standard errors and covariances
 

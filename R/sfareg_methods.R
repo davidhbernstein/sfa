@@ -359,6 +359,16 @@ logLik.sfareg <- function(object, ...) {
     class(val) <- "logLik"
     return(val)
   }
+  ## Nonlinear least squares minimises a sum of squares.
+  if (identical(object$model_name, "TTNLS")) {
+    warning("logLik(): ttsfm(model_name = \"TTNLS\") is nonlinear least squares, ",
+      "so it has no log-likelihood and logLik(), AIC() and BIC() are NA.",
+      call. = FALSE
+    )
+    return(structure(NA_real_, df = .sfa_npar(object), nobs = nobs.sfareg(object),
+      class = "logLik"
+    ))
+  }
   ## opt$value is the OBJECTIVE the optimizer minimised, which is not always
   ## the negative log-likelihood. lcsfm("LCM_CN") with penalty_c > 0 maximises
   ## a penalised likelihood and stores the plain one separately; reporting the
@@ -548,6 +558,20 @@ nobs.sfareg <- function(object, ...) {
     results$data <- data
   }
   results
+}
+
+## An environment in which the fit's call finds the data it was fitted to, under
+## the name the call uses. Returns the call too, since its `data` may be an
+## expression rather than a name.
+.sfa_refit_env <- function(object, env) {
+  cl <- object$call
+  d <- object[["data", exact = TRUE]]
+  if (!is.null(d)) {
+    if (!is.name(cl$data)) cl$data <- quote(.sfa_fit_data)
+    env <- new.env(parent = env)
+    assign(as.character(cl$data), d, envir = env)
+  }
+  list(call = cl, env = env)
 }
 
 .sfa_data <- function(object, newdata = NULL) {

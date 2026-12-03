@@ -397,7 +397,8 @@ ttsfm <- function(formula,
   ## than at 0.2 -- four times the truth on the package's own TTHN design.
   sigma_v <- log(0.2)
 
-  DR2 <- data_proc2(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var, x_vars_vec, halton_num = NA, individual = NA, N, model_name, rand.gtre = NULL)
+  DR2 <- data_proc2(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var, x_vars_vec, halton_num = NA, individual = NA, N, model_name, rand.gtre = NULL,
+    fancy_vars_zp = DR1$fancy_vars_zp, data_zp = DR1$data_zp)
 
   data <- DR2$data
   Y <- DR2$Y
@@ -740,6 +741,7 @@ ttsfm <- function(formula,
     class(results) <- "sfareg"
     names(results) <- c("out", "opt", "total_time", "start_v", "model_name", "formula", "coefficients", "std.errors", "t.values", "metrics", "call")
     results$inefdec <- isTRUE(inefdec)
+    results$z_link <- z_link
     ## Appended, not rebuilt: re-listing eleven values against eleven names to
     ## add one field is how a misalignment gets introduced (see sfm.R).
     if (!is.null(.sm)) results$se_unresolved <- .sm
@@ -1095,6 +1097,7 @@ ttsfm <- function(formula,
     class(results) <- "sfareg"
     names(results) <- c("out", "opt", "total_time", "start_v", "model_name", "formula", "coefficients", "std.errors", "t.values", "metrics", "call")
     results$inefdec <- isTRUE(inefdec)
+    results$z_link <- z_link
     ## Appended, not rebuilt: re-listing eleven values against eleven names to
     ## add one field is how a misalignment gets introduced (see sfm.R).
     if (!is.null(.sm)) results$se_unresolved <- .sm
@@ -1330,6 +1333,7 @@ ttsfm <- function(formula,
     class(results) <- "sfareg"
     names(results) <- c("out", "opt", "total_time", "start_v", "model_name", "formula", "coefficients", "std.errors", "t.values", "metrics", "call")
     results$inefdec <- isTRUE(inefdec)
+    results$z_link <- z_link
     results$nobs <- length(as.numeric(Y))
     results$anchor_resid <- .sfa_anchor_resid(data_i_vars, Y)
     return(.sfa_keep_data(results, data_supplied))

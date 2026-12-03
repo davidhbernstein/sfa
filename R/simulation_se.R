@@ -72,8 +72,9 @@ simulation_se <- function(object, K = 10, seeds = NULL, quiet = FALSE,
   M <- matrix(NA_real_, K, length(base), dimnames = list(NULL, nm))
   ll <- rep(NA_real_, K)
 
+  .rf <- .sfa_refit_env(object, envir)
   for (k in seq_len(K)) {
-    cl <- object$call
+    cl <- .rf$call
     cl[[arg]] <- seeds[k]
     ## A fit saved before sfm() gained `integration` was simulated; refit it so.
     if (identical(arg, "sim_seed")) cl$integration <- "simulate"
@@ -82,7 +83,7 @@ simulation_se <- function(object, K = 10, seeds = NULL, quiet = FALSE,
     if (identical(arg, "rand.gtre") && object$model_name %in% c("TRE", "TRE_Z")) {
       cl$integration <- "simulate"
     }
-    fit <- tryCatch(suppressWarnings(eval(cl, envir = envir)),
+    fit <- tryCatch(suppressWarnings(eval(cl, envir = .rf$env)),
       error = function(e) NULL
     )
     if (is.null(fit) || is.null(fit$coefficients)) next

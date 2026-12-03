@@ -1,4 +1,4 @@
-## Regressions from the December 2026 review. Each block fails on 83b125a.
+## Regressions from the December 2026 review. See NEWS for what each one covers.
 
 rv_data <- function(n = 300) {
   set.seed(1)
@@ -173,4 +173,43 @@ test_that("panel fits: gamma scores, names, intercepts, balance check, empty uni
   expect_equal(nobs(q(psfm(y ~ x, e, model_name = "TRE", individual = "id"))), n - Tt)
   expect_message(suppressWarnings(
     psfm(y ~ x, d[sample(n), ], model_name = "CSS", individual = "id", time = "t")), "sorted")
+})
+
+test_that("TTNLS has no log-likelihood", {
+  d <- rv_data()
+  m <- suppressWarnings(ttsfm(y ~ x, "TTNLS", d))
+  expect_warning(ll <- logLik(m), "least squares")
+  expect_true(is.na(ll))
+  expect_output(suppressWarnings(print(m)), "sum of squares")
+})
+
+test_that("a transformed or factor third segment is built", {
+  d <- rv_data()
+  a <- suppressWarnings(ttsfm(y ~ x | 1 | log(px), "TTNE", d, optHessian = FALSE))
+  expect_true("Zw.log(px)" %in% names(coef(a)))
+  b <- suppressWarnings(ttsfm(y ~ x | 1 | f, "TTNE", d, optHessian = FALSE))
+  expect_true(all(c("Zw.fb", "Zw.fc") %in% names(coef(b))))
+})
+
+test_that("a factor level seen only in dropped rows is not in the design", {
+  d <- rv_data()
+  d$f <- factor(c("q", as.character(d$f[-1])))
+  d$z[1] <- NA
+  m <- suppressWarnings(sfm(y ~ x + f | z, d, model_name = "NHN_Z"))
+  expect_false("fq" %in% names(coef(m)))
+  expect_equal(nobs(m), 299L)
+})
+
+test_that("refitting tools use the data on the fit", {
+  g <- function() {
+    D <- rv_data()
+    sfm(as.formula("y ~ x + f", env = globalenv()), D, model_name = "NHN")
+  }
+  expect_true(is.finite(hscore_select(g(), coarse = 0.3, fine = 0.3)$c))
+  h <- function() {
+    D <- rv_data()
+    D$s <- as.integer(D$z > -0.5)
+    selsfm(s ~ x, y ~ x, D, Nsim = 200)
+  }
+  expect_equal(attr(suppressWarnings(simulation_se(h(), K = 2, quiet = TRUE)), "n_refits"), 2L)
 })

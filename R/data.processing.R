@@ -28,7 +28,7 @@
 ## Second data cleaning for missing values
 data_proc2 <- function(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var,
                        x_vars_vec, halton_num, individual, N, model_name, rand.gtre,
-                       sim_ctrl = list()) {
+                       sim_ctrl = list(), fancy_vars_zp = NULL, data_zp = NULL) {
   data <- data[rownames(data_x), ]
 
   if (isTRUE(length(fancy_vars) > 0)) {
@@ -42,6 +42,13 @@ data_proc2 <- function(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var,
     colnames(data_inter) <- c(colnames(data), fancy_vars_z)
     data <- data_inter
   } else {}
+
+  ## Columns the third segment builds (log(zp), factor levels), less any already
+  ## carried for the second.
+  new_zp <- setdiff(fancy_vars_zp, names(data))
+  if (length(new_zp)) {
+    data[new_zp] <- as.data.frame(data_zp[, new_zp, drop = FALSE], check.names = FALSE)
+  }
 
   Y <- as.matrix(subset(data, select = y_var))
   data_i_vars <- as.matrix(data.frame(subset(data, select = x_vars_vec)))
@@ -126,6 +133,21 @@ data_proc <- function(formula, data, model_name, individual = NULL, inefdec) {
   }
 
   data <- .add_response_column(formula_x, data, y_var)
+
+  ## Keep the rows complete in EVERY segment, the response included, before any
+  ## design is built. Judged on the evaluated model frames, so a transformed term
+  ## (log(x), factor(f), I(z^2)) counts: matching design-column names to the data
+  ## missed those, and the segments then kept different rows. The factor levels,
+  ## starting values and unit count below all follow from the rows kept here.
+  .segs <- c(list(formula_x), if (parsed_f$n_parts >= 2) list(parsed_f$formula_z),
+    if (parsed_f$n_parts >= 3) list(parsed_f$formula_zp))
+  is_complete <- Reduce(`&`, lapply(.segs, function(f) {
+    stats::complete.cases(stats::model.frame(f, data = data, na.action = stats::na.pass))
+  }))
+  if (!any(is_complete)) {
+    stop("no row of `data` is complete for every variable in the formula.", call. = FALSE)
+  }
+  if (!all(is_complete)) data <- data[is_complete, , drop = FALSE]
   data_orig <- data
 
   if (parsed_f$n_parts >= 2) {
@@ -188,7 +210,7 @@ data_proc <- function(formula, data, model_name, individual = NULL, inefdec) {
 
   N <- NULL
   if (is.null(individual)) {} else {
-    N <- length(unique(data[, c(individual)]))
+    N <- length(unique(as.character(data[[individual]])))
   }
 
   if (length(unlist(form_parts)) > 3) {
@@ -217,36 +239,6 @@ data_proc <- function(formula, data, model_name, individual = NULL, inefdec) {
     fancy_vars_zp <- setdiff(colnames(data_zp), colnames(data))
   }
 
-
-  ## Rows complete in EVERY segment, the response included. Judged on the
-  ## evaluated model frames, so a transformed term (log(x), factor(f), I(z^2))
-  ## counts: matching design-column names to the data missed those, and the
-  ## segments then kept different rows.
-  .seg_ok <- function(f) {
-    stats::complete.cases(stats::model.frame(f, data = data, na.action = stats::na.pass))
-  }
-  is_complete <- Reduce(`&`, lapply(
-    Filter(Negate(is.null), list(formula_x, formula_z, formula_zp)), .seg_ok
-  ))
-  if (!any(is_complete)) {
-    stop("no row of `data` is complete for every variable in the formula.", call. = FALSE)
-  }
-
-  # 2. Re-run data_conform using ONLY the complete rows from the original data
-  data_x <- data_conform(formula = formula_x, data = data[is_complete, , drop = FALSE])
-
-  if (!is.null(data_z)) {
-    data_z <- data_conform(formula = formula_z, data = data[is_complete, , drop = FALSE])
-  }
-  if (!is.null(data_zp)) {
-    data_zp <- data_conform(formula = formula_zp, data = data[is_complete, , drop = FALSE])
-  }
-
-  ## Units left after incomplete rows go: one with no usable row is not in the
-  ## sample, and counting it left an empty block in the panel loops.
-  if (!is.null(individual)) {
-    N <- length(unique(as.character(data[[individual]])[is_complete]))
-  }
 
   result <- list(
     data_orig, form_parts, formula_x, y_var, model_name, data_x, intercept, inefdec_n, inefdec_TF,
@@ -335,6 +327,8 @@ pcs_c <- function(Y, inefdec = TRUE, Method = formals(psfm)$Method) {
 .sfa_objective_label <- function(x) {
   if (!is.null(x$robust) && !identical(x$robust, "mle")) {
     paste0(x$robust, " objective (NOT a log likelihood):")
+  } else if (identical(x$model_name, "TTNLS")) {
+    "minus the residual sum of squares:"
   } else if (isTRUE(x$penalty_c > 0)) {
     "penalised log likelihood:"
   } else {

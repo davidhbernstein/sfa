@@ -108,6 +108,9 @@
   }
   cl <- object$call
   env <- environment(object$formula) %||% parent.frame(2)
+  .rf <- .sfa_refit_env(object, env)
+  cl <- .rf$call
+  env <- .rf$env
   tune_arg <- switch(method, mlqe = "c_mlqe", psi = "eta", mdpd = "alpha")
 
   function(cc, start) {
