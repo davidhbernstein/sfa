@@ -215,3 +215,46 @@ test_that("SZ monotonizes a prior fit and refuses cost frontiers", {
     "one fitted value per observation"
   )
 })
+
+test_that("half-normal scores at a floored sigma_v are the sigma_v -> 0 limit", {
+  e <- c(-1.5, -0.4, -0.01, 0, 0.01, 0.7, 2)
+  s0 <- sfa:::.npsfm_hn_scores(e, 1, 0)
+  expect_equal(s0$u, pmax(e, 0))
+  expect_equal(s0$te, exp(-pmax(e, 0)))
+  ## approached from above, through the ordinary formula
+  for (sv in c(1e-3, 1e-4)) {
+    s <- sfa:::.npsfm_hn_scores(e, 1, sv)
+    expect_lt(max(abs(s$u - s0$u)), 2 * sv)
+    expect_lt(max(abs(s$te - s0$te)), 2 * sv)
+  }
+  ## both scales floored: no inefficiency
+  expect_equal(sfa:::.npsfm_hn_scores(e, 0, 0), list(u = 0 * e, te = 1 + 0 * e))
+  ## one floored point leaves every other score as it was
+  su <- seq(0.5, 1.1, length.out = 7)
+  sv <- rep(0.3, 7)
+  a <- sfa:::.npsfm_hn_scores(e, su, sv)
+  sv[6] <- 0
+  b <- sfa:::.npsfm_hn_scores(e, su, sv)
+  expect_identical(a$u[-6], b$u[-6])
+  expect_identical(a$te[-6], b$te[-6])
+  ## and the ordinary formula is the textbook posterior mean
+  i <- integrate(function(u) u * dnorm(-0.7 + u, 0, 0.3) * dnorm(u), 0, 10)$value /
+    integrate(function(u) dnorm(-0.7 + u, 0, 0.3) * dnorm(u), 0, 10)$value
+  expect_equal(sfa:::.npsfm_hn_scores(0.7, 1, 0.3)$u, i, tolerance = 1e-6)
+})
+
+test_that("SVKZ reports a score for every observation, floored or not", {
+  skip_if_not_installed("np")
+  skip_on_cran()
+  g <- np_data(80, seed = 3)
+  for (cost in c(FALSE, TRUE)) {
+    d <- g$d
+    if (cost) d$y <- -d$y
+    f <- npsfm(y ~ x1 + x2, data = d, method = "SVKZ", cost = cost)
+    expect_length(f$u_hat, nrow(d))
+    expect_true(all(is.finite(f$u_hat) & f$u_hat >= 0))
+    expect_true(all(f$exp_u_hat > 0 & f$exp_u_hat <= 1))
+    k <- f$sigma.v == 0 & f$sigma.u > 0
+    expect_equal(f$u_hat[k], pmax(if (cost) f$residuals[k] else -f$residuals[k], 0))
+  }
+})
