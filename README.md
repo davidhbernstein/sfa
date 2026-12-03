@@ -160,7 +160,7 @@ Start from what your data and question look like:
 | You are not sure which inefficiency distribution fits | `spec_test_all()` and `moment_range()` on OLS residuals before fitting; `vuong()` or `TIC()` to compare fits; `sfma(..., weights = "tic")` to average over them |
 | Residuals are skewed the "wrong" way, so `sigma_u` collapses to 0 | `skewness_test()` and `inefficiency_test()` first; then `esfm()`, `sfm(estimator = "acols" \| "cmle")`, or `copsfm(vdist = "glogistic")` -- see `?sfa-wrongskew` |
 | Inefficiency depends on firm characteristics | `sfm(y ~ x \| z, model_name = "NHN_Z")` (or `"NE_Z"`); `muhet` with `"NTN"` for Battese and Coelli (1995) |
-| The noise variance depends on covariates | `vhet = ~ z_v` in `sfm()` |
+| The noise variance depends on covariates | `sfm(y ~ x, model_name = "NHN", vhet = ~ z_v)`; `"NHN_Z"` only if inefficiency depends on covariates too |
 | Some firms are fully efficient | `zsfm()` |
 | Firms use different technologies | `lcsfm()` |
 | Deviations are two-sided (e.g. bargaining) | `ttsfm()` |
@@ -287,7 +287,8 @@ Any of `NHN`, `NE` and `NTN` can additionally take covariates in more than one
 error component, as named formulas rather than further pipe segments:
 
 ```r
-sfm(y ~ x1 + x2 | z_u, vhet = ~ z_v, model_name = "NHN_Z")   # heteroskedastic v
+sfm(y ~ x1 + x2, vhet = ~ z_v, model_name = "NHN")           # heteroskedastic v only
+sfm(y ~ x1 + x2 | z_u, vhet = ~ z_v, model_name = "NHN_Z")   # heteroskedastic u and v
 sfm(y ~ x1 + x2, muhet = ~ z_mu, model_name = "NTN")         # Battese–Coelli (1995)
 ```
 
