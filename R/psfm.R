@@ -866,30 +866,9 @@ psfm <- function(formula,
       c("lambda", "sigma", "sigr", colnames(data_x))
     }
 
-    st_err <- if (.hessian_unusable(opt$hessian) | optHessian == FALSE) {
-      rep(NA, length(opt$par))
-    } else {
-      ## A singular but non-zero Hessian made solve() error and discard a
-      ## finished panel fit; the tryCatch keeps the fit (A65).
-      tryCatch(suppressWarnings(.sfa_se_from_var(diag(solve(opt$hessian)))),
-        error = function(e) rep(NA_real_, length(opt$par))
-      )
-    }
-    t_val <- opt$par / st_err
-    out[1, ] <- opt$par
-    out[2, ] <- st_err
-    out[3, ] <- t_val
-
-    ## suppressWarnings() above discards R's own "NaNs produced", which was the
-    ## only signal that a standard error had gone missing (A65).
-    .sm <- if (optHessian == TRUE) {
-      .se_missing_report(out["st_err", ], colnames(out), opt$hessian,
-        paste0("psfm(model_name = \"", model_name, "\"): ")
-      )
-    } else {
-      NULL
-    }
-    if (!is.null(.sm)) warning(.sm$message, call. = FALSE)
+    .ft <- .psfm_fill_out(out, opt, optHessian, model_name, unusable = .hessian_unusable(opt$hessian))
+    out <- .ft$out
+    .sm <- .ft$sm
 
     ## TE Measurements : GTRE
     if (model_name == "GTRE") {
@@ -929,28 +908,11 @@ psfm <- function(formula,
       u_hat <- .te$u
     }
 
-    # cor(U,exp(-p_data_trial$u))
-    # cor(H,exp(-unique(p_data_trial$h) ))
-
-    if (model_name == "GTRE") {
-      results <- list(t(out), c(opt), data, End.Time, start_v, model_name, formula, U, H, out["par", ], out["st_err", ], out["t-val", ], call)
-      class(results) <- "sfareg"
-      names(results) <- c("out", "opt", "data", "total_time", "start_v", "model_name", "formula", "U", "H", "coefficients", "std.errors", "t.values", "call")
-      results$inefdec <- isTRUE(inefdec)
-      ## Appended, not rebuilt: re-listing a long value vector against a
-      ## long name vector to add one field is how a misalignment gets in.
-      if (!is.null(.sm)) results$se_unresolved <- .sm
-    }
-    if (model_name == "TRE") {
-      results <- list(t(out), c(opt), data, End.Time, start_v, model_name, formula, U, out["par", ], out["st_err", ], out["t-val", ], call)
-      class(results) <- "sfareg"
-      names(results) <- c("out", "opt", "data", "total_time", "start_v", "model_name", "formula", "U", "coefficients", "std.errors", "t.values", "call")
-      results$inefdec <- isTRUE(inefdec)
-      results$u_hat <- u_hat   # E[u_it | e_i], same posterior as U
-      ## Appended, not rebuilt: re-listing a long value vector against a
-      ## long name vector to add one field is how a misalignment gets in.
-      if (!is.null(.sm)) results$se_unresolved <- .sm
-    }
+    results <- .psfm_re_results(out, opt, data, End.Time, start_v, model_name, formula,
+      U = U, H = if (model_name == "GTRE") H else NULL, call = call)
+    results$inefdec <- isTRUE(inefdec)
+    if (model_name == "TRE") results$u_hat <- u_hat   # E[u_it | e_i], same posterior as U
+    if (!is.null(.sm)) results$se_unresolved <- .sm
 
     ## A persistent scale on the zero boundary. Reported, not suppressed: it is
     ## frequently the correct MLE rather than a failure -- see
@@ -1042,22 +1004,10 @@ psfm <- function(formula,
       data_zp_vars[[ii]] <- as.matrix(data_i[[ii]][, zp_vars, drop = FALSE])
     }
 
-    prep <- list(
-      data         = data,                  n_z_vars     = length(z_vars),   t            = t_vec,
-      individual   = individual,            n_zp_vars    = length(zp_vars),  data_i       = data_i,
-      y_var        = y_var,                 N            = N,                Y            = Y,
-      x_vars_vec   = x_vars_vec,            R            = R,                data_i_vars  = data_i_vars,
-      z_vars       = z_vars,                start_v      = start_v,          data_z_vars  = data_z_vars,
-      zp_vars      = zp_vars,               out_template = out,              data_zp_vars = data_zp_vars,
-      n_x_vars     = n_x_vars,              indiv        = indiv,            R_h1         = R_h1,
-      R_h2         = R_h2,
-      formula      = formula
-    )
-
     t <- t_vec
     n_z_vars <- length(z_vars)
     n_zp_vars <- length(zp_vars)
-    out_template <- out
+    prep <- list(n_x_vars = n_x_vars, n_z_vars = n_z_vars, n_zp_vars = n_zp_vars)
 
     ## GTRE simulated negative log-likelihood
     fn <- function(x, per_obs = FALSE) {
@@ -1163,640 +1113,161 @@ psfm <- function(formula,
     ## Staged optimization for GTRE
     Start.Time <- start.time()
 
-    lower.BOB <- .generate_sfa_bounds(formula, prep) # default to -Inf
-
-    ## ---- Stage 1: bobyqa
-    Opt.Bobyqa <- opt.bobyqa(
-      fn = fn,
-      start_v = start_v,
-      lower.bobyqa = lower.BOB,
-      maxit.bobyqa = maxit.bobyqa,
-      bob.TF = TRUE,
-      verbose = verbose
+    Opt <- .psfm_z_optimize(fn, start_v,
+      lower = function(s, differ) {
+        .generate_sfa_bounds(formula, prep,
+          inf_sub = if (is.null(differ)) -Inf else min(s[-c(1:2)]) - differ)
+      },
+      maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
+      maxit.psoptim = maxit.psoptim, PSopt = PSopt, maxit.optim = maxit.optim,
+      optHessian = optHessian, Method = Method, verbose = verbose
     )
-
-    start_v <- Opt.Bobyqa$start_v
-    start_feval <- Opt.Bobyqa$start_feval
-    bob1 <- Opt.Bobyqa$bob1
-
-    ## ---- Stage 2: psoptim
-    differ <- 10
-    # lower1 <- c(rep(.SFA_CONSTANTS$MIN_POSITIVE, 2), start_v[-c(1:2)] - differ)
-    lower1 <- .generate_sfa_bounds(formula, prep, inf_sub = min(start_v[-c(1:2)]) - differ)
-    Opt.Psoptim <- opt.psoptim(
-      fn = fn,
-      start_v,
-      lower.psoptim = lower1,
-      upper.psoptim = c(start_v + differ),
-      rand.psoptim = rand.psoptim,
-      maxit.psoptim = maxit.psoptim,
-      psopt.TF = PSopt,
-      verbose = verbose
-    )
-
-    start_v <- Opt.Psoptim$start_v
-    start_feval <- Opt.Psoptim$start_feval
-    opt00 <- Opt.Psoptim$opt00
-
-    ## ---- Stage 3: optim
-    differ <- 1
-    # lower1 <- c(rep(.SFA_CONSTANTS$MIN_POSITIVE, 2), start_v[-c(1:2)] - differ)
-    lower1 <- .generate_sfa_bounds(formula, prep, inf_sub = min(start_v[-c(1:2)]) - differ)
-
-    Opt.Optim <- opt.optim(
-      fn = fn,
-      start_v = start_v,
-      lower.optim = lower1,
-      upper.optim = c(start_v + differ),
-      maxit.optim = maxit.optim,
-      opt.TF = optHessian,
-      method = Method,
-      optHessian = optHessian,
-      verbose = verbose
-    )
-
-    start_v <- Opt.Optim$start_v
-    start_feval <- Opt.Optim$start_feval
-    opt <- Opt.Optim$opt
-
+    opt <- Opt$opt
+    start_v <- Opt$start_v
     End.Time <- end.time(Start.Time)
 
-    ## Preserve current fallback logic
-    if (optHessian == FALSE && PSopt == FALSE) {
-      opt <- .as_optim(bob1)
+    ## Post-estimation technical efficiency: the closed-skew-normal posterior
+    ## of the GTRE, with sigma_u per row and sigma_h per firm.
+    beta <- opt$par[3:(n_x_vars + 2)]
+    delta <- opt$par[(n_x_vars + 3):(n_x_vars + 2 + n_z_vars)]
+    delta_p <- opt$par[(n_x_vars + n_z_vars + 3):(n_x_vars + n_z_vars + 2 + n_zp_vars)]
+    id_obs <- rep(seq_len(N), t)
+
+    eta_u <- as.numeric(.make_var_design(data, z_vars, rows = NULL, int_name = "int_u") %*% delta)
+    ## Every row, not the firm's first: the likelihood sets sigma_h,i to the
+    ## firm MEAN of sqrt(exp(zp_it'delta_h)), so the predictor must too (A101).
+    eta_h <- as.numeric(.make_var_design(data, zp_vars, rows = NULL, int_name = "int_h") %*% delta_p)
+    if (any(!is.finite(eta_u)) || any(!is.finite(eta_h))) {
+      stop("psfm(model_name = \"GTRE_Z\"): non-finite variance linear predictor. ",
+        "Check Z*delta and Zp*delta_p.", call. = FALSE)
+    }
+    ## Bound before exponentiating to prevent numerical overflow.
+    sd_of <- function(eta) sqrt(exp(pmin(pmax(eta, -40), 40)))
+    sig_u_all <- pmax(sd_of(eta_u), 1e-8)
+    sig_h_all <- pmax(as.numeric(tapply(sd_of(eta_h), id_obs, mean)), 1e-8)
+
+    e_i <- Map(function(Yi, Xi) inefdec_n * (Yi[, 1] - rowSums(t(t(Xi) * beta))), Y, data_i_vars)
+    .te <- .gtre_csn_te(e_i, t,
+      sig_u = unlist(split(sig_u_all, id_obs), use.names = FALSE),
+      sig_v = max(opt$par[1], 1e-8), sig_r = max(opt$par[2], 1e-8),
+      sig_h = sig_h_all, na_on_failure = TRUE
+    )
+    ## A firm whose posterior system cannot be inverted (gap A36), or whose
+    ## covariance is not positive definite (gap A38), gets NA efficiencies
+    ## rather than taking the whole fit down with it.
+    if (length(.te$failed)) {
+      warning(sprintf(paste0("psfm(model_name = \"GTRE_Z\"): the efficiency posterior could not ",
+        "be computed (not invertible, or not positive definite) for firm(s) %s, so their U and H are NA. The parameter estimates ",
+        "are unaffected."), paste(.te$failed, collapse = ", ")), call. = FALSE)
+    }
+    U <- .te$U
+    H <- .te$H
+
+    .ft <- .psfm_fill_out(out, opt, optHessian, model_name,
+      unusable = is.null(opt$hessian) || any(diag(opt$hessian) <= 0))
+    out <- .ft$out
+    .sm <- .ft$sm
+
+    ## Rename intercept labels if needed
+    if (length(colnames(out)[which(colnames(out) == "(Intercept)")]) > 2) {
+      colnames(out)[which(colnames(out) == "(Intercept)")] <-
+        c("(Intercept x)", "(Intercept u)", "(Intercept h)")
     }
 
-    if (optHessian == FALSE && PSopt == TRUE) {
-      opt <- opt00
-    }
+    ## OPG (outer product of gradients) standard errors
 
+    out_opg <- out_sandwich <- NA
 
-    ## Post-estimation GTRE technical efficiency recovery
-    .gtre_te <- function(opt, prep, inefdec_n) {
-      ## Fixed draws for mvtnorm::pmvnorm(), caller's stream restored (gap A23).
-      .rng_state <- .rng_snapshot()
-      on.exit(.rng_restore(.rng_state), add = TRUE)
-      set.seed(20260914L)
-      ## Basic dimensions and indexing
-      n <- sum(t)
-      id_obs <- rep(seq_len(N), t)
+    if (OPG_calc == TRUE) {
+      out_opg <- out_sandwich <- out
+      ## Declared here so the sandwich block below can reuse the same meat
+      ## without a second jacobian() call.
+      OPG_meat <- NULL
 
-      ## Build variance-design matrices
-      Z_mat <- .make_var_design(data, z_vars, rows = NULL, int_name = "int_u")
-      ## Every row, not the firm's first: the likelihood sets sigma_h,i to the
-      ## firm MEAN of sqrt(exp(zp_it'delta_h)), so the predictor must too (A101).
-      Zp_mat <- .make_var_design(data, zp_vars, rows = NULL, int_name = "int_h")
+      opg_se <- tryCatch(
+        {
+          ## Per-firm negative log-likelihood, non-finite values capped.
+          fn_vec <- function(x) {
+            ll_vec <- -fn(x, per_obs = TRUE)
+            ll_vec[!is.finite(ll_vec)] <- (.SFA_CONSTANTS$MAX_VALUE)^0.1
+            ll_vec
+          }
 
-      # n_z_eff  <- ncol(Z_mat)
-      # n_zp_eff <- ncol(Zp_mat)
+          ## Score matrix: N x p, each row is per-firm gradient of the
+          ## *negative* log-likelihood. Negate to get score contributions.
+          score_mat <- -numDeriv::jacobian(func = fn_vec, x = opt$par)
 
-      ## Parameter indexing
-      beta_start <- 3
-      beta_end <- beta_start + n_x_vars - 1
-
-      delta_start <- beta_end + 1
-      delta_end <- delta_start + n_z_vars - 1
-
-      deltap_start <- delta_end + 1
-      deltap_end <- deltap_start + n_zp_vars - 1
-
-      beta <- opt$par[beta_start:beta_end]
-      delta <- opt$par[delta_start:delta_end]
-      delta_p <- opt$par[deltap_start:deltap_end]
-
-      sig_v <- max(opt$par[1], 1e-8)
-      sig_r <- max(opt$par[2], 1e-8)
-
-      min_sd <- 1e-8
-      eta_bound <- 40
-
-      ## Compute and check the variance linear predictors before exp().
-      eta_u <- as.numeric(Z_mat %*% delta)
-      eta_h <- as.numeric(Zp_mat %*% delta_p)
-
-      if (any(!is.finite(eta_u)) || any(!is.finite(eta_h))) {
-        stop(
-          "Non-finite variance linear predictor in .gtre_te(). Check Z*delta and Zp*delta_p.",
-          call. = FALSE
-        )
-      }
-
-      ## Bound before exponentiating to prevent numerical overflow.
-      eta_u <- pmin(pmax(eta_u, -eta_bound), eta_bound)
-      eta_h <- pmin(pmax(eta_h, -eta_bound), eta_bound)
-
-      sig_u_all <- pmax(sqrt(exp(eta_u)), min_sd)
-      sig_h_all <- pmax(as.numeric(tapply(sqrt(exp(eta_h)), id_obs, mean)), min_sd)
-
-      if (any(!is.finite(sig_u_all)) || any(!is.finite(sig_h_all))) {
-        stop(
-          "Non-finite sigma_u or sigma_h values in .gtre_te(). Check bounded variance predictors.",
-          call. = FALSE
-        )
-      }
-
-      sig_u_split <- split(sig_u_all, id_obs)
-
-      ## Residual vectors epsilon_i
-      e_i <- Map(
-        f = function(Yi, Xi) {
-          inefdec_n * (Yi[, 1] - rowSums(t(t(Xi) * beta)))
-        },
-        Yi = Y,
-        Xi = data_i_vars
-      )
-
-      ## Firm-level matrices
-      A_i <- lapply(t, function(Ti) -cbind(rep(1, Ti), diag(Ti)))
-
-      SIG <- lapply(
-        t,
-        function(Ti) sig_v^2 * diag(Ti) + sig_r^2 * tcrossprod(rep(1, Ti))
-      )
-
-      VEE <- Map(
-        f = function(sig_h_i, sig_u_i) {
-          Ti <- length(sig_u_i)
-          rbind(
-            c(sig_h_i^2, rep(0, Ti)),
-            cbind(rep(0, Ti), diag(sig_u_i^2, nrow = Ti, ncol = Ti))
+          ## OPG meat and variance
+          OPG_meat <- crossprod(score_mat) ## t(S) %*% S
+          OPG_vcov <- tryCatch(
+            solve(OPG_meat),
+            error = function(e) {
+              ## Fall back to pseudoinverse -- handles rank-deficient OPG meat
+              warning("OPG matrix singular, using pseudoinverse (Moore-Penrose). ",
+                "Some SEs may be unreliable.",
+                call. = FALSE
+              )
+              tryCatch(.ginv(OPG_meat), error = function(e2) NULL)
+            }
           )
-        },
-        sig_h_i = sig_h_all,
-        sig_u_i = sig_u_split
-      )
 
-      ## Build posterior covariance objects one firm at a time so that any
-      ## numerical failure reports the offending firm and panel length.
-      post_obj <- lapply(seq_len(N), function(ii) {
-        if (any(!is.finite(VEE[[ii]])) || any(!is.finite(A_i[[ii]])) || any(!is.finite(SIG[[ii]]))) {
-          stop(
-            sprintf(
-              "Non-finite input matrix in .gtre_te() for firm %s (Ti = %s).",
-              ii, t[ii]
-            ),
+          if (is.null(OPG_vcov)) {
+            warning("OPG matrix is singular; OPG standard errors set to NA.", call. = FALSE)
+            rep(NA_real_, length(opt$par))
+          } else {
+            .sfa_se_from_var(diag(OPG_vcov))
+          }
+        },
+        error = function(e) {
+          warning("OPG SE computation failed: ", conditionMessage(e),
+            ". OPG standard errors set to NA.",
             call. = FALSE
           )
+          rep(NA_real_, length(opt$par))
         }
-
-        tryCatch(
-          .safe_linear_combo(
-            VEE_i      = VEE[[ii]],
-            A_i        = A_i[[ii]],
-            SIG_i      = SIG[[ii]],
-            base_ridge = 1e-10,
-            ridge_mult = 10,
-            max_tries  = 8
-          ),
-          error = function(e) NULL
-        )
-      })
-
-      ## A firm whose posterior system cannot be inverted (gap A36), or whose
-      ## covariance is not positive definite (gap A38), gets NA efficiencies
-      ## rather than taking the whole fit down with it.
-      .te_failed <- which(vapply(post_obj, is.null, logical(1)))
-      if (length(.te_failed)) {
-        warning(sprintf(paste0("psfm(model_name = \"GTRE_Z\"): the efficiency posterior could not ",
-          "be computed (not invertible, or not positive definite) for firm(s) %s, so their U and H are NA. The parameter estimates ",
-          "are unaffected."), paste(.te_failed, collapse = ", ")), call. = FALSE)
-        for (ii in .te_failed) {
-          k <- t[ii] + 1L
-          post_obj[[ii]] <- list(LAM = matrix(NA_real_, k, k), ARR = matrix(NA_real_, k, t[ii]),
-            invVEE_method = "failed", invSIG_method = "failed", invK_method = "failed",
-            ridge_VEE = NA_real_, ridge_SIG = NA_real_, ridge_K = NA_real_)
-        }
-      }
-
-      LAM <- lapply(post_obj, `[[`, "LAM")
-      ARR <- lapply(post_obj, `[[`, "ARR")
-
-      ridge_report <- data.frame(
-        firm        = seq_len(N),
-        ridge_VEE   = vapply(post_obj, `[[`, numeric(1), "ridge_VEE"),
-        ridge_SIG   = vapply(post_obj, `[[`, numeric(1), "ridge_SIG"),
-        ridge_K     = vapply(post_obj, `[[`, numeric(1), "ridge_K"),
-        method_VEE  = vapply(post_obj, `[[`, character(1), "invVEE_method"),
-        method_SIG  = vapply(post_obj, `[[`, character(1), "invSIG_method"),
-        method_K    = vapply(post_obj, `[[`, character(1), "invK_method")
       )
 
-      ## Persistent TE
-      res_d <- mapply(
-        FUN = function(Ti, ARR_i, e_i, LAM_i) {
-          if (anyNA(LAM_i)) return(NA_real_)
-          mvtnorm::pmvnorm(
-            lower = rep(0, Ti + 1),
-            upper = rep(Inf, Ti + 1),
-            mean   = as.numeric(ARR_i %*% e_i),
-            sigma  = LAM_i
-          )[1]
-        },
-        Ti = t,
-        ARR_i = ARR,
-        e_i = e_i,
-        LAM_i = LAM,
-        SIMPLIFY = FALSE
-      )
+      out_opg[2, ] <- opg_se
+      out_opg[3, ] <- opt$par / opg_se
+      colnames(out_opg) <- colnames(out)
 
-      res_n <- mapply(
-        FUN = function(Ti, ARR_i, e_i, LAM_i) {
-          if (anyNA(LAM_i)) return(NA_real_)
-          shift_vec <- c(-1, rep(0, Ti))
-          mvtnorm::pmvnorm(
-            lower = rep(0, Ti + 1),
-            upper = rep(Inf, Ti + 1),
-            mean   = as.numeric(ARR_i %*% e_i + LAM_i %*% shift_vec),
-            sigma  = LAM_i
-          )[1]
-        },
-        Ti = t,
-        ARR_i = ARR,
-        e_i = e_i,
-        LAM_i = LAM,
-        SIMPLIFY = FALSE
-      )
-
-      H <- mapply(
-        FUN = function(Ti, ARR_i, e_i, LAM_i, rd, rn) {
-          shift_vec <- c(-1, rep(0, Ti))
-          (max(rn, .SFA_CONSTANTS$MIN_POSITIVE) /
-            max(rd, .SFA_CONSTANTS$MIN_POSITIVE)) *
-            exp(
-              t(shift_vec) %*% ARR_i %*% e_i +
-                0.5 * t(shift_vec) %*% LAM_i %*% shift_vec
-            )
-        },
-        Ti = t,
-        ARR_i = ARR,
-        e_i = e_i,
-        LAM_i = LAM,
-        rd = res_d,
-        rn = res_n
-      )
-
-      H <- pmin(H, 1)
-
-      ## Transient TE
-      U_list <- mapply(
-        FUN = function(Ti, ARR_i, e_i, LAM_i, rd) {
-          ## vapply: each element is the 1x1 matrix product below.
-          vapply(seq_len(Ti), function(j) {
-            if (anyNA(LAM_i)) return(NA_real_)
-            shift_vec <- rep(0, Ti + 1)
-            shift_vec[j + 1] <- -1
-
-            rn_t <- mvtnorm::pmvnorm(
-              lower = rep(0, Ti + 1),
-              upper = rep(Inf, Ti + 1),
-              mean   = as.numeric(ARR_i %*% e_i + LAM_i %*% shift_vec),
-              sigma  = LAM_i
-            )[1]
-
-            (max(rn_t, .SFA_CONSTANTS$MIN_POSITIVE) /
-              max(rd, .SFA_CONSTANTS$MIN_POSITIVE)) *
-              exp(
-                t(shift_vec) %*% ARR_i %*% e_i +
-                  0.5 * t(shift_vec) %*% LAM_i %*% shift_vec
-              )
-          }, numeric(1))
-        },
-        Ti = t,
-        ARR_i = ARR,
-        e_i = e_i,
-        LAM_i = LAM,
-        rd = res_d,
-        SIMPLIFY = FALSE
-      )
-
-      U <- unlist(U_list, use.names = FALSE)
-      U <- pmin(U, 1)
-
-      list(
-        U = U,
-        H = H,
-        ridge_report = ridge_report
-      )
-    }
-
-
-    ## Finalize GTRE result object
-    .gtre_finalize <- function(prep,
-                               data,
-                               formula,
-                               model_name,
-                               call,
-                               U,
-                               H) {
-      ## Uses `opt` from the enclosing GTRE_Z block scope.
-      out <- out_template
-
-      ## Standard errors (Hessian-based)
-      if (is.null(opt$hessian) || any(diag(opt$hessian) <= 0)) {
-        st_err <- rep(NA, length(opt$par))
-      } else {
-        st_err <- tryCatch(
-          suppressWarnings(.sfa_se_from_var(diag(solve(opt$hessian)))),
-          error = function(e) rep(NA_real_, length(opt$par))
-        )
-      }
-
-      t_val <- opt$par / st_err
-      out[1, ] <- opt$par
-      out[2, ] <- st_err
-      out[3, ] <- t_val
-
-      ## suppressWarnings() above discards R's own "NaNs produced", which was the
-      ## only signal that a standard error had gone missing (A65).
-      .sm <- if (optHessian == TRUE) {
-        .se_missing_report(out["st_err", ], colnames(out), opt$hessian,
-          paste0("psfm(model_name = \"", model_name, "\"): ")
-        )
-      } else {
-        NULL
-      }
-      if (!is.null(.sm)) warning(.sm$message, call. = FALSE)
-
-      ## Rename intercept labels if needed
-      if (length(colnames(out)[which(colnames(out) == "(Intercept)")]) > 2) {
-        colnames(out)[which(colnames(out) == "(Intercept)")] <-
-          c("(Intercept x)", "(Intercept u)", "(Intercept h)")
-      }
-
-      ## OPG (outer product of gradients) standard errors
-
-      out_opg <- out_sandwich <- NA
-
-      if (OPG_calc == TRUE) {
-        out_opg <- out_sandwich <- out
-        ## Declared here so the sandwich block below can reuse the same meat
-        ## without a second jacobian() call.
-        OPG_meat <- NULL
-
-        opg_se <- tryCatch(
-          {
-            ## fn_vec: returns per-firm negative log-likelihood vector
-            fn_vec <- function(x) {
-              beta_start <- 3
-              beta_end <- beta_start + n_x_vars - 1
-              delta_start <- beta_end + 1
-              delta_end <- delta_start + n_z_vars - 1
-              deltap_start <- delta_end + 1
-              deltap_end <- deltap_start + n_zp_vars - 1
-              beta <- x[beta_start:beta_end]
-              delta <- x[delta_start:delta_end]
-              delta_p <- x[deltap_start:deltap_end]
-              sig_v <- max(x[1], .SFA_CONSTANTS$MIN_POSITIVE)
-              sig_r <- max(x[2], .SFA_CONSTANTS$MIN_POSITIVE)
-              eta_bound <- 40
-
-              ll_i_vec <- function(ii) {
-                Ti <- t[ii]
-                sigma_h_fun <- if (n_zp_vars > 1) {
-                  eta_h_i <- as.numeric(data_zp_vars[[ii]] %*% delta_p)
-                  if (any(!is.finite(eta_h_i))) {
-                    return((.SFA_CONSTANTS$MAX_VALUE)^0.1)
-                  }
-                  eta_h_i <- pmin(pmax(eta_h_i, -eta_bound), eta_bound)
-                  mean(sqrt(exp(eta_h_i)))
-                } else {
-                  eta_h_i <- x[deltap_end]
-                  if (!is.finite(eta_h_i)) {
-                    return((.SFA_CONSTANTS$MAX_VALUE)^0.1)
-                  }
-                  eta_h_i <- pmin(pmax(eta_h_i, -eta_bound), eta_bound)
-                  sqrt(exp(eta_h_i))
-                }
-                eps_ii <- Y[[ii]] - inefdec_n * sig_r * R_h1[[ii]] + sigma_h_fun * R_h2[[ii]] * inefdec_n
-                eps_ii <- eps_ii - as.vector(data_i_vars[[ii]] %*% beta)
-                eps_ii <- inefdec_n * eps_ii
-                sigma_u_fun <- if (n_z_vars > 1) {
-                  eta_u_i <- as.numeric(data_z_vars[[ii]] %*% delta)
-                  if (any(!is.finite(eta_u_i))) {
-                    return((.SFA_CONSTANTS$MAX_VALUE)^0.1)
-                  }
-                  eta_u_i <- pmin(pmax(eta_u_i, -eta_bound), eta_bound)
-                  sqrt(exp(eta_u_i))
-                } else {
-                  eta_u_i <- x[delta_end]
-                  if (!is.finite(eta_u_i)) {
-                    return((.SFA_CONSTANTS$MAX_VALUE)^0.1)
-                  }
-                  eta_u_i <- pmin(pmax(eta_u_i, -eta_bound), eta_bound)
-                  sqrt(exp(eta_u_i))
-                }
-                sigma_fun <- sqrt(sig_v^2 + sigma_u_fun^2)
-                lamb_fun <- sigma_u_fun / sig_v
-                sim_terms <- (2 / sigma_fun) *
-                  dnorm(eps_ii / sigma_fun) *
-                  pmax(
-                    pnorm(-eps_ii * lamb_fun / sigma_fun),
-                    .SFA_CONSTANTS$MIN_POSITIVE
-                  )
-                val <- -log(mean(.col_prods(sim_terms)))
-                if (!is.finite(val)) val <- (.SFA_CONSTANTS$MAX_VALUE)^0.1
-                val
-              }
-
-              ll_vec <- vapply(seq_len(N), ll_i_vec, numeric(1))
-              ll_vec[!is.finite(ll_vec)] <- (.SFA_CONSTANTS$MAX_VALUE)^0.1
-              ll_vec ## return the vector, not the sum
-            }
-
-            ## Score matrix: N x p, each row is per-firm gradient of the
-            ## *negative* log-likelihood. Negate to get score contributions.
-            score_mat <- -numDeriv::jacobian(func = fn_vec, x = opt$par)
-
-            ## OPG meat and variance
-            OPG_meat <- crossprod(score_mat) ## t(S) %*% S
-            OPG_vcov <- tryCatch(
-              solve(OPG_meat),
-              error = function(e) {
-                ## Fall back to pseudoinverse -- handles rank-deficient OPG meat
-                warning("OPG matrix singular, using pseudoinverse (Moore-Penrose). ",
-                  "Some SEs may be unreliable.",
-                  call. = FALSE
-                )
-                tryCatch(.ginv(OPG_meat), error = function(e2) NULL)
-              }
-            )
-
-            if (is.null(OPG_vcov)) {
-              warning("OPG matrix is singular; OPG standard errors set to NA.", call. = FALSE)
+      ## Sandwich SE: H^{-1} OPG H^{-1}  (only when Hessian is usable)
+      ## Re-uses OPG_meat already computed above -- no second Jacobian call.
+      sandwich_se <- tryCatch(
+        {
+          if (is.null(opt$hessian) || any(diag(opt$hessian) <= 0) || all(is.na(opg_se))) {
+            rep(NA_real_, length(opt$par))
+          } else {
+            H_inv <- tryCatch(solve(opt$hessian), error = function(e) NULL)
+            if (is.null(H_inv)) {
               rep(NA_real_, length(opt$par))
             } else {
-              .sfa_se_from_var(diag(OPG_vcov))
+              sw_vcov <- H_inv %*% OPG_meat %*% H_inv
+              .sfa_se_from_var(diag(sw_vcov))
             }
-          },
-          error = function(e) {
-            warning("OPG SE computation failed: ", conditionMessage(e),
-              ". OPG standard errors set to NA.",
-              call. = FALSE
-            )
-            rep(NA_real_, length(opt$par))
           }
-        )
-
-        out_opg[2, ] <- opg_se
-        out_opg[3, ] <- opt$par / opg_se
-        colnames(out_opg) <- colnames(out)
-
-        ## Sandwich SE: H^{-1} OPG H^{-1}  (only when Hessian is usable)
-        ## Re-uses OPG_meat already computed above -- no second Jacobian call.
-        sandwich_se <- tryCatch(
-          {
-            if (is.null(opt$hessian) || any(diag(opt$hessian) <= 0) || all(is.na(opg_se))) {
-              rep(NA_real_, length(opt$par))
-            } else {
-              H_inv <- tryCatch(solve(opt$hessian), error = function(e) NULL)
-              if (is.null(H_inv)) {
-                rep(NA_real_, length(opt$par))
-              } else {
-                sw_vcov <- H_inv %*% OPG_meat %*% H_inv
-                .sfa_se_from_var(diag(sw_vcov))
-              }
-            }
-          },
-          error = function(e) {
-            warning("Sandwich SE computation failed: ", conditionMessage(e),
-              ". Sandwich standard errors set to NA.",
-              call. = FALSE
-            )
-            rep(NA_real_, length(opt$par))
-          }
-        )
-
-        out_sandwich[2, ] <- sandwich_se
-        out_sandwich[3, ] <- opt$par / sandwich_se
-        colnames(out_sandwich) <- colnames(out)
-      }
-
-      total_time <- End.Time
-
-      results <- list(
-        t(out),
-        c(opt),
-        data,
-        total_time,
-        start_v,
-        model_name,
-        formula,
-        U,
-        H,
-        out["par", ],
-        out["st_err", ],
-        out["t-val", ],
-        call,
-        t(out_opg),
-        t(out_sandwich)
+        },
+        error = function(e) {
+          warning("Sandwich SE computation failed: ", conditionMessage(e),
+            ". Sandwich standard errors set to NA.",
+            call. = FALSE
+          )
+          rep(NA_real_, length(opt$par))
+        }
       )
 
-      class(results) <- "sfareg"
-      names(results) <- c(
-        "out",
-        "opt",
-        "data",
-        "total_time",
-        "start_v",
-        "model_name",
-        "formula",
-        "U",
-        "H",
-        "coefficients",
-        "std.errors",
-        "t.values",
-        "call",
-        "out_opg",
-        "out_sandwich"
-      )
-      results$inefdec <- isTRUE(inefdec)
-      ## Appended, not rebuilt: re-listing a long value vector against a
-      ## long name vector to add one field is how a misalignment gets in.
-      if (!is.null(.sm)) results$se_unresolved <- .sm
-
-      results
+      out_sandwich[2, ] <- sandwich_se
+      out_sandwich[3, ] <- opt$par / sandwich_se
+      colnames(out_sandwich) <- colnames(out)
     }
 
+    results <- .psfm_re_results(out, opt, data, End.Time, start_v, model_name, formula,
+      U = U, H = H, call = call)
+    results$out_opg <- t(out_opg)
+    results$out_sandwich <- t(out_sandwich)
+    results$inefdec <- isTRUE(inefdec)
+    if (!is.null(.sm)) results$se_unresolved <- .sm
 
-    ## Main internal GTRE wrapper
-    .gtre <- function(data,
-                      individual,
-                      y_var,
-                      x_vars_vec,
-                      z_vars,
-                      zp_vars,
-                      n_x_vars,
-                      beta_hat,
-                      beta_0,
-                      beta_0_st,
-                      sigma_v,
-                      sigma_r,
-                      start_val,
-                      halton_num,
-                      rand.gtre,
-                      N,
-                      inefdec_n,
-                      maxit.bobyqa,
-                      rand.psoptim,
-                      maxit.psoptim,
-                      PSopt,
-                      maxit.optim,
-                      optHessian,
-                      Method,
-                      formula,
-                      call,
-                      verbose = FALSE) {
-      ## Optimization already happened earlier in this GTRE_Z block via the
-      ## standard bobyqa -> psoptim -> optim scaffold.
-
-      ## 3. Post-estimation technical efficiency
-      te_obj <- .gtre_te(
-        opt       = opt,
-        prep      = prep,
-        inefdec_n = inefdec_n
-      )
-
-      ## 4. Finalize result object
-      .gtre_finalize(
-        prep       = prep,
-        data       = data,
-        formula    = formula,
-        model_name = "GTRE_Z",
-        call       = call,
-        U          = te_obj$U,
-        H          = te_obj$H
-      )
-    }
-
-    results <- .gtre(
-      data          = data,
-      individual    = individual,
-      y_var         = y_var,
-      x_vars_vec    = x_vars_vec,
-      z_vars        = z_vars,
-      zp_vars       = zp_vars,
-      n_x_vars      = n_x_vars,
-      beta_hat      = beta_hat,
-      beta_0        = beta_0,
-      beta_0_st     = beta_0_st,
-      sigma_v       = sigma_v,
-      sigma_r       = sigma_r,
-      start_val     = start_val,
-      halton_num    = halton_num,
-      rand.gtre     = rand.gtre,
-      N             = N,
-      inefdec_n     = inefdec_n,
-      maxit.bobyqa  = maxit.bobyqa,
-      rand.psoptim  = rand.psoptim,
-      maxit.psoptim = maxit.psoptim,
-      PSopt         = PSopt,
-      maxit.optim   = maxit.optim,
-      optHessian    = optHessian,
-      Method        = Method,
-      formula       = formula,
-      call          = call,
-      verbose       = verbose
-    )
     ## Both determinant blocks. GTRE_Z's whole point is separating persistent
     ## from transient inefficiency, so reporting effects on only one of them
     ## would be half the model. Located by name: the sigma_h block is the
@@ -1927,71 +1398,22 @@ psfm <- function(formula,
     ## of samples and every later stage inherited it -- their own lower1
     ## floors are positive, so the value was already outside the box and no
     ## longer correctable. The reported standard deviation came out negative.
-    lower_tz <- c(rep(.SFA_CONSTANTS$MIN_POSITIVE, 2), rep(-Inf, length(start_v) - 2L))
-    Opt.Bobyqa <- opt.bobyqa(fn = fn, start_v = start_v, lower.bobyqa = lower_tz, maxit.bobyqa = maxit.bobyqa, bob.TF = TRUE, verbose = verbose)
-    start_v <- Opt.Bobyqa$start_v
-    start_feval <- Opt.Bobyqa$start_feval
-    bob1 <- Opt.Bobyqa$bob1
-
-    differ <- 10
-    lower1 <- c(rep(.SFA_CONSTANTS$MIN_POSITIVE, 2), start_v[-c(1:2)] - differ)
-
-    Opt.Psoptim <- opt.psoptim(
-      fn = fn, start_v, lower.psoptim = lower1, upper.psoptim = c(start_v + differ),
-      rand.psoptim = rand.psoptim,
-      maxit.psoptim = maxit.psoptim, psopt.TF = PSopt, verbose = verbose
+    Opt <- .psfm_z_optimize(fn, start_v,
+      lower = function(s, differ) {
+        c(rep(.SFA_CONSTANTS$MIN_POSITIVE, 2), if (is.null(differ)) rep(-Inf, length(s) - 2L) else s[-c(1:2)] - differ)
+      },
+      maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
+      maxit.psoptim = maxit.psoptim, PSopt = PSopt, maxit.optim = maxit.optim,
+      optHessian = optHessian, Method = Method, verbose = verbose
     )
-    start_v <- Opt.Psoptim$start_v
-    start_feval <- Opt.Psoptim$start_feval
-    opt00 <- Opt.Psoptim$opt00
-
-    differ <- 1
-    lower1 <- c(rep(.SFA_CONSTANTS$MIN_POSITIVE, 2), start_v[-c(1:2)] - differ)
-
-    Opt.Optim <- opt.optim(
-      fn = fn, start_v = start_v, lower.optim = lower1, upper.optim = c(start_v + differ),
-      maxit.optim = maxit.optim, opt.TF = optHessian, method = Method, optHessian = optHessian, verbose = verbose
-    )
-    start_v <- Opt.Optim$start_v
-    start_feval <- Opt.Optim$start_feval
-    opt <- Opt.Optim$opt
-
+    opt <- Opt$opt
+    start_v <- Opt$start_v
     End.Time <- end.time(Start.Time)
 
-    if (optHessian == FALSE & PSopt == FALSE) {
-      opt <- .as_optim(bob1)
-      st_err <- rep(NA, length(opt$par))
-    }
+    .ft <- .psfm_fill_out(out, opt, optHessian, model_name, unusable = .hessian_unusable(opt$hessian))
+    out <- .ft$out
+    .sm <- .ft$sm
 
-    if (optHessian == FALSE & PSopt == TRUE) {
-      opt <- opt00
-      st_err <- rep(NA, length(opt$par))
-    }
-
-    st_err <- if (.hessian_unusable(opt$hessian) | optHessian == FALSE) {
-      rep(NA, length(opt$par))
-    } else {
-      ## A singular but non-zero Hessian made solve() error and discard a
-      ## finished panel fit; the tryCatch keeps the fit (A65).
-      tryCatch(suppressWarnings(.sfa_se_from_var(diag(solve(opt$hessian)))),
-        error = function(e) rep(NA_real_, length(opt$par))
-      )
-    }
-    t_val <- opt$par / st_err
-    out[1, ] <- opt$par
-    out[2, ] <- st_err
-    out[3, ] <- t_val
-
-    ## suppressWarnings() above discards R's own "NaNs produced", which was the
-    ## only signal that a standard error had gone missing (A65).
-    .sm <- if (optHessian == TRUE) {
-      .se_missing_report(out["st_err", ], colnames(out), opt$hessian,
-        paste0("psfm(model_name = \"", model_name, "\"): ")
-      )
-    } else {
-      NULL
-    }
-    if (!is.null(.sm)) warning(.sm$message, call. = FALSE)
     if (length(colnames(out)[which(colnames(out) == "(Intercept)")]) == 2) {
       colnames(out)[which(colnames(out) == "(Intercept)")] <- c("(Intercept x)", "(Intercept u)")
     }
@@ -2017,9 +1439,8 @@ psfm <- function(formula,
     u_hat <- .te$u
 
     ## Results
-    results <- list(t(out), c(opt), data, End.Time, start_v, model_name, formula, U, out["par", ], out["st_err", ], out["t-val", ], call)
-    class(results) <- "sfareg"
-    names(results) <- c("out", "opt", "data", "total_time", "start_v", "model_name", "formula", "U", "coefficients", "std.errors", "t.values", "call")
+    results <- .psfm_re_results(out, opt, data, End.Time, start_v, model_name, formula,
+      U = U, call = call)
     results$inefdec <- isTRUE(inefdec)
     results$u_hat <- u_hat   # E[u_it | e_i], same posterior as U
     ## Appended, not rebuilt: re-listing a long value vector against a

@@ -3786,9 +3786,15 @@
 ##
 ## Returns list(H = one persistent efficiency per FIRM,
 ##              U = one transient efficiency per OBSERVATION), each capped at 1.
-.gtre_csn_te <- function(e_i, t, sig_u, sig_v, sig_r, sig_h) {
+## sig_u is a scalar or one per row (stacked by firm), sig_h a scalar or one per
+## firm. `na_on_failure` gives a firm whose posterior cannot be formed NA scores
+## and lists it in `failed`, instead of stopping.
+.gtre_csn_te <- function(e_i, t, sig_u, sig_v, sig_r, sig_h, na_on_failure = FALSE) {
   N <- length(e_i)
   n <- sum(t)
+  sig_u <- split(rep_len(sig_u, n), rep(seq_len(N), t))
+  sig_h <- rep_len(sig_h, N)
+  failed <- integer(0)
   ## mvtnorm::pmvnorm() integrates by randomized quasi-Monte Carlo: fix its
   ## draws and restore the caller's stream (notes/code_history/psfm.md, A23).
   .rng_state <- .rng_snapshot()
@@ -3799,14 +3805,24 @@
   for (i in seq_len(N)) {
     A[[i]]   <- -cbind(rep(1, t[i]), diag(t[i]))
     SIG[[i]] <- sig_v^2 * diag(t[i]) + sig_r^2 * rep(1, t[i]) %*% t(rep(1, t[i]))
-    VEE[[i]] <- rbind(c(sig_h^2, rep(0, t[i])),
-                      cbind(rep(0, t[i]), sig_u^2 * diag(t[i])))
-    lc <- .safe_linear_combo(VEE_i = VEE[[i]], A_i = A[[i]], SIG_i = SIG[[i]])
+    VEE[[i]] <- rbind(c(sig_h[i]^2, rep(0, t[i])),
+                      cbind(rep(0, t[i]), diag(sig_u[[i]]^2, nrow = t[i])))
+    ## Non-finite inputs are an error either way; only the inversion may fail.
+    if (na_on_failure && !all(is.finite(VEE[[i]]), is.finite(SIG[[i]]))) {
+      stop(sprintf("Non-finite posterior input for firm %s (Ti = %s).", i, t[i]), call. = FALSE)
+    }
+    lc <- tryCatch(.safe_linear_combo(VEE_i = VEE[[i]], A_i = A[[i]], SIG_i = SIG[[i]]),
+      error = function(e) if (na_on_failure) NULL else stop(e))
+    if (is.null(lc)) {
+      failed <- c(failed, i)
+      lc <- list(LAM = matrix(NA_real_, t[i] + 1L, t[i] + 1L), ARR = matrix(NA_real_, t[i] + 1L, t[i]))
+    }
     LAM[[i]] <- lc$LAM
     ARR[[i]] <- lc$ARR
   }
 
   orthant <- function(i, shift) {
+    if (i %in% failed) return(NA_real_)
     mvtnorm::pmvnorm(
       lower = rep(0, t[i] + 1), upper = rep(Inf, t[i] + 1),
       mean = as.numeric(ARR[[i]] %*% e_i[[i]] + if (is.null(shift)) 0 else LAM[[i]] %*% shift),
@@ -3838,7 +3854,7 @@
     }
   }
   U <- pmin(U, 1)
-  list(H = H, U = U)
+  list(H = H, U = U, failed = failed)
 }
 
 
@@ -3953,4 +3969,69 @@
     u[r] <- as.numeric(.jlms_u(mu, ss) %*% p)
   }
   list(U = U, u = u)
+}
+
+
+## ---- shared by psfm()'s TRE / TRE_Z / GTRE / GTRE_Z branches --------------
+
+## The bobyqa -> psoptim -> optim stages of the "_Z" models. `lower(s, differ)`
+## gives the lower bounds around s; differ = NULL means unbounded slopes.
+.psfm_z_optimize <- function(fn, start_v, lower, maxit.bobyqa, rand.psoptim, maxit.psoptim,
+                             PSopt, maxit.optim, optHessian, Method, verbose) {
+  bob <- opt.bobyqa(
+    fn = fn, start_v = start_v, lower.bobyqa = lower(start_v, NULL),
+    maxit.bobyqa = maxit.bobyqa, bob.TF = TRUE, verbose = verbose
+  )
+  s <- bob$start_v
+  pso <- opt.psoptim(
+    fn = fn, s, lower.psoptim = lower(s, 10), upper.psoptim = c(s + 10),
+    rand.psoptim = rand.psoptim, maxit.psoptim = maxit.psoptim,
+    psopt.TF = PSopt, verbose = verbose
+  )
+  s <- pso$start_v
+  fin <- opt.optim(
+    fn = fn, start_v = s, lower.optim = lower(s, 1), upper.optim = c(s + 1),
+    maxit.optim = maxit.optim, opt.TF = optHessian, method = Method,
+    optHessian = optHessian, verbose = verbose
+  )
+  opt <- fin$opt
+  if (optHessian == FALSE) {
+    opt <- if (PSopt == TRUE) pso$opt00 else .as_optim(bob$bob1)
+  }
+  list(opt = opt, start_v = fin$start_v)
+}
+
+## Fill the 3 x p table; the missing-SE warning is raised here (A65).
+.psfm_fill_out <- function(out, opt, optHessian, model_name, unusable) {
+  st_err <- if (unusable || optHessian == FALSE) {
+    rep(NA, length(opt$par))
+  } else {
+    ## A singular but non-zero Hessian makes solve() error; keep the fit (A65).
+    tryCatch(suppressWarnings(.sfa_se_from_var(diag(solve(opt$hessian)))),
+      error = function(e) rep(NA_real_, length(opt$par))
+    )
+  }
+  out[1, ] <- opt$par
+  out[2, ] <- st_err
+  out[3, ] <- opt$par / st_err
+  sm <- if (optHessian == TRUE) {
+    .se_missing_report(out["st_err", ], colnames(out), opt$hessian,
+      paste0("psfm(model_name = \"", model_name, "\"): ")
+    )
+  } else {
+    NULL
+  }
+  if (!is.null(sm)) warning(sm$message, call. = FALSE)
+  list(out = out, sm = sm)
+}
+
+.psfm_re_results <- function(out, opt, data, total_time, start_v, model_name, formula,
+                             U, H = NULL, call) {
+  structure(c(
+    list(out = t(out), opt = c(opt), data = data, total_time = total_time,
+         start_v = start_v, model_name = model_name, formula = formula, U = U),
+    if (!is.null(H)) list(H = H),
+    list(coefficients = out["par", ], std.errors = out["st_err", ],
+         t.values = out["t-val", ], call = call)
+  ), class = "sfareg")
 }
