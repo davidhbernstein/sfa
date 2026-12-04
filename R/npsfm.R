@@ -266,12 +266,10 @@ npsfm <- function(formula, data, method = c("FLW", "SVKZ", "PSZ", "KPST", "MY", 
     sc <- if (cost) -1 else 1
     su <- fit$sigma_u
     sv <- fit$sigma_v
-    if (dist == "hn" && all(is.finite(c(su, sv))) && all(sv > 0)) {
-      s2 <- su^2 + sv^2
-      mu_star <- -sc * eps * su^2 / s2
-      sig_star <- su * sv / sqrt(s2)
-      u_hat <- .jlms_u(mu_star, sig_star)
-      exp_u_hat <- .te_battese_coelli(mu_star, sig_star)
+    if (dist == "hn" && all(is.finite(c(su, sv))) && all(c(su, sv) >= 0)) {
+      sco <- .npsfm_hn_scores(-sc * eps, su, sv)
+      u_hat <- sco$u
+      exp_u_hat <- sco$te
     } else if (dist == "exp" && is.finite(fit$theta) && is.finite(sv) && sv > 0) {
       mu_star <- -sc * eps - sv^2 * fit$theta
       u_hat <- .jlms_u(mu_star, rep(sv, length(mu_star)))
@@ -299,6 +297,24 @@ npsfm <- function(formula, data, method = c("FLW", "SVKZ", "PSZ", "KPST", "MY", 
   out <- out[!vapply(out, is.null, logical(1))]
   class(out) <- "npsfareg"
   out
+}
+
+
+## Half-normal scores given -eps. Where sigma_v is floored at 0 the posterior
+## is a point mass at max(-eps, 0), or at 0 if sigma_u is 0 there too.
+.npsfm_hn_scores <- function(neg_eps, sigma_u, sigma_v) {
+  n <- length(neg_eps)
+  su <- rep_len(sigma_u, n)
+  sv <- rep_len(sigma_v, n)
+  u <- ifelse(su > 0, pmax(neg_eps, 0), 0)
+  te <- exp(-u)
+  k <- sv > 0
+  s2 <- su[k]^2 + sv[k]^2
+  mu_star <- neg_eps[k] * su[k]^2 / s2
+  sig_star <- su[k] * sv[k] / sqrt(s2)
+  u[k] <- .jlms_u(mu_star, sig_star)
+  te[k] <- .te_battese_coelli(mu_star, sig_star)
+  list(u = u, te = te)
 }
 
 
@@ -332,6 +348,12 @@ print.npsfareg <- function(x, ...) {
     if (!is.null(x$wrong.skew) && any(x$wrong.skew)) {
       cat("\n", sum(x$wrong.skew), " of ", x$nobs,
         " points had the wrong residual skew and were floored at sigma_u = 0.\n",
+        sep = ""
+      )
+    }
+    if (any(x$sigma.v %in% 0)) {
+      cat("\n", sum(x$sigma.v %in% 0), " of ", x$nobs,
+        " points had sigma_v floored at 0; their scores are the no-noise limit.\n",
         sep = ""
       )
     }

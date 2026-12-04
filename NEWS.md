@@ -408,6 +408,11 @@ wrong result came without an error or a warning.
   `u_hat` and `exp_u_hat` over both regimes, which `efficiency()` and
   `predict(type = "efficiency")` use. `jlms` and `post.prob` are unchanged.
 
+* **`npsfm()` with `method = "SVKZ"` or `"SZ"` now always returns efficiency
+  scores.** One point with `sigma_v(x)` floored at 0 used to drop them for every
+  observation. Floored points now get the `sigma_v -> 0` limit (all residual,
+  no noise); `print()` says how many there are.
+
 ## New features
 
 ### Heteroskedastic noise beyond `sfm()`
