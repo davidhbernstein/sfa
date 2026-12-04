@@ -677,6 +677,12 @@ including `npsfm()`'s `"FLW"` and `"SVKZ"`.
 | `Indian` | Panel of 14 paddy farmers in Aurepalle, India, 1975-76 to 1984-85 |
 | `panel89` | Cross-section of US commercial banks, 1989 (Kumbhakar, Parmeter and Tsionas 2013) |
 
+## A note on the name
+
+This package is not `frontier::sfa()`, the fitting function of the `frontier`
+package, and it has nothing to do with Slow Feature Analysis. Its own fitting
+functions are `sfm()`, `psfm()` and the other entry points listed above.
+
 ## Citation
 
 ```r
