@@ -1499,6 +1499,14 @@ psfm <- function(formula,
     start_v <- Opt.Optim$start_v
     opt <- Opt.Optim$opt
 
+    ## Before the boundary check below, which reads opt$par.
+    if (optHessian == FALSE & PSopt == FALSE) {
+      opt <- .as_optim(bob1)
+    }
+    if (optHessian == FALSE & PSopt == TRUE) {
+      opt <- opt00
+    }
+
     ## L-BFGS-B can stop short on the sigr/sigh ridge; polish as sfm() does (A62).
     ## Not at a collapsed scale: there the decrement is the domain penalty's, and
     ## a re-differenced Hessian would report SEs that do not exist.
@@ -1518,13 +1526,6 @@ psfm <- function(formula,
     }
 
     End.Time <- end.time(Start.Time)
-
-    if (optHessian == FALSE & PSopt == FALSE) {
-      opt <- .as_optim(bob1)
-    }
-    if (optHessian == FALSE & PSopt == TRUE) {
-      opt <- opt00
-    }
 
     .ft <- .psfm_fill_out(out, opt, optHessian, model_name,
       unusable = .hessian_unusable(opt$hessian))
