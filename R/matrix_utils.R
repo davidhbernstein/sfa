@@ -3820,9 +3820,15 @@
 ##
 ## Returns list(H = one persistent efficiency per FIRM,
 ##              U = one transient efficiency per OBSERVATION), each capped at 1.
-.gtre_csn_te <- function(e_i, t, sig_u, sig_v, sig_r, sig_h) {
+## sig_u is a scalar or one per row (stacked by firm), sig_h a scalar or one per
+## firm. `na_on_failure` gives a firm whose posterior cannot be formed NA scores
+## and lists it in `failed`, instead of stopping.
+.gtre_csn_te <- function(e_i, t, sig_u, sig_v, sig_r, sig_h, na_on_failure = FALSE) {
   N <- length(e_i)
   n <- sum(t)
+  sig_u <- split(rep_len(sig_u, n), rep(seq_len(N), t))
+  sig_h <- rep_len(sig_h, N)
+  failed <- integer(0)
   ## mvtnorm::pmvnorm() integrates by randomized quasi-Monte Carlo: fix its
   ## draws and restore the caller's stream (notes/code_history/psfm.md, A23).
   .rng_state <- .rng_snapshot()
@@ -3833,14 +3839,24 @@
   for (i in seq_len(N)) {
     A[[i]]   <- -cbind(rep(1, t[i]), diag(t[i]))
     SIG[[i]] <- sig_v^2 * diag(t[i]) + sig_r^2 * rep(1, t[i]) %*% t(rep(1, t[i]))
-    VEE[[i]] <- rbind(c(sig_h^2, rep(0, t[i])),
-                      cbind(rep(0, t[i]), sig_u^2 * diag(t[i])))
-    lc <- .safe_linear_combo(VEE_i = VEE[[i]], A_i = A[[i]], SIG_i = SIG[[i]])
+    VEE[[i]] <- rbind(c(sig_h[i]^2, rep(0, t[i])),
+                      cbind(rep(0, t[i]), diag(sig_u[[i]]^2, nrow = t[i])))
+    ## Non-finite inputs are an error either way; only the inversion may fail.
+    if (na_on_failure && !all(is.finite(VEE[[i]]), is.finite(SIG[[i]]))) {
+      stop(sprintf("Non-finite posterior input for firm %s (Ti = %s).", i, t[i]), call. = FALSE)
+    }
+    lc <- tryCatch(.safe_linear_combo(VEE_i = VEE[[i]], A_i = A[[i]], SIG_i = SIG[[i]]),
+      error = function(e) if (na_on_failure) NULL else stop(e))
+    if (is.null(lc)) {
+      failed <- c(failed, i)
+      lc <- list(LAM = matrix(NA_real_, t[i] + 1L, t[i] + 1L), ARR = matrix(NA_real_, t[i] + 1L, t[i]))
+    }
     LAM[[i]] <- lc$LAM
     ARR[[i]] <- lc$ARR
   }
 
   orthant <- function(i, shift) {
+    if (i %in% failed) return(NA_real_)
     mvtnorm::pmvnorm(
       lower = rep(0, t[i] + 1), upper = rep(Inf, t[i] + 1),
       mean = as.numeric(ARR[[i]] %*% e_i[[i]] + if (is.null(shift)) 0 else LAM[[i]] %*% shift),
@@ -3872,7 +3888,7 @@
     }
   }
   U <- pmin(U, 1)
-  list(H = H, U = U)
+  list(H = H, U = U, failed = failed)
 }
 
 
@@ -3987,4 +4003,154 @@
     u[r] <- as.numeric(.jlms_u(mu, ss) %*% p)
   }
   list(U = U, u = u)
+}
+
+
+## ---- shared by psfm()'s TRE / TRE_Z / GTRE / GTRE_Z branches --------------
+
+## The bobyqa -> psoptim -> optim stages of psfm()'s "_Z" models and ttsfm(). `lower(s, differ)`
+## gives the lower bounds around s; differ = NULL means unbounded slopes.
+.sfa_staged_optimize <- function(fn, start_v, lower, maxit.bobyqa, rand.psoptim, maxit.psoptim,
+                             PSopt, maxit.optim, optHessian, Method, verbose) {
+  bob <- opt.bobyqa(
+    fn = fn, start_v = start_v, lower.bobyqa = lower(start_v, NULL),
+    maxit.bobyqa = maxit.bobyqa, bob.TF = TRUE, verbose = verbose
+  )
+  s <- bob$start_v
+  pso <- opt.psoptim(
+    fn = fn, s, lower.psoptim = lower(s, 10), upper.psoptim = c(s + 10),
+    rand.psoptim = rand.psoptim, maxit.psoptim = maxit.psoptim,
+    psopt.TF = PSopt, verbose = verbose
+  )
+  s <- pso$start_v
+  fin <- opt.optim(
+    fn = fn, start_v = s, lower.optim = lower(s, 1), upper.optim = c(s + 1),
+    maxit.optim = maxit.optim, opt.TF = optHessian, method = Method,
+    optHessian = optHessian, verbose = verbose
+  )
+  opt <- fin$opt
+  if (optHessian == FALSE) {
+    opt <- if (PSopt == TRUE) pso$opt00 else .as_optim(bob$bob1)
+  }
+  list(opt = opt, start_v = fin$start_v, bob1 = bob$bob1, opt00 = pso$opt00)
+}
+
+## Fill the 3 x p table; the missing-SE warning is raised here (A65).
+.psfm_fill_out <- function(out, opt, optHessian, model_name, unusable, inverse = solve) {
+  st_err <- if (unusable || optHessian == FALSE) {
+    rep(NA, length(opt$par))
+  } else {
+    ## A singular but non-zero Hessian makes solve() error; keep the fit (A65).
+    tryCatch(suppressWarnings(.sfa_se_from_var(diag(inverse(opt$hessian)))),
+      error = function(e) rep(NA_real_, length(opt$par))
+    )
+  }
+  out[1, ] <- opt$par
+  out[2, ] <- st_err
+  out[3, ] <- opt$par / st_err
+  sm <- if (optHessian == TRUE) {
+    .se_missing_report(out["st_err", ], colnames(out), opt$hessian,
+      paste0("psfm(model_name = \"", model_name, "\"): ")
+    )
+  } else {
+    NULL
+  }
+  if (!is.null(sm)) warning(sm$message, call. = FALSE)
+  list(out = out, sm = sm)
+}
+
+.psfm_re_results <- function(out, opt, data, total_time, start_v, model_name, formula,
+                             U, H = NULL, call) {
+  structure(c(
+    list(out = t(out), opt = c(opt), data = data, total_time = total_time,
+         start_v = start_v, model_name = model_name, formula = formula, U = U),
+    if (!is.null(H)) list(H = H),
+    list(coefficients = out["par", ], std.errors = out["st_err", ],
+         t.values = out["t-val", ], call = call)
+  ), class = "sfareg")
+}
+
+## bobyqa -> psoptim -> optim inside one fixed box, for selsfm() and ivsfm().
+.sfa_box_optimize <- function(fn, start_v, lower, upper, maxit.bobyqa, rand.psoptim,
+                              maxit.psoptim, PSopt, maxit.optim, optHessian, Method, verbose) {
+  bob <- opt.bobyqa(
+    fn = fn, start_v = start_v, lower.bobyqa = lower, upper.bobyqa = upper,
+    maxit.bobyqa = maxit.bobyqa, bob.TF = TRUE, rhobeg = NA, rhoend = NA, verbose = verbose
+  )
+  pso <- opt.psoptim(
+    fn = fn, bob$start_v, lower.psoptim = lower, upper.psoptim = upper,
+    rand.psoptim = rand.psoptim, maxit.psoptim = maxit.psoptim,
+    psopt.TF = PSopt, rand.order = FALSE, verbose = verbose
+  )
+  fin <- opt.optim(
+    fn = fn, start_v = pso$start_v, lower.optim = lower, upper.optim = upper,
+    maxit.optim = maxit.optim, opt.TF = optHessian, method = Method,
+    optHessian = TRUE, verbose = verbose
+  )
+  opt <- fin$opt
+  if (optHessian == FALSE) {
+    opt <- if (PSopt == TRUE) pso$opt00 else .as_optim(bob$bob1)
+  }
+  list(opt = opt, start_v = fin$start_v)
+}
+
+## Standard errors from the inverse Hessian. A singular Hessian makes solve()
+## error; the fit is kept and the errors reported as missing (A53, A65).
+.hessian_se <- function(opt, optHessian) {
+  if (optHessian == FALSE || isTRUE(as.numeric(sum(colMeans(opt$hessian))) == 0)) {
+    return(rep(NA, length(opt$par)))
+  }
+  tryCatch(suppressWarnings(sqrt(diag(solve(opt$hessian)))),
+    error = function(e) rep(NA_real_, length(opt$par))
+  )
+}
+
+## Draws and firm-level lists for the simulated panel models. One INDEPENDENT
+## block of draws per firm, randomized by shift rather than permutation (gaps J1
+## and J2); within a firm the same draws serve every period. R_H is firm 1's
+## block. `blocks` names the columns of each design matrix.
+.re_firm_data <- function(data, individual, N, y_var, halton_num, rand.gtre, sim_ctrl, blocks) {
+  R <- if (isTRUE(is.numeric(halton_num))) halton_num else ceiling(sqrt(nrow(data))) + 100
+  draws <- do.call(.gtre_halton_draws, c(list(N = N, R = R, rand.gtre = rand.gtre), sim_ctrl))
+  indiv <- noquote(as.vector(unique(data[, c(individual)])))
+  data_i <- lapply(seq_len(N), function(ii) data[which(data[, c(individual)] == indiv[ii]), , drop = FALSE])
+  t <- as.numeric(vapply(data_i, nrow, integer(1)))
+  stack <- function(k) lapply(seq_len(N), function(ii) base::t(matrix(rep(draws[[ii]][, k], t[ii]), R, t[ii])))
+  list(
+    R = R, R_H = draws[[1L]], indiv = indiv, t = t, data_i = data_i,
+    R_h1 = stack(1L), R_h2 = lapply(stack(2L), abs),
+    Y = lapply(seq_len(N), function(ii) matrix(rep(data_i[[ii]][, y_var], R), t[ii], R)),
+    blocks = lapply(blocks, function(v) lapply(data_i, function(d) as.matrix(d[, v, drop = FALSE])))
+  )
+}
+
+## One firm's simulated density: the mean over draws of the product over periods
+## of the normal/half-normal density at `eps` (T x R, production-oriented).
+## lam and sig are scalars or one per period.
+.re_sim_mean <- function(eps, lam, sig, floor, clip = FALSE) {
+  z1 <- eps / sig
+  z2 <- -eps * lam / sig
+  if (clip) {
+    z1[z1 > .SFA_CONSTANTS$CLIP_Z1_UPPER] <- .SFA_CONSTANTS$CLIP_Z1_UPPER
+    z1[z1 < .SFA_CONSTANTS$CLIP_Z1_LOWER] <- .SFA_CONSTANTS$CLIP_Z1_LOWER
+    z2[z2 > .SFA_CONSTANTS$CLIP_Z2_UPPER] <- .SFA_CONSTANTS$CLIP_Z2_UPPER
+    z2[z2 < .SFA_CONSTANTS$CLIP_Z2_LOWER] <- .SFA_CONSTANTS$CLIP_Z2_LOWER
+  }
+  mean(.col_prods((2 / sig) * dnorm(z1) * pmax(pnorm(z2), floor)))
+}
+
+## The exact objective of TRE and TRE_Z, around .tre_quad_loglik(). `unpack` maps
+## the model's own parameters to (beta, lam, sig, sig_r); x[positive] must be > 0.
+.tre_quad_objective <- function(unpack, positive, y, X, gid, N, inefdec_n, gh, bail, cap) {
+  function(x, per_obs = FALSE) {
+    if (!all(is.finite(x)) || x[positive] <= 0) {
+      return(if (isTRUE(per_obs)) rep(-bail, N) else bail)
+    }
+    p <- unpack(x)
+    e <- inefdec_n * (y - as.vector(X %*% p$beta))
+    ll <- .tre_quad_loglik(e, gid, N, p$lam, p$sig, p$sig_r, gh)
+    if (isTRUE(per_obs)) return(ll)
+    ll[!is.finite(ll)] <- -cap(x)
+    -sum(ll)
+  }
 }

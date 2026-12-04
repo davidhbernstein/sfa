@@ -256,52 +256,15 @@ selsfm <- function(selection,
   lower1 <- c(1e-6, 1e-6, -0.995, b0 - b_span)
   upper1 <- c(max(10 * su0, 10), max(10 * sv0, 10), 0.995, b0 + b_span)
 
-  Opt.Bobyqa <- opt.bobyqa(
-    fn = like.fn, start_v = start_v, lower.bobyqa = lower1,
-    upper.bobyqa = upper1, maxit.bobyqa = maxit.bobyqa, bob.TF = TRUE,
-    rhobeg = NA, rhoend = NA, verbose = verbose
+  Opt <- .sfa_box_optimize(like.fn, start_v, lower1, upper1,
+    maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
+    maxit.psoptim = maxit.psoptim, PSopt = PSopt, maxit.optim = maxit.optim,
+    optHessian = optHessian, Method = Method, verbose = verbose
   )
-  start_v <- Opt.Bobyqa$start_v
-  bob1 <- Opt.Bobyqa$bob1
-
-  Opt.Psoptim <- opt.psoptim(
-    fn = like.fn, start_v, lower.psoptim = lower1,
-    rand.psoptim = rand.psoptim, upper.psoptim = upper1,
-    maxit.psoptim, psopt.TF = PSopt, rand.order = FALSE, verbose = verbose
-  )
-  start_v <- Opt.Psoptim$start_v
-  opt00 <- Opt.Psoptim$opt00
-
-  Opt.Optim <- opt.optim(
-    fn = like.fn, start_v = start_v, lower.optim = lower1,
-    upper.optim = upper1, maxit.optim = maxit.optim,
-    opt.TF = optHessian, method = Method, optHessian = TRUE, verbose = verbose
-  )
-  start_v <- Opt.Optim$start_v
-  opt <- Opt.Optim$opt
-
+  opt <- Opt$opt
+  start_v <- Opt$start_v
   End.Time <- end.time(Start.Time)
-
-  if (optHessian == FALSE & PSopt == FALSE) {
-    opt <- .as_optim(bob1)
-    st_err <- rep(NA, length(opt$par))
-  }
-  if (optHessian == FALSE & PSopt == TRUE) {
-    opt <- opt00
-    st_err <- rep(NA, length(opt$par))
-  }
-  if (optHessian == TRUE) {
-    ## The colMeans test catches an all-zero Hessian only; a singular but
-    ## non-zero one made solve() error and discard a finished fit -- minutes of
-    ## one, this being simulated ML (A65).
-    st_err <- if (isTRUE(as.numeric(sum(colMeans(opt$hessian))) == 0)) {
-      rep(NA, length(opt$par))
-    } else {
-      tryCatch(suppressWarnings(sqrt(diag(solve(opt$hessian)))),
-        error = function(e) rep(NA_real_, length(opt$par))
-      )
-    }
-  }
+  st_err <- .hessian_se(opt, optHessian)
 
   ## Both scales enter through abs(), so their sign is not identified.
   opt$par[1:2] <- abs(opt$par[1:2])
