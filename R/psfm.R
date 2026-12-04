@@ -137,8 +137,14 @@ psfm <- function(formula,
 
     ## FIML is built at a single T, so it cannot fit an unbalanced panel.
     if (identical(estimator, "fiml")) {
+      ## Counted over the rows the fit will keep: data_proc() drops incomplete
+      ## rows, so a panel balanced on paper can reach the FIML branch unbalanced.
       t_i <- tryCatch(
-        as.numeric(table(as.character(data[[individual]]))),
+        {
+          .fv <- intersect(c(all.vars(formula), individual), names(data))
+          .ok <- stats::complete.cases(as.data.frame(data)[, .fv, drop = FALSE])
+          as.numeric(table(as.character(data[[individual]][.ok])))
+        },
         error = function(e) NULL
       )
       if (!is.null(t_i) && length(t_i) && length(unique(t_i)) != 1L) {
@@ -335,11 +341,30 @@ psfm <- function(formula,
         ## silently did nothing at all for such terms.
         drop_terms <- .terms_for_columns(fx_probe, data, collinear_chk$between_drop)
         if (length(drop_terms)) {
-          keep <- setdiff(attr(stats::terms(fx_probe), "term.labels"), drop_terms)
+          .tf <- stats::terms(fx_probe)
+          keep <- setdiff(attr(.tf, "term.labels"), drop_terms)
           fx_probe <- stats::reformulate(if (length(keep)) keep else "1",
-            response = fx_probe[[2L]]
+            response = fx_probe[[2L]], intercept = attr(.tf, "intercept") == 1L
           )
-          formula <- fx_probe
+          environment(fx_probe) <- environment(formula)
+          ## Only the frontier changes: the variance segments after the first
+          ## pipe are carried over as they were, not dropped with it.
+          .FF <- Formula::Formula(formula)
+          .nrhs <- length(.FF)[2L]
+          formula <- if (.nrhs > 1L) {
+            .segs <- vapply(seq.int(2L, .nrhs), function(k) {
+              paste(deparse(stats::formula(.FF, lhs = 0, rhs = k)[[2L]], width.cutoff = 500L),
+                collapse = " ")
+            }, character(1))
+            .f <- stats::as.formula(paste(
+              paste(deparse(fx_probe, width.cutoff = 500L), collapse = " "),
+              paste("|", .segs, collapse = " ")
+            ))
+            environment(.f) <- environment(formula)
+            .f
+          } else {
+            fx_probe
+          }
           collinear_chk <- tryCatch(.check_collinearity(fx_probe, data, individual),
             error = function(e) NULL
           )
@@ -1058,6 +1083,11 @@ psfm <- function(formula,
     n_z_vars <- length(z_vars)
     n_zp_vars <- length(zp_vars)
     out_template <- out
+    ## A block that is only an intercept is a constant log variance. Anything
+    ## else, a lone covariate written with -1 included, goes through its design
+    ## column; testing n_z_vars > 1 alone treated that covariate as a constant.
+    .z_const <- identical(as.character(z_vars), "(Intercept)")
+    .zp_const <- identical(as.character(zp_vars), "(Intercept)")
 
     ## GTRE simulated negative log-likelihood
     fn <- function(x, per_obs = FALSE) {
@@ -1091,7 +1121,7 @@ psfm <- function(formula,
 
         ## Persistent inefficiency scale for firm i IMPORTANT: This is
         ## computed inside the firm-specific contribution, not outside.
-        sigma_h_fun <- if (n_zp_vars > 1) {
+        sigma_h_fun <- if (!.zp_const) {
           eta_h_i <- as.numeric(data_zp_vars[[ii]] %*% delta_p)
           if (any(!is.finite(eta_h_i))) {
             return((.SFA_CONSTANTS$MAX_VALUE)^0.1)
@@ -1120,7 +1150,7 @@ psfm <- function(formula,
         eps_ii <- inefdec_n * eps_ii
 
         ## Transient inefficiency scale
-        sigma_u_fun <- if (n_z_vars > 1) {
+        sigma_u_fun <- if (!.z_const) {
           eta_u_i <- as.numeric(data_z_vars[[ii]] %*% delta)
           if (any(!is.finite(eta_u_i))) {
             return((.SFA_CONSTANTS$MAX_VALUE)^0.1)
@@ -1518,9 +1548,11 @@ psfm <- function(formula,
       if (!is.null(.sm)) warning(.sm$message, call. = FALSE)
 
       ## Rename intercept labels if needed
-      if (length(colnames(out)[which(colnames(out) == "(Intercept)")]) > 2) {
-        colnames(out)[which(colnames(out) == "(Intercept)")] <-
-          c("(Intercept x)", "(Intercept u)", "(Intercept h)")
+      ## By block, so that two intercepts are told apart as well as three.
+      .blk <- rep(c("", "", "x", "u", "h"), c(1L, 1L, n_x_vars, n_z_vars, n_zp_vars))
+      .int <- colnames(out) == "(Intercept)"
+      if (sum(.int) > 1L) {
+        colnames(out)[.int] <- paste0("(Intercept ", .blk[.int], ")")
       }
 
       ## OPG (outer product of gradients) standard errors
@@ -1552,7 +1584,7 @@ psfm <- function(formula,
 
               ll_i_vec <- function(ii) {
                 Ti <- t[ii]
-                sigma_h_fun <- if (n_zp_vars > 1) {
+                sigma_h_fun <- if (!.zp_const) {
                   eta_h_i <- as.numeric(data_zp_vars[[ii]] %*% delta_p)
                   if (any(!is.finite(eta_h_i))) {
                     return((.SFA_CONSTANTS$MAX_VALUE)^0.1)
@@ -1570,7 +1602,7 @@ psfm <- function(formula,
                 eps_ii <- Y[[ii]] - inefdec_n * sig_r * R_h1[[ii]] + sigma_h_fun * R_h2[[ii]] * inefdec_n
                 eps_ii <- eps_ii - as.vector(data_i_vars[[ii]] %*% beta)
                 eps_ii <- inefdec_n * eps_ii
-                sigma_u_fun <- if (n_z_vars > 1) {
+                sigma_u_fun <- if (!.z_const) {
                   eta_u_i <- as.numeric(data_z_vars[[ii]] %*% delta)
                   if (any(!is.finite(eta_u_i))) {
                     return((.SFA_CONSTANTS$MAX_VALUE)^0.1)
@@ -1801,9 +1833,10 @@ psfm <- function(formula,
     ## from transient inefficiency, so reporting effects on only one of them
     ## would be half the model. Located by name: the sigma_h block is the
     ## TRAILING one, so positional slicing would silently swap them.
-    results$z_spec <- .psfm_z_spec(data, z_vars, results$out[, "par"], "halfnormal")
+    results$z_spec <- .psfm_z_spec(data, z_vars, results$out[, "par"], "halfnormal",
+                                   anchor = 3L + n_x_vars)
     results$z_spec_h <- .psfm_z_spec(data, zp_vars, results$out[, "par"],
-                                     "halfnormal", anchor = "(Intercept h)")
+                                     "halfnormal", anchor = 3L + n_x_vars + n_z_vars)
 
     if (isTRUE(keep_objective)) results$objective <- fn
     if (isTRUE(keep_objective)) results$n_units <- N
@@ -2029,7 +2062,8 @@ psfm <- function(formula,
     ## dE[u]/dz without re-deriving the design. psfm() puts z'delta on the
     ## VARIANCE, sigma_u = sqrt(exp(z'delta)) -- the opposite of sfm()'s
     ## default; see C1 and sfm()'s z_link.
-    results$z_spec <- .psfm_z_spec(data, z_vars, out["par", ], "halfnormal")
+    results$z_spec <- .psfm_z_spec(data, z_vars, out["par", ], "halfnormal",
+                                   anchor = 3L + n_x_vars)
     results$integration <- integration
 
     if (isTRUE(keep_objective)) results$objective <- fn
@@ -2050,8 +2084,9 @@ psfm <- function(formula,
     if (length(unique(t_i)) != 1L) {
       stop("psfm(model_name = \"GTRE_FML\") requires a balanced panel: the ",
         "closed-skew-normal representation is built at a single T. Found ",
-        "T ranging from ", min(t_i), " to ", max(t_i), ". Use model_name = ",
-        "\"GTRE\" (simulated ML), which handles unbalanced panels.",
+        "T ranging from ", min(t_i), " to ", max(t_i), " after incomplete rows are ",
+        "dropped. Use model_name = \"GTRE\" with estimator = \"sml\" (simulated ML), ",
+        "which handles unbalanced panels.",
         call. = FALSE
       )
     }
