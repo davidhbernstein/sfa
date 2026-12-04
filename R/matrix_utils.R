@@ -3206,8 +3206,16 @@
   ## block, but GTRE_Z carries two -- "(Intercept u)", z..., "(Intercept h)",
   ## zp... -- so taking the trailing k entries would silently return the
   ## sigma_h coefficients for GTRE_Z.
+  ## A numeric anchor is the block's first position, which also finds a
+  ## block written without an intercept (no "(Intercept u)" to match).
   nm <- names(par)
-  start <- if (!is.null(nm)) match(anchor, nm) else NA_integer_
+  start <- if (is.numeric(anchor)) {
+    as.integer(anchor)
+  } else if (!is.null(nm)) {
+    match(anchor, nm)
+  } else {
+    NA_integer_
+  }
   if (is.na(start) || start + k - 1L > length(par)) {
     return(NULL)
   }
