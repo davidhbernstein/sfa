@@ -470,6 +470,52 @@ ttsfm <- function(formula,
   )
 
 
+  ## The rest of TTNE and TTHN, which report identically.
+  .finish <- function(fn, out, opt, RP, End.Time, start_v, metrics) {
+    ## A fit that could not report a standard error used to say nothing about
+    ## it, however long it had taken to get there (A53).
+    .sm <- if (optHessian == TRUE) {
+      .se_missing_report(out["st_err", ], colnames(out), opt$hessian,
+        paste0("ttsfm(model_name = \"", model_name, "\"): ")
+      )
+    } else {
+      NULL
+    }
+    if (!is.null(.sm)) warning(.sm$message, call. = FALSE)
+
+    results <- list(t(out), c(opt), End.Time, start_v, model_name, formula, out["par", ], out["st_err", ], out["t-val", ], metrics, call)
+    class(results) <- "sfareg"
+    names(results) <- c("out", "opt", "total_time", "start_v", "model_name", "formula", "coefficients", "std.errors", "t.values", "metrics", "call")
+    results$inefdec <- isTRUE(inefdec)
+    ## Appended, not rebuilt: re-listing eleven values against eleven names to
+    ## add one field is how a misalignment gets introduced (see sfm.R).
+    if (!is.null(.sm)) results$se_unresolved <- .sm
+    ## Rows actually used; bread() scales by this.
+    results$nobs <- length(as.numeric(Y))
+    results$anchor_resid <- .sfa_anchor_resid(data_i_vars, Y)
+    ## Optionally retain the objective for estfun()/vcov(type = "bhhh").
+    ## `fn` is a function of the ESTIMATION-scale vector (log sigmas), so the
+    ## Jacobian .tt_report() already built for the Hessian standard errors is
+    ## stored beside it and reused verbatim by vcov(); there is no second copy
+    ## of the transform to fall out of step.
+    results$par_scale <- RP$jac
+    ## Provenance for a heteroskedastic-noise fit, and the fitted vector
+    ## itself. With `vhet` given there is no single sigma_v row in
+    ## out[, "par"] for a downstream tool to read -- those rows are
+    ## COEFFICIENTS -- so the per-observation scale is stored here rather than
+    ## left to be reconstructed from the deltas, which is where a link
+    ## convention gets misremembered.
+    if (!is.null(vhet)) {
+      results$vhet <- vhet
+      results$sigma_v <- as.numeric(
+        .tt_sigv(opt$par[n_x_vars + seq_len(n_zv_vars)],
+                 clip = identical(model_name, "TTHN"))
+      )
+    }
+    if (isTRUE(keep_objective)) results$objective <- fn
+    return(.sfa_keep_data(results, data_supplied))
+  }
+
   if (model_name == "TTNE") {
     ## `per_obs = TRUE` returns the per-observation log-likelihood
     ## contributions instead of the negative sum, for estfun.sfareg() and
@@ -514,125 +560,18 @@ ttsfm <- function(formula,
 
     Start.Time <- start.time()
 
-    prep <- list(n_x_vars, n_z_vars, n_zp_vars)
-    names(prep) <- c("n_x_vars", "n_z_vars", "n_zp_vars")
-
-    ## Bounds: .generate_sfa_bounds() returns one lower bound per beta/delta/
-    ## delta_p slot.
-    lower.BOB0 <- .generate_sfa_bounds(formula, prep)[-c(1:2)]
-    lower.BOB <- append(lower.BOB0, rep(-Inf, n_zv_vars), after = n_x_vars)
-
-
-    ## ---- Stage 1: bobyqa
-    Opt.Bobyqa <- opt.bobyqa(
-      fn = fn,
-      start_v = start_v,
-      lower.bobyqa = lower.BOB,
-      maxit.bobyqa = maxit.bobyqa,
-      bob.TF = TRUE,
-      verbose = verbose
+    Opt <- .tt_optimize(fn, start_v, formula, n_x_vars, n_z_vars, n_zp_vars, n_zv_vars,
+      maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
+      maxit.psoptim = maxit.psoptim, PSopt = PSopt, maxit.optim = maxit.optim,
+      optHessian = optHessian, Method = Method, verbose = verbose
     )
-
-    start_v <- Opt.Bobyqa$start_v
-    start_feval <- Opt.Bobyqa$start_feval
-    bob1 <- Opt.Bobyqa$bob1
-
-    ## ---- Stage 2: psoptim Every OTHER parameter's window here is
-    ## [min(start_v of all other slots) - differ, start_v[j] + differ].
-    differ <- 10
-    .iv_s <- n_x_vars + seq_len(n_zv_vars)
-    lower1_0 <- .generate_sfa_bounds(formula, prep, inf_sub = min(start_v[-.iv_s]) - differ)[-c(1:2)]
-    lower1 <- append(lower1_0, start_v[.iv_s] - differ, after = n_x_vars)
-
-    Opt.Psoptim <- opt.psoptim(
-      fn = fn,
-      start_v,
-      lower.psoptim = lower1,
-      upper.psoptim = c(start_v + differ),
-      rand.psoptim = rand.psoptim,
-      maxit.psoptim = maxit.psoptim,
-      psopt.TF = PSopt,
-      verbose = verbose
-    )
-
-    start_v <- Opt.Psoptim$start_v
-    start_feval <- Opt.Psoptim$start_feval
-    opt00 <- Opt.Psoptim$opt00
-
-    ## ---- Stage 3: optim
-    differ <- 1
-    .iv_s <- n_x_vars + seq_len(n_zv_vars)
-    lower1_0 <- .generate_sfa_bounds(formula, prep, inf_sub = min(start_v[-.iv_s]) - differ)[-c(1:2)]
-    lower1 <- append(lower1_0, start_v[.iv_s] - differ, after = n_x_vars)
-
-    Opt.Optim <- opt.optim(
-      fn = fn,
-      start_v = start_v,
-      lower.optim = lower1,
-      upper.optim = c(start_v + differ),
-      maxit.optim = maxit.optim,
-      opt.TF = optHessian,
-      method = Method,
-      optHessian = optHessian,
-      verbose = verbose
-    )
-
-    start_v <- Opt.Optim$start_v
-    start_feval <- Opt.Optim$start_feval
-    opt <- Opt.Optim$opt
+    opt <- Opt$opt
+    start_v <- Opt$start_v
 
     End.Time <- end.time(Start.Time)
 
-    ## Preserve current fallback logic
-    if (optHessian == FALSE && PSopt == FALSE) {
-      opt <- .as_optim(bob1)
-    }
-
-    if (optHessian == FALSE && PSopt == TRUE) {
-      opt <- opt00
-    }
-
-    ## Was a stop(); now a warning. The bug it was written for -- accepting a
-    ## FAILED stage 3 whose par/value/hessian were garbage -- is handled
-    ## upstream now: opt.optim() rebuilds at the stage-2 point whenever the
-    ## value or the Hessian is non-finite. What was left was over-strict, and it
-    ## was throwing away GOOD fits. L-BFGS-B returns code 52
-    ## (ABNORMAL_TERMINATION_IN_LNSRCH) whenever its line search meets a
-    ## discontinuity -- for TTHN, the -708 cliff the D floor used to create --
-    ## and it does so HAVING IMPROVED the objective. Measured: N = 400 seed 23
-    ## and N = 800 seed 23 both returned code 52 with usable estimates where
-    ## the stop() had aborted the fit outright. A non-zero code is information
-    ## worth printing, not a reason to discard the answer.
-    if (optHessian == TRUE && !is.null(opt$convergence) && opt$convergence != 0) {
-      warning(sprintf(
-        "ttsfm() %s: the final optimizer stage returned a non-zero convergence code (optim() message: \"%s\"). L-BFGS-B reports this whenever its line search meets a discontinuity, usually having improved the objective, so the estimates below are reported rather than discarded -- but check them, and consider a different formula, starting values or seed.",
-        model_name, if (!is.null(opt$message)) opt$message else "unknown"
-      ), call. = FALSE)
-    }
-
-
-    ## now for st errs
-    if (optHessian == FALSE & PSopt == FALSE) {
-      opt <- .as_optim(bob1)
-      st_err <- rep(NA, length(opt$par))
-    }
-
-    if (optHessian == FALSE & PSopt == TRUE) {
-      opt <- opt00
-      st_err <- rep(NA, length(opt$par))
-    }
-
-    if (optHessian == TRUE) {
-      ## solve() on a singular Hessian errors outright, which threw away a fit
-      ## that had already taken minutes; report it as missing instead (A53).
-      st_err <- if (isTRUE(as.numeric(sum(colMeans(opt$hessian))) == 0)) {
-        rep(NA, length(opt$par))
-      } else {
-        tryCatch(suppressWarnings(sqrt(diag(solve(opt$hessian)))),
-          error = function(e) rep(NA_real_, length(opt$par))
-        )
-      }
-    }
+    .tt_warn_convergence(opt, optHessian, model_name)
+    st_err <- .hessian_se(opt, optHessian)
     ## Natural scale and distinct names; see .tt_report() above.
     RP <- .tt_report(opt$par, st_err, n_x_vars, n_z_vars, n_zp_vars,
       x_vars_vec, z_vars, zp_vars, z_link,
@@ -725,48 +664,7 @@ ttsfm <- function(formula,
 
     metric.ne.res <- metrics.ne(p = opt$par)
 
-    ## A fit that could not report a standard error used to say nothing about
-    ## it, however long it had taken to get there (A53).
-    .sm <- if (optHessian == TRUE) {
-      .se_missing_report(out["st_err", ], colnames(out), opt$hessian,
-        paste0("ttsfm(model_name = \"", model_name, "\"): ")
-      )
-    } else {
-      NULL
-    }
-    if (!is.null(.sm)) warning(.sm$message, call. = FALSE)
-
-    results <- list(t(out), c(opt), End.Time, start_v, model_name, formula, out["par", ], out["st_err", ], out["t-val", ], metric.ne.res, call)
-    class(results) <- "sfareg"
-    names(results) <- c("out", "opt", "total_time", "start_v", "model_name", "formula", "coefficients", "std.errors", "t.values", "metrics", "call")
-    results$inefdec <- isTRUE(inefdec)
-    ## Appended, not rebuilt: re-listing eleven values against eleven names to
-    ## add one field is how a misalignment gets introduced (see sfm.R).
-    if (!is.null(.sm)) results$se_unresolved <- .sm
-    ## Rows actually used; bread() scales by this.
-    results$nobs <- length(as.numeric(Y))
-    results$anchor_resid <- .sfa_anchor_resid(data_i_vars, Y)
-    ## Optionally retain the objective for estfun()/vcov(type = "bhhh").
-    ## `fn` is a function of the ESTIMATION-scale vector (log sigmas), so the
-    ## Jacobian .tt_report() already built for the Hessian standard errors is
-    ## stored beside it and reused verbatim by vcov(); there is no second copy
-    ## of the transform to fall out of step.
-    results$par_scale <- RP$jac
-    ## Provenance for a heteroskedastic-noise fit, and the fitted vector
-    ## itself. With `vhet` given there is no single sigma_v row in
-    ## out[, "par"] for a downstream tool to read -- those rows are
-    ## COEFFICIENTS -- so the per-observation scale is stored here rather than
-    ## left to be reconstructed from the deltas, which is where a link
-    ## convention gets misremembered.
-    if (!is.null(vhet)) {
-      results$vhet <- vhet
-      results$sigma_v <- as.numeric(
-        .tt_sigv(opt$par[n_x_vars + seq_len(n_zv_vars)],
-                 clip = identical(model_name, "TTHN"))
-      )
-    }
-    if (isTRUE(keep_objective)) results$objective <- fn
-    return(.sfa_keep_data(results, data_supplied))
+    return(.finish(fn, out, opt, RP, End.Time, start_v, metric.ne.res))
   } else if (model_name == "TTHN") {
     ## Normal - Half Normal - Half Normal two-tier stochastic frontier.
     ## `per_obs = TRUE` returns the per-observation log-likelihood
@@ -858,85 +756,21 @@ ttsfm <- function(formula,
 
     Start.Time <- start.time()
 
-    prep <- list(n_x_vars, n_z_vars, n_zp_vars)
-    names(prep) <- c("n_x_vars", "n_z_vars", "n_zp_vars")
-
-    lower.BOB0 <- .generate_sfa_bounds(formula, prep)[-c(1:2)]
-    lower.BOB <- append(lower.BOB0, rep(-Inf, n_zv_vars), after = n_x_vars)
-
-
-    ## ---- Stage 1: bobyqa
-    Opt.Bobyqa <- opt.bobyqa(
-      fn = fn,
-      start_v = start_v,
-      lower.bobyqa = lower.BOB,
-      maxit.bobyqa = maxit.bobyqa,
-      bob.TF = TRUE,
-      verbose = verbose
+    Opt <- .tt_optimize(fn, start_v, formula, n_x_vars, n_z_vars, n_zp_vars, n_zv_vars,
+      maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
+      maxit.psoptim = maxit.psoptim, PSopt = PSopt, maxit.optim = maxit.optim,
+      optHessian = optHessian, Method = Method, verbose = verbose
     )
-
-    start_v <- Opt.Bobyqa$start_v
-    start_feval <- Opt.Bobyqa$start_feval
-    bob1 <- Opt.Bobyqa$bob1
-
-    ## ---- Stage 2: psoptim
-    differ <- 10
-    .iv_s <- n_x_vars + seq_len(n_zv_vars)
-    lower1_0 <- .generate_sfa_bounds(formula, prep, inf_sub = min(start_v[-.iv_s]) - differ)[-c(1:2)]
-    lower1 <- append(lower1_0, start_v[.iv_s] - differ, after = n_x_vars)
-
-    Opt.Psoptim <- opt.psoptim(
-      fn = fn,
-      start_v,
-      lower.psoptim = lower1,
-      upper.psoptim = c(start_v + differ),
-      rand.psoptim = rand.psoptim,
-      maxit.psoptim = maxit.psoptim,
-      psopt.TF = PSopt,
-      verbose = verbose
-    )
-
-    start_v <- Opt.Psoptim$start_v
-    start_feval <- Opt.Psoptim$start_feval
-    opt00 <- Opt.Psoptim$opt00
-
-    ## ---- Stage 3: optim
-    differ <- 1
-    .iv_s <- n_x_vars + seq_len(n_zv_vars)
-    lower1_0 <- .generate_sfa_bounds(formula, prep, inf_sub = min(start_v[-.iv_s]) - differ)[-c(1:2)]
-    lower1 <- append(lower1_0, start_v[.iv_s] - differ, after = n_x_vars)
-
-    Opt.Optim <- opt.optim(
-      fn = fn,
-      start_v = start_v,
-      lower.optim = lower1,
-      upper.optim = c(start_v + differ),
-      maxit.optim = maxit.optim,
-      opt.TF = optHessian,
-      method = Method,
-      optHessian = optHessian,
-      verbose = verbose
-    )
-
-    start_v <- Opt.Optim$start_v
-    start_feval <- Opt.Optim$start_feval
-    opt <- Opt.Optim$opt
+    opt <- Opt$opt
+    start_v <- Opt$start_v
 
     End.Time <- end.time(Start.Time)
-
-    if (optHessian == FALSE && PSopt == FALSE) {
-      opt <- .as_optim(bob1)
-    }
-
-    if (optHessian == FALSE && PSopt == TRUE) {
-      opt <- opt00
-    }
 
     ## Stage comparison. Only when the full chain ran -- the two branches above
     ## deliberately return an earlier stage when the later ones were switched
     ## off, and that is a request, not an accident.
     if (optHessian == TRUE) {
-      .bs <- .tt_best_stage(fn, list(bobyqa = bob1, psoptim = opt00, optim = opt),
+      .bs <- .tt_best_stage(fn, list(bobyqa = Opt$bob1, psoptim = Opt$opt00, optim = opt),
                             model_name, verbose = verbose, optHessian = optHessian)
       if (!is.null(.bs) && !identical(.bs$which, "optim")) {
         warning(sprintf(
@@ -949,36 +783,8 @@ ttsfm <- function(formula,
       }
     }
 
-    ## See the identical guard in the TTNE branch above for the full
-    ## explanation.
-    if (optHessian == TRUE && !is.null(opt$convergence) && opt$convergence != 0) {
-      warning(sprintf(
-        "ttsfm() %s: the final optimizer stage returned a non-zero convergence code (optim() message: \"%s\"). L-BFGS-B reports this whenever its line search meets a discontinuity, usually having improved the objective, so the estimates below are reported rather than discarded -- but check them, and consider a different formula, starting values or seed.",
-        model_name, if (!is.null(opt$message)) opt$message else "unknown"
-      ), call. = FALSE)
-    }
-
-    if (optHessian == FALSE & PSopt == FALSE) {
-      opt <- .as_optim(bob1)
-      st_err <- rep(NA, length(opt$par))
-    }
-
-    if (optHessian == FALSE & PSopt == TRUE) {
-      opt <- opt00
-      st_err <- rep(NA, length(opt$par))
-    }
-
-    if (optHessian == TRUE) {
-      ## solve() on a singular Hessian errors outright, which threw away a fit
-      ## that had already taken minutes; report it as missing instead (A53).
-      st_err <- if (isTRUE(as.numeric(sum(colMeans(opt$hessian))) == 0)) {
-        rep(NA, length(opt$par))
-      } else {
-        tryCatch(suppressWarnings(sqrt(diag(solve(opt$hessian)))),
-          error = function(e) rep(NA_real_, length(opt$par))
-        )
-      }
-    }
+    .tt_warn_convergence(opt, optHessian, model_name)
+    st_err <- .hessian_se(opt, optHessian)
     ## Natural scale and distinct names; see .tt_report() above.
     RP <- .tt_report(opt$par, st_err, n_x_vars, n_z_vars, n_zp_vars,
       x_vars_vec, z_vars, zp_vars, z_link,
@@ -1080,48 +886,7 @@ ttsfm <- function(formula,
 
     metric.hn.res <- tryCatch(metrics.hn(p = opt$par), error = function(e) NULL)
 
-    ## A fit that could not report a standard error used to say nothing about
-    ## it, however long it had taken to get there (A53).
-    .sm <- if (optHessian == TRUE) {
-      .se_missing_report(out["st_err", ], colnames(out), opt$hessian,
-        paste0("ttsfm(model_name = \"", model_name, "\"): ")
-      )
-    } else {
-      NULL
-    }
-    if (!is.null(.sm)) warning(.sm$message, call. = FALSE)
-
-    results <- list(t(out), c(opt), End.Time, start_v, model_name, formula, out["par", ], out["st_err", ], out["t-val", ], metric.hn.res, call)
-    class(results) <- "sfareg"
-    names(results) <- c("out", "opt", "total_time", "start_v", "model_name", "formula", "coefficients", "std.errors", "t.values", "metrics", "call")
-    results$inefdec <- isTRUE(inefdec)
-    ## Appended, not rebuilt: re-listing eleven values against eleven names to
-    ## add one field is how a misalignment gets introduced (see sfm.R).
-    if (!is.null(.sm)) results$se_unresolved <- .sm
-    ## Rows actually used; bread() scales by this.
-    results$nobs <- length(as.numeric(Y))
-    results$anchor_resid <- .sfa_anchor_resid(data_i_vars, Y)
-    ## Optionally retain the objective for estfun()/vcov(type = "bhhh").
-    ## `fn` is a function of the ESTIMATION-scale vector (log sigmas), so the
-    ## Jacobian .tt_report() already built for the Hessian standard errors is
-    ## stored beside it and reused verbatim by vcov(); there is no second copy
-    ## of the transform to fall out of step.
-    results$par_scale <- RP$jac
-    ## Provenance for a heteroskedastic-noise fit, and the fitted vector
-    ## itself. With `vhet` given there is no single sigma_v row in
-    ## out[, "par"] for a downstream tool to read -- those rows are
-    ## COEFFICIENTS -- so the per-observation scale is stored here rather than
-    ## left to be reconstructed from the deltas, which is where a link
-    ## convention gets misremembered.
-    if (!is.null(vhet)) {
-      results$vhet <- vhet
-      results$sigma_v <- as.numeric(
-        .tt_sigv(opt$par[n_x_vars + seq_len(n_zv_vars)],
-                 clip = identical(model_name, "TTHN"))
-      )
-    }
-    if (isTRUE(keep_objective)) results$objective <- fn
-    return(.sfa_keep_data(results, data_supplied))
+    return(.finish(fn, out, opt, RP, End.Time, start_v, metric.hn.res))
   } else if (model_name == "TTNLS") {
     ## Two-tier stochastic frontier via nonlinear least squares.
     ## The `per_obs` formal is here only so all three of ttsfm()'s closures
@@ -1162,97 +927,18 @@ ttsfm <- function(formula,
 
     Start.Time <- start.time()
 
-    prep <- list(n_x_vars, n_z_vars, n_zp_vars)
-    names(prep) <- c("n_x_vars", "n_z_vars", "n_zp_vars")
-
-    lower.BOB0 <- .generate_sfa_bounds(formula, prep)[-c(1:2)]
-    lower.BOB <- append(lower.BOB0, rep(-Inf, n_zv_vars), after = n_x_vars)
-
-    ## ---- Stage 1: bobyqa
-    Opt.Bobyqa <- opt.bobyqa(
-      fn = fn,
-      start_v = start_v,
-      lower.bobyqa = lower.BOB,
-      maxit.bobyqa = maxit.bobyqa,
-      bob.TF = TRUE,
-      verbose = verbose
+    Opt <- .tt_optimize(fn, start_v, formula, n_x_vars, n_z_vars, n_zp_vars, n_zv_vars,
+      maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
+      maxit.psoptim = maxit.psoptim, PSopt = PSopt, maxit.optim = maxit.optim,
+      optHessian = optHessian, Method = Method, verbose = verbose
     )
-
-    start_v <- Opt.Bobyqa$start_v
-    start_feval <- Opt.Bobyqa$start_feval
-    bob1 <- Opt.Bobyqa$bob1
-
-    ## ---- Stage 2: psoptim
-    differ <- 10
-    .iv_s <- n_x_vars + seq_len(n_zv_vars)
-    lower1_0 <- .generate_sfa_bounds(formula, prep, inf_sub = min(start_v[-.iv_s]) - differ)[-c(1:2)]
-    lower1 <- append(lower1_0, start_v[.iv_s] - differ, after = n_x_vars)
-
-    Opt.Psoptim <- opt.psoptim(
-      fn = fn,
-      start_v,
-      lower.psoptim = lower1,
-      upper.psoptim = c(start_v + differ),
-      rand.psoptim = rand.psoptim,
-      maxit.psoptim = maxit.psoptim,
-      psopt.TF = PSopt,
-      verbose = verbose
-    )
-
-    start_v <- Opt.Psoptim$start_v
-    start_feval <- Opt.Psoptim$start_feval
-    opt00 <- Opt.Psoptim$opt00
-
-    ## ---- Stage 3: optim
-    differ <- 1
-    .iv_s <- n_x_vars + seq_len(n_zv_vars)
-    lower1_0 <- .generate_sfa_bounds(formula, prep, inf_sub = min(start_v[-.iv_s]) - differ)[-c(1:2)]
-    lower1 <- append(lower1_0, start_v[.iv_s] - differ, after = n_x_vars)
-
-    Opt.Optim <- opt.optim(
-      fn = fn,
-      start_v = start_v,
-      lower.optim = lower1,
-      upper.optim = c(start_v + differ),
-      maxit.optim = maxit.optim,
-      opt.TF = optHessian,
-      method = Method,
-      optHessian = optHessian,
-      verbose = verbose
-    )
-
-    start_v <- Opt.Optim$start_v
-    start_feval <- Opt.Optim$start_feval
-    opt <- Opt.Optim$opt
+    opt <- Opt$opt
+    start_v <- Opt$start_v
 
     End.Time <- end.time(Start.Time)
 
-    if (optHessian == FALSE && PSopt == FALSE) {
-      opt <- .as_optim(bob1)
-    }
-
-    if (optHessian == FALSE && PSopt == TRUE) {
-      opt <- opt00
-    }
-
-    ## See the identical guard in the TTNE branch above for the full
-    ## explanation.
-    if (optHessian == TRUE && !is.null(opt$convergence) && opt$convergence != 0) {
-      warning(sprintf(
-        "ttsfm() %s: the final optimizer stage returned a non-zero convergence code (optim() message: \"%s\"). L-BFGS-B reports this whenever its line search meets a discontinuity, usually having improved the objective, so the estimates below are reported rather than discarded -- but check them, and consider a different formula, starting values or seed.",
-        model_name, if (!is.null(opt$message)) opt$message else "unknown"
-      ), call. = FALSE)
-    }
-
-    if (optHessian == FALSE & PSopt == FALSE) {
-      opt <- .as_optim(bob1)
-      st_err <- rep(NA, length(opt$par))
-    }
-
-    if (optHessian == FALSE & PSopt == TRUE) {
-      opt <- opt00
-      st_err <- rep(NA, length(opt$par))
-    }
+    .tt_warn_convergence(opt, optHessian, model_name)
+    st_err <- rep(NA, length(opt$par))
 
     ## The scale parameters are NOT IDENTIFIED by this objective, so they
     ## are reported as NA rather than as numbers.
@@ -1337,6 +1023,31 @@ ttsfm <- function(formula,
     stop(paste0(
       "model_name '", model_name, "' is a recognized choice for ttsfm() but has no implementation branch. ",
       "Valid, implemented options are: 'TTNE', 'TTHN', 'TTNLS'."
+    ), call. = FALSE)
+  }
+}
+
+## The three optimizer stages of every ttsfm() model. Each slot outside the
+## sigma_v block takes the window [min(those slots) - differ, start_v[j] + differ].
+.tt_optimize <- function(fn, start_v, formula, n_x_vars, n_z_vars, n_zp_vars, n_zv_vars, ...) {
+  prep <- list(n_x_vars = n_x_vars, n_z_vars = n_z_vars, n_zp_vars = n_zp_vars)
+  iv <- n_x_vars + seq_len(n_zv_vars)
+  .sfa_staged_optimize(fn, start_v, lower = function(s, differ) {
+    ## .generate_sfa_bounds() leads with two slots for sigma_v and sigma_r.
+    base <- .generate_sfa_bounds(formula, prep,
+      inf_sub = if (is.null(differ)) -Inf else min(s[-iv]) - differ)[-c(1:2)]
+    append(base, if (is.null(differ)) rep(-Inf, n_zv_vars) else s[iv] - differ, after = n_x_vars)
+  }, ...)
+}
+
+## A non-zero code is reported, not a reason to discard the fit: opt.optim()
+## already rebuilds a FAILED stage 3, and L-BFGS-B returns code 52 at a
+## discontinuity having improved the objective.
+.tt_warn_convergence <- function(opt, optHessian, model_name) {
+  if (optHessian == TRUE && !is.null(opt$convergence) && opt$convergence != 0) {
+    warning(sprintf(
+      "ttsfm() %s: the final optimizer stage returned a non-zero convergence code (optim() message: \"%s\"). L-BFGS-B reports this whenever its line search meets a discontinuity, usually having improved the objective, so the estimates below are reported rather than discarded -- but check them, and consider a different formula, starting values or seed.",
+      model_name, if (!is.null(opt$message)) opt$message else "unknown"
     ), call. = FALSE)
   }
 }
