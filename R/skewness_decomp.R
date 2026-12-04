@@ -221,7 +221,7 @@ print.sfa_skew_decomp <- function(x, ...) {
   )
   if (sign(x$total) != sign(x$median_based)) {
     cat("\n  NOTE: the third central moment and the median-based measure ",
-      "DISAGREE in\n  sign. The mean-based measure is the misleading one ",
+      "disagree in\n  sign. The mean-based measure is the misleading one ",
       "here; see the paper.\n", sep = ""
     )
   }

@@ -83,7 +83,7 @@ skewness_test <- function(object,
 
   res <- switch(test, coelli = .skew_coelli(e), agostino = .skew_agostino(e))
   if (!is.finite(res$stat)) {
-    stop("skewness_test(): the statistic is not computable -- ",
+    stop("skewness_test(): the statistic is not computable: ",
       if (res$n < 8L) paste0("only ", res$n, " usable residuals") else
         "the residuals have zero variance",
       ".",

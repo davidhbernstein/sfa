@@ -220,7 +220,7 @@ test_that("an unbalanced panel falls back from fiml, but only when implicit", {
   expect_error(
     psfm(y_gtre ~ x1 + x2, model_name = "GTRE", data = ub,
          individual = "name", estimator = "fiml"),
-    "requires a BALANCED panel"
+    "requires a balanced panel"
   )
 })
 

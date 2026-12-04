@@ -72,7 +72,7 @@
   X <- stats::model.matrix(object$formula, mf)
   y <- as.numeric(stats::model.response(mf))
   cf <- object$coefficients
-  beta <- cf[intersect(colnames(X), names(cf))]
+  beta <- cf[.frontier_index(colnames(X), names(cf))]
   if (length(beta) != ncol(X)) {
     stop("Could not match the frontier coefficients to the design matrix.",
       call. = FALSE)
@@ -108,6 +108,9 @@
   }
   cl <- object$call
   env <- environment(object$formula) %||% parent.frame(2)
+  .rf <- .sfa_refit_env(object, env)
+  cl <- .rf$call
+  env <- .rf$env
   tune_arg <- switch(method, mlqe = "c_mlqe", psi = "eta", mdpd = "alpha")
 
   function(cc, start) {

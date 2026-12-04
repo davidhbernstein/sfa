@@ -111,7 +111,7 @@
     k <- ko
   }
   if (isTRUE(verbose)) {
-    message(sprintf("ttsfm() %s: stage objectives %s -- keeping %s.", model_name,
+    message(sprintf("ttsfm() %s: stage objectives %s; keeping %s.", model_name,
       paste(sprintf("%s = %.4f", names(cands), vals), collapse = ", "), names(cands)[k]))
   }
   ## Stages 1 and 2 return their OWN shapes, not optim()'s: bobyqa() gives
@@ -302,7 +302,7 @@ ttsfm <- function(formula,
     if (identical(model_name, "TTNLS")) {
       stop("ttsfm(): `vhet` has no meaning for model_name \"TTNLS\". That ",
         "estimator is nonlinear least squares on E[e] = sigma_u - sigma_w, ",
-        "and sigma_v never enters its objective -- there is nothing for ",
+        "and sigma_v never enters its objective, so there is nothing for ",
         "`vhet` to parameterize. Use \"TTNE\" or \"TTHN\", whose ",
         "likelihoods do carry sigma_v.",
         call. = FALSE
@@ -397,7 +397,8 @@ ttsfm <- function(formula,
   ## than at 0.2 -- four times the truth on the package's own TTHN design.
   sigma_v <- log(0.2)
 
-  DR2 <- data_proc2(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var, x_vars_vec, halton_num = NA, individual = NA, N, model_name, rand.gtre = NULL)
+  DR2 <- data_proc2(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var, x_vars_vec, halton_num = NA, individual = NA, N, model_name, rand.gtre = NULL,
+    fancy_vars_zp = DR1$fancy_vars_zp, data_zp = DR1$data_zp)
 
   data <- DR2$data
   Y <- DR2$Y
@@ -605,7 +606,7 @@ ttsfm <- function(formula,
     ## worth printing, not a reason to discard the answer.
     if (optHessian == TRUE && !is.null(opt$convergence) && opt$convergence != 0) {
       warning(sprintf(
-        "ttsfm() %s: the final optimizer stage returned a non-zero convergence code (optim() message: \"%s\"). L-BFGS-B reports this whenever its line search meets a discontinuity, usually having improved the objective, so the estimates below are reported rather than discarded -- but check them, and consider a different formula, starting values or seed.",
+        "ttsfm() %s: the final optimizer stage returned a non-zero convergence code (optim() message: \"%s\"). L-BFGS-B reports this whenever its line search meets a discontinuity, usually having improved the objective, so the estimates below are reported rather than discarded. Check them, and consider a different formula, starting values or seed.",
         model_name, if (!is.null(opt$message)) opt$message else "unknown"
       ), call. = FALSE)
     }
@@ -740,6 +741,7 @@ ttsfm <- function(formula,
     class(results) <- "sfareg"
     names(results) <- c("out", "opt", "total_time", "start_v", "model_name", "formula", "coefficients", "std.errors", "t.values", "metrics", "call")
     results$inefdec <- isTRUE(inefdec)
+    results$z_link <- z_link
     ## Appended, not rebuilt: re-listing eleven values against eleven names to
     ## add one field is how a misalignment gets introduced (see sfm.R).
     if (!is.null(.sm)) results$se_unresolved <- .sm
@@ -940,7 +942,7 @@ ttsfm <- function(formula,
                             model_name, verbose = verbose, optHessian = optHessian)
       if (!is.null(.bs) && !identical(.bs$which, "optim")) {
         warning(sprintf(
-          "ttsfm() %s: the final optimizer stage did NOT attain the best objective -- %s reached %.10g against optim()'s %s, so the %s result is returned instead. The TTHN log-likelihood has a nearly flat direction in sigma_v (see ?ttsfm), and a later stage can travel along it without improving.",
+          "ttsfm() %s: the final optimizer stage did not attain the best objective: %s reached %.10g against optim()'s %s, so the %s result is returned instead. The TTHN log-likelihood has a nearly flat direction in sigma_v (see ?ttsfm), and a later stage can travel along it without improving.",
           model_name, .bs$which, .bs$values[[.bs$which]],
           if ("optim" %in% names(.bs$values) && is.finite(.bs$values[["optim"]]))
             sprintf("%.10g", .bs$values[["optim"]]) else "a non-finite value",
@@ -953,7 +955,7 @@ ttsfm <- function(formula,
     ## explanation.
     if (optHessian == TRUE && !is.null(opt$convergence) && opt$convergence != 0) {
       warning(sprintf(
-        "ttsfm() %s: the final optimizer stage returned a non-zero convergence code (optim() message: \"%s\"). L-BFGS-B reports this whenever its line search meets a discontinuity, usually having improved the objective, so the estimates below are reported rather than discarded -- but check them, and consider a different formula, starting values or seed.",
+        "ttsfm() %s: the final optimizer stage returned a non-zero convergence code (optim() message: \"%s\"). L-BFGS-B reports this whenever its line search meets a discontinuity, usually having improved the objective, so the estimates below are reported rather than discarded. Check them, and consider a different formula, starting values or seed.",
         model_name, if (!is.null(opt$message)) opt$message else "unknown"
       ), call. = FALSE)
     }
@@ -1095,6 +1097,7 @@ ttsfm <- function(formula,
     class(results) <- "sfareg"
     names(results) <- c("out", "opt", "total_time", "start_v", "model_name", "formula", "coefficients", "std.errors", "t.values", "metrics", "call")
     results$inefdec <- isTRUE(inefdec)
+    results$z_link <- z_link
     ## Appended, not rebuilt: re-listing eleven values against eleven names to
     ## add one field is how a misalignment gets introduced (see sfm.R).
     if (!is.null(.sm)) results$se_unresolved <- .sm
@@ -1239,7 +1242,7 @@ ttsfm <- function(formula,
     ## explanation.
     if (optHessian == TRUE && !is.null(opt$convergence) && opt$convergence != 0) {
       warning(sprintf(
-        "ttsfm() %s: the final optimizer stage returned a non-zero convergence code (optim() message: \"%s\"). L-BFGS-B reports this whenever its line search meets a discontinuity, usually having improved the objective, so the estimates below are reported rather than discarded -- but check them, and consider a different formula, starting values or seed.",
+        "ttsfm() %s: the final optimizer stage returned a non-zero convergence code (optim() message: \"%s\"). L-BFGS-B reports this whenever its line search meets a discontinuity, usually having improved the objective, so the estimates below are reported rather than discarded. Check them, and consider a different formula, starting values or seed.",
         model_name, if (!is.null(opt$message)) opt$message else "unknown"
       ), call. = FALSE)
     }
@@ -1330,6 +1333,7 @@ ttsfm <- function(formula,
     class(results) <- "sfareg"
     names(results) <- c("out", "opt", "total_time", "start_v", "model_name", "formula", "coefficients", "std.errors", "t.values", "metrics", "call")
     results$inefdec <- isTRUE(inefdec)
+    results$z_link <- z_link
     results$nobs <- length(as.numeric(Y))
     results$anchor_resid <- .sfa_anchor_resid(data_i_vars, Y)
     return(.sfa_keep_data(results, data_supplied))

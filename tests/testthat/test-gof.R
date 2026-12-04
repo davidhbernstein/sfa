@@ -48,7 +48,7 @@ test_that("the asymptotic branch refuses to invent a KS p-value", {
   expect_warning(g <- gof_test(f, data = d, null = "asymptotic"), "no valid asymptotic")
   expect_true(is.na(g$p.value[g$test == "ks"]))
   expect_true(is.finite(g$p.value[g$test == "chisq"]))
-  expect_match(attr(g, "note"), "CONSERVATIVE")
+  expect_match(attr(g, "note"), "rejects too often")
 })
 
 test_that("the bootstrap runs, refits, and returns usable p-values", {

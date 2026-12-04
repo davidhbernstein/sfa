@@ -64,7 +64,7 @@ test_that("the bhhh recommendation agrees with whether bhhh works", {
       ## When BHHH is genuinely unavailable the message must say so rather than
       ## stay silent about it.
       if (!bhhh_works) {
-        expect_match(msg, "ALSO undefined", fixed = TRUE)
+        expect_match(msg, "also undefined", fixed = TRUE)
       }
       ## And either way it still has to name the parameter that died (gap A55).
       expect_match(msg, "lambda")

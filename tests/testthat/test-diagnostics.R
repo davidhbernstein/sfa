@@ -132,7 +132,7 @@ test_that("a non-zero convergence code is surfaced rather than swallowed", {
   f$opt$convergence <- 1L
   f$opt$message <- NULL
   d <- sfa_diagnostics(f)
-  expect_match(d$convergence$meaning, "ITERATION LIMIT")
+  expect_match(d$convergence$meaning, "iteration limit")
   expect_true(any(grepl("code 1", d$flags)))
   ## the iteration limit is never excused, even with a fine Hessian
   expect_false(isTRUE(d$convergence$benign_nonzero))
@@ -190,7 +190,7 @@ test_that("a singular Hessian is reported, not silently ignored", {
   f$opt$hessian <- H
   d <- suppressWarnings(sfa_diagnostics(f))
   expect_false(d$hessian$pos_def)
-  expect_true(any(grepl("NOT positive definite|singular", d$flags)))
+  expect_true(any(grepl("not positive definite|singular", d$flags)))
 })
 
 test_that("plot() draws, and degrades rather than misleading", {
@@ -253,7 +253,7 @@ test_that("sfa_diagnostics labels estimation-scale quantities on that scale", {
   ## print() discloses the second scale rather than showing six names for
   ## eleven numbers.
   expect_output(print(d), "Estimated:")
-  expect_output(print(d), "ESTIMATION scale")
+  expect_output(print(d), "estimation scale")
 })
 
 test_that("sfa_diagnostics does not call a divergence a log-likelihood", {

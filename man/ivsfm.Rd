@@ -54,7 +54,7 @@ and upper bounds this package uses to keep scale parameters positive, and any
 other value is refused with an error rather than quietly optimized without
 them.}
 \item{verbose}{Report optimizer progress.}
-\item{keep_objective}{Logical. Retain the likelihood closure on the fitted object as \code{$objective}, so the score-based tools can difference it: \code{vcov(type = "bhhh")} (OPG/BHHH standard errors), \code{\link{influence_sfa}}, the \pkg{sandwich} methods, \code{\link{TIC}} and \code{vuong}. New in 1.3.0, for \code{"IVLIML"} and \code{"IVCF"}. It has no effect for \code{"C2SLS"}, which is two-stage least squares with a corrected intercept rather than maximum likelihood and so has no score; that case warns. For \code{"IVCF"} the reduced-form parameters are held at their OLS values, so the resulting standard errors -- like the Hessian ones -- condition on the first stage rather than correcting for it. \code{FALSE} by default, because a closure carries its enclosing environment.}
+\item{keep_objective}{Logical. Retain the likelihood closure on the fitted object as \code{$objective}, so the score-based tools can difference it: \code{vcov(type = "bhhh")} (OPG/BHHH standard errors), \code{\link{influence_sfa}}, the \pkg{sandwich} methods, \code{\link{TIC}} and \code{vuong}. New in 1.3.0, for \code{"IVLIML"} and \code{"IVCF"}. It has no effect for \code{"C2SLS"}, which is two-stage least squares with a corrected intercept rather than maximum likelihood and so has no score; that case warns. For \code{"IVCF"} the reduced-form parameters are held at their OLS values, so the resulting standard errors (like the Hessian ones) condition on the first stage rather than correcting for it. \code{FALSE} by default, because a closure carries its enclosing environment.}
 \item{rand.psoptim}{Optional seed for the particle-swarm stage.}
 }
 \details{
@@ -92,9 +92,9 @@ which is what makes the likelihood closed-form and needs no simulation.
     its standard errors are correct as reported. It is \bold{seeded from the
     \code{"IVCF"} solution} rather than from \eqn{t = 0}, which is why fitting
     it runs a cheap control-function fit first. \eqn{t = 0} is
-    \eqn{\rho = 0} exactly -- the point where the frontier and reduced-form
+    \eqn{\rho = 0} exactly (the point where the frontier and reduced-form
     blocks are independent, so the likelihood has no gradient in \eqn{\rho}
-    there -- and it is also the centre of the search box, which put the corner
+    there) and it is also the centre of the search box, which put the corner
     \eqn{\rho = -10/\sqrt{101}} exactly as far from the start as the true
     optimum. Through version 1.2.0 the optimizer took that corner on a minority
     of samples and reported the result as an ordinary fit. Since \code{"IVCF"}
@@ -118,7 +118,7 @@ which is what makes the likelihood closed-form and needs no simulation.
     the \emph{actual} endogenous regressors, not their fitted values, which the
     paper flags explicitly. Moment-based rather than likelihood-based, so the
     fit carries no \code{$opt} and \code{\link{logLik}} returns \code{NA} with
-    a warning -- the same footing as \code{psfm}'s \code{"GTRE_SEQ1"}. It
+    a warning: the same footing as \code{psfm}'s \code{"GTRE_SEQ1"}. It
     estimates no \eqn{\rho}, since it never models the correlation it corrects
     for.}
 }
@@ -144,8 +144,7 @@ approaches to that case do not work.
 Standard errors for \eqn{\rho} arrived in 1.2.0. They were previously
 reported as \code{NA}, on the ground that \eqn{\rho = t/\sqrt{1+t't}} has a
 non-diagonal Jacobian and a delta-method value computed as though it were
-diagonal would be wrong. That much was true, but the Jacobian itself is short --
-\eqn{J = (I - \rho\rho')/s} with \eqn{s = \sqrt{1+t't}} -- so
+diagonal would be wrong. That much was true, but the Jacobian itself is short (\eqn{J = (I - \rho\rho')/s} with \eqn{s = \sqrt{1+t't}}), so
 \eqn{\mathrm{Var}(\hat\rho) = J\,\mathrm{Var}(\hat t)\,J'} is available
 exactly. Checked against a numerical Jacobian in the tests, and validated
 end-to-end by the size of \code{\link{endogeneity_test}}, which is 0.046 at a

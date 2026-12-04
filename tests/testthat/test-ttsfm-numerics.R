@@ -165,7 +165,7 @@ test_that("tt_boundary_report compares likelihoods and calls it nothing more", {
     txt, ignore.case = TRUE)))
   expect_null(r$p.value)
   expect_null(r$statistic)
-  expect_output(print(r), "NOT A TEST")
+  expect_output(print(r), "not a test")
 
   ## This design is well behaved, so no restart should beat the returned fit.
   ## Ties must go to the returned fit: restarts landing on the same optimum

@@ -28,7 +28,7 @@
 ## Second data cleaning for missing values
 data_proc2 <- function(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var,
                        x_vars_vec, halton_num, individual, N, model_name, rand.gtre,
-                       sim_ctrl = list()) {
+                       sim_ctrl = list(), fancy_vars_zp = NULL, data_zp = NULL) {
   data <- data[rownames(data_x), ]
 
   if (isTRUE(length(fancy_vars) > 0)) {
@@ -42,6 +42,13 @@ data_proc2 <- function(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var,
     colnames(data_inter) <- c(colnames(data), fancy_vars_z)
     data <- data_inter
   } else {}
+
+  ## Columns the third segment builds (log(zp), factor levels), less any already
+  ## carried for the second.
+  new_zp <- setdiff(fancy_vars_zp, names(data))
+  if (length(new_zp)) {
+    data[new_zp] <- as.data.frame(data_zp[, new_zp, drop = FALSE], check.names = FALSE)
+  }
 
   Y <- as.matrix(subset(data, select = y_var))
   data_i_vars <- as.matrix(data.frame(subset(data, select = x_vars_vec)))
@@ -126,6 +133,21 @@ data_proc <- function(formula, data, model_name, individual = NULL, inefdec) {
   }
 
   data <- .add_response_column(formula_x, data, y_var)
+
+  ## Keep the rows complete in EVERY segment, the response included, before any
+  ## design is built. Judged on the evaluated model frames, so a transformed term
+  ## (log(x), factor(f), I(z^2)) counts: matching design-column names to the data
+  ## missed those, and the segments then kept different rows. The factor levels,
+  ## starting values and unit count below all follow from the rows kept here.
+  .segs <- c(list(formula_x), if (parsed_f$n_parts >= 2) list(parsed_f$formula_z),
+    if (parsed_f$n_parts >= 3) list(parsed_f$formula_zp))
+  is_complete <- Reduce(`&`, lapply(.segs, function(f) {
+    stats::complete.cases(stats::model.frame(f, data = data, na.action = stats::na.pass))
+  }))
+  if (!any(is_complete)) {
+    stop("no row of `data` is complete for every variable in the formula.", call. = FALSE)
+  }
+  if (!all(is_complete)) data <- data[is_complete, , drop = FALSE]
   data_orig <- data
 
   if (parsed_f$n_parts >= 2) {
@@ -188,7 +210,7 @@ data_proc <- function(formula, data, model_name, individual = NULL, inefdec) {
 
   N <- NULL
   if (is.null(individual)) {} else {
-    N <- length(unique(data[, c(individual)]))
+    N <- length(unique(as.character(data[[individual]])))
   }
 
   if (length(unlist(form_parts)) > 3) {
@@ -217,30 +239,6 @@ data_proc <- function(formula, data, model_name, individual = NULL, inefdec) {
     fancy_vars_zp <- setdiff(colnames(data_zp), colnames(data))
   }
 
-
-  # 1. Identify rows that are complete across all variables in the original data
-  # Find all column names present in your generated dataframes
-  all_cols <- unique(c(
-    colnames(data_x),
-    if (!is.null(data_z)) colnames(data_z),
-    if (!is.null(data_zp)) colnames(data_zp)
-  ))
-
-  # Filter out intercepts or calculated columns not found in the original data
-  valid_orig_cols <- intersect(all_cols, colnames(data))
-
-  # Get the logical vector of complete cases based on the original data rows
-  is_complete <- complete.cases(data[, valid_orig_cols, drop = FALSE])
-
-  # 2. Re-run data_conform using ONLY the complete rows from the original data
-  data_x <- data_conform(formula = formula_x, data = data[is_complete, , drop = FALSE])
-
-  if (!is.null(data_z)) {
-    data_z <- data_conform(formula = formula_z, data = data[is_complete, , drop = FALSE])
-  }
-  if (!is.null(data_zp)) {
-    data_zp <- data_conform(formula = formula_zp, data = data[is_complete, , drop = FALSE])
-  }
 
   result <- list(
     data_orig, form_parts, formula_x, y_var, model_name, data_x, intercept, inefdec_n, inefdec_TF,
@@ -329,6 +327,8 @@ pcs_c <- function(Y, inefdec = TRUE, Method = formals(psfm)$Method) {
 .sfa_objective_label <- function(x) {
   if (!is.null(x$robust) && !identical(x$robust, "mle")) {
     paste0(x$robust, " objective (NOT a log likelihood):")
+  } else if (identical(x$model_name, "TTNLS")) {
+    "minus the residual sum of squares:"
   } else if (isTRUE(x$penalty_c > 0)) {
     "penalised log likelihood:"
   } else {
@@ -412,10 +412,10 @@ print.sfareg <- function(x, ...) {
       cat("NOTE: sigma_u is on the zero boundary, but the OLS residuals are",
         " skewed the\n  ", .skew_frame(isTRUE(.is_cost_fit(x)))$right_way,
         ", which is evidence",
-        " that inefficiency\n  IS present. The boundary is therefore unlikely",
-        " to be the MLE and this fit\n  may not be a maximum -- check",
+        " that inefficiency\n  is present. The boundary is therefore unlikely",
+        " to be the MLE and this fit\n  may not be a maximum. Check",
         " convergence and refit from other starting\n  values. The Waldman",
-        " (1982) wrong-skew reading does NOT apply here.\n", sep = "")
+        " (1982) wrong-skew reading does not apply here.\n", sep = "")
     }
   }
   ## tHN reports the same condition under its own name, and for its own reason:
@@ -433,7 +433,7 @@ print.sfareg <- function(x, ...) {
     cat("NOTE: ", gone, " is on the zero boundary, so the two persistent",
       " components\n  have merged: ", kept, " has absorbed its variance and the",
       " intercept has\n  absorbed its mean. Frequently the correct MLE rather",
-      " than a failure --\n  read the persistent scales together, and treat",
+      " than a failure;\n  read the persistent scales together, and treat",
       " both the split and any\n  level from coef() as unidentified in this",
       " sample. See ?psfm.\n", sep = "")
   }
@@ -449,7 +449,7 @@ print.sfareg <- function(x, ...) {
       } else {
         ""
       },
-      ". Either the point is not a maximum or it is a\n  boundary solution --",
+      ". Either the point is not a maximum or it is a\n  boundary solution, and",
       " the two readings differ. Inspect $se_unresolved.\n", sep = "")
   }
   invisible(NULL)
@@ -465,7 +465,7 @@ print.sfareg <- function(x, ...) {
   if (identical(as.integer(cc), 0L)) {
     cat("convergence: 0 (converged)\n")
   } else {
-    cat("convergence: ", cc, " -- ",
+    cat("convergence: ", cc, ": ",
       switch(as.character(cc),
         "1" = "ITERATION LIMIT REACHED; this is not a converged optimum",
         "10" = "Nelder-Mead simplex degenerated",
@@ -479,7 +479,7 @@ print.sfareg <- function(x, ...) {
     if (!is.null(x$opt$message)) cat("  optimizer message: ", x$opt$message, "\n", sep = "")
     ## A non-zero code frequently means only that the final polish stage could
     ## not improve on an already-converged point.
-    cat("  a non-zero code does not by itself mean the fit failed --\n")
+    cat("  a non-zero code does not by itself mean the fit failed;\n")
     cat("  run sfa_diagnostics() on this fit to see the gradient and Hessian.\n")
   }
   invisible(NULL)

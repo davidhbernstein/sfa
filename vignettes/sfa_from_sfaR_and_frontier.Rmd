@@ -205,8 +205,9 @@ reciprocal scale, at or above 1.
 | interval for $\exp(-u_i)$ | | `teBCLB`, `teBCUB` | `efficiency_ci(fit)` |
 
 For panel fits, `frontier::efficiencies()` returns a firm-by-period matrix,
-while `sfa`'s `efficiency()` returns one value per row of the data, in the
-data's order.
+while `sfa`'s `efficiency()` returns one value per row of `fit$data`. `psfm()`
+sorts that by unit and period, so it is in your data's order only if your data
+were sorted already.
 
 ## The same estimates from all three
 

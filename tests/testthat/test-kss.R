@@ -100,7 +100,7 @@ test_that("KSS refuses what it is not defined on", {
   d <- .kss_dgp(N = 40, Tt = 6)
   expect_error(
     psfm(y ~ x1 + x2, "KSS", d[-3, ], individual = "name", time = "year"),
-    "BALANCED panel"
+    "balanced panel"
   )
   d2 <- .kss_dgp(N = 40, Tt = 2)
   expect_error(

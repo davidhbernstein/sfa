@@ -135,8 +135,12 @@
         call. = FALSE
       )
     }
+    ## Stored production-oriented (sign-flipped for a cost frontier); undo that,
+    ## because the attainable range below is for the residuals as they stand.
+    prod <- .sfa_inefdec(object)
+    if (is.null(object$epsilon_hat) && isFALSE(prod)) e <- -e
     list(e = as.numeric(e), name = deparse(object$call$formula),
-         production = .sfa_inefdec(object))
+         production = prod)
   } else if (is.numeric(object)) {
     list(e = as.numeric(object), name = nm, production = NA)
   } else {
@@ -269,7 +273,7 @@ print.sfa_moment_range <- function(x, ...) {
     cat("\n  ", nok, " of ", nrow(x), " pairs can produce these two moments.\n",
       sep = ""
     )
-    cat("  This is a RANGE CHECK, not a test: PP2021 section 2.3 shows it\n",
+    cat("  This is a range check, not a test: PP2021 section 2.3 shows it\n",
       "  over-rejects in small samples (up to 26% at n = 200). Use\n",
       "  spec_test() for the formal statistic.\n",
       sep = ""

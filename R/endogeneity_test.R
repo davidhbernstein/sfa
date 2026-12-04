@@ -97,7 +97,7 @@ print.sfa_endog_test <- function(x, ...) {
     )
   } else {
     cat("  Exogeneity is not rejected at the ", 100 * x$level, "% level. That is\n",
-      "  not evidence FOR exogeneity -- with weak instruments rho is estimated\n",
+      "  not evidence for exogeneity: with weak instruments rho is estimated\n",
       "  imprecisely and this test has little power.\n",
       sep = ""
     )

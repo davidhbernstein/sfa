@@ -139,7 +139,7 @@ On an \bold{unbalanced} panel \code{"fiml"} cannot be fitted. If you took the de
 The subsections below cover the panel index and formula, each model family, starting values, standard errors and efficiency prediction. The Monte Carlo measurements behind several of the caveats are collected in \code{vignette("sfa_numerical_notes", package = "sfa")}.
 
 \subsection{Formula, panel index and time}{
-Every model needs \code{individual}, the column that identifies panel units. The models with a time path also use \code{time}; without it, rows are taken to be in chronological order within each unit. A \code{plm::pdata.frame} supplies both.
+Every model needs \code{individual}, the column that identifies panel units. The models with a time path also use \code{time}; without it, rows are taken to be in chronological order within each unit. A \code{plm::pdata.frame} supplies both. Rows are sorted by unit and \code{time}, with a message if that changes their order. Efficiency scores, residuals and fitted values follow the rows of \code{$data} on the fit.
 
 For \code{"TRE_Z"} and \code{"GTRE_Z"} the segment after the first pipe holds the determinants of \eqn{\sigma_u}, and for \code{"GTRE_Z"} a second segment holds those of \eqn{\sigma_h}. These models place \eqn{z'\delta} on the \emph{variance}, \eqn{\sigma_u = \sqrt{\exp(z'\delta)}}, so \eqn{\delta} is twice what \code{\link{sfm}}'s default \code{z_link = "sd"} reports for the same data.
 
@@ -273,7 +273,7 @@ These estimators read inefficiency off a firm effect, as distance from the best 
 
 \bold{\code{"CSS"} and \code{"LS"}.} Both let the firm effect vary over time. Cornwell, Schmidt and Sickles (1990) give each firm its own quadratic, \eqn{\alpha_{it} = \theta_{i1} + \theta_{i2}t + \theta_{i3}t^2}: \eqn{3N} parameters, and firms may overtake one another. Lee and Schmidt (1993) impose one common pattern scaled per firm, \eqn{\alpha_{it} = \delta_t\alpha_i}: \eqn{N + T - 1} parameters, and the ranking of firms cannot change. Crossover or no crossover is the substantive choice between them.
 
-\code{"CSS"} residualizes \eqn{y} and \eqn{X} on each firm's \eqn{(1, t, t^2)}. A firm needs \eqn{T_i \ge 4} to contribute to \eqn{\beta}; with three periods its quadratic fits exactly and \code{sfa} warns. A regressor spanned by those quadratics, such as a time trend, is refused as a rank failure. \code{"LS"} is a rank-one factor model fitted by alternating least squares, which handles unbalanced panels; \eqn{\delta_1 = 1} fixes the scale, with a norm constraint as fallback when the first period's effect is near zero. Both estimators build their standard errors on \eqn{X} residualized on their own firm-effect structure -- each firm's \eqn{(1, t, t^2)} for \code{"CSS"}, and the factor's derivatives \eqn{\delta_t} and \eqn{\alpha_i} for \code{"LS"} -- charging the \eqn{3N} or \eqn{N + T - 1} factor parameters to the degrees of freedom. Before 1.3.0 \code{"LS"} used the unresidualized \eqn{X}, which understated them.
+\code{"CSS"} residualizes \eqn{y} and \eqn{X} on each firm's \eqn{(1, t, t^2)}. A firm needs \eqn{T_i \ge 4} to contribute to \eqn{\beta}; with three periods its quadratic fits exactly and \code{sfa} warns. A regressor spanned by those quadratics, such as a time trend, is refused as a rank failure. \code{"LS"} is a rank-one factor model fitted by alternating least squares, which handles unbalanced panels; \eqn{\delta_1 = 1} fixes the scale, with a norm constraint as fallback when the first period's effect is near zero. Both estimators build their standard errors on \eqn{X} residualized on their own firm-effect structure (each firm's \eqn{(1, t, t^2)} for \code{"CSS"}, and the factor's derivatives \eqn{\delta_t} and \eqn{\alpha_i} for \code{"LS"}) charging the \eqn{3N} or \eqn{N + T - 1} factor parameters to the degrees of freedom. Before 1.3.0 \code{"LS"} used the unresidualized \eqn{X}, which understated them.
 
 For both, inefficiency is measured against the best firm \emph{in each period}, \eqn{u_{it} = \max_j \alpha_{jt} - \alpha_{it}}. The intercept goes into the firm effect, so \code{coef()} returns slopes only.
 }
@@ -427,10 +427,10 @@ An object of class \code{"sfareg"} containing components that vary by model. All
 \item{exp_u_hat}{Predicted technical efficiency, \code{exp(-u_hat)}.}
 
 \bold{For the GTRE model:}
-\item{sigh_at_bound, sigr_at_bound}{\code{TRUE} when that persistent scale has collapsed to the zero boundary, judged relative to \code{sigma}. Often the correct maximum likelihood estimate rather than a failure; see \sQuote{Details} -- so it is reported rather than suppressed, and \code{psfm} warns naming the other persistent scale, since the two must be read together.}
+\item{sigh_at_bound, sigr_at_bound}{\code{TRUE} when that persistent scale has collapsed to the zero boundary, judged relative to \code{sigma}. Often the correct maximum likelihood estimate rather than a failure; see \sQuote{Details}. It is therefore reported rather than suppressed, and \code{psfm} warns naming the other persistent scale, since the two must be read together.}
 
 \bold{For CSS and LS models:}
-\item{alpha_hat}{The fitted firm effect for every observation, \eqn{\alpha_{it}} -- time-varying, unlike \code{SSFE}'s one value per firm.}
+\item{alpha_hat}{The fitted firm effect for every observation, \eqn{\alpha_{it}}; time-varying, unlike \code{SSFE}'s one value per firm.}
 \item{u_hat, exp_u_hat}{Inefficiency and efficiency per observation, measured against the best firm in the same period.}
 \item{frontier_alpha}{The best firm effect in each period, i.e. the benchmark \code{u_hat} is measured from.}
 \item{sigma_v, residuals, df.residual}{The residual standard deviation, the residuals net of the firm effect, and the residual degrees of freedom (\eqn{NT - K - 3N} for \code{CSS}, \eqn{NT - K - (N + T - 1)} for \code{LS}).}

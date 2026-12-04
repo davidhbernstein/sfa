@@ -141,7 +141,7 @@ test_that("mundlak is refused for the models that difference the effect out", {
       suppressWarnings(
         psfm(y ~ x, model_name = m, data = d, individual = "id", mundlak = ~x)
       ),
-      "RANDOM"
+      "random"
     )
   }
 })

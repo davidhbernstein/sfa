@@ -7,12 +7,12 @@ Tests whether the OLS residuals of a stochastic frontier model are skewed in the
 \usage{skewness_test(object, test = c("agostino", "coelli"),
               alternative = c("auto", "less", "greater", "two.sided"))}
 \arguments{
-\item{object}{An object of class \code{"sfareg"} from \code{\link{sfm}}, or a numeric vector of residuals. From a fit, the \bold{OLS} residuals recorded at fit time are used -- not the composed residuals of the fitted model, which are not what either test is defined on.}
+\item{object}{An object of class \code{"sfareg"} from \code{\link{sfm}}, or a numeric vector of residuals. From a fit, the \bold{OLS} residuals recorded at fit time are used, not the composed residuals of the fitted model, which are not what either test is defined on.}
 \item{test}{\code{"agostino"} (the default) is D'Agostino's (1970) skewness test, which is the test Schmidt and Lin (1984) appeal to. \code{"coelli"} is Coelli's (1995) \eqn{M3T}. See \sQuote{Details} for why the default is the former.}
 \item{alternative}{\code{"auto"} (the default) runs the one-sided test the model implies: a production frontier predicts negative skew, so the null of zero skew is tested against \eqn{m_3 < 0}. The other three force a direction.}
 }
 \value{
-An object of class \code{"htest"}, so it prints like any other R test. Alongside the usual \code{statistic}, \code{p.value} and \code{estimate} (the sample skewness \eqn{\sqrt{b_1}}) it carries \code{m3}, \code{nobs}, and \code{wrong_skew} -- the last being \code{TRUE} when the third central moment is non-negative, matching \code{sfm}'s own \code{$wrong_skew}.
+An object of class \code{"htest"}, so it prints like any other R test. Alongside the usual \code{statistic}, \code{p.value} and \code{estimate} (the sample skewness \eqn{\sqrt{b_1}}) it carries \code{m3}, \code{nobs}, and \code{wrong_skew}, the last being \code{TRUE} when the third central moment is non-negative, matching \code{sfm}'s own \code{$wrong_skew}.
 }
 \details{
 \bold{What the tests are.} Both start from the third central moment of the OLS residuals. Coelli's \eqn{M3T = m_3/\sqrt{6m_2^3/n}} is asymptotically standard normal under the null of zero skewness. D'Agostino's transforms \eqn{\sqrt{b_1} = m_3/m_2^{3/2}} to approximate normality in finite samples rather than leaning on the asymptotic variance \eqn{6/n}.
@@ -27,7 +27,7 @@ An object of class \code{"htest"}, so it prints like any other R test. Alongside
 
 Coelli's is conservative below about \eqn{n = 100}; the two agree by \eqn{n = 400}. The default also matches \pkg{sfaR}'s. The implementation agrees with \code{moments::agostino.test} to within \eqn{10^{-10}}.
 
-\bold{How to read the result.} A small p-value under the default alternative is evidence \emph{for} the frontier specification: the residuals are skewed the way inefficiency makes them. A large p-value is not evidence of a problem by itself -- it may simply mean there is little inefficiency to detect, or too little data to detect it. What matters is the combination with \code{wrong_skew}: residuals skewed the wrong way \emph{and} a fit reporting \code{$sigma_u_at_bound} is the Type I failure of Olson, Schmidt and Waldman (1980), in which case the boundary really is the maximum likelihood estimate (Waldman 1982) and the efficiency scores carry no information. See \code{\link{sfm}}.
+\bold{How to read the result.} A small p-value under the default alternative is evidence \emph{for} the frontier specification: the residuals are skewed the way inefficiency makes them. A large p-value is not evidence of a problem by itself; it may simply mean there is little inefficiency to detect, or too little data to detect it. What matters is the combination with \code{wrong_skew}: residuals skewed the wrong way \emph{and} a fit reporting \code{$sigma_u_at_bound} is the Type I failure of Olson, Schmidt and Waldman (1980), in which case the boundary really is the maximum likelihood estimate (Waldman 1982) and the efficiency scores carry no information. See \code{\link{sfm}}.
 }
 \references{
 Coelli, T. (1995). Estimators and hypothesis tests for a stochastic frontier function: a Monte Carlo analysis. \emph{Journal of Productivity Analysis}, 6(3), 247--268.

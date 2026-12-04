@@ -174,14 +174,15 @@
     )
   }
 
-  nll <- function(p) {
+  nll <- function(p, per_obs = FALSE) {
+    bail <- function() if (isTRUE(per_obs)) rep(-1e12 / n, n) else 1e12
     if (!all(is.finite(p))) {
-      return(1e12)
+      return(bail())
     }
     q <- .parts(p)
     if (!all(is.finite(q$s_v)) || !all(is.finite(q$s_u)) ||
       any(q$s_v <= 0) || any(q$s_u <= 0) || !all(is.finite(q$mu))) {
-      return(1e12)
+      return(bail())
     }
     ll <- .het_loglik(q$eps, q$s_u, q$s_v, q$mu, family)
     ## A finite floor, not -Inf and not -.Machine$double.xmax: optim()
@@ -189,6 +190,7 @@
     ## overflows to a non-finite value that aborts the fit outright.
     ll[!is.finite(ll)] <- -1e12 / n
     if (!is.null(wts)) ll <- wts * ll
+    if (isTRUE(per_obs)) return(ll)
     v <- -sum(ll)
     if (is.finite(v)) v else 1e12
   }
@@ -255,7 +257,7 @@
   )
   if (is.null(opt) || !is.finite(opt$value)) {
     stop("sfm(): the heteroskedastic fit did not converge. Try simplifying ",
-      "`vhet`/`muhet`, or rescaling their covariates -- the variance blocks ",
+      "`vhet`/`muhet`, or rescaling their covariates: the variance blocks ",
       "are on a log scale, so a covariate spanning several orders of ",
       "magnitude drives the linear predictor into the clipping bound.",
       call. = FALSE

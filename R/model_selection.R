@@ -168,7 +168,7 @@ vuong <- function(object1, object2,
   if (length(m1) != length(m2)) {
     stop("vuong(): the two fits use different numbers of observations (",
       length(m1), " and ", length(m2), "). Vuong's test compares two models ",
-      "on the SAME data, observation by observation; a difference here ",
+      "on the same data, observation by observation; a difference here ",
       "usually means one fit dropped rows to missingness that the other kept.",
       call. = FALSE
     )
@@ -214,8 +214,8 @@ vuong <- function(object1, object2,
   ## normal limit had been established for it.
   pen1 <- pen2 <- 0
   if (correction == "aic") {
-    pen1 <- length(object1$coefficients)
-    pen2 <- length(object2$coefficients)
+    pen1 <- .sfa_npar(object1)
+    pen2 <- .sfa_npar(object2)
   } else if (correction == "tic") {
     pen1 <- .tic_penalty(object1)
     pen2 <- .tic_penalty(object2)
@@ -272,7 +272,7 @@ print.sfa_vuong <- function(x, ...) {
   }
   if (!x$exact_null) {
     cat("\n  NOTE: the bias-corrected statistic shifts the mean of the test.\n")
-    cat("  Lai and Huang derive the N(0, 1) limit for the UNCORRECTED\n")
+    cat("  Lai and Huang derive the N(0, 1) limit for the uncorrected\n")
     cat("  statistic only, and state that the corrected one needs further\n")
     cat("  investigation. Read this p-value as indicative, not exact.\n")
   }

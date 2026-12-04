@@ -78,11 +78,11 @@ sfa_diagnostics <- function(object, ...) {
     ## optim()'s documented codes.
     meaning = switch(as.character(code),
       "0" = "converged",
-      "1" = "ITERATION LIMIT REACHED -- not a converged optimum",
+      "1" = "iteration limit reached; not a converged optimum",
       "10" = "Nelder-Mead simplex degenerated",
       "51" = "L-BFGS-B warning",
       "52" = "L-BFGS-B ERROR",
-      "99" = "final optim() polish stage did not produce a usable result -- preceding stage's estimates reported",
+      "99" = "final optim() polish stage did not produce a usable result; preceding stage's estimates reported",
       if (is.na(code)) "no optimizer output (moment-based or FE estimator)" else "unknown code"
     ),
     message = if (!is.null(opt$message)) opt$message else NA_character_,
@@ -139,8 +139,8 @@ sfa_diagnostics <- function(object, ...) {
       ), code, conv$meaning))
     } else if (unverified) {
       flags <- c(flags, sprintf(paste(
-        "Optimizer returned code %s (%s). This is often harmless -- the final",
-        "stage failing to improve on an already-converged point -- but that",
+        "Optimizer returned code %s (%s). This is often harmless, the final",
+        "stage failing to improve on an already-converged point. It",
         "cannot be confirmed without the gradient. Refit with",
         "keep_objective = TRUE to settle it."
       ), code, conv$meaning))
@@ -155,7 +155,7 @@ sfa_diagnostics <- function(object, ...) {
   if (!is.null(hess)) {
     if (!hess$pos_def) {
       flags <- c(flags, paste(
-        "Hessian is NOT positive definite, so this point is not a minimum of",
+        "Hessian is not positive definite, so this point is not a minimum of",
         "the negative log-likelihood in every direction. Standard errors from",
         "it are not trustworthy."
       ))
@@ -211,11 +211,11 @@ print.sfadiag <- function(x, ...) {
   if (!identical(x$enames, x$pnames)) {
     cat("Estimated:  ", length(x$enames), " (", paste(x$enames, collapse = ", "),
       ")\n", sep = "")
-    cat("            the diagnostics below are on this ESTIMATION scale.\n")
+    cat("            the diagnostics below are on this estimation scale.\n")
   }
 
   cat("\nConvergence\n")
-  cat("  code       : ", x$convergence$code, "  -- ", x$convergence$meaning, "\n", sep = "")
+  cat("  code       : ", x$convergence$code, "  (", x$convergence$meaning, ")\n", sep = "")
   if (!is.na(x$convergence$message)) cat("  message    : ", x$convergence$message, "\n", sep = "")
   if (!is.null(x$convergence$counts)) {
     cat("  evaluations: ",
