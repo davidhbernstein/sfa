@@ -4070,3 +4070,53 @@
     error = function(e) rep(NA_real_, length(opt$par))
   )
 }
+
+## Draws and firm-level lists for the simulated panel models. One INDEPENDENT
+## block of draws per firm, randomized by shift rather than permutation (gaps J1
+## and J2); within a firm the same draws serve every period. R_H is firm 1's
+## block. `blocks` names the columns of each design matrix.
+.re_firm_data <- function(data, individual, N, y_var, halton_num, rand.gtre, sim_ctrl, blocks) {
+  R <- if (isTRUE(is.numeric(halton_num))) halton_num else ceiling(sqrt(nrow(data))) + 100
+  draws <- do.call(.gtre_halton_draws, c(list(N = N, R = R, rand.gtre = rand.gtre), sim_ctrl))
+  indiv <- noquote(as.vector(unique(data[, c(individual)])))
+  data_i <- lapply(seq_len(N), function(ii) data[which(data[, c(individual)] == indiv[ii]), , drop = FALSE])
+  t <- as.numeric(vapply(data_i, nrow, integer(1)))
+  stack <- function(k) lapply(seq_len(N), function(ii) base::t(matrix(rep(draws[[ii]][, k], t[ii]), R, t[ii])))
+  list(
+    R = R, R_H = draws[[1L]], indiv = indiv, t = t, data_i = data_i,
+    R_h1 = stack(1L), R_h2 = lapply(stack(2L), abs),
+    Y = lapply(seq_len(N), function(ii) matrix(rep(data_i[[ii]][, y_var], R), t[ii], R)),
+    blocks = lapply(blocks, function(v) lapply(data_i, function(d) as.matrix(d[, v, drop = FALSE])))
+  )
+}
+
+## One firm's simulated density: the mean over draws of the product over periods
+## of the normal/half-normal density at `eps` (T x R, production-oriented).
+## lam and sig are scalars or one per period.
+.re_sim_mean <- function(eps, lam, sig, floor, clip = FALSE) {
+  z1 <- eps / sig
+  z2 <- -eps * lam / sig
+  if (clip) {
+    z1[z1 > .SFA_CONSTANTS$CLIP_Z1_UPPER] <- .SFA_CONSTANTS$CLIP_Z1_UPPER
+    z1[z1 < .SFA_CONSTANTS$CLIP_Z1_LOWER] <- .SFA_CONSTANTS$CLIP_Z1_LOWER
+    z2[z2 > .SFA_CONSTANTS$CLIP_Z2_UPPER] <- .SFA_CONSTANTS$CLIP_Z2_UPPER
+    z2[z2 < .SFA_CONSTANTS$CLIP_Z2_LOWER] <- .SFA_CONSTANTS$CLIP_Z2_LOWER
+  }
+  mean(.col_prods((2 / sig) * dnorm(z1) * pmax(pnorm(z2), floor)))
+}
+
+## The exact objective of TRE and TRE_Z, around .tre_quad_loglik(). `unpack` maps
+## the model's own parameters to (beta, lam, sig, sig_r); x[positive] must be > 0.
+.tre_quad_objective <- function(unpack, positive, y, X, gid, N, inefdec_n, gh, bail, cap) {
+  function(x, per_obs = FALSE) {
+    if (!all(is.finite(x)) || x[positive] <= 0) {
+      return(if (isTRUE(per_obs)) rep(-bail, N) else bail)
+    }
+    p <- unpack(x)
+    e <- inefdec_n * (y - as.vector(X %*% p$beta))
+    ll <- .tre_quad_loglik(e, gid, N, p$lam, p$sig, p$sig_r, gh)
+    if (isTRUE(per_obs)) return(ll)
+    ll[!is.finite(ll)] <- -cap(x)
+    -sum(ll)
+  }
+}

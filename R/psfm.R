@@ -613,67 +613,26 @@ psfm <- function(formula,
     .H2 <- .D2[.gid, , drop = FALSE]
 
     fn_1_loop <- function(x, per_obs = FALSE) {
-      if (model_name == "GTRE") {
-        x_x_vec <- x[5:as.numeric(n_x_vars + 4)]
-      }
-      if (model_name == "TRE") {
-        x_x_vec <- x[4:as.numeric(n_x_vars + 3)]
+      GTRE <- model_name == "GTRE"
+      x_x_vec <- if (GTRE) x[5:as.numeric(n_x_vars + 4)] else x[4:as.numeric(n_x_vars + 3)]
+      half <- function(e, ii, clip) {
+        e <- inefdec_n * (e - as.vector(data_i_vars[[ii]] %*% x_x_vec))
+        log(max(.re_sim_mean(e, x[1], x[2], floor = e * 0 + .Machine$double.xmin, clip = clip),
+          .Machine$double.xmin))
       }
       fn1 <- function(ii) {
-        if (model_name == "GTRE") {
-          eps_neg <- eps
-          eps_neg[[ii]] <- Y[[ii]] + x[3] * R_h1[[ii]] + x[4] * R_h2[[ii]] * inefdec_n
-        }
-
-        if (model_name == "GTRE") {
-          eps[[ii]] <- Y[[ii]] - x[3] * R_h1[[ii]] + x[4] * R_h2[[ii]] * inefdec_n
-        }
-        if (model_name == "TRE") {
+        if (GTRE) {
+          ## The draw and its reflection, averaged on the DENSITY scale: the
+          ## mean of the logs is the geometric mean, a finite-R downward bias.
+          prod_vec_n <- .log_mean_exp2(
+            half(Y[[ii]] - x[3] * R_h1[[ii]] + x[4] * R_h2[[ii]] * inefdec_n, ii, clip = TRUE),
+            half(Y[[ii]] + x[3] * R_h1[[ii]] + x[4] * R_h2[[ii]] * inefdec_n, ii, clip = FALSE)
+          )
+        } else {
           ## The draw term follows the orientation, so that a cost fit of -y is
           ## exactly the mirror of the production fit of y (A108): alpha is
           ## symmetric, but a finite set of draws is not.
-          eps[[ii]] <- Y[[ii]] - inefdec_n * x[3] * R_h1[[ii]]
-        }
-
-        ## Single matrix multiply instead of n_x_vars separate Ti x R
-        ## temporary matrices/subtractions.
-        frontier_mean <- as.vector(data_i_vars[[ii]] %*% x_x_vec)
-        eps[[ii]] <- eps[[ii]] - frontier_mean
-
-        if (model_name == "GTRE") {
-          eps_neg[[ii]] <- eps_neg[[ii]] - frontier_mean
-
-          eps_neg[[ii]] <- inefdec_n * eps_neg[[ii]]
-          z1_neg <- eps_neg[[ii]] / x[2]
-          z2_neg <- -eps_neg[[ii]] * x[1] / x[2]
-        }
-
-        eps[[ii]] <- inefdec_n * eps[[ii]]
-        z0 <- 2 / x[2]
-        z1 <- eps[[ii]] / x[2]
-        z2 <- -eps[[ii]] * x[1] / x[2]
-        z1[z1 > .SFA_CONSTANTS$CLIP_Z1_UPPER] <- .SFA_CONSTANTS$CLIP_Z1_UPPER
-        z1[z1 < .SFA_CONSTANTS$CLIP_Z1_LOWER] <- .SFA_CONSTANTS$CLIP_Z1_LOWER
-        z2[z2 > .SFA_CONSTANTS$CLIP_Z2_UPPER] <- .SFA_CONSTANTS$CLIP_Z2_UPPER
-        z2[z2 < .SFA_CONSTANTS$CLIP_Z2_LOWER] <- .SFA_CONSTANTS$CLIP_Z2_LOWER
-
-        prod_vec_n0 <- log(max(mean(.col_prods(
-          z0 * dnorm(z1) * pmax(pnorm(z2), eps[[ii]] * 0 + .Machine$double.xmin)
-        )), .Machine$double.xmin))
-        if (model_name == "TRE") {
-          prod_vec_n <- prod_vec_n0
-        }
-        if (model_name == "GTRE") {
-          prod_vec_n1 <- log(max(mean(.col_prods(
-            z0 * dnorm(z1_neg) * pmax(pnorm(z2_neg), eps_neg[[ii]] * 0 + .Machine$double.xmin)
-          )), .Machine$double.xmin))
-
-          ## Antithetic halves average on the DENSITY scale. This read
-          ## 0.5 * (prod_vec_n0 + prod_vec_n1), the geometric mean, which
-          ## AM-GM puts strictly below the arithmetic one whenever the two
-          ## halves differ -- a finite-R downward bias, not an asymptotic
-          ## error. Raised by Chris Parmeter, 2026-09-28.
-          prod_vec_n <- .log_mean_exp2(prod_vec_n0, prod_vec_n1)
+          prod_vec_n <- half(Y[[ii]] - inefdec_n * x[3] * R_h1[[ii]], ii, clip = TRUE)
         }
 
         return(-prod_vec_n)
@@ -744,16 +703,12 @@ psfm <- function(formula,
 
     ## integration = "quadrature" (TRE only): the exact likelihood, the same
     ## integral as fn_1_vec without the draws.
-    fn_1_quad <- function(x, per_obs = FALSE) {
-      if (!all(is.finite(x)) || x[2] <= 0) {
-        return(if (isTRUE(per_obs)) rep(-sqrt(.SFA_CONSTANTS$MAX_VALUE), N) else sqrt(.SFA_CONSTANTS$MAX_VALUE))
-      }
-      e <- inefdec_n * (.yv - as.vector(.Xall %*% x[4:as.numeric(n_x_vars + 3)]))
-      ll <- .tre_quad_loglik(e, .gid, N, x[1], x[2], x[3], .gh_quad)
-      if (isTRUE(per_obs)) return(ll)
-      ll[!is.finite(ll)] <- -sqrt(.SFA_CONSTANTS$MAX_VALUE / length(x))
-      -sum(ll)
-    }
+    fn_1_quad <- if (is.null(.gh_quad)) NULL else .tre_quad_objective(
+      unpack = function(x) list(beta = x[4:as.numeric(n_x_vars + 3)], lam = x[1], sig = x[2], sig_r = x[3]),
+      positive = 2L, y = .yv, X = .Xall, gid = .gid, N = N, inefdec_n = inefdec_n, gh = .gh_quad,
+      bail = sqrt(.SFA_CONSTANTS$MAX_VALUE),
+      cap = function(x) sqrt(.SFA_CONSTANTS$MAX_VALUE / length(x))
+    )
 
     fn_1 <- function(x, per_obs = FALSE) {
       if (!is.null(.gh_quad)) return(fn_1_quad(x, per_obs))
@@ -968,43 +923,17 @@ psfm <- function(formula,
     rownames(out) <- c("par", "st_err", "t-val")
     colnames(out) <- c("sigv", "sigr", colnames(data[, x_vars_vec, drop = FALSE]), z_vars, zp_vars)
 
-    ## Number of simulation draws
-    R <- if (isTRUE(is.numeric(halton_num))) halton_num else ceiling(sqrt(nrow(data))) + 100
+    ## Draws and firm-level lists
+    FD <- .re_firm_data(data, individual, N, y_var, halton_num, rand.gtre, sim_ctrl,
+      blocks = list(x = x_vars_vec, z = z_vars, zp = zp_vars))
+    t <- FD$t
+    Y <- FD$Y
+    R_h1 <- FD$R_h1
+    R_h2 <- FD$R_h2
+    data_i_vars <- FD$blocks$x
+    data_z_vars <- FD$blocks$z
+    data_zp_vars <- FD$blocks$zp
 
-    ## Halton draws
-    ## One INDEPENDENT block of draws per firm, randomized by shift rather
-    ## than by permutation -- see .gtre_halton_draws() for why both changed
-    ## (gaps J1 and J2). R_H is firm 1's block, kept for the returned object.
-    draw_list <- do.call(.gtre_halton_draws, c(list(N = N, R = R, rand.gtre = rand.gtre), sim_ctrl))
-    R_H <- draw_list[[1L]]
-
-    ## Build firm-level lists
-    indiv <- noquote(as.vector(unique(data[, individual])))
-    t_vec <- rep(0, N)
-
-    data_i <- vector("list", N)
-    Y <- vector("list", N)
-    data_i_vars <- vector("list", N)
-    data_z_vars <- vector("list", N)
-    data_zp_vars <- vector("list", N)
-    R_h1 <- vector("list", N)
-    R_h2 <- vector("list", N)
-
-    for (ii in seq_len(N)) {
-      data_i[[ii]] <- data[which(data[, individual] == indiv[ii]), , drop = FALSE]
-      t_vec[ii] <- nrow(data_i[[ii]])
-      Di <- draw_list[[ii]]
-      R_h1[[ii]] <- t(matrix(rep(Di[, 1], t_vec[[ii]]), R, t_vec[[ii]]))
-      R_h2[[ii]] <- abs(t(matrix(rep(Di[, 2], t_vec[[ii]]), R, t_vec[[ii]])))
-      Y[[ii]] <- matrix(rep(data_i[[ii]][, y_var], R), t_vec[[ii]], R)
-      ## Stored as plain numeric matrices (not data.frames): fn() is called
-      ## thousands of times during optimization.
-      data_i_vars[[ii]] <- as.matrix(data_i[[ii]][, x_vars_vec, drop = FALSE])
-      data_z_vars[[ii]] <- as.matrix(data_i[[ii]][, z_vars, drop = FALSE])
-      data_zp_vars[[ii]] <- as.matrix(data_i[[ii]][, zp_vars, drop = FALSE])
-    }
-
-    t <- t_vec
     n_z_vars <- length(z_vars)
     n_zp_vars <- length(zp_vars)
     prep <- list(n_x_vars = n_x_vars, n_z_vars = n_z_vars, n_zp_vars = n_zp_vars)
@@ -1089,15 +1018,8 @@ psfm <- function(formula,
         sigma_fun <- sqrt(sig_v^2 + sigma_u_fun^2)
         lamb_fun <- sigma_u_fun / sig_v
 
-        ## sigma_fun/lamb_fun are length-Ti (or length-1, which recycles
-        ## trivially).
-        sim_terms <- (2 / sigma_fun) *
-          dnorm(eps_ii / sigma_fun) *
-          pmax(
-            pnorm(-eps_ii * lamb_fun / sigma_fun),
-            .SFA_CONSTANTS$MIN_POSITIVE
-          )
-        prod_vec_n <- log(mean(.col_prods(sim_terms)))
+        prod_vec_n <- log(.re_sim_mean(eps_ii, lamb_fun, sigma_fun,
+          floor = .SFA_CONSTANTS$MIN_POSITIVE))
         -prod_vec_n
       }
 
@@ -1298,36 +1220,13 @@ psfm <- function(formula,
     rownames(out) <- c("par", "st_err", "t-val")
     colnames(out) <- c("sigv", "sigr", colnames(data_x), z_vars)
 
-    if (isTRUE(is.numeric(start_val))) {
-      start_v <- start_val
-    }
-    if (isTRUE(is.numeric(halton_num))) {
-      R <- halton_num
-    } else {
-      R <- ceiling(sqrt(nrow(data))) + 100
-    } ## Integral reps
-
-    ## One INDEPENDENT block of draws per firm, randomized by shift rather than
-    ## by permutation -- see .gtre_halton_draws() (gaps J1 and J2).
-    draw_list <- do.call(.gtre_halton_draws, c(list(N = N, R = R, rand.gtre = rand.gtre), sim_ctrl))
-    R_H <- draw_list[[1L]]
-
-    # if(verbose){print(paste( "Primes 2 and 3 are in use, with 1,000 discards.  Correlation between R and H draws is:", round(cor(R_H)[1,2],10), sep = "" ),quote = FALSE) }
-
-    indiv <- noquote(as.vector(unique(data[, c(individual)])))
-    t <- rep(0, N)
-    data_i <- Y <- eps <- data_i_vars <- data_z_vars <- R_h1 <- R_h2 <- as.list(rep(0, N))
-
-    for (ii in seq_len(N)) {
-      data_i[[ii]] <- data[which(data[, c(individual)] == indiv[ii]), ]
-      t[ii] <- nrow(data_i[[ii]])
-      Di <- draw_list[[ii]]
-      R_h1[[ii]] <- t(matrix(rep(Di[, 1], t[[ii]]), R, t[[ii]]))
-      R_h2[[ii]] <- abs(t(matrix(rep(Di[, 2], t[[ii]]), R, t[[ii]])))
-      Y[[ii]] <- matrix(rep(data_i[[ii]][, y_var], R), t[[ii]], R)
-      data_i_vars[[ii]] <- as.matrix(data_i[[ii]][, c(x_vars_vec), drop = FALSE])
-      data_z_vars[[ii]] <- as.matrix(data_i[[ii]][, c(z_vars), drop = FALSE])
-    }
+    FD <- .re_firm_data(data, individual, N, y_var, halton_num, rand.gtre, sim_ctrl,
+      blocks = list(x = x_vars_vec, z = z_vars))
+    t <- FD$t
+    Y <- FD$Y
+    R_h1 <- FD$R_h1
+    data_i_vars <- FD$blocks$x
+    data_z_vars <- FD$blocks$z
 
     fn <- function(x, per_obs = FALSE) {
       x_x_vec <- x[3:as.numeric(n_x_vars + 2)]
@@ -1338,25 +1237,11 @@ psfm <- function(formula,
       }
 
       fn1 <- function(ii) {
-        eps[[ii]] <- Y[[ii]] - inefdec_n * x[2] * R_h1[[ii]]   # orientation-equivariant (A108)
-
-        ## Single matrix multiply instead of n_x_vars separate Ti x R
-        ## temporary matrices/subtractions.
-        eps[[ii]] <- eps[[ii]] - as.vector(data_i_vars[[ii]] %*% x_x_vec)
-        eps[[ii]] <- inefdec_n * eps[[ii]]
-
+        e_ii <- Y[[ii]] - inefdec_n * x[2] * R_h1[[ii]]   # orientation-equivariant (A108)
+        e_ii <- inefdec_n * (e_ii - as.vector(data_i_vars[[ii]] %*% x_x_vec))
         sigma_u_fun <- sqrt(exp(as.vector(data_z_vars[[ii]] %*% z_z_vec)))
-        sigma_v_fun <- x[1]
-        sigma_fun <- sqrt(sigma_v_fun^2 + sigma_u_fun^2)
-        lamb_fun <- sigma_u_fun / sigma_v_fun
-
-        ## sigma_fun/lamb_fun are length-Ti; dividing/multiplying the Ti x R
-        ## matrix by them recycles column-wise, so the matrix.
-        prod_vec_n <- log(mean(.col_prods((2 / sigma_fun) *
-          dnorm(eps[[ii]] / sigma_fun) *
-          pmax(pnorm(-eps[[ii]] * lamb_fun / sigma_fun), .SFA_CONSTANTS$MIN_POSITIVE))))
-
-        return(-prod_vec_n)
+        -log(.re_sim_mean(e_ii, sigma_u_fun / x[1], sqrt(x[1]^2 + sigma_u_fun^2),
+          floor = .SFA_CONSTANTS$MIN_POSITIVE))
       }
 
       fn1_apply <- unlist(lapply(1:N, fn1))
@@ -1370,22 +1255,19 @@ psfm <- function(formula,
 
     ## integration = "quadrature": the exact likelihood, sigma_u per row.
     if (!is.null(.gh_quad)) {
-      .yz <- unlist(lapply(data_i, function(d) d[, y_var]))
+      .yz <- unlist(lapply(FD$data_i, function(d) d[, y_var]))
       .Xz <- do.call(rbind, data_i_vars)
       .Zz <- do.call(rbind, data_z_vars)
       .gz <- rep(seq_len(N), times = t)
-      fn_sim <- fn
-      fn <- function(x, per_obs = FALSE) {
-        if (!all(is.finite(x)) || x[1] <= 0) {
-          return(if (isTRUE(per_obs)) rep(-(.SFA_CONSTANTS$MAX_VALUE)^.1, N) else (.SFA_CONSTANTS$MAX_VALUE)^.1)
-        }
-        e <- inefdec_n * (.yz - as.vector(.Xz %*% x[3:as.numeric(n_x_vars + 2)]))
-        su <- sqrt(exp(as.vector(.Zz %*% x[(n_x_vars + 3):(n_x_vars + 2 + n_z_vars)])))
-        ll <- .tre_quad_loglik(e, .gz, N, su / x[1], sqrt(x[1]^2 + su^2), x[2], .gh_quad)
-        if (isTRUE(per_obs)) return(ll)
-        ll[!is.finite(ll)] <- -(.SFA_CONSTANTS$MAX_VALUE)^.1
-        -sum(ll)
-      }
+      fn <- .tre_quad_objective(
+        unpack = function(x) {
+          su <- sqrt(exp(as.vector(.Zz %*% x[(n_x_vars + 3):(n_x_vars + 2 + n_z_vars)])))
+          list(beta = x[3:as.numeric(n_x_vars + 2)], lam = su / x[1],
+               sig = sqrt(x[1]^2 + su^2), sig_r = x[2])
+        },
+        positive = 1L, y = .yz, X = .Xz, gid = .gz, N = N, inefdec_n = inefdec_n, gh = .gh_quad,
+        bail = (.SFA_CONSTANTS$MAX_VALUE)^.1, cap = function(x) (.SFA_CONSTANTS$MAX_VALUE)^.1
+      )
     }
 
     Start.Time <- start.time()
