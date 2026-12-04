@@ -3974,9 +3974,9 @@
 
 ## ---- shared by psfm()'s TRE / TRE_Z / GTRE / GTRE_Z branches --------------
 
-## The bobyqa -> psoptim -> optim stages of the "_Z" models. `lower(s, differ)`
+## The bobyqa -> psoptim -> optim stages of psfm()'s "_Z" models and ttsfm(). `lower(s, differ)`
 ## gives the lower bounds around s; differ = NULL means unbounded slopes.
-.psfm_z_optimize <- function(fn, start_v, lower, maxit.bobyqa, rand.psoptim, maxit.psoptim,
+.sfa_staged_optimize <- function(fn, start_v, lower, maxit.bobyqa, rand.psoptim, maxit.psoptim,
                              PSopt, maxit.optim, optHessian, Method, verbose) {
   bob <- opt.bobyqa(
     fn = fn, start_v = start_v, lower.bobyqa = lower(start_v, NULL),
@@ -3998,16 +3998,16 @@
   if (optHessian == FALSE) {
     opt <- if (PSopt == TRUE) pso$opt00 else .as_optim(bob$bob1)
   }
-  list(opt = opt, start_v = fin$start_v)
+  list(opt = opt, start_v = fin$start_v, bob1 = bob$bob1, opt00 = pso$opt00)
 }
 
 ## Fill the 3 x p table; the missing-SE warning is raised here (A65).
-.psfm_fill_out <- function(out, opt, optHessian, model_name, unusable) {
+.psfm_fill_out <- function(out, opt, optHessian, model_name, unusable, inverse = solve) {
   st_err <- if (unusable || optHessian == FALSE) {
     rep(NA, length(opt$par))
   } else {
     ## A singular but non-zero Hessian makes solve() error; keep the fit (A65).
-    tryCatch(suppressWarnings(.sfa_se_from_var(diag(solve(opt$hessian)))),
+    tryCatch(suppressWarnings(.sfa_se_from_var(diag(inverse(opt$hessian)))),
       error = function(e) rep(NA_real_, length(opt$par))
     )
   }
@@ -4034,4 +4034,39 @@
     list(coefficients = out["par", ], std.errors = out["st_err", ],
          t.values = out["t-val", ], call = call)
   ), class = "sfareg")
+}
+
+## bobyqa -> psoptim -> optim inside one fixed box, for selsfm() and ivsfm().
+.sfa_box_optimize <- function(fn, start_v, lower, upper, maxit.bobyqa, rand.psoptim,
+                              maxit.psoptim, PSopt, maxit.optim, optHessian, Method, verbose) {
+  bob <- opt.bobyqa(
+    fn = fn, start_v = start_v, lower.bobyqa = lower, upper.bobyqa = upper,
+    maxit.bobyqa = maxit.bobyqa, bob.TF = TRUE, rhobeg = NA, rhoend = NA, verbose = verbose
+  )
+  pso <- opt.psoptim(
+    fn = fn, bob$start_v, lower.psoptim = lower, upper.psoptim = upper,
+    rand.psoptim = rand.psoptim, maxit.psoptim = maxit.psoptim,
+    psopt.TF = PSopt, rand.order = FALSE, verbose = verbose
+  )
+  fin <- opt.optim(
+    fn = fn, start_v = pso$start_v, lower.optim = lower, upper.optim = upper,
+    maxit.optim = maxit.optim, opt.TF = optHessian, method = Method,
+    optHessian = TRUE, verbose = verbose
+  )
+  opt <- fin$opt
+  if (optHessian == FALSE) {
+    opt <- if (PSopt == TRUE) pso$opt00 else .as_optim(bob$bob1)
+  }
+  list(opt = opt, start_v = fin$start_v)
+}
+
+## Standard errors from the inverse Hessian. A singular Hessian makes solve()
+## error; the fit is kept and the errors reported as missing (A53, A65).
+.hessian_se <- function(opt, optHessian) {
+  if (optHessian == FALSE || isTRUE(as.numeric(sum(colMeans(opt$hessian))) == 0)) {
+    return(rep(NA, length(opt$par)))
+  }
+  tryCatch(suppressWarnings(sqrt(diag(solve(opt$hessian)))),
+    error = function(e) rep(NA_real_, length(opt$par))
+  )
 }

@@ -1113,7 +1113,7 @@ psfm <- function(formula,
     ## Staged optimization for GTRE
     Start.Time <- start.time()
 
-    Opt <- .psfm_z_optimize(fn, start_v,
+    Opt <- .sfa_staged_optimize(fn, start_v,
       lower = function(s, differ) {
         .generate_sfa_bounds(formula, prep,
           inf_sub = if (is.null(differ)) -Inf else min(s[-c(1:2)]) - differ)
@@ -1398,7 +1398,7 @@ psfm <- function(formula,
     ## of samples and every later stage inherited it -- their own lower1
     ## floors are positive, so the value was already outside the box and no
     ## longer correctable. The reported standard deviation came out negative.
-    Opt <- .psfm_z_optimize(fn, start_v,
+    Opt <- .sfa_staged_optimize(fn, start_v,
       lower = function(s, differ) {
         c(rep(.SFA_CONSTANTS$MIN_POSITIVE, 2), if (is.null(differ)) rep(-Inf, length(s) - 2L) else s[-c(1:2)] - differ)
       },
@@ -1644,27 +1644,10 @@ psfm <- function(formula,
       opt <- opt00
     }
 
-    st_err <- if (.hessian_unusable(opt$hessian) | optHessian == FALSE) {
-      rep(NA, length(opt$par))
-    } else {
-      tryCatch(suppressWarnings(.sfa_se_from_var(diag(solve(opt$hessian)))),
-        error = function(e) rep(NA_real_, length(opt$par))
-      )
-    }
-    out[1, ] <- opt$par
-    out[2, ] <- st_err
-    out[3, ] <- opt$par / st_err
-
-    ## suppressWarnings() above discards R's own "NaNs produced", which was the
-    ## only signal that a standard error had gone missing (A65).
-    .sm <- if (optHessian == TRUE) {
-      .se_missing_report(out["st_err", ], colnames(out), opt$hessian,
-        paste0("psfm(model_name = \"", model_name, "\"): ")
-      )
-    } else {
-      NULL
-    }
-    if (!is.null(.sm)) warning(.sm$message, call. = FALSE)
+    .ft <- .psfm_fill_out(out, opt, optHessian, model_name,
+      unusable = .hessian_unusable(opt$hessian))
+    out <- .ft$out
+    .sm <- .ft$sm
 
     ## Transient (time-varying) and persistent (time-invariant) efficiency.
     np <- length(opt$par)
@@ -1867,30 +1850,10 @@ psfm <- function(formula,
     inner <- (lamb * eps_hat) / sig
     exp_u_hat <- .te_battese_coelli(-eps_hat * sig_u^2 / sig^2, sig_star)
 
-    st_err <- if (.hessian_unusable(opt$hessian) | optHessian == FALSE) {
-      rep(NA, length(opt$par))
-    } else {
-      ## A singular but non-zero Hessian made solve() error and discard a
-      ## finished panel fit; the tryCatch keeps the fit (A65).
-      tryCatch(suppressWarnings(.sfa_se_from_var(diag(solve(opt$hessian)))),
-        error = function(e) rep(NA_real_, length(opt$par))
-      )
-    }
-    t_val <- opt$par / st_err
-    out[1, ] <- opt$par
-    out[2, ] <- st_err
-    out[3, ] <- t_val
-
-    ## suppressWarnings() above discards R's own "NaNs produced", which was the
-    ## only signal that a standard error had gone missing (A65).
-    .sm <- if (optHessian == TRUE) {
-      .se_missing_report(out["st_err", ], colnames(out), opt$hessian,
-        paste0("psfm(model_name = \"", model_name, "\"): ")
-      )
-    } else {
-      NULL
-    }
-    if (!is.null(.sm)) warning(.sm$message, call. = FALSE)
+    .ft <- .psfm_fill_out(out, opt, optHessian, model_name,
+      unusable = .hessian_unusable(opt$hessian))
+    out <- .ft$out
+    .sm <- .ft$sm
     results <- list(t(out), c(opt), End.Time, start_v, r_hat_m, exp_u_hat, model_name, formula, data, out["par", ], out["st_err", ], out["t-val", ], call)
     class(results) <- "sfareg"
     names(results) <- c("out", "opt", "total_time", "start_v", "r_hat_m", "exp_u_hat", "model_name", "formula", "data", "coefficients", "std.errors", "t.values", "call")
@@ -2060,29 +2023,10 @@ psfm <- function(formula,
       sigma_star = sig_u * sig_v / sig
     )
 
-    ## solve() on a singular Hessian errors outright.
-    st_err <- if (.hessian_unusable(opt$hessian) | optHessian == FALSE) {
-      rep(NA, length(opt$par))
-    } else {
-      tryCatch(suppressWarnings(.sfa_se_from_var(diag(solve(opt$hessian)))),
-        error = function(e) rep(NA_real_, length(opt$par))
-      )
-    }
-    t_val <- opt$par / st_err
-    out[1, ] <- opt$par
-    out[2, ] <- st_err
-    out[3, ] <- t_val
-
-    ## suppressWarnings() above discards R's own "NaNs produced", which was the
-    ## only signal that a standard error had gone missing (A65).
-    .sm <- if (optHessian == TRUE) {
-      .se_missing_report(out["st_err", ], colnames(out), opt$hessian,
-        paste0("psfm(model_name = \"", model_name, "\"): ")
-      )
-    } else {
-      NULL
-    }
-    if (!is.null(.sm)) warning(.sm$message, call. = FALSE)
+    .ft <- .psfm_fill_out(out, opt, optHessian, model_name,
+      unusable = .hessian_unusable(opt$hessian))
+    out <- .ft$out
+    .sm <- .ft$sm
 
     results <- list(
       t(out), c(opt), End.Time, start_v, r_hat_m, exp_u_hat, u_hat, model_name,
@@ -2420,30 +2364,10 @@ psfm <- function(formula,
       }
     }
 
-    st_err <- if (.hessian_unusable(opt$hessian) | optHessian == FALSE) {
-      rep(NA, length(opt$par))
-    } else {
-      ## qr.solve, not solve, which is why A64's sweep and A65's first pass
-      ## both missed this site. Same two defects as its six siblings (A65).
-      tryCatch(suppressWarnings(.sfa_se_from_var(diag(qr.solve(opt$hessian)))),
-        error = function(e) rep(NA_real_, length(opt$par))
-      )
-    }
-    t_val <- opt$par / st_err
-    out[1, ] <- opt$par
-    out[2, ] <- st_err
-    out[3, ] <- t_val
-
-    ## suppressWarnings() above discards R's own "NaNs produced", which was the
-    ## only signal that a standard error had gone missing (A65).
-    .sm <- if (optHessian == TRUE) {
-      .se_missing_report(out["st_err", ], colnames(out), opt$hessian,
-        paste0("psfm(model_name = \"", model_name, "\"): ")
-      )
-    } else {
-      NULL
-    }
-    if (!is.null(.sm)) warning(.sm$message, call. = FALSE)
+    .ft <- .psfm_fill_out(out, opt, optHessian, model_name,
+      unusable = .hessian_unusable(opt$hessian), inverse = qr.solve)
+    out <- .ft$out
+    .sm <- .ft$sm
     results <- list(t(out), c(opt), End.Time, start_v, model_name, formula, u_hat, h_hat, exp_u_hat, data, out["par", ], out["st_err", ], out["t-val", ], call)
     class(results) <- "sfareg"
     names(results) <- c("out", "opt", "total_time", "start_v", "model_name", "formula", "u_hat", "h_hat", "exp_u_hat", "data", "coefficients", "std.errors", "t.values", "call")
