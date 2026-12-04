@@ -1394,6 +1394,39 @@
   out
 }
 
+## What to write instead, when a formula has a pipe segment the model cannot use
+## but a sibling model or a named argument can. "" when there is no such call.
+.pipe_fix_hint <- function(f, model_name, rhs_parts) {
+  twin <- c(NHN = "NHN_Z", NE = "NE_Z", ZISF = "ZISF_Z", LCM = "LCM_Z",
+            TRE = "TRE_Z", GTRE = "GTRE_Z")
+  max_twin <- if (identical(model_name, "GTRE")) 3L else 2L
+  if (rhs_parts > max_twin || !model_name %in% c(names(twin), "NTN")) {
+    return("")
+  }
+  z <- paste(deparse(stats::formula(f, lhs = 0, rhs = 2)[[2]]), collapse = " ")
+  out <- character(0)
+  if (model_name %in% names(twin)) {
+    what <- switch(model_name,
+      NHN = , NE = , TRE = "sigma_u",
+      ZISF = "the probability of full efficiency",
+      LCM = "the class probabilities",
+      GTRE = "sigma_u and, in a third part, sigma_h"
+    )
+    out <- paste0("For determinants of ", what, ", keep the formula and use model_name = \"",
+                  twin[[model_name]], "\".")
+  }
+  if (model_name == "NTN") {
+    out <- paste0("For determinants of sigma_u, drop the pipe and use uhet = ~ ", z, ".")
+  }
+  if (model_name %in% c("NHN", "NE", "NTN")) {
+    out <- c(out, paste0("For determinants of the mean of inefficiency (Battese and Coelli 1995, ",
+                         "the meaning of frontier's pipe), drop the pipe and use ",
+                         "model_name = \"NTN\" with muhet = ~ ", z, "."))
+  }
+  paste0("\n", paste(out, collapse = "\n"))
+}
+
+
 .check_model_formula_pipes <- function(formula, model_name, named_z = FALSE) {
   ## 1. Map model names to their maximum ALLOWED RHS parts (pipes + 1) 1 pipe
   ## = 2 parts, 2 pipes = 3 parts, 0 pipes = 1 part
@@ -1445,7 +1478,8 @@
       "Invalid formula structure for model '", model_name, "'!\n",
       "Formula provided: ", formula_str, "\n",
       "The '", model_name, "' model allows a maximum of ", max_pipes, " pipe separator(s) (", allowed_parts, " parts).\n",
-      "Found ", (rhs_parts - 1), " pipe separator(s) (", rhs_parts, " parts) instead."
+      "Found ", (rhs_parts - 1), " pipe separator(s) (", rhs_parts, " parts) instead.",
+      .pipe_fix_hint(f, model_name, rhs_parts)
     ), call. = FALSE)
   }
 

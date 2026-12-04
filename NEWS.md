@@ -834,6 +834,11 @@ wrong result came without an error or a warning.
 
 ### Messages and reporting
 
+* **A formula with a pipe segment the model cannot use now says what to write.**
+  `sfm(y ~ x | z)` with the default `"NHN"` only counted pipe separators. It now
+  names `"NHN_Z"` and, for determinants of the mean, `"NTN"` with `muhet = ~ z`;
+  `"NE"`, `"NTN"`, `"ZISF"`, `"LCM"`, `"TRE"` and `"GTRE"` get the same treatment.
+
 * **`psfm("TRE_Z")` could print a bare "NaNs produced".** When the optimizer
   probed `sigv` at its lower bound, a curvature term that is negative by
   construction rounded to positive in the quadrature likelihood, and its square
