@@ -81,7 +81,7 @@ sfm <- function(formula,
       )
     }
     if (!(model_name %in% c("NG", "NNAK"))) {
-      stop("sfm(): `shapehet` parameterizes the SHAPE of u, which only ",
+      stop("sfm(): `shapehet` parameterizes the shape of u, which only ",
         "exists for the gamma and Nakagami families. Use model_name = ",
         "\"NG\" or \"NNAK\"; for the scale of a half-normal or exponential ",
         "u use `uhet` or the `| z` pipe segment.",
@@ -107,6 +107,12 @@ sfm <- function(formula,
     }
     if (all(.wts == 0)) {
       stop("sfm(): `weights` cannot all be zero.", call. = FALSE)
+    }
+    if (!identical(estimator, "mle")) {
+      stop("sfm(): `weights` are not implemented for estimator = \"", estimator,
+        "\". Use estimator = \"mle\".",
+        call. = FALSE
+      )
     }
     if (!identical(robust, "mle")) {
       stop("sfm(): `weights` cannot be combined with a robust divergence ",
@@ -157,7 +163,7 @@ sfm <- function(formula,
       )
     }
     if (!is.null(muhet) && model_name != "NTN") {
-      stop("sfm(): `muhet` parameterizes the PRE-TRUNCATION MEAN of u, which ",
+      stop("sfm(): `muhet` parameterizes the pre-truncation mean of u, which ",
         "only exists for the truncated-normal family. Use model_name = ",
         "\"NTN\" (this is Battese and Coelli 1995), or drop `muhet`.",
         call. = FALSE
@@ -194,13 +200,14 @@ sfm <- function(formula,
     ## `uhet` and the `| z` segment say the same thing; taking both would leave
     ## it ambiguous which one the reported deltas belong to.
     if (!is.null(uhet) && length(Formula::Formula(formula))[2] >= 2) {
-      stop("sfm(): sigma_u is specified twice -- once by the `| z` segment of ",
+      stop("sfm(): sigma_u is specified twice, once by the `| z` segment of ",
         "`formula` and once by `uhet`. Give it once.",
         call. = FALSE
       )
     }
-    data <- .het_prefilter(data, list(vhet, uhet, muhet))
+    data <- .het_prefilter(data, list(vhet, uhet, muhet, scaling))
   }
+  if (!is.null(shapehet)) data <- .het_prefilter(data, list(shapehet))
   sim_type <- match.arg(sim_type)
   integration <- match.arg(integration)
   if (is.null(sim_burn)) sim_burn <- .SFA_CONSTANTS$HALTON_DISCARD
@@ -340,7 +347,9 @@ sfm <- function(formula,
   Zsh <- NULL
   i_sh <- integer(0)
   if (!is.null(shapehet)) {
-    Zsh <- .het_design(shapehet, data, "shapehet")
+    ## On the rows the frontier keeps, or the shape block and the residuals
+    ## would be of different lengths.
+    Zsh <- .het_design(shapehet, data[rownames(data_x), , drop = FALSE], "shapehet")
     Zsh <- Zsh[, setdiff(colnames(Zsh), "(Intercept)"), drop = FALSE]
     if (!ncol(Zsh)) {
       stop("sfm(): `shapehet` must contain at least one covariate besides an ",
@@ -520,11 +529,11 @@ sfm <- function(formula,
       )
     } else if (isTRUE(CF$wrong_skew)) {
       sf <- .skew_frame(inefdec_n < 0)
-      warning("sfm(estimator = \"cols\"): the OLS residuals are skewed the WRONG ",
+      warning("sfm(estimator = \"cols\"): the OLS residuals are skewed the wrong ",
         "way (", sf$moment, " ", signif(CF$moments[["m3"]], 3), " >= 0). ",
         sf$implies, ", so the moment ",
-        "equations have no admissible solution and sigma_u is reported as 0 ",
-        "-- read this as no evidence of inefficiency in these data rather ",
+        "equations have no admissible solution and sigma_u is reported as 0",
+        "; read this as no evidence of inefficiency in these data rather ",
         "than as an estimate of zero. This is the Type I failure of Olson, ",
         "Schmidt and Waldman (1980) and is common in small samples.",
         call. = FALSE
@@ -679,7 +688,7 @@ sfm <- function(formula,
 
     if (isTRUE(MF$boundary)) {
       warning("sfm(estimator = \"cmle\"): the fit sits on the edge of the ",
-        "admissible set -- the two moment constraints of Zhao and Parmeter ",
+        "admissible set: the two moment constraints of Zhao and Parmeter ",
         "(2022) cannot both hold in the interior for these data, so one of ",
         "sigma_u, sigma_v is at its boundary. The constraints make this ",
         "outcome much rarer than under plain maximum likelihood but, as the ",
@@ -1171,7 +1180,7 @@ sfm <- function(formula,
     if (identical(use.bobyqa, "auto")) use.bobyqa <- !(model_name %in% .nlminb_safe)
 
     grad_fn <- if (model_name == "NHN" && robust == "mle") {
-      function(p) .grad_nhn(p, Y, data_i_vars, inefdec_n)
+      function(p) .grad_nhn(p, Y, data_i_vars, inefdec_n, .wts)
     } else {
       NULL
     }
@@ -1268,6 +1277,9 @@ sfm <- function(formula,
       ## NNAK's variance-share candidates are ranked apart from the rest.
       .n_main <- attr(.cand, "n_main")
       .n_main <- if (is.null(.n_main)) length(.cand) else .n_main
+      ## The candidates know nothing of the shape block; it starts at zero, not at
+      ## whatever pmax() would recycle into it below.
+      if (length(i_sh)) .cand <- lapply(.cand, function(z) c(z, rep(0, length(i_sh))))
       .cand <- c(list(start_v), .cand)
       .is_extra <- seq_along(.cand) > 1L + .n_main
       .cand <- lapply(.cand, function(z) pmax(z, lower_bob + 1e-10))
@@ -1580,8 +1592,8 @@ sfm <- function(formula,
           "boundary (lambda = ", signif(lamb, 4), ", sigma_v = ",
           signif(sig_v, 3), "), so the fit attributes essentially all ",
           "variation to inefficiency and none to noise. On such a sample the ",
-          "likelihood has no interior maximum in lambda -- it rises toward a ",
-          "finite limit as lambda grows without bound -- so the boundary IS ",
+          "likelihood has no interior maximum in lambda (it rises toward a ",
+          "finite limit as lambda grows without bound), so the boundary is ",
           "the maximum likelihood estimate and this is not a numerical ",
           "failure. The likelihood is flat in lambda there, so the Hessian is ",
           "singular and the standard errors are NA for every coefficient; no ",
@@ -1724,7 +1736,7 @@ sfm <- function(formula,
         warning("sfm(model_name = \"tHN\"): nu converged to ", signif(nu, 4),
           ", where the Student-t noise is numerically indistinguishable from ",
           "normal. The likelihood is flat in nu here, so the value is not an ",
-          "estimate -- report it as \"nu large / tails not detectably heavy\", ",
+          "estimate. Report it as \"nu large / tails not detectably heavy\", ",
           "and compare against model_name = \"NHN\", which is its limit. The ",
           "other parameters are unaffected. See ?sfm.",
           call. = FALSE
@@ -1845,10 +1857,15 @@ sfm <- function(formula,
       ## exp((z + a)^2 / 4) D(z + a) / (exp(z^2 / 4) D(z)) is formed in logs
       ## through .log_pcf_scaled(): as written before it overflowed to
       ## Inf / Inf = NaN once z passed about 53 (gap A49).
-      beta <- opt$par[-c(1:3)]
+      beta <- opt$par[3L + seq_len(n_x_vars)]
       sig_v <- opt$par[1]
       sig_u <- opt$par[2]
       mu <- opt$par[3]
+      if (length(i_sh)) {
+        mu <- mu * exp(pmin(pmax(as.numeric(Zsh %*% opt$par[i_sh]),
+          -.SFA_CONSTANTS$EXP_CLIP_UPPER / 4),
+          .SFA_CONSTANTS$EXP_CLIP_UPPER / 4))
+      }
       eps_hat <- inefdec_n * (Y - rowSums(t(t(data_i_vars) * beta)))
       if (model_name == "NG") {
         z <- eps_hat / sig_v + sig_v / sig_u

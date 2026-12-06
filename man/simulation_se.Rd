@@ -42,7 +42,7 @@ error that comes from having simulated the integral. A large value is an
 argument for raising \code{Nsim}, not for collecting more data. On the
 package's reference design (\code{"NW"}, \eqn{n = 400}, \code{Nsim = 200}) the
 frontier slopes come back at about 0.5\% while the variance and shape
-parameters are near 8\% -- which independently reproduces the documented
+parameters are near 8\%, which independently reproduces the documented
 behaviour that too few draws move everything except the slopes.
 
 Quadrupling \code{Nsim} on that design cuts the simulation standard errors by

@@ -147,7 +147,7 @@ sfma <- function(formula, data,
       )
     }
     if (!quiet) {
-      for (m in names(why)) message("sfma: ", m, " gets no TIC weight -- ", why[[m]])
+      for (m in names(why)) message("sfma: ", m, " gets no TIC weight: ", why[[m]])
     }
     tic[!is.finite(tic)] <- max(tic, na.rm = TRUE) + 1e3
     w <- ic_weights(tic)

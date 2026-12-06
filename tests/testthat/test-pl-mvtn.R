@@ -105,7 +105,7 @@ test_that("an unbalanced panel and T = 1 are refused with actionable messages", 
   expect_error(
     psfm(y_pl_mvtn ~ x1 + x2, model_name = "PL80_MVTN", data = d[-(1:3), ],
          individual = "name"),
-    "requires a BALANCED panel"
+    "requires a balanced panel"
   )
   d1 <- mvtn_data(40, 4)
   d1 <- d1[d1$year == 1, ]

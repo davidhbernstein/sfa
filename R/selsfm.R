@@ -39,6 +39,8 @@ selsfm <- function(selection,
       call. = FALSE
     )
   }
+  .reject_offset(selection, "selsfm")
+  .reject_offset(frontier, "selsfm")
   if (length(selection) != 3L || length(frontier) != 3L) {
     stop("selsfm(): both `selection` and `frontier` must have a left-hand side.",
       call. = FALSE
@@ -127,7 +129,9 @@ selsfm <- function(selection,
   ## ---- frontier equation, on the SELECTED subsample only ------------------
   ## The frontier's own rows are found by matching against the selection model
   ## frame, so that a row dropped for a missing z is dropped here too.
-  keep_s <- as.integer(rownames(mf_s))
+  ## Positions, not row names: names stop being positions once `data` has been
+  ## subset or reordered.
+  keep_s <- .kept_rows(mf_s, nrow(data))
   sel_rows <- keep_s[d_num == 1]
 
   mf_f <- stats::model.frame(frontier,
@@ -138,7 +142,7 @@ selsfm <- function(selection,
   X <- stats::model.matrix(stats::terms(mf_f), mf_f)
 
   ## Rows the frontier lost to missing x line up back to the selection index.
-  f_rows <- as.integer(rownames(mf_f))
+  f_rows <- sel_rows[.kept_rows(mf_f, length(sel_rows))]
   a_i <- a_full[match(f_rows, keep_s)]
 
   n_sel <- length(y)
@@ -326,6 +330,7 @@ selsfm <- function(selection,
   ## therefore ignores first-stage estimation error, exactly as the stored
   ## Hessian already does. It is not a correction for that; it is the same
   ## conditional-on-alpha_hat variance computed a different way.
+  results$used_rows <- f_rows
   if (isTRUE(keep_objective)) results$objective <- like.fn
   ## `nobs` is the SELECTED count, not the rows supplied. The second-stage
   ## likelihood is a sum over the selected observations only, so that is the n

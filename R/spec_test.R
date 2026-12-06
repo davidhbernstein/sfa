@@ -287,7 +287,7 @@ print.sfa_spec_test <- function(x, ...) {
   cat(sprintf("  Gamma (0 if pair is right) : %+.5f  (se %.5f)\n", x$Gamma, x$se))
   cat(sprintf("  observations               : %d\n\n", x$nobs))
   if (isTRUE(x$type2_failure)) {
-    cat("  TYPE II FAILURE: the residuals are MORE skewed than a ",
+    cat("  TYPE II FAILURE: the residuals are more skewed than a ",
       x$inefficiency, "\n  inefficiency term can be, so this pair is refuted ",
       "outright.\n  R > 1 means the skewness alone rules it out; the p-value ",
       "is\n  beside the point.\n\n",
@@ -313,8 +313,8 @@ print.sfa_spec_grid <- function(x, ...) {
   d$p.value <- signif(d$p.value, 3)
   d$R <- round(d$R, 3)
   print(d, row.names = FALSE)
-  cat("\nThese are NOT sequential tests, so one does not depend on another.\n")
-  cat("But choosing the largest p-value from twelve IS a selection: treat the\n")
+  cat("\nThese are not sequential tests, so one does not depend on another.\n")
+  cat("But choosing the largest p-value from twelve is a selection: treat the\n")
   cat("ranking as comparative evidence, not as a significance level.\n")
   if (any(d$type2)) {
     cat("\nRows with type2 = TRUE are refuted by the skewness alone.\n")

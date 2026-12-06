@@ -34,6 +34,7 @@
       call. = FALSE
     )
   }
+  .reject_offset(formula, fn)
   if (missing(data) || is.null(data)) {
     stop(fn, "(): `data` must be supplied.", call. = FALSE)
   }
@@ -142,9 +143,9 @@
   ## about eigenvalues that were never computed is worse than silence.
   cond <- if (isTRUE(info$indefinite)) {
     paste0(
-      " The Hessian at the reported point is not positive definite -- its ",
+      " The Hessian at the reported point is not positive definite (its ",
       "smallest eigenvalue is ", signif(info$min_eigenvalue, 3), " against a ",
-      "largest of ", signif(info$max_eigenvalue, 3), " -- so the estimated ",
+      "largest of ", signif(info$max_eigenvalue, 3), "), so the estimated ",
       "variance of those parameters is negative and no standard error exists ",
       "for them there."
     )
@@ -172,7 +173,7 @@
     label, "no standard error could be computed for ",
     paste(info$parameters, collapse = ", "), " (", info$n_missing, " of ",
     info$n_par, " parameters).", cond,
-    " This is EITHER a point that is not a maximum OR a boundary solution, ",
+    " This is either a point that is not a maximum or a boundary solution, ",
     "where the Hessian in the full parameter space need not be positive ",
     "definite; the two readings differ and are not distinguished by this ",
     "check. The standard errors that ARE reported are conditional on this ",
@@ -491,10 +492,10 @@
         "  requested formula and drop these columns from initialization only."
       ),
       "warn_drop" = paste0(
-        "  These columns were DROPPED FROM THE MODEL (collinear_action = \"warn_drop\")."
+        "  These columns were dropped from the model (collinear_action = \"warn_drop\")."
       ),
       "warn_drop_partial" = paste0(
-        "  collinear_action = \"warn_drop\" could not remove these: they are SOME\n",
+        "  collinear_action = \"warn_drop\" could not remove these: they are some\n",
         "  (not all) of the columns of a single factor term, and a formula can only\n",
         "  drop the term whole, which would discard identified columns too.\n",
         "  They were therefore kept in the likelihood and dropped from the\n",
@@ -638,13 +639,22 @@
       )
     }
   )
+  ## pdata.frame() sorts by the index, and every per-row result follows it.
+  same <- function(v) identical(as.character(out[[v]]), as.character(data[[v]]))
+  if (nrow(out) == nrow(data) && !(same(individual) && (!has_time || same(time)))) {
+    message("psfm(): the rows were sorted by `", individual, "`",
+      if (has_time) paste0(" and `", time, "`") else "",
+      ". Efficiency scores and residuals follow the rows of $data on the fit, ",
+      "not the order of the data supplied."
+    )
+  }
   out
 }
 
 
 ## Helper: analytic gradient of the normal/half-normal negative summed
 ## log-likelihood, in sfm()'s own (lambda, sigma, beta) parameterization.
-.grad_nhn <- function(x, Y, data_i_vars, inefdec_n = 1) {
+.grad_nhn <- function(x, Y, data_i_vars, inefdec_n = 1, wts = NULL) {
   lam <- x[1]
   sig <- x[2]
   beta <- x[-c(1, 2)]
@@ -656,10 +666,11 @@
   a <- eps / sig
   b <- -lam * a
   m <- exp(dnorm(b, log = TRUE) - pnorm(b, log.p = TRUE))
+  w <- if (is.null(wts)) 1 else wts
   g <- c(
-    sum(a * m),
-    -sum((a^2 - 1 + lam * a * m) / sig),
-    -colSums((inefdec_n * Xm / sig) * (a + lam * m))
+    sum(w * a * m),
+    -sum(w * (a^2 - 1 + lam * a * m) / sig),
+    -colSums((inefdec_n * Xm / sig) * (w * (a + lam * m)))
   )
   g[!is.finite(g)] <- 0
   g
@@ -1161,6 +1172,61 @@
 }
 
 
+## No model here has an offset slot: the design matrices are built by name, so an
+## offset() term would be dropped without a word.
+.reject_offset <- function(formula, fn) {
+  if (inherits(formula, "formula") && "offset" %in% all.names(formula)) {
+    stop(fn, "(): offset() terms are not supported. Subtract the offset from ",
+      "the response instead, e.g. I(y - z) ~ x.",
+      call. = FALSE
+    )
+  }
+  invisible(NULL)
+}
+
+## Positions of the frontier coefficients in `nm`, by matching the whole run of
+## design columns. A regressor may share a name with a scale parameter ("sigma",
+## "lambda", "gamma", "mu"), and a lookup by name would return the scale.
+.frontier_index <- function(cols, nm) {
+  nm[nm == "(Intercept x)"] <- "(Intercept)" ## psfm("TRE_Z"), ("GTRE_Z")
+  runs <- function(cc) {
+    k <- length(cc)
+    if (!k || length(nm) < k) return(integer(0))
+    Filter(function(i) identical(nm[i - 1L + seq_len(k)], cc),
+      seq_len(length(nm) - k + 1L)
+    )
+  }
+  for (cc in unique(list(cols, setdiff(cols, "(Intercept)")))) {
+    r <- runs(cc)
+    if (length(r)) {
+      ## More than one run needs a frontier with no intercept. The scales lead
+      ## the vector except where sigmaSq follows the slopes (PL80 and its kin).
+      lead <- !any(c("sigmaSq", "sigmaSq_uv") %in% nm) || "sigmaSq_uv" %in% nm
+      i <- r[[if (lead) length(r) else 1L]]
+      return(stats::setNames(i - 1L + seq_along(cc), cc))
+    }
+  }
+  hit <- intersect(cols, nm)
+  stats::setNames(match(hit, nm), hit)
+}
+
+## Positions, in a data set of `n` rows, of the rows a na.omit model frame kept.
+.kept_rows <- function(mf, n) {
+  drop <- attr(mf, "na.action")
+  if (is.null(drop)) seq_len(n) else seq_len(n)[-as.integer(drop)]
+}
+
+## Design of a one-sided formula as written, less its intercept.
+.rhs_design <- function(f, data) {
+  tt <- stats::terms(f, data = data)
+  attr(tt, "intercept") <- 1L
+  M <- stats::model.matrix(stats::delete.response(tt), data)
+  M[, colnames(M) != "(Intercept)", drop = FALSE]
+}
+
+## Row `what` of the 3 x p matrix `out`, keeping the names when p = 1.
+.out_row <- function(out, what) stats::setNames(out[what, ], colnames(out))
+
 ## Single, robust entry point for parsing sfa's pipe-delimited formula syntax
 ## (y ~ x1 + x2 | z1 + z2 | zp1).
 .parse_pipe_formula <- function(formula) {
@@ -1394,6 +1460,39 @@
   out
 }
 
+## What to write instead, when a formula has a pipe segment the model cannot use
+## but a sibling model or a named argument can. "" when there is no such call.
+.pipe_fix_hint <- function(f, model_name, rhs_parts) {
+  twin <- c(NHN = "NHN_Z", NE = "NE_Z", ZISF = "ZISF_Z", LCM = "LCM_Z",
+            TRE = "TRE_Z", GTRE = "GTRE_Z")
+  max_twin <- if (identical(model_name, "GTRE")) 3L else 2L
+  if (rhs_parts > max_twin || !model_name %in% c(names(twin), "NTN")) {
+    return("")
+  }
+  z <- paste(deparse(stats::formula(f, lhs = 0, rhs = 2)[[2]]), collapse = " ")
+  out <- character(0)
+  if (model_name %in% names(twin)) {
+    what <- switch(model_name,
+      NHN = , NE = , TRE = "sigma_u",
+      ZISF = "the probability of full efficiency",
+      LCM = "the class probabilities",
+      GTRE = "sigma_u and, in a third part, sigma_h"
+    )
+    out <- paste0("For determinants of ", what, ", keep the formula and use model_name = \"",
+                  twin[[model_name]], "\".")
+  }
+  if (model_name == "NTN") {
+    out <- paste0("For determinants of sigma_u, drop the pipe and use uhet = ~ ", z, ".")
+  }
+  if (model_name %in% c("NHN", "NE", "NTN")) {
+    out <- c(out, paste0("For determinants of the mean of inefficiency (Battese and Coelli 1995, ",
+                         "the meaning of frontier's pipe), drop the pipe and use ",
+                         "model_name = \"NTN\" with muhet = ~ ", z, "."))
+  }
+  paste0("\n", paste(out, collapse = "\n"))
+}
+
+
 .check_model_formula_pipes <- function(formula, model_name, named_z = FALSE) {
   ## 1. Map model names to their maximum ALLOWED RHS parts (pipes + 1) 1 pipe
   ## = 2 parts, 2 pipes = 3 parts, 0 pipes = 1 part
@@ -1445,7 +1544,8 @@
       "Invalid formula structure for model '", model_name, "'!\n",
       "Formula provided: ", formula_str, "\n",
       "The '", model_name, "' model allows a maximum of ", max_pipes, " pipe separator(s) (", allowed_parts, " parts).\n",
-      "Found ", (rhs_parts - 1), " pipe separator(s) (", rhs_parts, " parts) instead."
+      "Found ", (rhs_parts - 1), " pipe separator(s) (", rhs_parts, " parts) instead.",
+      .pipe_fix_hint(f, model_name, rhs_parts)
     ), call. = FALSE)
   }
 
@@ -2961,10 +3061,10 @@
                                       cost = FALSE) {
   sf <- .skew_frame(cost)
   warning("sfm(model_name = \"", model_name, "\"): ", scale_name,
-    " has collapsed to the boundary and the OLS residuals are skewed the WRONG ",
+    " has collapsed to the boundary and the OLS residuals are skewed the wrong ",
     "way (", sf$moment, " ", signif(ws$m3, 3), " >= 0). ", sf$implies,
     ", so there is no interior maximum and the ",
-    "boundary IS the maximum likelihood estimate -- this is the Type I failure ",
+    "boundary is the maximum likelihood estimate; this is the Type I failure ",
     "of Olson, Schmidt and Waldman (1980), not a numerical problem. Read it as ",
     "no evidence of inefficiency in these data rather than as an estimate of ",
     "zero, and treat the efficiency scores as uninformative. Inspect ",
@@ -3064,10 +3164,10 @@
   warning("sfm(model_name = \"", model_name, "\"): ", scale_name,
     " has collapsed to the boundary, but the OLS residuals are skewed the ",
     sf$right_way, " (", sf$moment, " ",
-    signif(ws$m3, 3), " < 0), which is evidence that inefficiency IS present. ",
+    signif(ws$m3, 3), " < 0), which is evidence that inefficiency is present. ",
     "The boundary is therefore unlikely to be the maximum likelihood estimate ",
     "and this fit may not be a maximum.", conv_txt,
-    " Do NOT read it as no evidence of inefficiency -- that reading applies ",
+    " Do not read it as no evidence of inefficiency: that reading applies ",
     "only under wrong skew (the Type I case of Olson, Schmidt and Waldman ",
     "1980), which is not what these residuals show. Refit from different ",
     "starting values via `start_val`, and inspect $opt$convergence, ",
@@ -3106,8 +3206,16 @@
   ## block, but GTRE_Z carries two -- "(Intercept u)", z..., "(Intercept h)",
   ## zp... -- so taking the trailing k entries would silently return the
   ## sigma_h coefficients for GTRE_Z.
+  ## A numeric anchor is the block's first position, which also finds a
+  ## block written without an intercept (no "(Intercept u)" to match).
   nm <- names(par)
-  start <- if (!is.null(nm)) match(anchor, nm) else NA_integer_
+  start <- if (is.numeric(anchor)) {
+    as.integer(anchor)
+  } else if (!is.null(nm)) {
+    match(anchor, nm)
+  } else {
+    NA_integer_
+  }
   if (is.na(start) || start + k - 1L > length(par)) {
     return(NULL)
   }
@@ -3295,7 +3403,7 @@
     "psfm(model_name = \"", model_name, "\"): ", scale_name, " has collapsed ",
     "to the zero boundary. For a panel with two persistent components this is ",
     "often the CORRECT maximum likelihood estimate rather than a numerical ",
-    "failure -- the likelihood can genuinely prefer to merge them -- so it is ",
+    "failure, because the likelihood can prefer to merge them, so it is ",
     "reported rather than suppressed, in the same spirit as sfm()'s ",
     "wrong-skew boundary (Waldman 1982 is the cross-sectional analogue)."
   )
@@ -3483,7 +3591,7 @@
 .gtre_seq_finiteT_warning <- function(N, n, model_name) {
   Tbar <- if (is.finite(N) && N > 0) n / N else NA_real_
   warning(
-    model_name, " is a LARGE-T estimator and is NOT consistent for fixed T.\n",
+    model_name, " is a large-T estimator and is not consistent for fixed T.\n",
     "  Its two stages treat plm's random-effects output as if it were the\n",
     "  latent composite errors, but alpha_hat is a SHRUNKEN predictor and\n",
     "  eps_hat is a QUASI-DEMEANED residual. Their second and third moments\n",
@@ -3492,7 +3600,7 @@
     if (is.finite(Tbar)) paste0(" (mean T = ", format(Tbar, digits = 3), ")") else "",
     ".\n",
     "  sigmaSq_hr is affected most. Increasing N tightens these estimates\n",
-    "  around the WRONG values; only larger T removes the bias.\n",
+    "  around the wrong values; only larger T removes the bias.\n",
     "  For a consistent alternative use model_name = \"GTRE\" (estimator =\n",
     "  \"fiml\" on a balanced panel, \"sml\" otherwise), which estimates all\n",
     "  four variance components jointly by maximum likelihood.",
@@ -4031,8 +4139,8 @@
     list(out = t(out), opt = c(opt), data = data, total_time = total_time,
          start_v = start_v, model_name = model_name, formula = formula, U = U),
     if (!is.null(H)) list(H = H),
-    list(coefficients = out["par", ], std.errors = out["st_err", ],
-         t.values = out["t-val", ], call = call)
+    list(coefficients = .out_row(out, "par"), std.errors = .out_row(out, "st_err"),
+         t.values = .out_row(out, "t-val"), call = call)
   ), class = "sfareg")
 }
 

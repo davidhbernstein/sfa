@@ -46,8 +46,8 @@ the \emph{shape}; \code{"NNAK"}'s \code{sigu} is the Nakagami spread, so
 \bold{\code{"THT"} is not an independent convolution.} Tancredi's (2002)
 composed error is skew-\eqn{t}, a scale mixture in which \eqn{v} and \eqn{u}
 are divided by the \emph{same} \eqn{\sqrt{V/a}}. Treating it as
-\eqn{t} noise plus an independent half-normal -- which is what \code{"tHN"}
-actually is -- gets the log density wrong by up to 1.74, so the two models
+\eqn{t} noise plus an independent half-normal (which is what \code{"tHN"}
+actually is) gets the log density wrong by up to 1.74, so the two models
 take different paths here despite looking alike.
 
 Verified two ways: against \code{\link{pcomposed}} for the half-normal case,

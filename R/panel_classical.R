@@ -18,7 +18,7 @@
     )
   }
   y <- as.numeric(data[[y_var]])
-  id <- as.factor(data[[individual]])
+  id <- droplevels(as.factor(data[[individual]]))
   tv <- if (is.null(time)) {
     stats::ave(seq_len(nrow(data)), id, FUN = seq_along)
   } else {
@@ -318,7 +318,7 @@
     X <- stats::model.matrix(formula_x, data = data)
     icol <- match("(Intercept)", colnames(X))
     if (!is.na(icol)) X <- X[, -icol, drop = FALSE]
-    id <- as.factor(data[[individual]])
+    id <- droplevels(as.factor(data[[individual]]))
     varies <- vapply(seq_len(ncol(X)), function(j) {
       any(tapply(X[, j], id, function(z) stats::var(z) > 1e-12), na.rm = TRUE)
     }, logical(1))

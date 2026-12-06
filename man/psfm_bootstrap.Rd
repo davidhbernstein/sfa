@@ -56,12 +56,12 @@ psfm_bootstrap(psfm_object,
       \item{\code{"none"}}{The model has no \code{h} term at all (\code{TRE},
         \code{TRE_Z}).}
       \item{\code{"scalar"}}{\code{h_i ~ abs(N(0, sigma_h))}, a single scalar
-        standard deviation -- used automatically for bare \code{"GTRE"} (which
+        standard deviation; used automatically for bare \code{"GTRE"} (which
         has no \code{h}-covariates at all, only a single fitted
         \code{sigh}).}
       \item{\code{"parametric"}}{\code{h_i ~ abs(N(0, exp(data_h \%*\% h_vec)))},
         using the third right-hand-side part of the model formula as the
-        \code{h}-covariates -- used automatically for \code{"GTRE_Z"}.}
+        \code{h}-covariates; used automatically for \code{"GTRE_Z"}.}
       \item{\code{"auto"}}{(Default) Resolves per \code{model_name}:
         \code{"parametric"} for \code{"GTRE_Z"}, \code{"scalar"} for bare
         \code{"GTRE"} and \code{"GTRE_FML"}, \code{"none"} for
@@ -84,7 +84,7 @@ psfm_bootstrap(psfm_object,
     returned.}
   \item{pkgs}{Character vector of package names to load on each cluster
     worker via \code{\link[parallel]{clusterCall}}. Default
-    \code{c("sfa", "Formula", "truncnorm")} -- \pkg{truncnorm} is
+    \code{c("sfa", "Formula", "truncnorm")}: \pkg{truncnorm} is
     only actually used when bootstrapping an \code{"FD"} fit, but is included
     in the default so a single default works for every supported model.}
   \item{inefdec}{Logical: \code{TRUE} for a production frontier, \code{FALSE}
@@ -133,18 +133,18 @@ cross-checked against that model's own likelihood in \code{psfm.R}.
     (\code{GTRE}/\code{GTRE_Z} only). \code{$out} row layout: \code{sigv,
     sigr, [x-block], [z-block], [h-block]} for \code{GTRE_Z}/\code{TRE_Z};
     \code{lambda, sigma, sigr, [sigh], [x-block]} for bare
-    \code{GTRE}/\code{TRE} (note the different reparameterization -- see
+    \code{GTRE}/\code{TRE} (note the different reparameterization; see
     \code{\link[sfa]{psfm}}'s own model-family sigma-link inconsistency
     note).}
   \item{\code{"tfe"} family (\code{TFE}, \code{TFE_WMLE})}{Fixed-effects model: the individual
     effects are held FIXED at \code{psfm_object$r_hat_m}'s original point
-    estimates across every replication (not redrawn -- redrawing them would
+    estimates across every replication (not redrawn: redrawing them would
     contradict treating them as fixed rather than random), and only
     \code{v ~ N(0, sigma_v^2)} and \code{u ~ |N(0, sigma_u^2)|} (both derived
     from the fitted \code{lambda}/\code{sig}, or \code{gamma}/\code{sig} if
     the original fit used \code{psfm(..., gamma = TRUE)}) are redrawn.
     \code{$out} row layout: \code{lambda (or gamma), sig, [x-block]} (no
-    intercept row -- the within-transformation removes it).}
+    intercept row: the within-transformation removes it).}
   \item{\code{"fd"} family (\code{FD})}{Wang and Ho (2010) first-difference
     estimator: a single time-invariant \code{u_i ~ TruncatedNormal(mean =
     mu, sd = sqrt(sig_u2), lower = 0)} draw per individual (via
@@ -162,7 +162,7 @@ bootstrap replications, and stops with an informative error if it does not.
 For \code{GTRE}/\code{GTRE_Z} it similarly validates up front that
 \code{length(psfm_object$H)} equals the number of unique individuals implied
 by the \code{individual} column (\code{$H} is one value per individual, not
-one per observation) -- \code{TRE}/\code{TRE_Z}/\code{TFE}/\code{TFE_WMLE}/\code{FD} do not
+one per observation); \code{TRE}/\code{TRE_Z}/\code{TFE}/\code{TFE_WMLE}/\code{FD} do not
 return \code{$H} at all, so \code{boot_eff_h} is simply \code{NULL} for those
 five models (not an error).
 }
@@ -174,15 +174,14 @@ executed in parallel across replications using
 live progress bar, when the \pkg{pbapply} package is installed). Whether the
 \code{psoptim} (particle-swarm) optimizer stage is used on each refit is
 model-dependent: it is enabled for the \code{"randeff"} family (matching this
-function's original behavior, tested clean), but disabled for \code{"TFE"} and \code{"TFE_WMLE"}
--- testing found \code{psoptim}'s wide exploration made \code{TFE}
+function's original behavior, tested clean), but disabled for \code{"TFE"} and \code{"TFE_WMLE"}: testing found \code{psoptim}'s wide exploration made \code{TFE}
 repeatedly collapse onto a degenerate variance-boundary solution (reproduced
 even refitting the SAME real data across different \code{psoptim} seeds), a
 problem that disappeared entirely once that stage was skipped (matching
 \code{psfm()}'s own default of \code{PSopt = FALSE}). As a defense-in-depth
 safety net across every family, any replication whose refit still lands on a
 degenerate variance-boundary mode (a scale parameter pinned near its
-numerical floor -- the same well-understood boundary-mode phenomenon
+numerical floor: the same well-understood boundary-mode phenomenon
 documented for \code{ttsfm()}'s \code{TTNE}/\code{TTHN} models) is treated
 as a per-replication FAILURE rather than silently corrupting the bootstrap
 standard error with a meaningless draw.
@@ -211,15 +210,14 @@ A list with components:
     \code{NA}.}
   \item{boot_eff}{A \code{BOOT} x \code{nrow(psfm_object$data)} matrix of
     bootstrapped per-observation efficiency-score draws (\code{$U} for the
-    \code{"randeff"} family, \code{$exp_u_hat} for \code{"TFE"}/\code{"TFE_WMLE"}/\code{"FD"}
-    -- the field is named differently across these models in \code{psfm.R},
+    \code{"randeff"} family, \code{$exp_u_hat} for \code{"TFE"}/\code{"TFE_WMLE"}/\code{"FD"}: the field is named differently across these models in \code{psfm.R},
     but always collected into this same \code{boot_eff} matrix here). Rows
     corresponding to failed replications are \code{NA}.}
   \item{boot_eff_h}{Only non-\code{NULL} for \code{model_name \%in\%
     c("GTRE", "GTRE_FML", "GTRE_Z")} (the only models that return \code{$H} at all);
     \code{NULL} otherwise. A \code{BOOT} x \code{length(psfm_object$H)}
     matrix of bootstrapped time-invariant, individual-specific
-    inefficiency-score (\code{$H}) draws -- one column per unique individual
+    inefficiency-score (\code{$H}) draws: one column per unique individual
     (not one column per observation; \code{$H} does not vary over time
     within an individual). Columns are named by the individual ID values.
     Rows corresponding to failed replications are \code{NA}.}

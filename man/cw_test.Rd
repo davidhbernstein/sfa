@@ -7,8 +7,7 @@ cw_test(x, model_name = NULL, tau = 1, type = c("cosine", "sine"),
         data = NULL, n_nodes = 256L)
 }
 \arguments{
-\item{x}{An \code{"sfareg"} fit, or a numeric vector of regression residuals
--- ordinary least squares residuals are enough.}
+\item{x}{An \code{"sfareg"} fit, or a numeric vector of regression residuals: ordinary least squares residuals are enough.}
 \item{model_name}{The distributional pair under the null. Required when
 \code{x} is a numeric vector; taken from the fit otherwise. One of
 \code{"NHN"}, \code{"NE"}, \code{"NR"}, \code{"NGE"}. \code{"NU"} is refused: a uniform inefficiency is symmetric, so the second and third moments the estimator matches cannot identify it.}
@@ -34,7 +33,7 @@ composed-error density or distribution function.
 composed-error PDF or CDF. It compares the empirical characteristic function
 of the centred residuals with its theoretical value, and that follows from the
 characteristic functions of the two components \emph{separately}, which are in
-closed form for many pairs whose convolution is not -- the normal-gamma model
+closed form for many pairs whose convolution is not: the normal-gamma model
 being the standard example of a pair with no closed-form composed density.
 
 \bold{Centring is what makes it work.} A frontier's intercept is not
@@ -42,7 +41,7 @@ identified separately from \eqn{E[u]}, so the least-squares intercept
 estimates \eqn{\alpha - E[u]} rather than \eqn{\alpha}. Centring the residuals
 cancels that inconsistent intercept outright, which is why the test is valid
 off an ordinary regression and does not require maximum likelihood. The
-variance then has to correct for two nuisances -- estimating the scale
+variance then has to correct for two nuisances: estimating the scale
 parameters, and the centring itself. Omitting the second understates the
 variance and oversizes the test.
 

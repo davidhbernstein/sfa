@@ -178,7 +178,7 @@
   rate <- unname(.COP_COLLAPSE[family])
   if (!is.na(rate)) {
     warning("copsfm(copula = \"", family, "\"): this family did not recover its ",
-      "own dependence parameter in testing -- on 25 samples generated from it ",
+      "own dependence parameter in testing: on 25 samples generated from it ",
       "at n = 400, ", rate, "% of fits returned the independence boundary. The ",
       "density is correct; the parameter is weakly identified, and the ",
       "likelihood is close to flat in it. Prefer copula = \"frank\" or ",
@@ -592,6 +592,7 @@ copsfm <- function(formula,
       call. = FALSE
     )
   }
+  .reject_offset(formula, "copsfm")
   if (any(grepl("|", deparse(formula), fixed = TRUE))) {
     stop("copsfm(): `formula` must not contain a `|` segment. Determinants of ",
       "the variance are not yet supported alongside a copula.",

@@ -3,7 +3,7 @@
 \alias{plot.sfareg}
 \alias{print.sfadiag}
 \title{Optimizer Diagnostics for Stochastic Frontier Fits}
-\description{Reports how the optimizer actually finished and how well the likelihood identifies the parameters: the convergence code and message, the eigenvalue spectrum and conditioning of the Hessian, the implied parameter correlations, and -- where the objective was retained -- the gradient at the reported optimum and a likelihood slice through each parameter.}
+\description{Reports how the optimizer actually finished and how well the likelihood identifies the parameters: the convergence code and message, the eigenvalue spectrum and conditioning of the Hessian, the implied parameter correlations, and (where the objective was retained) the gradient at the reported optimum and a likelihood slice through each parameter.}
 \usage{sfa_diagnostics(object, \dots)
 
 \method{plot}{sfareg}(x, which = 1:4, n_grid = 41, span = 0.25, \dots)
@@ -30,17 +30,17 @@ whatever objective that was, and \code{objective_type} names it.
 \details{
 Every stochastic frontier fit in this package runs a staged minimizer and stores \code{optim()}'s convergence code, message, evaluation counts and numerically differentiated Hessian. None of that was reported: a fit that stopped on the iteration cap printed exactly like a converged one. \code{sfa_diagnostics()} is the reporting side of that.
 
-\bold{What the Hessian tells you.} \code{optim()} returns the Hessian of the \emph{negative} log-likelihood, so at a genuine interior optimum it is positive definite. A non-positive eigenvalue means the reported point is not a minimum in that direction. A very small one means the likelihood is nearly flat along it, which is what weak identification looks like numerically -- \code{$hessian$flat_direction} names the parameters that load on that flattest axis, and they are usually the pair the data cannot separate.
+\bold{What the Hessian tells you.} \code{optim()} returns the Hessian of the \emph{negative} log-likelihood, so at a genuine interior optimum it is positive definite. A non-positive eigenvalue means the reported point is not a minimum in that direction. A very small one means the likelihood is nearly flat along it, which is what weak identification looks like numerically: \code{$hessian$flat_direction} names the parameters that load on that flattest axis, and they are usually the pair the data cannot separate.
 
 \bold{Slices, not profiles.} Panel 3 varies one parameter and holds the others \bold{at their estimates}. A true profile would re-optimize the remaining parameters at every grid point, at the cost of one optimization per point. The slice is the right object for reading curvature at the optimum and for the simplest check there is: the estimate should sit at the peak of its own slice. If it does not, the optimizer stopped early.
 
-\bold{Retaining the objective.} The gradient and the slices need the likelihood itself, which an ordinary fit does not keep. Pass \code{keep_objective = TRUE} to \code{\link{sfm}} to store it. This is off by default because a closure carries its enclosing environment, so a fit saved with one serializes the estimation data alongside the results -- on a 200-observation example the fitted object grows from roughly 38 KB to 1.7 MB.
+\bold{Retaining the objective.} The gradient and the slices need the likelihood itself, which an ordinary fit does not keep. Pass \code{keep_objective = TRUE} to \code{\link{sfm}} to store it. This is off by default because a closure carries its enclosing environment, so a fit saved with one serializes the estimation data alongside the results: on a 200-observation example the fitted object grows from roughly 38 KB to 1.7 MB.
 
 \bold{The convergence code alone is not diagnostic}, and the flags do not treat it as though it were. Across \code{NHN}, \code{NE} and \code{NTN} at \eqn{n = 150}, \eqn{500} and \eqn{1500}, code \code{52} (\dQuote{ABNORMAL_TERMINATION_IN_LNSRCH}) turns up routinely alongside a maximum relative gradient of about \eqn{10^{-6}} and a positive definite Hessian: the staged minimizer had already found the optimum and the final \code{L-BFGS-B} stage simply could not take a step away from it. The same code on \code{NTN} at \eqn{n = 150} came with a relative gradient of \eqn{5 \times 10^{7}} and an indefinite Hessian, which is a genuine failure. What separates the two is the gradient and the Hessian, so the verdict is built from those and the code is reported as context:
 
 \describe{
   \item{benign}{a line-search code (\code{51}/\code{52}) together with a small relative gradient and a positive definite Hessian. Reported as noise.}
-  \item{unverified}{a line-search code with no retained objective, so there is no gradient to settle it. Reported as an open question rather than resolved in the fit's favour -- refit with \code{keep_objective = TRUE}.}
+  \item{unverified}{a line-search code with no retained objective, so there is no gradient to settle it. Reported as an open question rather than resolved in the fit's favour; refit with \code{keep_objective = TRUE}.}
   \item{failure}{anything else, including code \code{1} (the iteration limit), which is never excused: it means the search was still moving when it ran out of budget, whatever the curvature at the stopping point.}
 }
 

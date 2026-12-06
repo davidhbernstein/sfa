@@ -62,8 +62,8 @@
     ## Refused: a symmetric u leaves the moments uninformative (A93).
     "NU" = stop("cw_test(): not available for model_name = \"NU\". A uniform ",
       "inefficiency is symmetric, so the third central moment of the composed ",
-      "error is zero for every theta, and Chen and Wang's estimator -- which ",
-      "matches the second and third moments -- cannot identify the model. The ",
+      "error is zero for every theta, and Chen and Wang's estimator (which ",
+      "matches the second and third moments) cannot identify the model. The ",
       "test would never reject.",
       call. = FALSE
     ),
@@ -185,7 +185,7 @@ cw_test <- function(x, model_name = NULL, tau = 1,
   if (!is.finite(m_hat[2]) || m_hat[2] >= 0) {
     stop("cw_test(): the third central moment of the residuals is ",
       format(m_hat[2], digits = 3), " >= 0, so the residuals are skewed the ",
-      "WRONG WAY for a production frontier and the moment equations have no ",
+      "wrong way for a production frontier and the moment equations have no ",
       "admissible solution. See skewness_test() for whether the sign is wrong ",
       "by more than sampling noise.",
       call. = FALSE

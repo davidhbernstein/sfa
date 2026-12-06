@@ -35,7 +35,7 @@ composed error, so rejecting that is rejecting the assumed \eqn{u}.
 and Schmidt point out that \eqn{\hat u = E[u \mid \varepsilon]} is a
 monotonic function of \eqn{\varepsilon}, so the KS test is identical either
 way and the chi-square test is identical when the cells are defined
-conformably -- but \eqn{\varepsilon} is much easier to work with. It is a
+conformably, but \eqn{\varepsilon} is much easier to work with. It is a
 mistake, not a diagnostic, to compare the observed spread of \eqn{\hat u}
 with the assumed density of \eqn{u}: those are different distributions.
 
@@ -74,9 +74,8 @@ standard errors of nominal (200 replications give 0.015 at the 5\% level and
 0.021 at the 10\% level), and the deviations run in both directions. \bold{The KS test dominates the chi-square test at
 every sample size}, which is the paper's own conclusion and the reason it is
 the better default: the chi-square statistic discards the within-cell
-information that KS uses. Power against the half-normal/exponential pair --
-one of the harder distinctions, since both are one-parameter and similarly
-shaped -- is about 0.4 at \eqn{n = 200} and essentially 1 by \eqn{n = 800},
+information that KS uses. Power against the half-normal/exponential pair (one of the harder distinctions, since both are one-parameter and similarly
+shaped) is about 0.4 at \eqn{n = 200} and essentially 1 by \eqn{n = 800},
 so a failure to reject in a small sample is weak evidence.
 
 Before 1.3.0 this table was measured with \code{B = 49} and described both

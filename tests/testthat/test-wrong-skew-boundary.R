@@ -48,7 +48,7 @@ test_that("the warning fires on the boundary case and stays quiet otherwise", {
   bad <- grab(4)
   expect_true(isTRUE(bad$fit$sigma_u_at_bound))
   expect_true(any(grepl("Olson, Schmidt and Waldman", bad$warns)))
-  expect_true(any(grepl("boundary IS the maximum likelihood estimate", bad$warns)))
+  expect_true(any(grepl("boundary is the maximum likelihood estimate", bad$warns)))
 
   good <- grab(1)
   expect_false(isTRUE(good$fit$sigma_u_at_bound))

@@ -136,7 +136,7 @@ efficiency <- function(object,
           !is.null(.te_persistent_slot(object))) {
         message("efficiency(): model_name \"",
           if (is.null(object$model_name)) "unknown" else object$model_name,
-          "\" reports two efficiencies. Returning the TRANSIENT one; ",
+          "\" reports two efficiencies. Returning the transient one; ",
           "component = \"persistent\" gives exp(-h), one value per firm.")
       }
       -log(pmax(as.numeric(v), .SFA_CONSTANTS$MIN_POSITIVE))
@@ -192,7 +192,7 @@ efficiency <- function(object,
   if (is.null(f) || length(f) != length(u)) {
     stop("efficiency(logDepVar = FALSE): could not rebuild the fitted frontier ",
       "for this fit. This happens when the data used to fit it can no longer be ",
-      "recovered from the call -- pass it explicitly as `newdata`.",
+      "recovered from the call; pass it explicitly as `newdata`.",
       call. = FALSE
     )
   }

@@ -63,7 +63,7 @@ test_that("wrong-skew residuals are reported, not silently absorbed", {
   dd <- data.frame(y, x1, x2)
 
   expect_warning(f <- sfm(y ~ x1 + x2, model_name = "NHN", data = dd,
-                          estimator = "cols"), "WRONG")
+                          estimator = "cols"), "wrong")
   expect_equal(unname(coef(f)[["sigu"]]), 0)
   expect_true(f$wrong_skew)
   expect_gte(f$residual_moments[["m3"]], 0)

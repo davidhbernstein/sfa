@@ -60,7 +60,7 @@ tt_boundary_report <- function(object, data = NULL,
     st[i_v] <- log(sv)
     fit <- tryCatch(
       suppressWarnings(ttsfm(object$formula, data = data,
-        model_name = object$model_name, start_val = unname(st), ...
+        model_name = object$model_name, z_link = z_link, start_val = unname(st), ...
       )),
       error = function(e) NULL
     )
@@ -78,7 +78,7 @@ tt_boundary_report <- function(object, data = NULL,
   ## collapsed sigma_v is NOT the same thing as "there is no frontier here",
   ## and the gap to this row is what says so.
   fx <- stats::formula(Formula::Formula(object$formula), lhs = 1, rhs = 1)
-  lmfit <- tryCatch(stats::lm(fx, data = data), error = function(e) NULL)
+  lmfit <- tryCatch(stats::lm(fx, data = .sfa_complete_rows(object, as.data.frame(data))), error = function(e) NULL)
   ll_lm <- if (is.null(lmfit)) NA_real_ else as.numeric(stats::logLik(lmfit))
 
   ## Ties go to the returned fit. Restarts that land on the same optimum
@@ -106,7 +106,7 @@ tt_boundary_report <- function(object, data = NULL,
 
 print.sfa_tt_boundary <- function(x, ...) {
   cat("Two-tier noise-scale boundary report (", x$model_name, ")\n", sep = "")
-  cat("A LIKELIHOOD COMPARISON, NOT A TEST -- no p-value is reported, and none\n")
+  cat("This is a likelihood comparison, not a test. No p-value is reported, and none\n")
   cat("should be inferred: the null lies on the boundary of the parameter space.\n\n")
   tb <- x$table
   tb$logLik <- round(tb$logLik, 4)
@@ -115,16 +115,16 @@ print.sfa_tt_boundary <- function(x, ...) {
   cat("\n")
   if (x$collapsed) {
     cat("The returned fit has sigma_v <", format(x$tol),
-      "-- it has collapsed.\n", sep = " ")
+      "and has collapsed.\n", sep = " ")
   }
   if (isTRUE(x$returned_is_best)) {
     cat("No restart found a higher likelihood.")
     if (x$collapsed) {
-      cat(" On this evidence the collapse IS the maximum,\nnot a failure of the optimizer.")
+      cat(" On this evidence the collapse is the maximum,\nnot a failure of the optimizer.")
     }
     cat("\n")
   } else {
-    cat("A restart found a HIGHER likelihood, by",
+    cat("A restart found a higher likelihood, by",
       format(round(x$gap, 4)), "log units:", x$best, "\n")
     cat("The returned fit is not the maximum. Refit from that start.\n")
   }

@@ -18,13 +18,13 @@ results**.
 * **`sfm("NHN_Z")`, `sfm("NE_Z")` and `zsfm("ZISF_Z")` prefix their
   variance-determinant rows, so no two reported parameters share a name.** The
   `| z` segment carries its own intercept, so a homoskedastic segment gave two
-  rows both called `(Intercept)` -- one from the frontier, one from the
-  determinant equation -- which `print()`, `summary()` and a `texreg` table
+  rows both called `(Intercept)` (one from the frontier, one from the
+  determinant equation), which `print()`, `summary()` and a `texreg` table
   could not tell apart, and which made any name-based lookup on `$out`
   self-match silently. The determinant rows are now `Zu.`-prefixed for
   `NHN_Z`/`NE_Z` and `Zgamma.`-prefixed for `ZISF_Z`, whose `z` block
   parameterises the mixing rather than a variance. This is the same convention
-  `ttsfm()` adopted above and that `vhet`/`uhet` already use -- it prefixes the
+  `ttsfm()` adopted above and that `vhet`/`uhet` already use: it prefixes the
   whole block, not just the colliding intercept, because a covariate may appear
   in both the frontier and the determinant equation.
   **Every determinant row is renamed, not only the intercept.** Code that read
@@ -104,6 +104,47 @@ wrong result came without an error or a warning.
   2 min(P(z* >= z), P(z* <= z)), so the smallest attainable value is
   2 / (B + 1).
 
+* **`selsfm()` and `ivsfm()` read row names as row positions.** On data that had
+  been subset or reordered they paired the response with the wrong rows of the
+  selection index, the endogenous regressors and the instruments. `ivsfm()` also
+  ignored transformations in `instruments` and `uhet`: `~ I(w^2)` was read as
+  `~ w`. Rows missing an instrument are now dropped.
+
+* **`predict(newdata = )` takes factor levels, and the constants behind `poly()`
+  and `scale()`, from the estimation sample.** They were rebuilt from `newdata`,
+  which predicted from the wrong columns.
+
+* **`fitted()`, `residuals()` and `predict()` use the right coefficients.** A
+  regressor named like a scale parameter (`sigma`, `lambda`, `gamma`) got that
+  parameter's value; `psfm("TRE_Z")` and `"GTRE_Z"` lost their intercept; and
+  `selsfm()` returned unselected rows.
+
+* **Missing values in a transformed or factor term** (`log(x)`, `I(z^2)`) could
+  drop different rows from the frontier and the `| z` segment. With equal counts
+  the two were misaligned; otherwise the fit failed.
+
+* **`shapehet` efficiency scores** used the shape coefficients as frontier slopes
+  and one shape for every observation. Most starting points also carried recycled
+  values in the shape block, and missing regressors misaligned it.
+
+* **`psfm("TFE_WMLE", gamma = TRUE)` scored efficiency with gamma in place of
+  lambda.**
+
+* **`moment_range()` used sign-flipped residuals for cost frontiers**, so it
+  reported wrong skewness for a correctly skewed fit.
+
+* **`vcov()` on a `selsfm("kts")` fit** returned the four scales' variances on the
+  log scale.
+
+* **`meanefficiency()` could return 0** for `"NLN"`, `"NW"`, `"NGB2"` and `"NNAK"`
+  when inefficiency is concentrated on a short interval.
+
+* **`logLik()`, `AIC()` and `BIC()` are `NA` for `ttsfm("TTNLS")`.** They treated
+  the residual sum of squares as a negative log-likelihood.
+
+* **`offset()` terms, and `weights` with `estimator = "cols"`, `"acols"` or
+  `"cmle"`, are refused.** Both used to be ignored.
+
 * **`marginal_effects()` reports a discrete change for a dummy determinant**,
   E[u | z_k = 1] - E[u | z_k = 0] per observation (and the same for Var[u]),
   instead of a derivative. Columns are named `DeltaE_u.<z>`. The new
@@ -136,8 +177,8 @@ wrong result came without an error or a warning.
 * **`psfm("TRE")` and `psfm("TRE_Z")` now score the posterior of the model
   they fit.** `U` is E[exp(-u_it) | e_i], integrating over the
   firm effect alpha_i by adaptive Gauss-Hermite quadrature. `"TRE"` used a
-  plug-in -- the firm-mean residual plus sqrt(2/pi) sigma_u, then a clamp at
-  zero -- and was off by up to 0.16; `"TRE_Z"` left alpha_i out of the residual
+  plug-in (the firm-mean residual plus sqrt(2/pi) sigma_u, then a clamp at
+  zero) and was off by up to 0.16; `"TRE_Z"` left alpha_i out of the residual
   altogether, charging the firm effect to inefficiency (off by up to 0.11).
   Both now also store `u_hat`, E[u_it | e_i] under the same posterior, so
   `efficiency(type = "jlms")` answers for them instead of refusing.
@@ -148,8 +189,7 @@ wrong result came without an error or a warning.
   instead. The two agree when `zp` is constant within firm. When it is not,
   `H` was off by up to 0.14 on a test panel; it now uses the firm mean.
 
-* **`psfm("FD")` reported the wrong efficiency scores.** The fit itself --
-  coefficients, standard errors, log-likelihood -- was correct and is
+* **`psfm("FD")` reported the wrong efficiency scores.** The fit itself (coefficients, standard errors, log-likelihood) was correct and is
   unchanged; `u_hat` and `exp_u_hat` were not, because the loop that builds
   them re-derived the composed residual with its own indices instead of
   reusing the ones the likelihood had already resolved. Two things were wrong
@@ -183,7 +223,7 @@ wrong result came without an error or a warning.
   the intercept moved the wrong way: `"GTRE_Z"` stopped 2.0 log-likelihood
   units short. And the simulated firm-effect draws entered with a fixed sign,
   so the cost objective at mirrored parameters was not the production
-  objective -- the same model, but a different finite set of draws. Both now
+  objective: the same model, but a different finite set of draws. Both now
   follow the orientation. The three cost fits now match their mirrors to
   1e-7 in log-likelihood (they were off by 2.0, 0.39 and 0.08). Production
   fits are unchanged.
@@ -299,6 +339,23 @@ wrong result came without an error or a warning.
 
 ### `psfm()`
 
+* `"GTRE_Z"`: a variance segment holding one covariate and no intercept, as
+  in `y ~ x | -1 + z | 1`, was treated as a constant. The likelihood read the
+  coefficient as a log variance and never multiplied it by `z`, so `z` and
+  `z^3` gave identical fits. It now uses the covariate, in the likelihood and
+  in the OPG scores. Fits with two intercepts now name them by block
+  (`"(Intercept x)"`, `"(Intercept h)"`) instead of repeating `"(Intercept)"`,
+  and `$z_spec` is found by position, so a block without an intercept has one.
+* `model_name = "GTRE"` with the default estimator checks for a balanced panel
+  on the rows the fit keeps. A panel balanced on paper but with a missing
+  value stopped with an error in the FIML branch, where it should have fallen
+  back to `estimator = "sml"` with a warning. The error, when `"fiml"` is asked
+  for explicitly, now points to `estimator = "sml"` rather than to
+  `model_name = "GTRE"`, which means FIML.
+* `collinear_action = "warn_drop"` dropped every variance segment along with
+  the collinear regressor, so `y ~ x1 + x2 | z` was fitted as `y ~ x1 | 1`
+  without a word, and a frontier written with `-1` regained its intercept.
+  Only the collinear terms are removed now.
 * **`"TRE"` and `"TRE_Z"` are now fitted by their exact likelihood.** The
   firm effect is integrated out by adaptive Gauss-Hermite quadrature centred
   on each firm's mode (new argument `integration`, default `"quadrature"`),
@@ -363,7 +420,7 @@ wrong result came without an error or a warning.
   95%. Coefficients, `delta`, the firm effects and the inefficiency scores are
   unchanged to the last bit; only the standard errors, the t-values and
   anything derived from them move. **Re-run any inference on a `"LS"` fit.**
-  `"CSS"` was never affected -- it already residualized on each firm's
+  `"CSS"` was never affected; it already residualized on each firm's
   `(1, t, t^2)`.
 
 ### Other entry points
@@ -436,7 +493,7 @@ wrong result came without an error or a warning.
 
   Where it is implemented is decided by where `sigma_v` actually appears in an
   objective. `"TTNLS"` is refused, because nonlinear least squares targets
-  `E[e] = sigma_u - sigma_w` and `sigma_v` never enters it -- the package
+  `E[e] = sigma_u - sigma_w` and `sigma_v` never enters it: the package
   already reports the scales as `NA` there. Every `psfm()` model other than
   `"FD"` is refused: the simulated-ML families have no closed form once the
   noise varies within a firm, and the moment-based and fixed-effects
@@ -472,7 +529,7 @@ wrong result came without an error or a warning.
   different families. The second right-hand-side part is `sigma_u` throughout,
   but the third is `sigma_w` in `ttsfm()` and `sigma_h` in `psfm()`'s
   `"GTRE_Z"`, and in `zsfm()`'s `"ZISF_Z"` the second part is not a variance at
-  all -- it is the mixing probability's linear predictor, which is why that
+  all; it is the mixing probability's linear predictor, which is why that
   argument is named for `gamma` rather than for a scale. So `y ~ x | z | zp`
   cannot be read without knowing which family it belongs to, while
   `uhet = ~z, whet = ~zp` says it. `psfm("FD")`'s segment is the scaling
@@ -609,6 +666,25 @@ wrong result came without an error or a warning.
 
 ## Bug fixes
 
+* Fits with `vhet`, `uhet`, `muhet` or `scaling` work with `vuong()`,
+  `vcov(type = "bhhh")` and the sandwich methods.
+* `gof_test()` and `lcsfm_homogeneity()` accept data with missing values, and
+  `uhet_test()` uses the data stored on the fit. The note on `gof_test()`'s
+  asymptotic chi-square p-value called it conservative; it is liberal.
+* `vuong(correction = "aic")` counts estimated parameters, not reported ones.
+* `psfm()`: one-regressor `"CSS"`, `"LS"`, `"KSS"` and `"SSRE"` fits keep the
+  coefficient's name; an unbalanced tibble falls back from `"fiml"` like a data
+  frame; a unit with no usable row no longer stops the fit; `"FD"` explains a
+  unit seen once; and a message says when rows were sorted.
+* `texreg` with `include.scales = FALSE` keeps regressors named `k`, `mu` or `b`.
+* `esfm()` refuses a `|` segment.
+* `ttsfm()` and `psfm("GTRE_Z")` accept a transformed or factor term in the third
+  formula segment.
+* A factor level present only in rows dropped for missing values no longer stops
+  the fit.
+* `simulation_se()` and `hscore_select()` refit on the data stored on the fit, and
+  `tt_boundary_report()` keeps the fit's `z_link`.
+
 ### Standard errors and covariances
 
 * **A negative variance estimate was reported as a standard error of 0**,
@@ -696,7 +772,7 @@ wrong result came without an error or a warning.
 
 * **`esfm(dist = "exponential")` with gamma < 0.** The score
   integrated exp(-u/|gamma|) for both signs, but for gamma < 0 the documented
-  density -- and the one the likelihood uses -- is the mirror, proportional to
+  density (and the one the likelihood uses) is the mirror, proportional to
   exp(-(B - u)/|gamma|) on [0, B]; `Efficiency` was off by up to 0.076. It is
   now the closed-form E[exp(-u) | w] of a normal truncated to [0, B], and the
   gamma > 0 branch is closed-form Battese-Coelli instead of numerical
@@ -719,8 +795,8 @@ wrong result came without an error or a warning.
 
 * `efficiency()` now answers for the `psfm()` GTRE/TRE family and for
   `esfm()`. Its fallback chain ended at `$efficiency`, so the specifications
-  that store the score elsewhere -- `$U` and `$H` for the four-component panel
-  models, `$Efficiency` for `esfm()` -- were refused outright, while
+  that store the score elsewhere (`$U` and `$H` for the four-component panel
+  models, `$Efficiency` for `esfm()`) were refused outright, while
   `predict(type = "efficiency")` answered them: two generics disagreeing about
   whether a GTRE fit has an efficiency measure at all. A new `component`
   argument selects the transient (default, matching `predict()`) or the
@@ -783,18 +859,18 @@ wrong result came without an error or a warning.
   subtitle; with fewer than two left the panel falls back to a linear scale.
 * **A `texreg` table of a heteroskedastic fit put the variance coefficients in
   the frontier body, and `include.scales = FALSE` did not drop them.** The
-  prefixed names 1.3.0 introduced for determinants -- `Zv.`, `Zu.`, `Zmu.`,
-  `scale.`, `shape.` -- were matched by none of the patterns that identify a
+  prefixed names 1.3.0 introduced for determinants (`Zv.`, `Zu.`, `Zmu.`,
+  `scale.`, `shape.`) were matched by none of the patterns that identify a
   scale parameter, since those look for names *starting* with `sigma`, `lambda`
   and so on. So `sfm(vhet = ~z)` produced a table with `Zv.(Intercept)` and
   `Zv.z` sitting beside `x1` and `x2`, unmarked, and asking for a frontier-only
-  table returned them anyway -- although the same argument correctly drops
+  table returned them anyway, although the same argument correctly drops
   `lambda` and `sigma` from a plain `NHN` fit.
 
 * **`texreg` never actually worked on a fit.** `NAMESPACE` carried
   `S3method(texreg::extract, sfareg)`, but `texreg::extract` is an **S4**
   generic and `S3method()` writes into the S3 methods table, which S4 dispatch
-  never consults -- so the registration was inert and
+  never consults, so the registration was inert and
   `texreg::screenreg(list(fit))` reported "Neither texreg nor broom supports
   models of class sfareg". The method is now registered with
   `methods::setMethod()` in `.onLoad()`, and `setOldClass("sfareg")` declares
@@ -834,6 +910,11 @@ wrong result came without an error or a warning.
 
 ### Messages and reporting
 
+* **A formula with a pipe segment the model cannot use now says what to write.**
+  `sfm(y ~ x | z)` with the default `"NHN"` only counted pipe separators. It now
+  names `"NHN_Z"` and, for determinants of the mean, `"NTN"` with `muhet = ~ z`;
+  `"NE"`, `"NTN"`, `"ZISF"`, `"LCM"`, `"TRE"` and `"GTRE"` get the same treatment.
+
 * **`psfm("TRE_Z")` could print a bare "NaNs produced".** When the optimizer
   probed `sigv` at its lower bound, a curvature term that is negative by
   construction rounded to positive in the quadrature likelihood, and its square
@@ -855,7 +936,7 @@ wrong result came without an error or a warning.
 
 * **`print.sfma()` could only ever report "k of k fitted".** Both sides of the
   "of" were built from the surviving model list, so a model-averaging run that
-  dropped a specification printed as though nothing had been dropped -- the one
+  dropped a specification printed as though nothing had been dropped: the one
   thing that line exists to say. The requested set is now kept on the object as
   `$models_requested`, the count reads "2 of 3", and the dropped
   specifications are named. An `sfma` object made before this change reports
@@ -864,7 +945,7 @@ wrong result came without an error or a warning.
 * **`psfm("LS")` reported a converged fit as not converged when it converged
   on the last allowed iteration.** `.fit_ls93()`'s alternating least squares
   breaks out of its loop when the tolerance is met, and the flag was derived
-  as `it < maxit`, which is FALSE in exactly that case -- so `$ls_converged`
+  as `it < maxit`, which is FALSE in exactly that case, so `$ls_converged`
   read `FALSE` and a warning told the user to treat `delta` and the
   inefficiency scores as provisional, on a fit that had met its tolerance. The
   flag is now set where the break happens.

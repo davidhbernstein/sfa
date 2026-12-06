@@ -40,7 +40,7 @@ test_that("the message does not decide between the two readings", {
   ## A boundary optimum has no reason to have a positive definite Hessian in
   ## the full parameter space, so "not a maximum" must not be asserted alone.
   r <- sfa:::.se_missing_report(c(1, NaN), c("a", "b"), mk_h(c(10, -1)))
-  expect_match(r$message, "EITHER a point that is not a maximum OR a boundary",
+  expect_match(r$message, "either a point that is not a maximum or a boundary",
     fixed = TRUE
   )
 })

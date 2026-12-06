@@ -54,6 +54,7 @@ ivsfm <- function(formula,
       stop("ivsfm(): `", nm, "` must be a formula.", call. = FALSE)
     }
   }
+  .reject_offset(formula, "ivsfm")
   if (length(formula) != 3L) {
     stop("ivsfm(): `formula` must have a left-hand side, e.g. y ~ x1 + x2.",
       call. = FALSE
@@ -82,23 +83,32 @@ ivsfm <- function(formula,
   cz <- .SFA_CONSTANTS
 
   ## ---- design matrices ----------------------------------------------------
-  mf <- stats::model.frame(formula, data = data, na.action = stats::na.omit)
+  ## Rows complete in every equation.
+  data <- as.data.frame(data)
+  for (f in Filter(Negate(is.null), list(endogenous, instruments, uhet))) {
+    miss <- setdiff(all.vars(f), names(data))
+    if (length(miss)) {
+      stop("ivsfm(): variable(s) not found in `data`: ",
+        paste(miss, collapse = ", "), ".",
+        call. = FALSE
+      )
+    }
+  }
+  .ok <- Reduce(`&`, lapply(
+    Filter(Negate(is.null), list(formula, endogenous, instruments, uhet)),
+    function(f) stats::complete.cases(
+      stats::model.frame(f, data = data, na.action = stats::na.pass))
+  ))
+  used_rows <- which(.ok)
+  dsub <- data[used_rows, , drop = FALSE]
+  mf <- stats::model.frame(formula, data = dsub, na.action = stats::na.omit)
   y <- as.numeric(stats::model.response(mf))
   X <- stats::model.matrix(stats::terms(mf), mf)
-  keep <- as.integer(rownames(mf))
-  dsub <- data[keep, , drop = FALSE]
 
   endog_v <- all.vars(endogenous)
   inst_v <- all.vars(instruments)
   q_v <- if (is.null(uhet)) character(0) else all.vars(uhet)
 
-  miss <- setdiff(c(endog_v, inst_v, q_v), names(data))
-  if (length(miss)) {
-    stop("ivsfm(): variable(s) not found in `data`: ",
-      paste(miss, collapse = ", "), ".",
-      call. = FALSE
-    )
-  }
   bad <- setdiff(endog_v, c(colnames(X), q_v))
   if (length(bad)) {
     stop("ivsfm(): endogenous variable(s) ", paste(bad, collapse = ", "),
@@ -123,7 +133,7 @@ ivsfm <- function(formula,
   ## Q: environmental variables, giving sigma_u,i = sigma_u * exp(q_i'delta).
   ## Without them this is the 2016 model; with them, the 2017 one.
   Q <- if (length(q_v)) {
-    stats::model.matrix(stats::reformulate(q_v), dsub)[, -1L, drop = FALSE]
+    .rhs_design(uhet, dsub)
   } else {
     NULL
   }
@@ -134,7 +144,7 @@ ivsfm <- function(formula,
   ## Before R 4.4, reformulate(character(0)) is an error of its own, which
   ## pre-empted the order-condition message below for `instruments = ~1`.
   W <- if (length(inst_v)) {
-    stats::model.matrix(stats::reformulate(inst_v), dsub)[, -1L, drop = FALSE]
+    .rhs_design(instruments, dsub)
   } else {
     matrix(0, nrow(dsub), 0L)
   }

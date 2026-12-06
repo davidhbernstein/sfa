@@ -137,13 +137,19 @@ psfm <- function(formula,
 
     ## FIML is built at a single T, so it cannot fit an unbalanced panel.
     if (identical(estimator, "fiml")) {
+      ## Counted over the rows the fit will keep: data_proc() drops incomplete
+      ## rows, so a panel balanced on paper can reach the FIML branch unbalanced.
       t_i <- tryCatch(
-        as.numeric(table(as.character(data[, individual]))),
+        {
+          .fv <- intersect(c(all.vars(formula), individual), names(data))
+          .ok <- stats::complete.cases(as.data.frame(data)[, .fv, drop = FALSE])
+          as.numeric(table(as.character(data[[individual]][.ok])))
+        },
         error = function(e) NULL
       )
       if (!is.null(t_i) && length(t_i) && length(unique(t_i)) != 1L) {
         if (estimator_supplied) {
-          stop("estimator = \"fiml\" requires a BALANCED panel: the ",
+          stop("estimator = \"fiml\" requires a balanced panel: the ",
             "closed-skew-normal representation is built at a single T. Found T ",
             "ranging from ", min(t_i), " to ", max(t_i), ". Use estimator = ",
             "\"sml\", which handles unbalanced panels.",
@@ -289,7 +295,7 @@ psfm <- function(formula,
   if (!is.null(mundlak)) {
     if (model_name %in% c("TFE", "TFE_WMLE", "FD", "SSFE")) {
       stop("psfm(): `mundlak` is for models that treat the firm effect as ",
-        "RANDOM. model_name \"", model_name, "\" differences or dummies the ",
+        "random. model_name \"", model_name, "\" differences or dummies the ",
         "effect out, so the group means are collinear with what it has ",
         "already removed and add nothing.",
         call. = FALSE
@@ -335,11 +341,30 @@ psfm <- function(formula,
         ## silently did nothing at all for such terms.
         drop_terms <- .terms_for_columns(fx_probe, data, collinear_chk$between_drop)
         if (length(drop_terms)) {
-          keep <- setdiff(attr(stats::terms(fx_probe), "term.labels"), drop_terms)
+          .tf <- stats::terms(fx_probe)
+          keep <- setdiff(attr(.tf, "term.labels"), drop_terms)
           fx_probe <- stats::reformulate(if (length(keep)) keep else "1",
-            response = fx_probe[[2L]]
+            response = fx_probe[[2L]], intercept = attr(.tf, "intercept") == 1L
           )
-          formula <- fx_probe
+          environment(fx_probe) <- environment(formula)
+          ## Only the frontier changes: the variance segments after the first
+          ## pipe are carried over as they were, not dropped with it.
+          .FF <- Formula::Formula(formula)
+          .nrhs <- length(.FF)[2L]
+          formula <- if (.nrhs > 1L) {
+            .segs <- vapply(seq.int(2L, .nrhs), function(k) {
+              paste(deparse(stats::formula(.FF, lhs = 0, rhs = k)[[2L]], width.cutoff = 500L),
+                collapse = " ")
+            }, character(1))
+            .f <- stats::as.formula(paste(
+              paste(deparse(fx_probe, width.cutoff = 500L), collapse = " "),
+              paste("|", .segs, collapse = " ")
+            ))
+            environment(.f) <- environment(formula)
+            .f
+          } else {
+            fx_probe
+          }
           collinear_chk <- tryCatch(.check_collinearity(fx_probe, data, individual),
             error = function(e) NULL
           )
@@ -434,7 +459,7 @@ psfm <- function(formula,
       results <- list(
         t(out), End.Time, model_name, formula, data, KS$alpha_it,
         SC$u_hat, SC$exp_u_hat,
-        out["par", ], out["st_err", ], out["t-val", ], call
+        .out_row(out, "par"), .out_row(out, "st_err"), .out_row(out, "t-val"), call
       )
       class(results) <- "sfareg"
       names(results) <- c(
@@ -474,7 +499,7 @@ psfm <- function(formula,
       results <- list(
         t(out), End.Time, model_name, formula, data, RE$alpha_i,
         RE$u_hat, RE$exp_u_hat,
-        out["par", ], out["st_err", ], out["t-val", ], call
+        .out_row(out, "par"), .out_row(out, "st_err"), .out_row(out, "t-val"), call
       )
       class(results) <- "sfareg"
       names(results) <- c(
@@ -520,7 +545,7 @@ psfm <- function(formula,
       results <- list(
         t(out), End.Time, model_name, formula, data, FT$alpha_it,
         SC$u_hat, SC$exp_u_hat,
-        out["par", ], out["st_err", ], out["t-val", ], call
+        .out_row(out, "par"), .out_row(out, "st_err"), .out_row(out, "t-val"), call
       )
       class(results) <- "sfareg"
       names(results) <- c(
@@ -575,7 +600,7 @@ psfm <- function(formula,
     DR2 <- data_proc2(
       data, data_x, fancy_vars, fancy_vars_z, data_z, y_var,
       x_vars_vec, halton_num, individual, N, model_name, rand.gtre,
-      sim_ctrl = sim_ctrl
+      sim_ctrl = sim_ctrl, fancy_vars_zp = DR1$fancy_vars_zp, data_zp = DR1$data_zp
     )
 
     data <- DR2$data
@@ -937,6 +962,11 @@ psfm <- function(formula,
     n_z_vars <- length(z_vars)
     n_zp_vars <- length(zp_vars)
     prep <- list(n_x_vars = n_x_vars, n_z_vars = n_z_vars, n_zp_vars = n_zp_vars)
+    ## A block that is only an intercept is a constant log variance. Anything
+    ## else, a lone covariate written with -1 included, goes through its design
+    ## column; testing n_z_vars > 1 alone treated that covariate as a constant.
+    .z_const <- identical(as.character(z_vars), "(Intercept)")
+    .zp_const <- identical(as.character(zp_vars), "(Intercept)")
 
     ## GTRE simulated negative log-likelihood
     fn <- function(x, per_obs = FALSE) {
@@ -970,7 +1000,7 @@ psfm <- function(formula,
 
         ## Persistent inefficiency scale for firm i IMPORTANT: This is
         ## computed inside the firm-specific contribution, not outside.
-        sigma_h_fun <- if (n_zp_vars > 1) {
+        sigma_h_fun <- if (!.zp_const) {
           eta_h_i <- as.numeric(data_zp_vars[[ii]] %*% delta_p)
           if (any(!is.finite(eta_h_i))) {
             return((.SFA_CONSTANTS$MAX_VALUE)^0.1)
@@ -999,7 +1029,7 @@ psfm <- function(formula,
         eps_ii <- inefdec_n * eps_ii
 
         ## Transient inefficiency scale
-        sigma_u_fun <- if (n_z_vars > 1) {
+        sigma_u_fun <- if (!.z_const) {
           eta_u_i <- as.numeric(data_z_vars[[ii]] %*% delta)
           if (any(!is.finite(eta_u_i))) {
             return((.SFA_CONSTANTS$MAX_VALUE)^0.1)
@@ -1091,9 +1121,11 @@ psfm <- function(formula,
     .sm <- .ft$sm
 
     ## Rename intercept labels if needed
-    if (length(colnames(out)[which(colnames(out) == "(Intercept)")]) > 2) {
-      colnames(out)[which(colnames(out) == "(Intercept)")] <-
-        c("(Intercept x)", "(Intercept u)", "(Intercept h)")
+    ## By block, so that two intercepts are told apart as well as three.
+    .blk <- rep(c("", "", "x", "u", "h"), c(1L, 1L, n_x_vars, n_z_vars, n_zp_vars))
+    .int <- colnames(out) == "(Intercept)"
+    if (sum(.int) > 1L) {
+      colnames(out)[.int] <- paste0("(Intercept ", .blk[.int], ")")
     }
 
     ## OPG (outer product of gradients) standard errors
@@ -1194,9 +1226,10 @@ psfm <- function(formula,
     ## from transient inefficiency, so reporting effects on only one of them
     ## would be half the model. Located by name: the sigma_h block is the
     ## TRAILING one, so positional slicing would silently swap them.
-    results$z_spec <- .psfm_z_spec(data, z_vars, results$out[, "par"], "halfnormal")
+    results$z_spec <- .psfm_z_spec(data, z_vars, results$out[, "par"], "halfnormal",
+                                   anchor = 3L + n_x_vars)
     results$z_spec_h <- .psfm_z_spec(data, zp_vars, results$out[, "par"],
-                                     "halfnormal", anchor = "(Intercept h)")
+                                     "halfnormal", anchor = 3L + n_x_vars + n_z_vars)
 
     if (isTRUE(keep_objective)) results$objective <- fn
     if (isTRUE(keep_objective)) results$n_units <- N
@@ -1332,7 +1365,8 @@ psfm <- function(formula,
     ## dE[u]/dz without re-deriving the design. psfm() puts z'delta on the
     ## VARIANCE, sigma_u = sqrt(exp(z'delta)) -- the opposite of sfm()'s
     ## default; see C1 and sfm()'s z_link.
-    results$z_spec <- .psfm_z_spec(data, z_vars, out["par", ], "halfnormal")
+    results$z_spec <- .psfm_z_spec(data, z_vars, out["par", ], "halfnormal",
+                                   anchor = 3L + n_x_vars)
     results$integration <- integration
 
     if (isTRUE(keep_objective)) results$objective <- fn
@@ -1351,10 +1385,11 @@ psfm <- function(formula,
     gid <- match(id_chr, indiv)
     t_i <- as.numeric(table(gid))
     if (length(unique(t_i)) != 1L) {
-      stop("psfm(model_name = \"GTRE_FML\") requires a BALANCED panel: the ",
+      stop("psfm(model_name = \"GTRE_FML\") requires a balanced panel: the ",
         "closed-skew-normal representation is built at a single T. Found ",
-        "T ranging from ", min(t_i), " to ", max(t_i), ". Use model_name = ",
-        "\"GTRE\" (simulated ML), which handles unbalanced panels.",
+        "T ranging from ", min(t_i), " to ", max(t_i), " after incomplete rows are ",
+        "dropped. Use model_name = \"GTRE\" with estimator = \"sml\" (simulated ML), ",
+        "which handles unbalanced panels.",
         call. = FALSE
       )
     }
@@ -1562,7 +1597,7 @@ psfm <- function(formula,
 
     results <- list(
       t(out), c(opt), End.Time, start_v, U, H, model_name, formula, data,
-      out["par", ], out["st_err", ], out["t-val", ], call, fml_starts
+      .out_row(out, "par"), .out_row(out, "st_err"), .out_row(out, "t-val"), call, fml_starts
     )
     class(results) <- "sfareg"
     names(results) <- c(
@@ -1701,7 +1736,7 @@ psfm <- function(formula,
     }
 
     beta <- opt$par[-c(1:2)] ## estimate the r_i's and then e(exp(u)|eps)'s
-    lamb <- opt$par[1]
+    lamb <- if (gamma == FALSE) opt$par[1] else .gamma_to_lambda(opt$par[1])
     sig <- opt$par[2]
     sig_u <- (lamb * sig) / sqrt(1 + lamb^2)
     sig_v <- sig_u / lamb
@@ -1737,7 +1772,7 @@ psfm <- function(formula,
       unusable = .hessian_unusable(opt$hessian))
     out <- .ft$out
     .sm <- .ft$sm
-    results <- list(t(out), c(opt), End.Time, start_v, r_hat_m, exp_u_hat, model_name, formula, data, out["par", ], out["st_err", ], out["t-val", ], call)
+    results <- list(t(out), c(opt), End.Time, start_v, r_hat_m, exp_u_hat, model_name, formula, data, .out_row(out, "par"), .out_row(out, "st_err"), .out_row(out, "t-val"), call)
     class(results) <- "sfareg"
     names(results) <- c("out", "opt", "total_time", "start_v", "r_hat_m", "exp_u_hat", "model_name", "formula", "data", "coefficients", "std.errors", "t.values", "call")
     results$inefdec <- isTRUE(inefdec)
@@ -1913,7 +1948,7 @@ psfm <- function(formula,
 
     results <- list(
       t(out), c(opt), End.Time, start_v, r_hat_m, exp_u_hat, u_hat, model_name,
-      formula, data, out["par", ], out["st_err", ], out["t-val", ], call
+      formula, data, .out_row(out, "par"), .out_row(out, "st_err"), .out_row(out, "t-val"), call
     )
     class(results) <- "sfareg"
     names(results) <- c(
@@ -2026,6 +2061,13 @@ psfm <- function(formula,
       data_i_vars_diff[[ii]] <- diff(as.matrix(data_i_vars[[ii]]), lag = 1)
       data_z_vars[[ii]] <- data.frame(data_i[[ii]][, c(z_vars)])
 
+      if (t[ii] < 2L) {
+        stop("psfm(model_name = \"FD\"): unit ", indiv[ii], " has only one ",
+          "usable observation, so it has no first difference. Drop units ",
+          "observed once.",
+          call. = FALSE
+        )
+      }
       if (t[ii] == 2) {
         SIGMA[[ii]] <- 2
       }
@@ -2251,7 +2293,7 @@ psfm <- function(formula,
       unusable = .hessian_unusable(opt$hessian), inverse = qr.solve)
     out <- .ft$out
     .sm <- .ft$sm
-    results <- list(t(out), c(opt), End.Time, start_v, model_name, formula, u_hat, h_hat, exp_u_hat, data, out["par", ], out["st_err", ], out["t-val", ], call)
+    results <- list(t(out), c(opt), End.Time, start_v, model_name, formula, u_hat, h_hat, exp_u_hat, data, .out_row(out, "par"), .out_row(out, "st_err"), .out_row(out, "t-val"), call)
     class(results) <- "sfareg"
     names(results) <- c("out", "opt", "total_time", "start_v", "model_name", "formula", "u_hat", "h_hat", "exp_u_hat", "data", "coefficients", "std.errors", "t.values", "call")
     results$inefdec <- isTRUE(inefdec)
@@ -2351,7 +2393,7 @@ psfm <- function(formula,
     out[1, ] <- start_v
     out[2, ] <- st_err
     out[3, ] <- t_val
-    results <- list(t(out), End.Time, other_parms, model_name, formula, data, out["par", ], out["st_err", ], out["t-val", ], call)
+    results <- list(t(out), End.Time, other_parms, model_name, formula, data, .out_row(out, "par"), .out_row(out, "st_err"), .out_row(out, "t-val"), call)
     class(results) <- "sfareg"
     names(results) <- c("out", "total_time", "other_parms", "model_name", "formula", "data", "coefficients", "std.errors", "t.values", "call")
     results$inefdec <- isTRUE(inefdec)
@@ -2397,7 +2439,7 @@ psfm <- function(formula,
     ## logLik()/AIC()/BIC() return NA with a warning.
     results <- list(
       t(out), End.Time, model_name, formula, data, alpha_hat, u_hat, exp_u_hat,
-      out["par", ], out["st_err", ], out["t-val", ], call
+      .out_row(out, "par"), .out_row(out, "st_err"), .out_row(out, "t-val"), call
     )
     class(results) <- "sfareg"
     names(results) <- c(
@@ -2600,7 +2642,7 @@ psfm <- function(formula,
 
     results <- list(
       t(out), opt, End.Time, model_name, formula, data, exp_u_hat,
-      out["par", ], out["st_err", ], out["t-val", ], call
+      .out_row(out, "par"), .out_row(out, "st_err"), .out_row(out, "t-val"), call
     )
     class(results) <- "sfareg"
     names(results) <- c(
@@ -2684,7 +2726,7 @@ psfm <- function(formula,
     other_parms <- as.matrix(c(Sigma_u, Sigma_v, Sigma_h, Sigma_r, Lambda, Sigma))
     rownames(other_parms) <- c("sigma_u", "sigma_v", "sigma_h", "sigma_r", "lambda", "sigma")
 
-    results <- list(t(out), End.Time, other_parms, model_name, formula, data, out["par", ], out["st_err", ], out["t-val", ], call)
+    results <- list(t(out), End.Time, other_parms, model_name, formula, data, .out_row(out, "par"), .out_row(out, "st_err"), .out_row(out, "t-val"), call)
     class(results) <- "sfareg"
     names(results) <- c("out", "total_time", "other_parms", "model_name", "formula", "data", "coefficients", "std.errors", "t.values", "call")
     results$inefdec <- isTRUE(inefdec)

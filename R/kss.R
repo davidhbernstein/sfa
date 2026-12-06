@@ -80,7 +80,7 @@
   ## implementation. Silently unbalancing it would change the estimator, so
   ## this refuses instead.
   if (length(y) != n * Tn || any(table(idf, tf) != 1L)) {
-    stop("psfm(model_name = \"KSS\"): needs a BALANCED panel -- every firm ",
+    stop("psfm(model_name = \"KSS\"): needs a balanced panel, with every firm ",
       "observed in every period. Found ", length(y), " rows against ",
       n, " firms x ", Tn, " periods. Use CSS or LS, which do not require it.",
       call. = FALSE

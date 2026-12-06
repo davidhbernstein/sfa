@@ -126,7 +126,7 @@ test_that("a panel fit clusters over FIRMS, and says so when handed N*T", {
   ## The natural thing to reach for is one row per firm-YEAR, and it is the
   ## wrong length by construction. The message has to name the unit.
   expect_error(vcov(f, type = "clustered", cluster = rep_len(seq_len(4L), nrow(d))),
-    "FIRM")
+    "firm")
   V <- vcov(f, type = "clustered", cluster = rep_len(seq_len(4L), n_firms))
   expect_equal(dim(V), c(length(coef(f)), length(coef(f))))
 })

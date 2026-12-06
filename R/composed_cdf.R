@@ -226,7 +226,8 @@ composed_cdf <- function(object, q = NULL, data = NULL, ...) {
   y <- as.numeric(stats::model.response(mf))
   X <- stats::model.matrix(fx, data = data)
   cf <- object$out[, "par"]
-  bn <- intersect(colnames(X), names(cf))
+  ix <- .frontier_index(colnames(X), names(cf))
+  bn <- names(ix)
   if (length(bn) != ncol(X)) {
     stop(".sfa_eps_hat(): could not match every design column to a fitted ",
       "coefficient; missing ",
@@ -234,7 +235,7 @@ composed_cdf <- function(object, q = NULL, data = NULL, ...) {
       call. = FALSE
     )
   }
-  as.numeric(y - X[, bn, drop = FALSE] %*% cf[bn])
+  as.numeric(y - X[, bn, drop = FALSE] %*% cf[ix])
 }
 
 
