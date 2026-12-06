@@ -339,6 +339,23 @@ wrong result came without an error or a warning.
 
 ### `psfm()`
 
+* `"GTRE_Z"`: a variance segment holding one covariate and no intercept, as
+  in `y ~ x | -1 + z | 1`, was treated as a constant. The likelihood read the
+  coefficient as a log variance and never multiplied it by `z`, so `z` and
+  `z^3` gave identical fits. It now uses the covariate, in the likelihood and
+  in the OPG scores. Fits with two intercepts now name them by block
+  (`"(Intercept x)"`, `"(Intercept h)"`) instead of repeating `"(Intercept)"`,
+  and `$z_spec` is found by position, so a block without an intercept has one.
+* `model_name = "GTRE"` with the default estimator checks for a balanced panel
+  on the rows the fit keeps. A panel balanced on paper but with a missing
+  value stopped with an error in the FIML branch, where it should have fallen
+  back to `estimator = "sml"` with a warning. The error, when `"fiml"` is asked
+  for explicitly, now points to `estimator = "sml"` rather than to
+  `model_name = "GTRE"`, which means FIML.
+* `collinear_action = "warn_drop"` dropped every variance segment along with
+  the collinear regressor, so `y ~ x1 + x2 | z` was fitted as `y ~ x1 | 1`
+  without a word, and a frontier written with `-1` regained its intercept.
+  Only the collinear terms are removed now.
 * **`"TRE"` and `"TRE_Z"` are now fitted by their exact likelihood.** The
   firm effect is integrated out by adaptive Gauss-Hermite quadrature centred
   on each firm's mode (new argument `integration`, default `"quadrature"`),

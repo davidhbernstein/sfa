@@ -213,3 +213,64 @@ test_that("refitting tools use the data on the fit", {
   }
   expect_equal(attr(suppressWarnings(simulation_se(h(), K = 2, quiet = TRUE)), "n_refits"), 2L)
 })
+
+rv_panel <- function(N = 30, T = 4, seed = 1) {
+  set.seed(seed)
+  d <- data.frame(id = rep(seq_len(N), each = T), tt = rep(seq_len(T), N))
+  d$x <- rnorm(N * T)
+  d$z <- runif(N * T, 0.5, 2)
+  d$y <- 1 + 0.5 * d$x + rnorm(N * T, 0, 0.2) - abs(rnorm(N * T, 0, 0.3 * d$z)) +
+    rep(rnorm(N, 0, 0.2), each = T)
+  d
+}
+
+test_that("GTRE_Z uses a lone variance covariate written without an intercept", {
+  skip_on_cran()
+  d <- rv_panel()
+  fit <- function(zz) {
+    d$zz <- zz
+    suppressWarnings(psfm(y ~ x | -1 + zz | 1, model_name = "GTRE_Z", data = d,
+      individual = "id", halton_num = 10, rand.gtre = 1, maxit.bobyqa = 50,
+      maxit.psoptim = 1, maxit.optim = 5, optHessian = FALSE))
+  }
+  a <- fit(d$z)
+  b <- fit(d$z^3)
+  expect_false(isTRUE(all.equal(as.numeric(logLik(a)), as.numeric(logLik(b)))))
+  nm <- rownames(a$out)
+  expect_false(anyDuplicated(nm) > 0)
+  expect_true(all(c("(Intercept x)", "zz", "(Intercept h)") %in% nm))
+  expect_false(is.null(a$z_spec))
+})
+
+test_that("GTRE's default estimator falls back to sml when NA rows unbalance the panel", {
+  skip_on_cran()
+  d <- rv_panel()
+  d$x[5] <- NA
+  w <- character(0)
+  m <- withCallingHandlers(
+    psfm(y ~ x, model_name = "GTRE", data = d, individual = "id",
+      halton_num = 10, maxit.bobyqa = 50, maxit.psoptim = 1, maxit.optim = 5,
+      optHessian = FALSE),
+    warning = function(cw) {
+      w <<- c(w, conditionMessage(cw))
+      invokeRestart("muffleWarning")
+    }
+  )
+  expect_identical(m$model_name, "GTRE")
+  expect_true(any(grepl("Falling back", w)))
+})
+
+test_that("collinear_action = \"warn_drop\" keeps the variance segment and the frontier's -1", {
+  d <- rv_panel(N = 40)
+  e <- rnorm(nrow(d))
+  d$x2 <- d$x + e - ave(e, d$id)
+  m <- suppressWarnings(psfm(y ~ x + x2 | z, model_name = "TRE_Z", data = d,
+    individual = "id", collinear_action = "warn_drop", maxit.psoptim = 1,
+    maxit.optim = 20))
+  expect_true("z" %in% rownames(m$out))
+  expect_false("x2" %in% rownames(m$out))
+  f <- function() suppressWarnings(psfm(y ~ -1 + x + x2 | z, model_name = "TRE_Z",
+    data = d, individual = "id", collinear_action = "warn_drop",
+    maxit.psoptim = 1, maxit.optim = 20))
+  expect_false(any(grepl("Intercept x", rownames(f()$out))))
+})
