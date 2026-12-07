@@ -54,40 +54,13 @@ data_proc2 <- function(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var,
   data_i_vars <- as.matrix(data.frame(subset(data, select = x_vars_vec)))
 
   if (model_name %in% c("GTRE", "TRE")) {
-    if (isTRUE(is.numeric(halton_num))) {
-      R <- halton_num
-    } else {
-      R <- ceiling(sqrt(nrow(data))) + 100
-    } ## Integral reps
+    FD <- .re_firm_data(data, individual, N, y_var, halton_num, rand.gtre, sim_ctrl,
+      blocks = list(x = x_vars_vec))
+    Y <- FD$Y
+    data_i_vars <- FD$blocks$x
 
-    ## One INDEPENDENT block of draws per firm, and randomization by shift
-    ## rather than by permutation. See .gtre_halton_draws() for why both
-    ## changed (gaps J1 and J2). R_H is kept for the returned object, which
-    ## reports the draws actually used; it is now firm 1's block.
-    draw_list <- do.call(.gtre_halton_draws, c(list(N = N, R = R, rand.gtre = rand.gtre), sim_ctrl))
-    R_H <- draw_list[[1L]]
-
-    # print(paste( "Primes 2 and 3 are in use, with 1,000 discards.  Correlation between R and H draws is:", round(cor(R_H)[1,2],10), sep = "" ))
-
-    indiv <- noquote(as.vector(unique(data[, c(individual)])))
-    t <- rep(0, N)
-    data_i <- Y <- eps <- data_i_vars <- R_h1 <- R_h2 <- as.list(rep(0, N))
-
-    for (ii in seq_len(N)) {
-      data_i[[ii]] <- data[which(data[, c(individual)] == indiv[ii]), ]
-      t[ii] <- nrow(data_i[[ii]])
-      ## Firm ii's own block. Within a firm the same draws are reused across
-      ## its periods -- correct, since the integral is over FIRM-level
-      ## components -- but across firms they are now different.
-      Di <- draw_list[[ii]]
-      R_h1[[ii]] <- t(matrix(rep(Di[, 1], t[[ii]]), R, t[[ii]]))
-      R_h2[[ii]] <- abs(t(matrix(rep(Di[, 2], t[[ii]]), R, t[[ii]])))
-      Y[[ii]] <- matrix(rep(data_i[[ii]][, y_var], R), t[[ii]], R)
-      data_i_vars[[ii]] <- as.matrix(data_i[[ii]][, c(x_vars_vec), drop = FALSE])
-    }
-
-    result_gtre_tre <- list(R, R_H, indiv, t, data_i, eps, R_h1, R_h2, data_x)
-    names(result_gtre_tre) <- c("R", "R_H", "indiv", "t", "data_i", "eps", "R_h1", "R_h2", "data_x")
+    result_gtre_tre <- c(FD[c("R", "R_H", "indiv", "t", "data_i")],
+      list(eps = as.list(rep(0, N))), FD[c("R_h1", "R_h2")], list(data_x = data_x))
   }
 
   result <- list(data, Y, data_i_vars)

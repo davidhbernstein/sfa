@@ -139,3 +139,17 @@ test_that("GTRE_FML does not polish across a collapsed scale", {
   expect_true(f$sigr_at_bound)
   expect_null(f$stationarity)
 })
+
+test_that("GTRE by fiml fits with optHessian = FALSE", {
+  ## The boundary check read opt$par before the no-Hessian fallback set it.
+  skip_on_cran()
+  d <- as.data.frame(data_gen_p(t = 5, N = 40, rand = 1, sig_u = 1, sig_v = 0.3,
+    sig_r = 0.2, sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5))
+  for (ps in c(FALSE, TRUE)) {
+    f <- suppressWarnings(psfm(y_gtre ~ x1 + x2, model_name = "GTRE", estimator = "fiml",
+      data = d, individual = "name", optHessian = FALSE, PSopt = ps, maxit.psoptim = 5))
+    expect_true(all(is.finite(f$coefficients)))
+    expect_true(all(is.na(f$std.errors)))
+    expect_length(f$U, nrow(d))
+  }
+})
