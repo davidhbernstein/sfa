@@ -645,6 +645,14 @@ wrong result came without an error or a warning.
   `"FD"` with `vhet`. Estimates, standard errors and efficiency scores are
   unchanged to the last bit.
 
+* **`psfm()`'s simulated likelihoods are about twice as fast.** `"GTRE"`
+  (`estimator = "sml"`), `"TRE"` (`integration = "simulate"`), `"GTRE_Z"` and
+  `"TRE_Z"` evaluate every firm at once instead of one firm per interpreter
+  call, with the per-firm arithmetic kept operation for operation (each
+  firm's X %*% beta included, since an optimized BLAS rounds one tall product
+  differently), so estimates, standard errors and efficiency scores are
+  unchanged to the last bit.
+
 * **`psfm()` can evaluate its simulated likelihood on a GPU**, through the
   optional `torch` package: `sim_backend = "torch"`, with `sim_device`
   (`"cuda"`, `"mps"` or `"cpu"`) and `sim_dtype` (`"float64"` or `"float32"`).
