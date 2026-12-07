@@ -783,43 +783,44 @@ psfm <- function(formula,
       start_feval <- opt$value
       End.Time <- end.time(Start.Time)
     } else {
-      Lower.Start <- lower.start(start_v, model_name, differ = 3)
-      Opt.Bobyqa <- opt.bobyqa(fn = fn_1, start_v = start_v, lower.bobyqa = Lower.Start$lower1, maxit.bobyqa = maxit.bobyqa, bob.TF = TRUE, verbose = verbose)
-      start_v <- Opt.Bobyqa$start_v
-      start_feval <- Opt.Bobyqa$start_feval
-      bob1 <- Opt.Bobyqa$bob1
+      .run_pipe <- function(sv) {
+        Lower.Start <- lower.start(sv, model_name, differ = 3)
+        Opt.Bobyqa <- opt.bobyqa(fn = fn_1, start_v = sv, lower.bobyqa = Lower.Start$lower1, maxit.bobyqa = maxit.bobyqa, bob.TF = TRUE, verbose = verbose)
+        sv <- Opt.Bobyqa$start_v
 
-      Lower.Start <- lower.start(start_v, model_name, differ = 2)
-      Opt.Psoptim <- opt.psoptim(
-        fn = fn_1, start_v = start_v, lower.psoptim = Lower.Start$lower1,
-        rand.psoptim = rand.psoptim, upper.psoptim = Lower.Start$upper1, maxit.psoptim, psopt.TF = PSopt,
-        verbose = verbose
-      )
-      start_v <- Opt.Psoptim$start_v
-      start_feval <- Opt.Psoptim$start_feval
-      opt00 <- Opt.Psoptim$opt00
+        Lower.Start <- lower.start(sv, model_name, differ = 2)
+        Opt.Psoptim <- opt.psoptim(
+          fn = fn_1, start_v = sv, lower.psoptim = Lower.Start$lower1,
+          rand.psoptim = rand.psoptim, upper.psoptim = Lower.Start$upper1, maxit.psoptim, psopt.TF = PSopt,
+          verbose = verbose
+        )
+        sv <- Opt.Psoptim$start_v
 
-      Lower.Start <- lower.start(start_v, model_name, differ = 0.5)
-      Opt.Optim <- opt.optim(
-        fn = fn_1, start_v = start_v, lower.optim = Lower.Start$lower1, upper.optim = Lower.Start$upper1_open,
-        maxit.optim = maxit.optim, opt.TF = optHessian, method = Method, optHessian = optHessian, verbose = verbose,
-        gr = .ad$gr, hess_fn = .ad$he
-      )
-      start_v <- Opt.Optim$start_v
-      start_feval <- Opt.Optim$start_feval
-      opt <- Opt.Optim$opt
+        Lower.Start <- lower.start(sv, model_name, differ = 0.5)
+        Opt.Optim <- opt.optim(
+          fn = fn_1, start_v = sv, lower.optim = Lower.Start$lower1, upper.optim = Lower.Start$upper1_open,
+          maxit.optim = maxit.optim, opt.TF = optHessian, method = Method, optHessian = optHessian, verbose = verbose,
+          gr = .ad$gr, hess_fn = .ad$he
+        )
+        opt <- Opt.Optim$opt
+        if (optHessian == FALSE & PSopt == FALSE) opt <- .as_optim(Opt.Bobyqa$bob1)
+        if (optHessian == FALSE & PSopt == TRUE) opt <- Opt.Psoptim$opt00
+        list(opt = opt, start_v = Opt.Optim$start_v, start_feval = Opt.Optim$start_feval)
+      }
+      start0 <- start_v
+      .fit <- .run_pipe(start_v)
+      ## TRE's sigma_r (layout lambda, sigma, sigr, ...) collapsed to 0: restart
+      ## off the boundary (A113). GTRE's two persistent scales are left alone.
+      if (model_name == "TRE" && isFALSE(is.numeric(start_val))) {
+        .rs <- .tre_sigr_restart(.fit$opt, fn_1, .run_pipe, idx = 3L, ref = abs(.fit$opt$par[2]),
+          cands = c(abs(start0[3]), 0.5 * abs(.fit$opt$par[2]), abs(.fit$opt$par[2])))
+        if (!is.null(.rs)) .fit <- .rs
+      }
+      opt <- .fit$opt
+      start_v <- .fit$start_v
+      start_feval <- .fit$start_feval
 
       End.Time <- end.time(Start.Time)
-
-      if (optHessian == FALSE & PSopt == FALSE) {
-        opt <- .as_optim(bob1)
-        st_err <- rep(NA, length(opt$par))
-      }
-
-      if (optHessian == FALSE & PSopt == TRUE) {
-        opt <- opt00
-        st_err <- rep(NA, length(opt$par))
-      }
     }
     ## A single-precision evaluator finds the optimum, but its rounding error
     ## (~1e-6 per firm) is magnified by the finite-difference Hessian: standard
@@ -1313,14 +1314,24 @@ psfm <- function(formula,
     ## of samples and every later stage inherited it -- their own lower1
     ## floors are positive, so the value was already outside the box and no
     ## longer correctable. The reported standard deviation came out negative.
-    Opt <- .sfa_staged_optimize(fn, start_v,
-      lower = function(s, differ) {
-        c(rep(.SFA_CONSTANTS$MIN_POSITIVE, 2), if (is.null(differ)) rep(-Inf, length(s) - 2L) else s[-c(1:2)] - differ)
-      },
-      maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
-      maxit.psoptim = maxit.psoptim, PSopt = PSopt, maxit.optim = maxit.optim,
-      optHessian = optHessian, Method = Method, verbose = verbose
-    )
+    .run_tre_z <- function(sv) {
+      .sfa_staged_optimize(fn, sv,
+        lower = function(s, differ) {
+          c(rep(.SFA_CONSTANTS$MIN_POSITIVE, 2), if (is.null(differ)) rep(-Inf, length(s) - 2L) else s[-c(1:2)] - differ)
+        },
+        maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
+        maxit.psoptim = maxit.psoptim, PSopt = PSopt, maxit.optim = maxit.optim,
+        optHessian = optHessian, Method = Method, verbose = verbose
+      )
+    }
+    start0 <- start_v
+    Opt <- .run_tre_z(start_v)
+    ## sigma_r collapsed to 0: restart off the boundary (A113).
+    if (isFALSE(is.numeric(start_val))) {
+      .rs <- .tre_sigr_restart(Opt$opt, fn, .run_tre_z, idx = 2L, ref = abs(Opt$opt$par[1]),
+        cands = c(abs(start0[2]), 0.5 * abs(Opt$opt$par[1]), abs(Opt$opt$par[1])))
+      if (!is.null(.rs)) Opt <- .rs
+    }
     opt <- Opt$opt
     start_v <- Opt$start_v
     End.Time <- end.time(Start.Time)

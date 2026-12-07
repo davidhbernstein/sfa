@@ -3386,6 +3386,32 @@
 ## used to live only in the "sml" branch, so the default estimator carried no
 ## boundary flag at all. `ref` is the transient scale sqrt(su^2 + sv^2) under
 ## both layouts, which is what makes the 1% rule mean the same thing in each.
+## TRE / TRE_Z: sigma_r enters the likelihood only through |sigma_r|, so
+## sigma_r = 0 is a stationary point for any data, and the staged optimizer can
+## stop there with a higher interior maximum available (gap A113). When the
+## finished fit has |sigma_r| below 2% of `ref`, rerun from it with sigma_r reset
+## to each of `cands` and return the best rerun if its objective is strictly
+## lower; otherwise NULL. `run(start)` returns a list with $opt.
+.tre_sigr_restart <- function(opt, fn, run, idx, ref, cands) {
+  if (!isTRUE(.panel_scale_at_bound(abs(opt$par[idx]), ref, rel_tol = 0.02))) {
+    return(NULL)
+  }
+  best <- NULL
+  best_f <- fn(opt$par)
+  if (!is.finite(best_f)) best_f <- Inf
+  for (s in cands[is.finite(cands) & cands > 0]) {
+    z <- opt$par
+    z[idx] <- s
+    r <- tryCatch(run(z), error = function(e) NULL)
+    f <- if (is.null(r)) Inf else fn(r$opt$par)
+    if (is.finite(f) && f < best_f - 1e-8) {
+      best <- r
+      best_f <- f
+    }
+  }
+  best
+}
+
 .report_panel_boundary <- function(results, model_name, sig_h, sig_r, ref) {
   results$sigh_at_bound <- .panel_scale_at_bound(sig_h, ref)
   results$sigr_at_bound <- .panel_scale_at_bound(sig_r, ref)

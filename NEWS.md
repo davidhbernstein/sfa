@@ -92,6 +92,18 @@ wrong result came without an error or a warning.
   Other fits are unchanged and cost nothing extra. A `start_val` you supply is
   used as given.
 
+* **`psfm("TRE_Z")` and `psfm("TRE")` could stop at `sigr` = 0 below a
+  better interior maximum.** `sigr` enters the likelihood only through its
+  absolute value, so `sigr` = 0 is a stationary point for any data, and a fit
+  could end there with no warning and an `NA` standard error. In simulation
+  (TRE_Z, 100 firms, T = 10) this happened in 2 of 250 fits, each 0.015 to 0.22
+  log-likelihood units below the interior maximum. When the fit ends with
+  `sigr` below 2% of the noise scale (`sigv` for `"TRE_Z"`, `sigma` for
+  `"TRE"`), it now reruns from three interior values of `sigr` and keeps the
+  best objective. A fit whose maximum really is at `sigr` = 0 keeps it. Other
+  fits are unchanged and cost nothing extra. A `start_val` you supply is used
+  as given.
+
 * **`spec_test()`'s bootstrap p-value is equal-tailed.** It used to count
   bootstrap draws with |z*| >= |z|, which is valid only if the null
   distribution of z is symmetric about zero. It is not: under a correct
