@@ -2172,16 +2172,18 @@
 ## log Phi_q(z; 0, D + w w') for every firm at once, by the rank-one reduction:
 ## with X = sqrt(D) xi + w eta, Pr(X <= z) = E_eta[ prod_j Phi((z_j - w_j eta)/sqrt(D_j)) ].
 .log_csn_cdf_rank1 <- function(Z, w, D, gh) {
-  sd_j <- sqrt(D)
+  n <- nrow(Z)
+  SD <- rep(sqrt(D), each = n)
   nodes <- sqrt(2) * gh$nodes
   lw <- log(gh$weights) - 0.5 * log(pi)
-  acc <- matrix(NA_real_, nrow(Z), length(nodes))
+  acc <- matrix(NA_real_, n, length(nodes))
   for (r in seq_along(nodes)) {
-    ## sweep the node shift across columns, then sum log Phi along each row
-    acc[, r] <- lw[r] + rowSums(pnorm(sweep(Z, 2, w * nodes[r], "-") /
-      rep(sd_j, each = nrow(Z)), log.p = TRUE))
+    ## Shift each column by its node offset (rep(), not sweep(): same numbers,
+    ## no aperm), then sum log Phi along each row.
+    acc[, r] <- lw[r] + rowSums(pnorm((Z - rep(w * nodes[r], each = n)) / SD,
+      log.p = TRUE))
   }
-  m <- apply(acc, 1, max)
+  m <- acc[cbind(seq_len(n), max.col(acc, ties.method = "first"))]
   m + log(rowSums(exp(acc - m)))
 }
 
