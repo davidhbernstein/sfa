@@ -615,27 +615,19 @@ psfm <- function(formula,
     t <- DR2$t
     data_i <- DR2$data_i
     eps <- DR2$eps
-    R_h1 <- DR2$R_h1
-    R_h2 <- DR2$R_h2
+    D1 <- DR2$d1
+    D2 <- DR2$d2
     data_x <- DR2$data_x
 
     ## ---- stacked copies for the vectorized likelihood ---------------------
     ## Built once per fit from the same per-firm lists.
-    .yv <- unlist(lapply(Y, function(m) m[, 1L]))
+    .yv <- unlist(Y, use.names = FALSE)
     .Xall <- do.call(rbind, data_i_vars)
-    .gid <- rep(seq_len(N), times = vapply(Y, nrow, integer(1)))
-    ## Per-firm draw matrices, stacked to one row per OBSERVATION. Each
-    ## R_h1[[ii]] is t_i x R with its rows identical (a firm reuses its draws
-    ## across its own periods), so row 1 is that firm's block.
-    ##
-    ## These used to be a single length-R vector taken from firm 1, which was
-    ## correct only while every firm shared one block. Since firms now get
-    ## independent blocks (gap J1) the vectorized path has to index by firm, or
-    ## it silently evaluates a different likelihood from the loop path.
-    .D1 <- do.call(rbind, lapply(R_h1, function(m) m[1, ]))
-    .D2 <- do.call(rbind, lapply(R_h2, function(m) m[1, ]))
-    .H1 <- .D1[.gid, , drop = FALSE]
-    .H2 <- .D2[.gid, , drop = FALSE]
+    .gid <- rep(seq_len(N), times = lengths(Y))
+    ## Per-firm draws (row ii of D1/D2 is firm ii's block, gap J1), stacked to
+    ## one row per OBSERVATION: a firm reuses its draws across its own periods.
+    .H1 <- D1[.gid, , drop = FALSE]
+    .H2 <- D2[.gid, , drop = FALSE]
 
     fn_1_loop <- function(x, per_obs = FALSE) {
       GTRE <- model_name == "GTRE"
@@ -650,14 +642,14 @@ psfm <- function(formula,
           ## The draw and its reflection, averaged on the DENSITY scale: the
           ## mean of the logs is the geometric mean, a finite-R downward bias.
           prod_vec_n <- .log_mean_exp2(
-            half(Y[[ii]] - x[3] * R_h1[[ii]] + x[4] * R_h2[[ii]] * inefdec_n, ii, clip = TRUE),
-            half(Y[[ii]] + x[3] * R_h1[[ii]] + x[4] * R_h2[[ii]] * inefdec_n, ii, clip = FALSE)
+            half(.re_draw_eps(Y[[ii]], x[3] * D1[ii, ], x[4] * D2[ii, ] * inefdec_n), ii, clip = TRUE),
+            half(.re_draw_eps(Y[[ii]], -(x[3] * D1[ii, ]), x[4] * D2[ii, ] * inefdec_n), ii, clip = FALSE)
           )
         } else {
           ## The draw term follows the orientation, so that a cost fit of -y is
           ## exactly the mirror of the production fit of y (A108): alpha is
           ## symmetric, but a finite set of draws is not.
-          prod_vec_n <- half(Y[[ii]] - inefdec_n * x[3] * R_h1[[ii]], ii, clip = TRUE)
+          prod_vec_n <- half(.re_draw_eps(Y[[ii]], inefdec_n * x[3] * D1[ii, ]), ii, clip = TRUE)
         }
 
         return(-prod_vec_n)
@@ -866,7 +858,7 @@ psfm <- function(formula,
       ## observations under the model itself (A95).
       e_i <- as.list(rep(0, N))
       for (i in seq_len(N)) {
-        e_i[[i]] <- inefdec_n * (Y[[i]][, 1] - rowSums(t(t(data_i_vars[[i]]) * beta)))
+        e_i[[i]] <- inefdec_n * (Y[[i]] - rowSums(t(t(data_i_vars[[i]]) * beta)))
       }
       .te <- .gtre_csn_te(e_i, t, sig_u, sig_v, sig_r, sig_h)
       H <- .te$H
@@ -953,9 +945,9 @@ psfm <- function(formula,
     FD <- .re_firm_data(data, individual, N, y_var, halton_num, rand.gtre, sim_ctrl,
       blocks = list(x = x_vars_vec, z = z_vars, zp = zp_vars))
     t <- FD$t
-    Y <- FD$Y
-    R_h1 <- FD$R_h1
-    R_h2 <- FD$R_h2
+    Y <- FD$y
+    D1 <- FD$d1
+    D2 <- FD$d2
     data_i_vars <- FD$blocks$x
     data_z_vars <- FD$blocks$z
     data_zp_vars <- FD$blocks$zp
@@ -1021,7 +1013,7 @@ psfm <- function(formula,
         ## Construct epsilon_it draw-by-draw. The alpha draw term follows the
         ## orientation, as h's does, so a cost fit of -y mirrors the production
         ## fit of y exactly (A108).
-        eps_ii <- Y[[ii]] - inefdec_n * sig_r * R_h1[[ii]] + sigma_h_fun * R_h2[[ii]] * inefdec_n
+        eps_ii <- .re_draw_eps(Y[[ii]], inefdec_n * sig_r * D1[ii, ], sigma_h_fun * D2[ii, ] * inefdec_n)
 
         ## Remove frontier mean: one matrix multiply (Ti x k times k) instead
         ## of n_x_vars separate Ti x R temporary matrices/subtractions.
@@ -1099,7 +1091,7 @@ psfm <- function(formula,
     sig_u_all <- pmax(sd_of(eta_u), 1e-8)
     sig_h_all <- pmax(as.numeric(tapply(sd_of(eta_h), id_obs, mean)), 1e-8)
 
-    e_i <- Map(function(Yi, Xi) inefdec_n * (Yi[, 1] - rowSums(t(t(Xi) * beta))), Y, data_i_vars)
+    e_i <- Map(function(Yi, Xi) inefdec_n * (Yi - rowSums(t(t(Xi) * beta))), Y, data_i_vars)
     .te <- .gtre_csn_te(e_i, t,
       sig_u = unlist(split(sig_u_all, id_obs), use.names = FALSE),
       sig_v = max(opt$par[1], 1e-8), sig_r = max(opt$par[2], 1e-8),
@@ -1257,8 +1249,8 @@ psfm <- function(formula,
     FD <- .re_firm_data(data, individual, N, y_var, halton_num, rand.gtre, sim_ctrl,
       blocks = list(x = x_vars_vec, z = z_vars))
     t <- FD$t
-    Y <- FD$Y
-    R_h1 <- FD$R_h1
+    Y <- FD$y
+    D1 <- FD$d1
     data_i_vars <- FD$blocks$x
     data_z_vars <- FD$blocks$z
 
@@ -1271,7 +1263,7 @@ psfm <- function(formula,
       }
 
       fn1 <- function(ii) {
-        e_ii <- Y[[ii]] - inefdec_n * x[2] * R_h1[[ii]]   # orientation-equivariant (A108)
+        e_ii <- .re_draw_eps(Y[[ii]], inefdec_n * x[2] * D1[ii, ])   # orientation-equivariant (A108)
         e_ii <- inefdec_n * (e_ii - as.vector(data_i_vars[[ii]] %*% x_x_vec))
         sigma_u_fun <- sqrt(exp(as.vector(data_z_vars[[ii]] %*% z_z_vec)))
         -log(.re_sim_mean(e_ii, sigma_u_fun / x[1], sqrt(x[1]^2 + sigma_u_fun^2),
@@ -1309,7 +1301,7 @@ psfm <- function(formula,
     ## sigma_v and sigma_r are floored here, not left at -Inf. This is the
     ## only psfm() block that handed bobyqa an unbounded lower limit, and
     ## sigma_r's SIGN is not identified: it enters the likelihood only as
-    ## x[2] * R_h1, a scale on symmetric draws, so +sigma_r and -sigma_r fit
+    ## x[2] * D1, a scale on symmetric draws, so +sigma_r and -sigma_r fit
     ## equally well. bobyqa therefore reached the negative root on about 7%
     ## of samples and every later stage inherited it -- their own lower1
     ## floors are positive, so the value was already outside the box and no
@@ -2060,8 +2052,9 @@ psfm <- function(formula,
     data_z_vars <- as.list(rep(0, N))
     Zv_i <- as.list(rep(0, N))
 
+    .firm_r <- .firm_rows(data[, c(individual)], indiv)
     for (ii in seq_len(N)) {
-      .rows <- which(data[, c(individual)] == indiv[ii])
+      .rows <- .firm_r[[ii]]
       Zv_i[[ii]] <- Zv[.rows, , drop = FALSE]
       data_i[[ii]] <- data[.rows, ]
       t[ii] <- nrow(data_i[[ii]])
@@ -2129,7 +2122,7 @@ psfm <- function(formula,
         SIG <- if (is.null(vhet)) {
           x[2] * SIGMA[[i]]
         } else {
-          .fd_dvar(.sv2[which(data[, c(individual)] == indiv[i])])
+          .fd_dvar(.sv2[.firm_r[[i]]])
         }
         sig_star2 <- (t(eps_h) %*% qr.solve(SIG) %*% eps_h + (1 / x[1]))^-1
         mu_star <- ((.mu / x[1]) - t(eps_t) %*% qr.solve(SIG) %*% eps_h) * sig_star2
@@ -2280,7 +2273,7 @@ psfm <- function(formula,
       SIG <- if (is.null(vhet)) {
         sigv2 * SIGMA[[i]]
       } else {
-        .fd_dvar(.sv2_hat[which(data[, c(individual)] == indiv[i])])
+        .fd_dvar(.sv2_hat[.firm_r[[i]]])
       }
       sig_star2 <- (t(eps_h) %*% qr.solve(SIG) %*% eps_h + (1 / sigu2))^-1
       mu_star <- ((mu / sigu2) - t(eps_t) %*% qr.solve(SIG) %*% eps_h) * sig_star2

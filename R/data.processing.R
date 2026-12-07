@@ -56,11 +56,11 @@ data_proc2 <- function(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var,
   if (model_name %in% c("GTRE", "TRE")) {
     FD <- .re_firm_data(data, individual, N, y_var, halton_num, rand.gtre, sim_ctrl,
       blocks = list(x = x_vars_vec))
-    Y <- FD$Y
+    Y <- FD$y
     data_i_vars <- FD$blocks$x
 
     result_gtre_tre <- c(FD[c("R", "R_H", "indiv", "t", "data_i")],
-      list(eps = as.list(rep(0, N))), FD[c("R_h1", "R_h2")], list(data_x = data_x))
+      list(eps = as.list(rep(0, N))), FD[c("d1", "d2")], list(data_x = data_x))
   }
 
   result <- list(data, Y, data_i_vars)
