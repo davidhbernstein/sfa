@@ -629,6 +629,16 @@ wrong result came without an error or a warning.
   `antithetics`, `sim_burn`, `sim_scrambling` and `sim_prime`. The defaults
   reproduce 1.2.0's draws exactly.
 
+* **The simulated panel models use less memory.** `psfm()`'s `"GTRE"`, `"TRE"`,
+  `"GTRE_Z"` and `"TRE_Z"` no longer store each firm's response and draws
+  replicated to T x R matrices, three copies of n x R doubles in all (about
+  1 GB at n = 100,000); each firm's matrix is built when the likelihood needs
+  it. At n = 20,000 the per-firm data a fit holds fell from 146 MB to 49 MB.
+  Rows are grouped by firm in one pass rather than one scan of the data per
+  firm, which also takes a per-firm scan out of every likelihood evaluation of
+  `"FD"` with `vhet`. Estimates, standard errors and efficiency scores are
+  unchanged to the last bit.
+
 * **`psfm()` can evaluate its simulated likelihood on a GPU**, through the
   optional `torch` package: `sim_backend = "torch"`, with `sim_device`
   (`"cuda"`, `"mps"` or `"cpu"`) and `sim_dtype` (`"float64"` or `"float32"`).

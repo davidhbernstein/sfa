@@ -614,8 +614,9 @@ start.tfe <- function(formula_x, data, model_name, start_val, intercept, x_vars_
   t <- rep(0, N)
   data_i <- Y <- eps <- data_i_vars <- data_i_vars_dm <- one_t <- I_t <- one_t1 <- I_t1 <- as.list(rep(0, N))
 
+  .firm_r <- .firm_rows(data[, c(individual)], indiv)
   for (ii in seq_len(N)) {
-    data_i[[ii]] <- data[which(data[, c(individual)] == indiv[ii]), ]
+    data_i[[ii]] <- data[.firm_r[[ii]], ]
     t[ii] <- nrow(data_i[[ii]])
     Y[[ii]] <- .demean(as.numeric(data_i[[ii]][, y_var]))
     data_i_vars[[ii]] <- data.frame(data_i[[ii]][, c(x_vars_vec)])

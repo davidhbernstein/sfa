@@ -4211,19 +4211,43 @@
 ## block of draws per firm, randomized by shift rather than permutation (gaps J1
 ## and J2); within a firm the same draws serve every period. R_H is firm 1's
 ## block. `blocks` names the columns of each design matrix.
+##
+## Kept compact: y is one vector per firm and the draws one N x R matrix per
+## component (d2 already absolute). .re_draw_eps() expands a firm's T x R
+## matrix inside the likelihood, so a fit no longer holds 3 n x R copies.
 .re_firm_data <- function(data, individual, N, y_var, halton_num, rand.gtre, sim_ctrl, blocks) {
   R <- if (isTRUE(is.numeric(halton_num))) halton_num else ceiling(sqrt(nrow(data))) + 100
   draws <- do.call(.gtre_halton_draws, c(list(N = N, R = R, rand.gtre = rand.gtre), sim_ctrl))
   indiv <- noquote(as.vector(unique(data[, c(individual)])))
-  data_i <- lapply(seq_len(N), function(ii) data[which(data[, c(individual)] == indiv[ii]), , drop = FALSE])
-  t <- as.numeric(vapply(data_i, nrow, integer(1)))
-  stack <- function(k) lapply(seq_len(N), function(ii) base::t(matrix(rep(draws[[ii]][, k], t[ii]), R, t[ii])))
+  rows <- .firm_rows(data[, c(individual)], indiv)
+  data_i <- lapply(rows, function(r) data[r, , drop = FALSE])
+  t <- as.numeric(lengths(rows))
+  comp <- function(k) matrix(unlist(lapply(draws, function(D) D[, k]), use.names = FALSE), N, R, byrow = TRUE)
   list(
-    R = R, R_H = draws[[1L]], indiv = indiv, t = t, data_i = data_i,
-    R_h1 = stack(1L), R_h2 = lapply(stack(2L), abs),
-    Y = lapply(seq_len(N), function(ii) matrix(rep(data_i[[ii]][, y_var], R), t[ii], R)),
+    R = R, R_H = draws[[1L]], indiv = indiv, t = t, data_i = data_i, rows = rows,
+    d1 = comp(1L), d2 = abs(comp(2L)),
+    y = lapply(data_i, function(d) d[, y_var]),
     blocks = lapply(blocks, function(v) lapply(data_i, function(d) as.matrix(d[, v, drop = FALSE])))
   )
+}
+
+## Row indices of each firm, in the order of `indiv`: the same sets, in the same
+## order, as which(id == indiv[ii]) for each ii, in one pass instead of N.
+## unclass() keeps match() from deparsing a "noquote" numeric table to strings;
+## a missing id matches no firm, as `==` gives NA for it.
+.firm_rows <- function(id, indiv) {
+  g <- match(id, unclass(indiv))
+  g[is.na(id)] <- NA_integer_
+  unname(split(seq_along(id), factor(g, levels = seq_along(indiv))))
+}
+
+## A firm's T x R error matrix y - a * d1 + b * d2 (b = NULL drops the d2 term),
+## element for element the arithmetic the stored T x R copies used to give:
+## (y_t - a*d1_r) + b*d2_r, with a and b the scalar products the caller forms.
+.re_draw_eps <- function(y, a_d1, b_d2 = NULL) {
+  Ti <- length(y)
+  e <- matrix(y, Ti, length(a_d1)) - rep(a_d1, each = Ti)
+  if (is.null(b_d2)) e else e + rep(b_d2, each = Ti)
 }
 
 ## One firm's simulated density: the mean over draws of the product over periods
