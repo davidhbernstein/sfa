@@ -676,6 +676,11 @@ wrong result came without an error or a warning.
   error and t-value. It is the row of `$out` called `time`, which keeps its
   name; `print()` and `summary()` now say so under the table.
 
+* **`psfm("GTRE")` with the default `estimator = "fiml"` is about 30% faster.**
+  The closed-skew-normal likelihood's inner loop no longer reshapes its matrix
+  at every quadrature node. Estimates, standard errors and efficiency scores
+  are unchanged to the last bit.
+
 ## Bug fixes
 
 * Fits with `vhet`, `uhet`, `muhet` or `scaling` work with `vuong()`,
