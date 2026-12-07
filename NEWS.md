@@ -585,6 +585,12 @@ wrong result came without an error or a warning.
   quadrature matches it to about 1e-14. `?copsfm` corrects two of the paper's
   moment formulas.
 
+* **`npsfm()` gains `cores`**, which runs the per-observation local fits of
+  `method = "PSZ"` and `"MY"` on that many forked processes. The local fits are
+  deterministic, so the estimates are identical for every value; PSZ ran about
+  2.5 times faster on 4 cores. `"MY"` no longer stores every observation's kernel
+  weights and centred design, which took memory growing as n^2.
+
 ### Inference and diagnostics
 
 * **`vcov()` gains `type = "sandwich"` and `type = "clustered"`**, and a

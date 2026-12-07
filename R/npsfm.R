@@ -200,7 +200,7 @@ npsfm <- function(formula, data, method = c("FLW", "SVKZ", "PSZ", "KPST", "MY", 
                   bw = NULL, cost = FALSE, eff = TRUE,
                   maxit = 5000, tol = 1e-3, iter = 25,
                   rts = c("vrs", "crs", "drs", "irs"),
-                  prior.fit = NULL, log.form = TRUE, verbose = FALSE) {
+                  prior.fit = NULL, log.form = TRUE, verbose = FALSE, cores = 1L) {
   .npsfm_need_np()
 
   ## np prints "Multistart 1 of 1" progress from every bandwidth search, which
@@ -213,6 +213,9 @@ npsfm <- function(formula, data, method = c("FLW", "SVKZ", "PSZ", "KPST", "MY", 
   regtype <- match.arg(regtype)
   bw.sel <- match.arg(bw.sel)
   dist <- match.arg(dist)
+  if (!is.numeric(cores) || length(cores) != 1L || is.na(cores) || cores < 1 || cores != round(cores)) {
+    stop("`cores` must be a positive whole number.", call. = FALSE)
+  }
   rts <- match.arg(rts)
 
   ## "KPST" is the alternative name for the Park-Simar-Zelenyuk estimator that
@@ -253,8 +256,8 @@ npsfm <- function(formula, data, method = c("FLW", "SVKZ", "PSZ", "KPST", "MY", 
   fit <- switch(method,
     FLW  = .npsfm_flw(xdat, ydat, dist, regtype, bw.sel, bw, cost),
     SVKZ = .npsfm_svkz(xdat, ydat, bw.sel, cost),
-    PSZ  = .npsfm_psz(xdat, ydat, bw.sel, bw, cost, maxit, verbose),
-    MY   = .npsfm_my(xdat, ydat, bw.sel, bw, cost, tol, iter, maxit, verbose),
+    PSZ  = .npsfm_psz(xdat, ydat, bw.sel, bw, cost, maxit, verbose, cores),
+    MY   = .npsfm_my(xdat, ydat, bw.sel, bw, cost, tol, iter, maxit, verbose, cores),
     SZ   = .npsfm_sz(xdat, ydat, bw.sel, bw, cost, rts, prior.fit, log.form)
   )
   total_time <- Sys.time() - start_time
@@ -387,6 +390,24 @@ nobs.npsfareg <- function(object, ...) object$nobs
 
 
 ## Kernel weights, for the local-likelihood estimators below.
+## lapply(), or parallel::mclapply() on `cores` forked processes. The local fits
+## are deterministic, so the result does not depend on `cores`; forking is not
+## available on Windows, where cores > 1 runs serially.
+.npsfm_lapply <- function(X, FUN, cores) {
+  cores <- as.integer(cores)
+  if (length(cores) != 1L || is.na(cores) || cores < 1L) {
+    stop("`cores` must be a positive whole number.", call. = FALSE)
+  }
+  if (cores > 1L && .Platform$OS.type != "windows") {
+    out <- parallel::mclapply(X, FUN, mc.cores = cores)
+    err <- vapply(out, inherits, NA, what = "try-error")
+    if (any(err)) stop(attr(out[[which(err)[1L]]], "condition"))
+    out
+  } else {
+    lapply(X, FUN)
+  }
+}
+
 .npsfm_kw <- function(xm, j, bw) {
   z <- sweep(xm, 2L, xm[j, ], "-")
   z <- sweep(z, 2L, bw, "/")
@@ -436,7 +457,7 @@ nobs.npsfareg <- function(object, ...) object$nobs
   -val
 }
 
-.npsfm_psz <- function(xdat, ydat, bw.sel, bw, cost, maxit, verbose) {
+.npsfm_psz <- function(xdat, ydat, bw.sel, bw, cost, maxit, verbose, cores = 1L) {
   cost_sc <- if (cost) -1 else 1
   yv <- cost_sc * ydat
   xm <- as.matrix(xdat)
@@ -450,10 +471,9 @@ nobs.npsfareg <- function(object, ...) object$nobs
   s2v0 <- log(max(seed$sigma_v^2, .SFA_CONSTANTS$MIN_POSITIVE))
   s2u0 <- log(max(seed$sigma_u^2, .SFA_CONSTANTS$MIN_POSITIVE))
 
-  par_store <- matrix(NA_real_, n, 3L * q)
-  conv <- integer(n)
-
-  for (j in seq_len(n)) {
+  ## One local fit per observation; each depends only on the seed, so they
+  ## run in any order, on `cores` processes when asked.
+  one <- function(j) {
     if (verbose && j %% 25L == 0L) {
       message("PSZ: observation ", j, " of ", n)
     }
@@ -471,13 +491,14 @@ nobs.npsfareg <- function(object, ...) object$nobs
       ),
       error = function(e) NULL
     )
-    if (is.null(fitj)) {
-      par_store[j, ] <- start
-      conv[j] <- -1L
-    } else {
-      par_store[j, ] <- fitj$par
-      conv[j] <- fitj$ierr
-    }
+    if (is.null(fitj)) list(par = start, conv = -1L) else list(par = fitj$par, conv = fitj$ierr)
+  }
+  fits <- .npsfm_lapply(seq_len(n), one, cores)
+  par_store <- matrix(NA_real_, n, 3L * q)
+  conv <- integer(n)
+  for (j in seq_len(n)) {
+    par_store[j, ] <- fits[[j]]$par
+    conv[j] <- fits[[j]]$conv
   }
 
   sigma_v <- sqrt(exp(pmin(par_store[, q + 1L], .SFA_CONSTANTS$EXP_CLIP_UPPER)))
@@ -523,7 +544,7 @@ nobs.npsfareg <- function(object, ...) object$nobs
   -val
 }
 
-.npsfm_my <- function(xdat, ydat, bw.sel, bw, cost, tol, iter, maxit, verbose) {
+.npsfm_my <- function(xdat, ydat, bw.sel, bw, cost, tol, iter, maxit, verbose, cores = 1L) {
   cost_sc <- if (cost) -1 else 1
   yv <- cost_sc * ydat
   xm <- as.matrix(xdat)
@@ -539,29 +560,24 @@ nobs.npsfareg <- function(object, ...) object$nobs
   )
   ab <- cbind(cost_sc * seed$frontier, cost_sc * seed$frontier_grad)
 
-  ## Precompute the kernel weights and centred designs once; they do not
-  ## change across iterations.
-  Klist <- vector("list", n)
-  Wlist <- vector("list", n)
-  for (j in seq_len(n)) {
-    Klist[[j]] <- .npsfm_kw(xm, j, bwv)
-    Wlist[[j]] <- sweep(xm, 2L, xm[j, ], "-")
-  }
-
+  ## The kernel weights and centred design of observation j are rebuilt each
+  ## time they are needed: storing them for every j took O(n^2) memory.
   step <- 1L
   dif <- Inf
   while (step <= iter && dif > tol) {
-    for (j in seq_len(n)) {
-      fitj <- tryCatch(
+    ## Each local fit uses only its own previous row and the global theta.
+    local_j <- function(j) {
+      tryCatch(
         stats::optim(ab[j, ], .my_local_nll,
           method = "BFGS", control = list(maxit = maxit),
-          yv = yv, wm = Wlist[[j]], K = Klist[[j]],
+          yv = yv, wm = sweep(xm, 2L, xm[j, ], "-"), K = .npsfm_kw(xm, j, bwv),
           lambda = theta[1], sigma = theta[2]
         )$par,
         error = function(e) ab[j, ]
       )
-      ab[j, ] <- fitj
     }
+    fits <- .npsfm_lapply(seq_len(n), local_j, cores)
+    for (j in seq_len(n)) ab[j, ] <- fits[[j]]
     ## Step 3: global update of (lambda, sigma) from the local intercepts
     e_opt <- yv - ab[, 1L]   ## composed errors eps = v - u, not centered
     new_theta <- tryCatch(

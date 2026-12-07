@@ -18,7 +18,8 @@ Only \code{"FLW"} offers inefficiency distributions other than the half-normal. 
       bw = NULL, cost = FALSE, eff = TRUE,
       maxit = 5000, tol = 1e-3, iter = 25,
       rts = c("vrs", "crs", "drs", "irs"),
-      prior.fit = NULL, log.form = TRUE, verbose = FALSE)}
+      prior.fit = NULL, log.form = TRUE, verbose = FALSE,
+      cores = 1L)}
 \arguments{
 \item{formula}{A single-part symbolic description of the frontier, \code{y ~ x1 + x2}. Unlike the package's parametric entry points \code{npsfm()} takes no \code{| z} segment: heteroskedasticity is handled nonparametrically through the covariates themselves under \code{method = "SVKZ"} and \code{"PSZ"}, and a pipe is an error rather than something silently ignored.}
 \item{data}{A data frame containing the variables named in \code{formula}.}
@@ -43,6 +44,7 @@ Only \code{"FLW"} offers inefficiency distributions other than the half-normal. 
 \item{prior.fit}{For \code{"SZ"}: a numeric vector of already-estimated frontier values, one per observation, to be monotonized. If \code{NULL} (the default) an \code{"SVKZ"} fit is computed first and used.}
 \item{log.form}{For \code{"SZ"}: whether the data are in logs, as is conventional in this literature. When \code{TRUE} (the default) the frontier and covariates are exponentiated before the DEA step and the result is returned to the log scale.}
 \item{verbose}{Logical. Report progress through the per-observation loops of \code{"PSZ"} and the outer iterations of \code{"MY"}. Defaults to \code{FALSE}.}
+\item{cores}{Number of processes for the per-observation local fits of \code{"PSZ"} and \code{"MY"}, through \code{parallel::mclapply()}. The local fits are deterministic, so the result is the same for every value. Ignored on Windows, where forking is unavailable, and by the other methods. Defaults to \code{1L}.}
 }
 \details{
 All five methods keep the composed-error structure \eqn{y = m(x) + v - u} of \code{\link{sfm}} and relax only the linear frontier.
