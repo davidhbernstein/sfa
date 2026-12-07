@@ -2337,6 +2337,37 @@
   out
 }
 
+## X_i %*% v for every firm, stacked. Kept per firm on purpose: an optimized
+## BLAS rounds one tall product differently from many short ones, and these
+## must reproduce the per-firm likelihoods exactly.
+.per_firm_matvec <- function(Mlist, v) {
+  unlist(lapply(Mlist, function(M) as.vector(M %*% v)), use.names = FALSE)
+}
+
+## Each firm's simulated density, all firms at once: the mean over draws of the
+## product over periods of the normal/half-normal density at E. E is n x R
+## (production-oriented) with each firm's rows contiguous (first row `first`,
+## t rows); lam and sig are scalars or one per row. The product runs row by
+## row and each firm's mean is mean() itself, so the numbers are those of one
+## call per firm (the per-firm form this replaced).
+.re_sim_mean_stacked <- function(E, lam, sig, first, t, floor, clip = FALSE) {
+  z1 <- E / sig
+  z2 <- -E * lam / sig
+  if (clip) {
+    z1[z1 > .SFA_CONSTANTS$CLIP_Z1_UPPER] <- .SFA_CONSTANTS$CLIP_Z1_UPPER
+    z1[z1 < .SFA_CONSTANTS$CLIP_Z1_LOWER] <- .SFA_CONSTANTS$CLIP_Z1_LOWER
+    z2[z2 > .SFA_CONSTANTS$CLIP_Z2_UPPER] <- .SFA_CONSTANTS$CLIP_Z2_UPPER
+    z2[z2 < .SFA_CONSTANTS$CLIP_Z2_LOWER] <- .SFA_CONSTANTS$CLIP_Z2_LOWER
+  }
+  M <- (2 / sig) * dnorm(z1) * pmax(pnorm(z2), floor)
+  cp <- M[first, , drop = FALSE]
+  for (k in seq_len(max(t))[-1L]) {
+    f <- which(t >= k)
+    cp[f, ] <- cp[f, , drop = FALSE] * M[first[f] + k - 1L, , drop = FALSE]
+  }
+  vapply(seq_len(nrow(cp)), function(i) mean(cp[i, ]), numeric(1))
+}
+
 .gtre_sim_logdens <- function(E, lambda, sigma, gid, ngroups) {
   z1 <- E / sigma
   z2 <- -E * lambda / sigma
@@ -4246,21 +4277,6 @@
   Ti <- length(y)
   e <- matrix(y, Ti, length(a_d1)) - rep(a_d1, each = Ti)
   if (is.null(b_d2)) e else e + rep(b_d2, each = Ti)
-}
-
-## One firm's simulated density: the mean over draws of the product over periods
-## of the normal/half-normal density at `eps` (T x R, production-oriented).
-## lam and sig are scalars or one per period.
-.re_sim_mean <- function(eps, lam, sig, floor, clip = FALSE) {
-  z1 <- eps / sig
-  z2 <- -eps * lam / sig
-  if (clip) {
-    z1[z1 > .SFA_CONSTANTS$CLIP_Z1_UPPER] <- .SFA_CONSTANTS$CLIP_Z1_UPPER
-    z1[z1 < .SFA_CONSTANTS$CLIP_Z1_LOWER] <- .SFA_CONSTANTS$CLIP_Z1_LOWER
-    z2[z2 > .SFA_CONSTANTS$CLIP_Z2_UPPER] <- .SFA_CONSTANTS$CLIP_Z2_UPPER
-    z2[z2 < .SFA_CONSTANTS$CLIP_Z2_LOWER] <- .SFA_CONSTANTS$CLIP_Z2_LOWER
-  }
-  mean(.col_prods((2 / sig) * dnorm(z1) * pmax(pnorm(z2), floor)))
 }
 
 ## The exact objective of TRE and TRE_Z, around .tre_quad_loglik(). `unpack` maps

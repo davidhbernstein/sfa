@@ -629,33 +629,37 @@ psfm <- function(formula,
     .H1 <- D1[.gid, , drop = FALSE]
     .H2 <- D2[.gid, , drop = FALSE]
 
+    ## The per-firm simulated likelihood, evaluated for all firms at once with
+    ## the per-firm arithmetic (.re_sim_mean_stacked): the same numbers as one
+    ## call per firm, without N trips through the interpreter.
+    .first1 <- cumsum(c(1L, as.integer(t[-N])))
+    .Ymat1 <- matrix(.yv, length(.yv), ncol(D1))
     fn_1_loop <- function(x, per_obs = FALSE) {
       GTRE <- model_name == "GTRE"
       x_x_vec <- if (GTRE) x[5:as.numeric(n_x_vars + 4)] else x[4:as.numeric(n_x_vars + 3)]
-      half <- function(e, ii, clip) {
-        e <- inefdec_n * (e - as.vector(data_i_vars[[ii]] %*% x_x_vec))
-        log(max(.re_sim_mean(e, x[1], x[2], floor = e * 0 + .Machine$double.xmin, clip = clip),
-          .Machine$double.xmin))
+      xb <- .per_firm_matvec(data_i_vars, x_x_vec)
+      half <- function(e, clip) {
+        e <- inefdec_n * (e - xb)
+        log(pmax(.re_sim_mean_stacked(e, x[1], x[2], .first1, t,
+          floor = e * 0 + .Machine$double.xmin, clip = clip), .Machine$double.xmin))
       }
-      fn1 <- function(ii) {
-        if (GTRE) {
-          ## The draw and its reflection, averaged on the DENSITY scale: the
-          ## mean of the logs is the geometric mean, a finite-R downward bias.
-          prod_vec_n <- .log_mean_exp2(
-            half(.re_draw_eps(Y[[ii]], x[3] * D1[ii, ], x[4] * D2[ii, ] * inefdec_n), ii, clip = TRUE),
-            half(.re_draw_eps(Y[[ii]], -(x[3] * D1[ii, ]), x[4] * D2[ii, ] * inefdec_n), ii, clip = FALSE)
-          )
-        } else {
-          ## The draw term follows the orientation, so that a cost fit of -y is
-          ## exactly the mirror of the production fit of y (A108): alpha is
-          ## symmetric, but a finite set of draws is not.
-          prod_vec_n <- half(.re_draw_eps(Y[[ii]], inefdec_n * x[3] * D1[ii, ]), ii, clip = TRUE)
-        }
-
-        return(-prod_vec_n)
+      if (GTRE) {
+        ## The draw and its reflection, averaged on the DENSITY scale: the
+        ## mean of the logs is the geometric mean, a finite-R downward bias.
+        hterm <- (x[4] * D2 * inefdec_n)[.gid, , drop = FALSE]
+        a1 <- (x[3] * D1)[.gid, , drop = FALSE]
+        prod_vec_n <- .log_mean_exp2(
+          half(.Ymat1 - a1 + hterm, clip = TRUE),
+          half(.Ymat1 - (-a1) + hterm, clip = FALSE)
+        )
+      } else {
+        ## The draw term follows the orientation, so that a cost fit of -y is
+        ## exactly the mirror of the production fit of y (A108): alpha is
+        ## symmetric, but a finite set of draws is not.
+        prod_vec_n <- half(.Ymat1 - (inefdec_n * x[3] * D1)[.gid, , drop = FALSE], clip = TRUE)
       }
 
-      fn1_apply <- unlist(lapply(1:N, fn1))
+      fn1_apply <- -prod_vec_n
       if (isTRUE(per_obs)) return(-fn1_apply)
       fn1_apply[is.nan(fn1_apply)] <- sqrt(.SFA_CONSTANTS$MAX_VALUE / length(x))
       fn1_apply[is.infinite(fn1_apply)] <- sqrt(.SFA_CONSTANTS$MAX_VALUE / length(x))
@@ -961,7 +965,19 @@ psfm <- function(formula,
     .z_const <- identical(as.character(z_vars), "(Intercept)")
     .zp_const <- identical(as.character(zp_vars), "(Intercept)")
 
-    ## GTRE simulated negative log-likelihood
+    ## Stacked copies, one row per observation, built once per fit.
+    .gz <- rep(seq_len(N), times = t)
+    .yz <- unlist(Y, use.names = FALSE)
+    .first <- cumsum(c(1L, as.integer(t[-N])))
+    .rows_of <- lapply(seq_len(N), function(ii) .first[ii] + seq_len(t[ii]) - 1L)
+    .Ymat <- matrix(.yz, length(.yz), ncol(D1))
+    ## A firm with any non-finite variance predictor gets this contribution.
+    .bail <- (.SFA_CONSTANTS$MAX_VALUE)^0.1
+    .firm_any <- function(v) rowsum(as.numeric(v), .gz, reorder = FALSE)[, 1] > 0
+
+    ## GTRE simulated negative log-likelihood, all firms at once. Same
+    ## arithmetic, element for element, as the per-firm loop it replaced
+    ## (.re_sim_mean_stacked), so the same numbers.
     fn <- function(x, per_obs = FALSE) {
       beta_start <- 3
       beta_end <- beta_start + n_x_vars - 1
@@ -973,84 +989,53 @@ psfm <- function(formula,
       deltap_end <- deltap_start + n_zp_vars - 1
 
       beta <- x[beta_start:beta_end]
-
       delta <- x[delta_start:delta_end]
       delta_p <- x[deltap_start:deltap_end]
 
-      sig_v <- x[1]
-      sig_r <- x[2]
-
       ## Enforce positivity on sigma_v and sigma_r
-      sig_v <- max(sig_v, .SFA_CONSTANTS$MIN_POSITIVE)
-      sig_r <- max(sig_r, .SFA_CONSTANTS$MIN_POSITIVE)
+      sig_v <- max(x[1], .SFA_CONSTANTS$MIN_POSITIVE)
+      sig_r <- max(x[2], .SFA_CONSTANTS$MIN_POSITIVE)
 
       ## Bound the variance linear predictors before exponentiating.
       eta_bound <- 40
+      bad <- logical(N)
 
-      ## One firm-level log-likelihood contribution
-      ll_i <- function(ii) {
-        Ti <- t[ii]
-
-        ## Persistent inefficiency scale for firm i IMPORTANT: This is
-        ## computed inside the firm-specific contribution, not outside.
-        sigma_h_fun <- if (!.zp_const) {
-          eta_h_i <- as.numeric(data_zp_vars[[ii]] %*% delta_p)
-          if (any(!is.finite(eta_h_i))) {
-            return((.SFA_CONSTANTS$MAX_VALUE)^0.1)
-          }
-          eta_h_i <- pmin(pmax(eta_h_i, -eta_bound), eta_bound)
-          mean(sqrt(exp(eta_h_i)))
-        } else {
-          eta_h_i <- x[deltap_end]
-          if (!is.finite(eta_h_i)) {
-            return((.SFA_CONSTANTS$MAX_VALUE)^0.1)
-          }
-          eta_h_i <- pmin(pmax(eta_h_i, -eta_bound), eta_bound)
-          sqrt(exp(eta_h_i))
-        }
-
-
-        ## Construct epsilon_it draw-by-draw. The alpha draw term follows the
-        ## orientation, as h's does, so a cost fit of -y mirrors the production
-        ## fit of y exactly (A108).
-        eps_ii <- .re_draw_eps(Y[[ii]], inefdec_n * sig_r * D1[ii, ], sigma_h_fun * D2[ii, ] * inefdec_n)
-
-        ## Remove frontier mean: one matrix multiply (Ti x k times k) instead
-        ## of n_x_vars separate Ti x R temporary matrices/subtractions.
-        eps_ii <- eps_ii - as.vector(data_i_vars[[ii]] %*% beta)
-
-        eps_ii <- inefdec_n * eps_ii
-
-        ## Transient inefficiency scale
-        sigma_u_fun <- if (!.z_const) {
-          eta_u_i <- as.numeric(data_z_vars[[ii]] %*% delta)
-          if (any(!is.finite(eta_u_i))) {
-            return((.SFA_CONSTANTS$MAX_VALUE)^0.1)
-          }
-          eta_u_i <- pmin(pmax(eta_u_i, -eta_bound), eta_bound)
-          sqrt(exp(eta_u_i))
-        } else {
-          eta_u_i <- x[delta_end]
-          if (!is.finite(eta_u_i)) {
-            return((.SFA_CONSTANTS$MAX_VALUE)^0.1)
-          }
-          eta_u_i <- pmin(pmax(eta_u_i, -eta_bound), eta_bound)
-          sqrt(exp(eta_u_i))
-        }
-
-        sigma_fun <- sqrt(sig_v^2 + sigma_u_fun^2)
-        lamb_fun <- sigma_u_fun / sig_v
-
-        prod_vec_n <- log(.re_sim_mean(eps_ii, lamb_fun, sigma_fun,
-          floor = .SFA_CONSTANTS$MIN_POSITIVE))
-        -prod_vec_n
+      ## Persistent inefficiency scale: one per firm, the mean over its rows.
+      if (!.zp_const) {
+        eta_h <- .per_firm_matvec(data_zp_vars, delta_p)
+        bad <- bad | .firm_any(!is.finite(eta_h))
+        eta_h <- pmin(pmax(eta_h, -eta_bound), eta_bound)
+        sh_row <- sqrt(exp(eta_h))
+        sigma_h <- vapply(.rows_of, function(r) mean(sh_row[r]), numeric(1))
+      } else {
+        eta_h <- x[deltap_end]
+        if (!is.finite(eta_h)) bad[] <- TRUE
+        sigma_h <- sqrt(exp(pmin(pmax(eta_h, -eta_bound), eta_bound)))
       }
 
-      ll_vec <- unlist(lapply(seq_len(N), ll_i))
+      ## Transient inefficiency scale: one per row.
+      if (!.z_const) {
+        eta_u <- .per_firm_matvec(data_z_vars, delta)
+        bad <- bad | .firm_any(!is.finite(eta_u))
+      } else {
+        eta_u <- rep(x[delta_end], length(.gz))
+        if (!is.finite(x[delta_end])) bad[] <- TRUE
+      }
+      sigma_u <- sqrt(exp(pmin(pmax(eta_u, -eta_bound), eta_bound)))
+
+      ## epsilon_it draw by draw; the alpha draw term follows the orientation,
+      ## as h's does, so a cost fit of -y mirrors the production fit (A108).
+      E <- .Ymat - (inefdec_n * sig_r * D1)[.gz, , drop = FALSE] +
+        (sigma_h * D2 * inefdec_n)[.gz, , drop = FALSE]
+      E <- inefdec_n * (E - .per_firm_matvec(data_i_vars, beta))
+
+      ll_vec <- -log(.re_sim_mean_stacked(E, sigma_u / sig_v, sqrt(sig_v^2 + sigma_u^2),
+        .first, t, floor = .SFA_CONSTANTS$MIN_POSITIVE))
+      ll_vec[bad] <- .bail
       if (isTRUE(per_obs)) return(-ll_vec)
 
-      ll_vec[which(ll_vec == Inf)] <- (.SFA_CONSTANTS$MAX_VALUE)^0.1
-      ll_vec[which(ll_vec == -Inf)] <- -(.SFA_CONSTANTS$MAX_VALUE)^0.1
+      ll_vec[which(ll_vec == Inf)] <- .bail
+      ll_vec[which(ll_vec == -Inf)] <- -.bail
 
       sum(ll_vec[is.finite(ll_vec)])
     }
@@ -1254,23 +1239,22 @@ psfm <- function(formula,
     data_i_vars <- FD$blocks$x
     data_z_vars <- FD$blocks$z
 
+    ## Stacked copies, one row per observation; the likelihood is evaluated for
+    ## all firms at once with the per-firm loop's arithmetic
+    ## (.re_sim_mean_stacked), so the same numbers.
+    .gs <- rep(seq_len(N), times = t)
+    .first_s <- cumsum(c(1L, as.integer(t[-N])))
+    .Ys <- matrix(unlist(Y, use.names = FALSE), length(.gs), ncol(D1))
+
     fn <- function(x, per_obs = FALSE) {
       x_x_vec <- x[3:as.numeric(n_x_vars + 2)]
+      z_z_vec <- x[(n_x_vars + 3):(n_x_vars + 2 + n_z_vars)]
 
-      for (qq in seq_len(n_z_vars)) {
-        v <- qq + 2 + n_x_vars
-        z_z_vec[qq] <- x[v]
-      }
-
-      fn1 <- function(ii) {
-        e_ii <- .re_draw_eps(Y[[ii]], inefdec_n * x[2] * D1[ii, ])   # orientation-equivariant (A108)
-        e_ii <- inefdec_n * (e_ii - as.vector(data_i_vars[[ii]] %*% x_x_vec))
-        sigma_u_fun <- sqrt(exp(as.vector(data_z_vars[[ii]] %*% z_z_vec)))
-        -log(.re_sim_mean(e_ii, sigma_u_fun / x[1], sqrt(x[1]^2 + sigma_u_fun^2),
-          floor = .SFA_CONSTANTS$MIN_POSITIVE))
-      }
-
-      fn1_apply <- unlist(lapply(1:N, fn1))
+      e <- .Ys - (inefdec_n * x[2] * D1)[.gs, , drop = FALSE]   # orientation-equivariant (A108)
+      e <- inefdec_n * (e - .per_firm_matvec(data_i_vars, x_x_vec))
+      sigma_u_fun <- sqrt(exp(.per_firm_matvec(data_z_vars, z_z_vec)))
+      fn1_apply <- -log(.re_sim_mean_stacked(e, sigma_u_fun / x[1], sqrt(x[1]^2 + sigma_u_fun^2),
+        .first_s, t, floor = .SFA_CONSTANTS$MIN_POSITIVE))
       if (isTRUE(per_obs)) return(-fn1_apply)
 
       fn1_apply[which(fn1_apply == Inf)] <- (.SFA_CONSTANTS$MAX_VALUE)^.1
