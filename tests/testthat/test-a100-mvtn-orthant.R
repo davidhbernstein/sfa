@@ -24,14 +24,46 @@ test_that("the equicorrelated orthant is exact for q >= 0, deep in the tail too"
     tolerance = 1e-10)
 })
 
-test_that("q < 0 (rho < 0) falls back to a converged deterministic rule", {
-  set.seed(2); m <- rnorm(6)
-  ref <- log(as.numeric(mvtnorm::pmvnorm(upper = rep(0, 6), mean = m,
-    sigma = diag(0.5, 6) - 0.05,
-    algorithm = mvtnorm::GenzBretz(maxpts = 1e7, abseps = 1e-14, releps = 1e-10))))
-  expect_equal(.equi_log_orthant(m, 0.5, -0.05), ref, tolerance = 1e-6)
+## q < 0 (A112): exact T = 2 reference by conditioning on w_1, whose conditional
+## law is N(m_2 + q/v (w_1 - m_1), r + q - q^2/v), v = r + q.
+.orth2_exact <- function(m, r, q) {
+  v <- r + q; cv <- sqrt(v - q^2 / v)
+  lf <- function(x) dnorm(x, m[1], sqrt(v), log = TRUE) +
+    pnorm(0, m[2] + q / v * (x - m[1]), cv, log.p = TRUE)
+  md <- optimize(lf, c(min(m[1], 0) - 40 * sqrt(v), 0), maximum = TRUE)$maximum
+  l0 <- lf(md)
+  l0 + log(integrate(function(x) exp(lf(x) - l0), -Inf, 0, rel.tol = 1e-13)$value)
+}
+
+test_that("q < 0 (rho < 0) is exact, up to the edge of positive-definiteness", {
+  for (frac in c(0.05, 0.5, 0.9, 0.99)) {
+    r <- 0.8; q <- -frac * r / 2
+    for (m in list(c(0, 0), c(-1, 0.4), c(0.8, 1.5), c(-3, -2)))
+      expect_equal(.equi_log_orthant(m, r, q), .orth2_exact(m, r, q), tolerance = 1e-9)
+  }
+  ## T = 6 against Miwa at its finest grid. Row 3 is in the tail (log P = -34.8),
+  ## where Miwa levels off 7e-5 low however fine its grid, so it is pinned
+  ## against a tight GenzBretz instead (its own error estimate 2e-7).
+  set.seed(2); M <- matrix(rnorm(18), 3)
+  pm <- function(m, alg) log(as.numeric(mvtnorm::pmvnorm(upper = rep(0, 6),
+    mean = m, sigma = diag(0.5, 6) - 0.05, algorithm = alg)))
+  ref <- apply(M[1:2, ], 1, pm, alg = mvtnorm::Miwa(steps = 4096))
+  expect_equal(.equi_log_orthant(M[1:2, ], 0.5, -0.05), ref, tolerance = 1e-9)
+  set.seed(1)
+  expect_equal(.equi_log_orthant(M[3, ], 0.5, -0.05),
+    pm(M[3, ], mvtnorm::GenzBretz(maxpts = 5e7, abseps = 0, releps = 1e-9)), tolerance = 1e-6)
   ## outside positive-definiteness: NA, never a number
-  expect_true(is.na(.equi_log_orthant(m, 0.5, -0.2)))
+  expect_true(is.na(.equi_log_orthant(M[1, ], 0.5, -0.2)))
+})
+
+test_that("q < 0 at long T is fast (A112: Miwa took ~64 s per orthant at T = 10)", {
+  set.seed(3); M <- matrix(rnorm(101 * 12, -0.3), 101)
+  t0 <- proc.time()[[3]]
+  v <- .equi_log_orthant(M, 1, -0.5 / 12)
+  expect_true(all(is.finite(v)))
+  expect_lt(proc.time()[[3]] - t0, 10)
+  ## no row needed the pmvnorm fallback
+  expect_false(anyNA(.equi_log_orthant_neg(-M, sqrt(0.5 / 12), 0.5)))
 })
 
 test_that("u_hat and exp_u_hat are the exact truncated-normal posterior moments", {

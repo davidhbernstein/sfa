@@ -49,8 +49,8 @@
 ## vectorised over rows), scaled by the curvature there. Exact to ~1e-12
 ## relative, including far in the tail where the old mnormt::sadmvn() at its
 ## defaults ("accuracy non achieved", status discarded) was off by ~3e-3.
-## q < 0 has no real one-factor form: mvtnorm's Miwa rule (deterministic) up
-## to T = 20, GenzBretz at a tight tolerance beyond.
+## q < 0 (A112): the same integral with an imaginary factor, sqrt(q) = i sqrt(-q),
+## taken along the line through its saddle point; see .equi_log_orthant_neg().
 .equi_log_orthant <- function(M, r, q, n_nodes = 48L) {
   if (!is.matrix(M)) M <- matrix(M, nrow = 1L)
   n <- nrow(M); Tn <- ncol(M)
@@ -58,16 +58,10 @@
     return(rep(NA_real_, n))
   }
   if (q < 0) {
-    S <- diag(r, Tn) + q
-    alg <- if (Tn <= 20L) mvtnorm::Miwa(steps = 512L) else
-      mvtnorm::GenzBretz(maxpts = 1e6, abseps = 1e-12, releps = 1e-8)
-    .rng_state <- .rng_snapshot(); on.exit(.rng_restore(.rng_state), add = TRUE)
-    set.seed(20261118L)
-    return(apply(M, 1L, function(m) {
-      p <- tryCatch(as.numeric(mvtnorm::pmvnorm(upper = rep(0, Tn), mean = m,
-        sigma = S, algorithm = alg)), error = function(e) NA_real_)
-      if (is.finite(p) && p > 0) log(p) else NA_real_
-    }))
+    out <- .equi_log_orthant_neg(-M / sqrt(r), sqrt(-q / r), (r + Tn * q) / r)
+    bad <- is.na(out)
+    if (any(bad)) out[bad] <- .equi_log_orthant_pmvnorm(M[bad, , drop = FALSE], r, q)
+    return(out)
   }
   sr <- sqrt(r)
   A <- -M / sr
@@ -98,6 +92,102 @@
   if (!is.matrix(L)) L <- matrix(L, nrow = n)
   mx <- apply(L, 1L, max)
   mx + log(rowSums(exp(L - mx))) + log(sqrt(2) * sd_c) - 0.5 * log(2 * pi)
+}
+
+## Faddeeva function w(z) = exp(-z^2) erfc(-iz) for Im(z) > 0: Weideman's (1994)
+## rational expansion, 64 terms, about 1e-15 relative.
+.FADDEEVA_COEF <- local({
+  N <- 64L; M <- 2L * N; M2 <- 2L * M; L <- sqrt(N / sqrt(2))
+  t <- L * tan(((-M + 1):(M - 1)) * pi / (2 * M))
+  f <- c(0, exp(-t^2) * (L^2 + t^2))
+  a <- Re(stats::fft(c(f[(M + 1):M2], f[1:M]))) / M2
+  list(a = rev(a[2:(N + 1)]), L = L)
+})
+.faddeeva_uhp <- function(z) {
+  L <- .FADDEEVA_COEF$L; Z <- (L + 1i * z) / (L - 1i * z)
+  p <- 0
+  for (ak in .FADDEEVA_COEF$a) p <- p * Z + ak
+  2 * p / (L - 1i * z)^2 + (1 / sqrt(pi)) / (L - 1i * z)
+}
+
+## log Phi(z) for complex z, through w(); Re(z) >= 0 by Phi(z) = 1 - Phi(-z).
+.log_pnorm_c <- function(z) {
+  out <- complex(length(z)); neg <- Re(z) < 0
+  out[neg] <- log(0.5) - z[neg]^2 / 2 + log(.faddeeva_uhp(-1i * z[neg] / sqrt(2)))
+  zp <- -z[!neg]
+  l <- log(0.5) - zp^2 / 2 + log(.faddeeva_uhp(-1i * zp / sqrt(2)))
+  big <- Re(l) > 0
+  o <- complex(length(l))
+  o[!big] <- log(1 - exp(l[!big]))
+  o[big] <- l[big] + log(exp(-l[big]) - 1)
+  out[!neg] <- o
+  out
+}
+
+## log Pr(w <= 0), w ~ N(m, r I + q J), q < 0, one per row of A = -M / sqrt(r);
+## g = sqrt(-q / r), delta = (r + T q) / r > 0. The integral over c of
+## phi(c) prod_t Phi(A_t - i g c), taken by the trapezoid rule along the line
+## through its saddle point. Rows that fail a check return NA.
+.equi_log_orthant_neg <- function(A, g, delta) {
+  n <- nrow(A)
+  h <- function(k) k^2 / 2 + rowSums(pnorm(A + g * k, log.p = TRUE))
+  k <- rep(0, n); hk <- h(k)
+  for (it in 1:100) {
+    X <- A + g * k
+    Mi <- exp(dnorm(X, log = TRUE) - pnorm(X, log.p = TRUE))
+    step <- -(k + g * rowSums(Mi)) / (1 - g^2 * rowSums(.mills_curv(Mi, X)))
+    for (j in 1:40) {                  # damped: h is convex, never step uphill
+      kn <- k + step; hn <- h(kn)
+      bad <- !(hn <= hk + 1e-12 * abs(hk))
+      if (!any(bad)) break
+      step[bad] <- step[bad] / 2
+    }
+    k <- kn; hk <- hn
+    if (max(abs(step)) < 1e-12) break
+  }
+  X <- A + g * k
+  Mi <- exp(dnorm(X, log = TRUE) - pnorm(X, log.p = TRUE))
+  sd <- 1 / sqrt(pmax(1 - g^2 * rowSums(.mills_curv(Mi, X)), delta))
+  hs <- sd / 4
+  K <- ceiling((sqrt(90 / delta) + 10 * sd) / hs)
+  out <- rep(NA_real_, n)
+  ok <- is.finite(k) & K <= 20000L
+  if (!any(ok)) return(out)
+  B <- (A + g * k)[ok, , drop = FALSE]; kk <- k[ok]; hh <- hs[ok]; KK <- K[ok]
+  m <- sum(ok); Kmax <- max(KK)
+  Lr <- Li <- matrix(NA_real_, m, Kmax + 1L)
+  for (j in 0:Kmax) {
+    a <- j <= KK
+    x <- j * hh[a]
+    lc <- -(x + 1i * kk[a])^2 / 2 +
+      rowSums(matrix(.log_pnorm_c(as.vector(B[a, , drop = FALSE] - 1i * g * x)), sum(a)))
+    Lr[a, j + 1L] <- Re(lc); Li[a, j + 1L] <- Im(lc)
+  }
+  wt <- matrix(rep(c(0.5, rep(1, Kmax)), each = m), m)
+  mx <- apply(Lr, 1L, max, na.rm = TRUE)
+  E <- wt * exp(Lr - mx)
+  s <- rowSums(E * cos(Li), na.rm = TRUE)
+  tot <- rowSums(E, na.rm = TRUE)
+  last <- Lr[cbind(seq_len(m), KK + 1L)] - mx
+  good <- is.finite(s) & s > 0 & tot / s < 1e6 & last < -25
+  res <- 2 * hh * s
+  out[which(ok)[good]] <- mx[good] + log(res[good]) - 0.5 * log(2 * pi)
+  out
+}
+
+## The previous q < 0 route, kept as the fallback for rows the saddle-point
+## integral rejects: Miwa (deterministic) up to T = 8, GenzBretz beyond.
+.equi_log_orthant_pmvnorm <- function(M, r, q) {
+  Tn <- ncol(M); S <- diag(r, Tn) + q
+  alg <- if (Tn <= 8L) mvtnorm::Miwa(steps = 512L) else
+    mvtnorm::GenzBretz(maxpts = 1e6, abseps = 1e-12, releps = 1e-8)
+  .rng_state <- .rng_snapshot(); on.exit(.rng_restore(.rng_state), add = TRUE)
+  set.seed(20261118L)
+  apply(M, 1L, function(m) {
+    p <- tryCatch(as.numeric(mvtnorm::pmvnorm(upper = rep(0, Tn), mean = m,
+      sigma = S, algorithm = alg)), error = function(e) NA_real_)
+    if (is.finite(p) && p > 0) log(p) else NA_real_
+  })
 }
 
 ## Posterior scores for the firm's w ~ N(mu_i, r I + q J) truncated to w <= 0
