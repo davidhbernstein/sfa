@@ -45,6 +45,18 @@ otherwise make both routes agree and both be wrong.
 in \eqn{u}, so the most efficient \eqn{p} are the smallest \eqn{p} of \eqn{u}:
 the reported value is \eqn{p^{-1}\int_0^{Q(p)} e^{-u}f(u)\,du}. It necessarily
 exceeds the unconditional mean and falls as \eqn{p} rises.
+
+\bold{Covariate-dependent inefficiency.} When the distribution of \eqn{u}
+depends on covariates (\code{"NHN_Z"}, \code{"NE_Z"}, or \code{"NHN"},
+\code{"NE"} or \code{"NTN"} with \code{uhet}, \code{vhet}, \code{muhet} or
+\code{scaling}), each observation has its own distribution of \eqn{u}. The
+reported mean is that of their mixture over the estimation sample,
+\eqn{n^{-1}\sum_i E[\exp(-U_i)]}, from the closed forms. \eqn{Q(p)} is
+the quantile of the mixture, so the supra-percentile means are those of the
+sample's most efficient \eqn{p}, with closed-form partial integrals. New in
+1.3.0; these fits used to give an error. \code{parameters} then gives the
+mean, minimum and maximum of \eqn{\sigma_U} (and the mean of \eqn{\mu}
+where it varies).
 }
 \value{
 A list with \code{model}, \code{distribution}, the \code{parameters} used,
