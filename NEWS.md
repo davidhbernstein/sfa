@@ -179,8 +179,11 @@ wrong result came without an error or a warning.
   computed by adaptive Gauss-Hermite quadrature to about twelve digits. It was
   `mnormt::sadmvn()` at its defaults, which at T = 10 does not reach its
   tolerance and whose status was discarded: `logLik` was off by 0.039 at
-  N = 40, and by more in the tail. rho < 0 uses `mvtnorm`'s deterministic
-  Miwa rule. `u_hat` is now E[u | e] (Tallis 1961) and `exp_u_hat`
+  N = 40, and by more in the tail. rho < 0 uses the same integral with an
+  imaginary factor, taken through its saddle point; `mvtnorm`'s Miwa rule,
+  used there before, took about a minute per firm at T = 10, so a fit that
+  tried a negative rho at T >= 9 effectively hung, and it was off by up to
+  0.02 in the log near the bound. `u_hat` is now E[u | e] (Tallis 1961) and `exp_u_hat`
   E[exp(-u) | e] (the truncated normal's moment generating function); `u_hat`
   was a documented approximation, off by up to 0.145, and `exp_u_hat` was
   `exp(-u_hat)`. Fits are also much faster: 7 s instead of 503 s on a
