@@ -708,6 +708,14 @@ wrong result came without an error or a warning.
   at every quadrature node. Estimates, standard errors and efficiency scores
   are unchanged to the last bit.
 
+* **`psfm("FD")` is about four times faster** (47 s to 12 s on 100 firms over
+  10 periods). Each likelihood evaluation used to solve the firm's differenced
+  noise covariance three times per firm. It now solves once per firm with
+  `vhet`, and once per distinct panel length without it, since that matrix
+  then depends on the firm only through its number of periods. Estimates,
+  standard errors and efficiency scores are unchanged to the last bit, on
+  balanced and unbalanced panels and with `vhet`.
+
 ## Bug fixes
 
 * **`meanefficiency()` works for fits whose inefficiency depends on
