@@ -1,40 +1,4 @@
-## Mundlak / Mundlak-Maddala adjustment terms for the true effects panel
-## models. Gap L10, from Karagiannis and Kellermann (2019), J Prod Anal
-## 51:175-187. See notes/code_history/mundlak.md.
-##
-## The true random effects model of Greene (2005) assumes the firm effect is
-## INDEPENDENT of the regressors. When it is not -- and in production data it
-## usually is not, because more capable managers choose different input levels
-## -- the effect is partly absorbed into the slopes and partly into
-## inefficiency, so the technology parameters are biased and inefficiency is
-## understated.
-##
-## Mundlak's (1978) device is to admit the correlation and model it rather than
-## assume it away:
-##
-##   alpha_i = pi' xbar_i + delta_i
-##
-## with xbar_i the firm's own mean of the regressors. Substituting into the
-## frontier leaves a model that is ALGEBRAICALLY the same likelihood with a
-## wider design matrix -- which is why this is a covariate-block change and not
-## a new model_name.
-##
-## Karagiannis and Kellermann widen it further. Their Mundlak-Maddala form
-##
-##   alpha_i = pi' xbar*_i + gamma' z_i + delta_i,   x*_it = (x_it, z_it)
-##
-## adds ENVIRONMENTAL variables: things outside the producer's control that
-## shape the conditions it works in -- agro-ecological conditions, topography,
-## population density, the geography an airline serves. Those enter as
-## ordinary time-invariant regressors, so `mundlak` here covers the piece a
-## user cannot easily build by hand: the within-firm means, computed against
-## the same panel index the fit uses.
-##
-## Their third variant (Hausman-Taylor) lets only a SUBSET of the regressors
-## correlate with the effect, on the argument that the effect is plausibly
-## uncorrelated with, say, a neutral time trend. That is why `mundlak` takes a
-## formula naming variables rather than a single TRUE/FALSE: `~ .` gives the
-## Mundlak-Maddala case, and naming a subset gives the Hausman-Taylor one.
+## Mundlak / Mundlak-Maddala adjustment terms for the true effects panel models.
 
 ## Frontier regressors, i.e. the variables in the first pipe segment. The later
 ## segments parameterize variances and are not part of f(x), so averaging them
@@ -47,9 +11,7 @@
 }
 
 ## Insert new terms into the FIRST pipe segment, leaving any variance segments
-## untouched. Done on the deparsed string because `Formula` has no insertion
-## operator and rebuilding a multi-part formula term by term loses the
-## environment; the string form keeps the pipes exactly where they were.
+## untouched.
 .add_to_frontier <- function(formula, new_terms) {
   if (!length(new_terms)) return(formula)
   s <- paste(deparse(formula), collapse = " ")
@@ -65,12 +27,6 @@
 }
 
 ## Group means of `vars` within `id`, appended to `data` under a prefix.
-##
-## A variable that is ALREADY constant within firm gets no mean column: its
-## own mean is itself, so including both would be exactly collinear and the
-## design matrix would drop rank. Karagiannis and Kellermann's environmental
-## z_i are exactly this case -- they enter the auxiliary equation directly, not
-## through a mean -- so this is the specification, not a convenience.
 .mundlak_augment <- function(data, id, vars, prefix = "mbar_") {
   keep <- character(0)
   dropped <- character(0)

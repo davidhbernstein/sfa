@@ -1,14 +1,6 @@
-## Heteroskedastic cross-sectional frontiers. sigma_u, sigma_v and (for the
-## truncated-normal family) the pre-truncation mean may each be driven by their
-## own covariates. This is the engine behind sfm()'s `vhet` and `muhet`
-## arguments; see notes/code_history/het.md for the derivations.
+## Heteroskedastic cross-sectional frontiers.
 
-## Build one variance-determinant design matrix. NULL means intercept-only,
-## i.e. the homoskedastic case, which keeps a single code path for both.
-## `caller` names the entry point in the error messages. It defaults to
-## "sfm" because that is where this engine started; ttsfm(), zsfm() and
-## psfm("FD") pass their own name so a user is not told to fix a call they
-## did not make.
+## Build one variance-determinant design matrix.
 .het_design <- function(f, data, label, caller = "sfm") {
   n <- nrow(data)
   if (is.null(f)) {
@@ -41,13 +33,7 @@
   X
 }
 
-## The starting value for one variance-determinant block: put the moment
-## estimate on the block's INTERCEPT and leave the slopes at zero, so the fit
-## begins from the homoskedastic model rather than asserting a direction.
-## `~ 0 + z` has no intercept, hence the fallback to column one.
-##
-## Shared by every entry point that grew a `vhet` block, so the three cannot
-## drift apart on what log(sigma) versus log(sigma^2) means.
+## The starting value for one variance-determinant block.
 .het_block_start <- function(Z, sigma, z_link = "sd") {
   d <- rep(0, ncol(Z))
   j <- match("(Intercept)", colnames(Z), nomatch = 1L)
@@ -73,10 +59,7 @@
   m2 <- mean(e^2)
   m3 <- mean(e^3)
   sd_e <- sqrt(max(m2, .Machine$double.eps))
-  ## A production frontier implies m3 < 0. Under wrong skew the moment
-  ## equations have no admissible root (Olson, Schmidt and Waldman 1980), so
-  ## fall back to a neutral split rather than failing here -- the likelihood
-  ## path is entitled to find the boundary solution on its own.
+  ## A production frontier implies m3 < 0.
   s_u <- if (identical(family, "exponential")) {
     if (m3 < 0) (-m3 / 2)^(1 / 3) else NA_real_
   } else {
@@ -91,11 +74,6 @@
 }
 
 ## The per-observation log-likelihood, given the three fitted vectors.
-##
-## The half-normal case is the truncated-normal case at mu = 0: with mu = 0 the
-## last term is -log Phi(0) = log 2, which is exactly the half-normal
-## normalizer. Both therefore share one expression rather than two that have to
-## be kept in step.
 .het_loglik <- function(eps, s_u, s_v, mu, family) {
   if (identical(family, "exponential")) {
     return(-log(s_u) + .log_exp_phi(eps, s_v, 1 / s_u))
@@ -122,12 +100,6 @@
 }
 
 ## Fit one heteroskedastic cross-sectional frontier.
-##
-## Everything that must stay positive is carried on the log scale, so the
-## parameter vector is unconstrained and the optimizer needs no bounds. That is
-## also why this path uses nlminb followed by an unbounded BFGS rather than
-## sfm()'s bounded four-stage scaffold: the scaffold exists to keep sigmas off
-## the zero boundary, and there is no boundary here to keep off.
 .sfm_het_fit <- function(family, Y, X, Zu, Zv, Zmu, inefdec_n, z_sigma, z_link,
                          x_names, maxit.nlminb = 500, maxit.optim = 1000,
                          optHessian = TRUE, verbose = FALSE, Zs = NULL,
@@ -138,13 +110,7 @@
   n_v <- ncol(Zv)
   n_u <- ncol(Zu)
   n_m <- if (identical(family, "truncnormal")) ncol(Zmu) else 0L
-  ## The SCALING PROPERTY (Wang and Schmidt 2002; Alvarez, Amsler, Orea and
-  ## Schmidt 2006): u_i = h(z_i, delta) * u*_i, so the covariates scale a
-  ## common draw rather than entering its variance. Both sigma_u and the
-  ## pre-truncation mean move by the SAME factor, which is what fixes the shape
-  ## of the distribution and leaves only its scale free -- the identification
-  ## argument those papers make. Zs NULL is the ordinary heteroskedastic path,
-  ## unchanged.
+  ## The scaling property (Wang and Schmidt 2002; Alvarez et al. 2006).
   scaling <- !is.null(Zs)
   n_s <- if (scaling) ncol(Zs) else 0L
 
@@ -161,10 +127,8 @@
   .eta <- function(Z, d) pmin(pmax(as.numeric(Z %*% d), -cl), cl)
 
   .parts <- function(p) {
-    ## Under the scaling property one factor h multiplies BOTH the scale and
-    ## the pre-truncation mean. Zu and Zmu are intercept-only there, so sigma_u
-    ## and mu are the scalars of the common draw u* and h carries all the
-    ## covariate dependence.
+    ## Under the scaling property one factor h multiplies BOTH the scale and the
+    ## pre-truncation mean.
     h <- if (scaling) exp(.eta(Zs, p[is_])) else 1
     list(
       eps = as.numeric(inefdec_n * (Y - X %*% p[ib])),
@@ -209,9 +173,7 @@
   ## "sd" link the predictor is log sigma, on "var" it is log sigma^2.
   .d0 <- function(s) if (identical(z_link, "sd")) log(s) else log(s^2)
   ## Put the moment estimate on the block's INTERCEPT, which is not always the
-  ## first column -- `vhet = ~ 0 + z` has none, and a user may order terms
-  ## however they like. Falling back to column one keeps a sane start either
-  ## way; this is a starting value, not a constraint.
+  ## first column.
   .block0 <- function(Z, s) {
     d <- rep(0, ncol(Z))
     j <- match("(Intercept)", colnames(Z), nomatch = 1L)

@@ -150,35 +150,12 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
     }
     start_v <- start_v_nez
     out <- matrix(0, nrow = 3, ncol = length(start_v))
-    ## The z segment parameterises sigma_u and carries its OWN intercept, so
-    ## with a homoskedastic z the raw names gave two rows both called
-    ## "(Intercept)" -- one from the frontier, one from the sigma_u equation --
-    ## which print(), summary() and a texreg table could not tell apart, and
-    ## which made any name-based lookup on $out self-match silently (gap A80).
-    ## The "Zu." prefix is the convention het.R:213 and sfm.R:345 already use
-    ## for 1.3.0's heteroskedasticity, and the one A20 adopted for ttsfm().
+    ## The z segment parameterises sigma_u and carries its OWN intercept.
     colnames(out) <- c("sigma_v", c(names(plm_lm$coefficients)),
                        paste0("Zu.", z_vars))
     lower_bob <- c(.Machine$double.eps, rep(-.Machine$double.xmax^.1, length(start_v[-c(1)])))
   }
-  ## LATENT CLASS. Unlike every other model here the parameter vector has no
-  ## fixed length: J blocks of (sigv, sigu, beta) followed by the (J-1) blocks
-  ## of multinomial-logit coefficients, class J being the reference.
-  ##
-  ## The starting values are NOT J perturbations of one fit. A finite mixture
-  ## whose components start identical sits at a saddle point of the likelihood
-  ## -- the posterior class probabilities are then equal for every observation
-  ## and the score with respect to the class split is zero -- so the classes
-  ## have to be separated before the optimizer is handed the problem. Splitting
-  ## the OLS residuals at their J-quantiles and refitting within each group is
-  ## the usual EM-style initialisation and costs one lm() per class. It also
-  ## makes the labelling reproducible rather than arbitrary: class 1 starts on
-  ## the lowest-residual group. See the note on label switching in ?zsfm.
-  ## LCM_CN: the CONTAMINATED NORMAL frontier. Every parameter is common
-  ## across components except the noise scale, so the layout is
-  ## [sigv_1..sigv_J, sigu, beta, logit], not one block per class. Start the
-  ## noise scales spread around the pooled one -- a contaminating component is
-  ## by definition the wider one -- and everything else at its pooled value.
+  ## LATENT CLASS.
   if (identical(model_name, "LCM_CN")) {
     .J <- max(2L, as.integer(n_class))
     e_lc <- as.numeric(epsilon_hat)
@@ -235,9 +212,7 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
       c(s_j / sqrt(1 + .lam0^2), s_j * .lam0 / sqrt(1 + .lam0^2), unname(b_j))
     })
     ## Class J is the reference, so only J-1 blocks of logit coefficients are
-    ## free. They start at zero: equal prior class probabilities. The classes
-    ## are already separated by the beta blocks above, so this is not the
-    ## saddle point the identical-component start would be.
+    ## free.
     n_q <- if (model_name == "LCM") 1L else n_z_vars
     start_v <- c(unlist(.blocks), rep(0, (.J - 1L) * n_q))
     .bnames <- names(plm_lm$coefficients)
@@ -272,20 +247,12 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
     }
     start_v <- start_v_zisfz
     out <- matrix(0, nrow = 3, ncol = length(start_v))
-    ## Same collision as NHN_Z/NE_Z above (gap A80). ZISF_Z's z block
-    ## parameterises the MIXING rather than a variance -- it is what replaces
-    ## ZISF's scalar `gamma`, see the layout note in zsfm.R -- so the prefix
-    ## names the gamma equation rather than a sigma one.
+    ## Same collision as NHN_Z/NE_Z above (gap A80).
     colnames(out) <- c("sigv", "sigu", c(names(plm_lm$coefficients)),
                        paste0("Zgamma.", z_vars))
     lower_bob <- c(rep(.Machine$double.eps, 2), rep(-Inf, n_x_vars + n_z_vars))
   }
-  ## "NB" is estimated by corrected OLS only (Carree 2002), so it never reaches
-  ## an optimizer and needs no real starting values -- but sfm() calls
-  ## start_cs() before it branches on `estimator`, and the returned `out` is
-  ## read unconditionally. Borrowing the half-normal layout gives that call
-  ## something well-formed to return; nothing downstream of the COLS branch
-  ## uses it.
+  ## "NB" is estimated by corrected OLS only.
   if (model_name %in% c("NHN", "NB")) {
     start_v <- start_v_nhn
     out <- matrix(0, nrow = 3, ncol = length(start_v))
@@ -327,12 +294,7 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
       rep(-Inf, n_x_vars)
     )
   }
-  ## NGB2 (Makiela and Mazur 2022). Started at the HALF-NORMAL point of the
-  ## family -- tau = 1, psi = 2, and nu large -- because that is the model the
-  ## rest of the package would have fitted, so a fit that moves away from it
-  ## has moved for a reason. nu starts at 30 rather than at the 1e5 bound: the
-  ## density is already within 2e-4 of its limit there (measured), and starting
-  ## a search ON a bound is how the bound gets reported back as an estimate.
+  ## NGB2 (Makiela and Mazur 2022).
   if (model_name == "NGB2") {
     s_eps <- stats::sd(epsilon_hat)
     sv_st <- max(0.5 * s_eps, 1e-3)
@@ -459,11 +421,8 @@ start_panel <- function(formula_x, data, model_name, start_val, intercept, x_var
       plm_tfe <- plm(formula_x, data, effect = "individual", model = "within")
       plm_fd <- plm(formula_x, data, effect = "individual", model = "pooling")
     } else if (model_name %in% .RE_START_MODELS) {
-      ## Guard the random-effects starting-value regression against a
-      ## rank-deficient BETWEEN-individual design. The reduction happens at
-      ## COLUMN granularity (see .re_start_design): dropping whole terms cannot
-      ## express "keep 13 of factor(year)'s 24 dummies", so it left the singular
-      ## design untouched and plm::ercomp() then failed in solve().
+      ## Guard the RE starting regression against a rank-deficient between
+      ## design.
       formula_start <- formula_x
       data_start <- data
       start_map <- NULL
@@ -511,12 +470,8 @@ start_panel <- function(formula_x, data, model_name, start_val, intercept, x_var
   }
 
   if (isFALSE(is.numeric(start_val)) & model_name %in% .RE_START_MODELS) {
-    ## Variance components for the starting values come from the SAME
-    ## sequential decomposition that psfm(model_name = "GTRE_SEQ1") reports.
-    ## Oriented, as GTRE_SEQ1 already does (A108): on a cost frontier the
-    ## residuals are skewed the other way, so an unoriented NHN fit collapses
-    ## sigma_u and moves the intercept the wrong way, and the cost fit then
-    ## started from -- and stopped at -- a different optimum than its mirror.
+    ## Starting variance components from the GTRE_SEQ1 decomposition, oriented
+    ## (A108).
     fit_eps_st <- .fit_nhn_intercept(as.numeric(epsilon_hat), inefdec_n = inefdec_n)
     fit_alp_st <- .fit_nhn_intercept(as.numeric(alpha_hat), inefdec_n = inefdec_n)
     sigma_v <- fit_eps_st$par[1]

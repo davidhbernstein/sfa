@@ -3,10 +3,7 @@
 ## cannot collide with one of its own codes.
 .SFA_OPTIM_SKIPPED <- 99L
 
-## Does this point look like a real optimum, or like a boundary collapse? Used
-## only by the A42 guard in opt.optim(); it must reject the NR spike that
-## optim() is right to escape and accept an ordinary interior point. See
-## notes/code_history/opts.md.
+## Does this point look like a real optimum, or like a boundary collapse?
 .sfa_point_credible <- function(fn, par, val, lower = NA, upper = NA) {
   if (!is.finite(val)) return(FALSE)
   ## Exactly 0 catches -0. A summed log-likelihood of exactly zero means every
@@ -14,14 +11,7 @@
   if (val == 0) return(FALSE)
   lo <- rep_len(lower, length(par))
   up <- rep_len(upper, length(par))
-  ## AT a bound, or BEYOND it. The two used to be different: these tests read
-  ## `abs(par - lo) <= tol`, which rejects a point resting on the floor and
-  ## accepts one sitting below it -- so the gate refused the boundary and
-  ## admitted the region past it, which is strictly worse. psfm("TRE_Z") is
-  ## how that surfaced: sigma_r = -0.2 against a floor of MIN_POSITIVE is
-  ## 0.2 away from it, far outside the tolerance, so a negative standard
-  ## deviation passed as a credible point. `<=` in place of `abs(...) <=`
-  ## covers both cases and is the whole fix.
+  ## AT a bound, or BEYOND it.
   tol_lo <- 1e-8 * pmax(1, abs(lo))
   tol_up <- 1e-8 * pmax(1, abs(up))
   if (any(is.finite(lo) & par <= lo + tol_lo)) return(FALSE)
@@ -35,19 +25,7 @@
 }
 
 ## Put a stage-1/2 optimizer result into optim()'s shape before it becomes a
-## fit's `$opt` (gap A52). Every consumer of `$opt` -- logLik(), print(),
-## summary(), sfa_diagnostics(), lcsfm()'s penalty arithmetic -- reads
-## optim()'s field names, and two of the four stages do not use them:
-##
-##   optim    par value counts convergence message hessian   reference
-##   psoptim  par value counts convergence message           conforms
-##   nlminb   par objective convergence iterations evaluations message
-##   bobyqa   par fval feval ierr msg
-##
-## Stored raw, a bobyqa object made logLik() NA and a lcsfm() fit a hard error
-## (`-opt$value` on NULL). Conforming objects pass through unchanged, so the
-## optHessian = TRUE path -- the default -- is untouched. There is no hessian
-## here: these are the optHessian = FALSE paths, which report none.
+## fit's `$opt` (gap A52).
 .as_optim <- function(z) {
   if (is.null(z) || !is.null(z$value)) {
     return(z)
@@ -147,10 +125,7 @@ opt.bobyqa <- function(fn, start_v, lower.bobyqa, upper.bobyqa = Inf, maxit.boby
 ## a Hessian: 1e-8 is 1e-5 of optim()'s default ndeps step (A53).
 .SFA_HESS_TIE_TOL <- 1e-8
 
-## The Hessian for a point substituted for optim()'s, from the estimator
-## optim(hessian = TRUE) itself uses, so standard errors do not depend on which
-## stage won; at a tie, optim()'s own Hessian is carried across. A53, see
-## notes/code_history/opts.md. `control` must match the final optim() call's.
+## The Hessian for a point substituted for optim()'s.
 .sfa_substitute_hessian <- function(fn, par, ref = NULL, control = list()) {
   rp <- ref$par
   rh <- ref$hessian
@@ -164,23 +139,7 @@ opt.bobyqa <- function(fn, start_v, lower.bobyqa, upper.bobyqa = Inf, maxit.boby
   if (is.null(h) || !all(is.finite(h))) NULL else h
 }
 
-## Stage 3 is a refinement pass over a point stages 1-2 already produced, so a
-## failure here should cost the polish, not the fit. See
-## notes/code_history/opts.md for the two failures this guards.
-##
-## NOT here, deliberately: a guard that falls back to the stage-2 point whenever
-## optim() ends at a higher objective than it started from. It looks obviously
-## right -- stages 1 and 2 refuse to move backwards, so why not stage 3 -- and it
-## is wrong, because "the point it started from" is not always trustworthy. On
-## sfma()'s own test data the NR likelihood has a spike: the stage-2 point
-## evaluates to -3.6e17, optim() correctly escapes it to 541.8, and such a guard
-## drags the fit back onto the spike and hands sfma() a log-likelihood of
-## +3.6e17. L-BFGS-B is a descent method; when it ends above its own start, that
-## is evidence about the START, not about the search. See
-## test-ttsfm-numerics.R, which pins this.
-## `gr` and `hess_fn` are optional exact derivatives (psfm()'s derivatives =
-## "autograd", gap N3): gr goes to optim(), and hess_fn replaces the
-## finite-difference Hessian, at the returned point and at an A42 substitute.
+## Stage 3 is a refinement pass over a point stages 1-2 already produced.
 opt.optim <- function(fn, start_v, lower.optim, upper.optim, maxit.optim, opt.TF, method, optHessian, trace, verbose = verbose,
                       gr = NULL, hess_fn = NULL) {
   ## This function always hands optim() bounds, so the method must be one that
@@ -265,12 +224,7 @@ opt.optim <- function(fn, start_v, lower.optim, upper.optim, maxit.optim, opt.TF
       start_feval <- fn(start_v)
     }
 
-    ## A42. start_v/start_feval now hold the better of the two, but callers
-    ## report `opt`, so when optim() ends ABOVE the point it was handed the
-    ## better answer is computed and then discarded. Taking it unconditionally
-    ## is the known-wrong fix described above, so it is taken only when the
-    ## point looks like an optimum rather than a boundary collapse. See
-    ## notes/code_history/opts.md.
+    ## A42: keep the better of optim()'s end point and its start.
     if (!is.null(opt) && is.finite(start_feval) &&
       is.numeric(opt$value) && is.finite(opt$value) &&
       opt$value > start_feval + 1e-10 &&
@@ -343,12 +297,7 @@ opt.psoptim <- function(fn, start_v, lower.psoptim, upper.psoptim = NA, maxit.ps
 }
 
 ## Multistart Newton with exact derivatives, the alternative to the bobyqa ->
-## psoptim -> optim pipeline (psfm(optimizer = "newton"), gap N3). nlminb()
-## from every start with the exact gradient and Hessian; the lowest objective
-## wins. Several starts because one is not enough: on GTRE the likelihood has
-## a second mode where sigma_h collapses to 0, and a single Newton run from a
-## naive start found it (notes/code_history/opts.md). Returns an optim-shaped
-## `opt`, or NULL if no start produced a finite objective.
+## psoptim -> optim pipeline.
 .sfa_newton_multistart <- function(fn, gr, he, starts, lower, maxit, optHessian) {
   runs <- lapply(starts, function(s0) {
     tryCatch(
@@ -385,10 +334,7 @@ opt.psoptim <- function(fn, start_v, lower.psoptim, upper.psoptim = NA, maxit.ps
   )
 }
 
-## Starting points for .sfa_newton_multistart() on GTRE/TRE: the package's own
-## random-effects start first, then the persistent scale spread over its
-## split (GTRE: sigma_r vs sigma_h at three angles and two sizes) or over its
-## size (TRE). Layout (lambda, sigma, sigma_r[, sigma_h], beta).
+## Starting points for .sfa_newton_multistart() on GTRE/TRE.
 .sfa_newton_starts_panel <- function(start_v, model_name) {
   sv <- start_v
   sig <- if (is.finite(sv[2]) && sv[2] > 0) sv[2] else 1

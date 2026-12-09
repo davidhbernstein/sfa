@@ -31,10 +31,7 @@
     return(-loglik)
   }
 
-  ## exp(c * loglik) directly. Forming exp(loglik) first and then raising it
-  ## to the power c sends every observation whose density is below
-  ## .Machine$double.xmin to exactly zero, discarding a contribution that is
-  ## small but perfectly representable in this form (gap A39).
+  ## exp(c * loglik) directly.
   fc <- exp(c * loglik)
 
   if (method == "mlqe") {

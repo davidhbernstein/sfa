@@ -6,16 +6,7 @@
   exp(stats::dnorm(a, log = TRUE) - stats::pnorm(a, log.p = TRUE))
 }
 
-## The pre-truncation mean, per observation, rebuilt from the block the fit
-## stores rather than read off a `$mu` component. There is no such component:
-## `object$mu` PARTIAL-MATCHES `mu_spec` and silently hands back the spec list,
-## which is the same trap the A48 note records for `object$data`. Everything
-## below therefore uses [[ ]] exact indexing.
-##
-## het.R builds mu as `Zmu %*% delta` -- an IDENTITY link, NOT the `link` field
-## that mu_spec carries beside it (that field describes the SCALE's link and
-## must not be applied here). A homoskedastic truncated normal keeps its single
-## mu in `out` instead.
+## The pre-truncation mean, per observation.
 .sfa_me_mu <- function(object, n) {
   ms <- object[["mu_spec"]]
   m <- NULL
@@ -56,12 +47,7 @@
   length(u) == 2L && all(sort(u) == c(0, 1))
 }
 
-## Groups of dummy columns that model.matrix() made from ONE factor, read off
-## the design's "assign" and "contrasts" attributes. Only designs built from a
-## formula argument (uhet, muhet, scaling) keep them; a pipe segment's design
-## does not, and its dummies are then switched one at a time. A group must be
-## all 0/1 and mutually exclusive, so an interaction with a factor is not
-## mistaken for one. Returns a list of column-name vectors of length >= 2.
+## Groups of dummy columns that model.matrix() made from ONE factor.
 .sfa_me_factor_groups <- function(M) {
   asg <- attr(M, "assign")
   ctr <- attr(M, "contrasts")
@@ -82,14 +68,8 @@
   out
 }
 
-## E[u] and Var[u] per observation with some columns of the designs SET to
-## given values, everything else at its observed value. `set` is a named
-## numeric vector; a name is set in every design that has that column (the
-## scale, the pre-truncation mean, the scaling factor), so a covariate in
-## several designs moves through all of them. This is the discrete-change
-## counterpart of the derivatives below: the moments are recomputed from the
-## full formula at each value, not by a scale shortcut, so the truncated
-## normal's mu and sigma_u move together.
+## E[u] and Var[u] per observation with some columns of the designs SET to given
+## values.
 .sfa_me_moments_at <- function(zs, ss, ms, mu_fixed, scaling, set = NULL) {
   put <- function(M) {
     if (is.null(M) || is.null(set)) return(M)
@@ -168,11 +148,7 @@ marginal_effects <- function(object, average = FALSE, component = c("u", "h"),
   ## sigma_u on the scale each family actually uses.
   sigma_u <- if (identical(zs$link, "sd")) exp(eta) else sqrt(exp(eta))
 
-  ## Under the scaling property (sfm(scaling = ~ z), truncated normal only) the
-  ## covariates drive ONE factor h = exp(z'delta_s) that multiplies both the
-  ## scale and the pre-truncation mean; Zu and Zmu are intercept-only there, so
-  ## the sigma_u just computed is the scalar sigma_u0 and misses h entirely.
-  ## Take h on board, and differentiate with respect to the SCALING design.
+  ## Under the scaling property.
   ss <- object[["s_spec"]]
   scaling <- identical(component, "u") && !is.null(ss) &&
     !is.null(ss[["Z"]]) && ncol(ss[["Z"]]) > 0L
@@ -231,24 +207,13 @@ marginal_effects <- function(object, average = FALSE, component = c("u", "h"),
   d <- .sfa_me_delta_by_name(list(delta = stats::setNames(delta, colnames(Z))), nm)
 
   if (scaling) {
-    ## a = mu/sigma_u is CONSTANT in z here, because h cancels out of it, so
-    ## E[u] = h E[u*] and Var[u] = h^2 Var[u*] whatever the family is. The
-    ## effect is therefore exact and needs no family branch at all, and
-    ## delta_s_k is itself the semi-elasticity d log E[u] / d z_k.
+    ## a = mu/sigma_u is CONSTANT in z here.
     me_e <- outer(e_u, d)
     me_v <- outer(var_u, 2 * d)
   } else if (identical(zs$family, "truncnormal")) {
-    ## Chain rule through BOTH designs. d sigma_u/d z_k = half * delta_u_k *
-    ## sigma_u as for the other families; d mu/d z_k = delta_mu_k, because mu
-    ## carries an IDENTITY link (het.R builds it as Zmu %*% delta), NOT the
-    ## z_link that mu_spec records beside it. A covariate may sit in one design,
-    ## the other, or both, so the two delta vectors are matched BY NAME and a
-    ## covariate absent from a design contributes zero through it.
+    ## Chain rule through BOTH designs.
     dmu <- .sfa_me_delta_by_name(object[["mu_spec"]], nm)
-    ## lambda'(a) = -lambda (lambda + a), so
-    ##   dE/dmu    = 1 - lambda (lambda + a) = g
-    ##   dE/dsigma = lambda + a lambda (lambda + a)
-    ## and for Var = sigma^2 g(a), with g'(a) = lambda (lambda + a)(2 lambda + a) - lambda.
+    ## lambda'(a) = -lambda (lambda + a), so dE/dmu    = 1 - lambda.
     dE_dmu <- g
     dE_dsig <- lam + a * lam * (lam + a)
     gp <- lam * (lam + a) * (2 * lam + a) - lam
@@ -271,14 +236,7 @@ marginal_effects <- function(object, average = FALSE, component = c("u", "h"),
   colnames(me_v) <- paste0("dVar_", component, ".d", nm)
   type <- stats::setNames(rep("derivative", length(nm)), nm)
 
-  ## ---- discrete changes --------------------------------------------------
-  ## A dummy has no derivative to speak of: E[u] at z_k = 1 minus E[u] at
-  ## z_k = 0, per observation, other covariates at their observed values. A
-  ## named non-binary column (an ordinal coded 1, 2, 3, entering the index
-  ## linearly) gets the change per unit across its observed range,
-  ## [E(max) - E(min)] / (max - min), so every observation is used. Dummies
-  ## from one factor() are switched as a group: each level against the
-  ## reference, its sibling dummies held at 0.
+  ## Discrete changes for dummies and named columns.
   disc <- .sfa_me_resolve_discrete(discrete, nm, object, zs, ss, scaling)
   if (length(disc$cols)) {
     ## A homoskedastic mu has no design to set; it is the fitted constant.
@@ -332,12 +290,6 @@ marginal_effects <- function(object, average = FALSE, component = c("u", "h"),
 
 
 ## Which reported covariates get a discrete change, and how.
-##   discrete = NULL / FALSE   none: every column is a derivative (pre-1.3.0)
-##   discrete = "auto"         every 0/1 column, plus factor groups
-##   discrete = c("a", "b")    exactly these columns (0/1 or ordinal);
-##                             include "auto" to add the 0/1 columns too
-## Returns cols (in nm order), the observed values of each (from whichever
-## design holds it), and the factor group a column belongs to, if any.
 .sfa_me_resolve_discrete <- function(discrete, nm, object, zs, ss, scaling) {
   none <- list(cols = character(0), values = list(), group = list())
   if (is.null(discrete) || isFALSE(discrete)) return(none)

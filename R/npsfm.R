@@ -390,9 +390,6 @@ nobs.npsfareg <- function(object, ...) object$nobs
 
 
 ## Kernel weights, for the local-likelihood estimators below.
-## lapply(), or parallel::mclapply() on `cores` forked processes. The local fits
-## are deterministic, so the result does not depend on `cores`; forking is not
-## available on Windows, where cores > 1 runs serially.
 .npsfm_lapply <- function(X, FUN, cores) {
   cores <- as.integer(cores)
   if (length(cores) != 1L || is.na(cores) || cores < 1L) {
@@ -618,17 +615,7 @@ nobs.npsfareg <- function(object, ...) object$nobs
 }
 
 
-## Output-oriented DEA envelopment. Delegated to the DEA package rather than
-## solved here: it is the same Debreu-Farrell program, and a second hand-rolled
-## copy of it in this package is one more thing to keep right. Verified to
-## agree with the lpSolve formulation this replaced to within 6e-12 across
-## every returns-to-scale assumption and one and two inputs
-## (tests/testthat/test-dea.R).
-##
-## Naming: DEA spells the non-increasing and non-decreasing cases "nirs" and
-## "ndrs" but accepts "drs"/"irs" as aliases, which is the spelling npsfm()
-## has always used, so rts passes through untouched. `slack` and `peers` are
-## off because only the radial score is wanted here, and both cost real time.
+## Output-oriented DEA envelopment.
 .dea_out <- function(X, Y, rts = c("vrs", "crs", "drs", "irs")) {
   rts <- match.arg(rts)
   if (!requireNamespace("DEA", quietly = TRUE)) {

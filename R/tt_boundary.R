@@ -81,10 +81,7 @@ tt_boundary_report <- function(object, data = NULL,
   lmfit <- tryCatch(stats::lm(fx, data = .sfa_complete_rows(object, as.data.frame(data))), error = function(e) NULL)
   ll_lm <- if (is.null(lmfit)) NA_real_ else as.numeric(stats::logLik(lmfit))
 
-  ## Ties go to the returned fit. Restarts that land on the same optimum
-  ## differ in the last few digits, and which.max() would then report a
-  ## "higher" likelihood of 0 log units -- which is how this printed on its
-  ## first outing. `tol_loglik` is what counts as meaningfully higher.
+  ## Ties go to the returned fit.
   lv <- replace(rows$logLik, is.na(rows$logLik), -Inf)
   best <- if (max(lv) - lv[1] > tol_loglik) which.max(lv) else 1L
   collapsed <- is.finite(rows$sigma_v[1]) && rows$sigma_v[1] < tol

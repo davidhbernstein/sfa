@@ -1,30 +1,9 @@
-## bread() and estfun() for "sfareg", which is all the `sandwich` package needs
-## to work against these fits: vcovHC() for heteroskedasticity-consistent
-## standard errors, vcovCL() for clustered ones, and coeftest() to print them.
-## See notes/code_history/sandwich_methods.md.
-##
-## vcov.sfareg() alone is valid only under correct specification and independence.
+## bread() and estfun() for "sfareg".
 
 ## The "bread" of the sandwich: n times the inverse of the negative Hessian of
 ## the summed log-likelihood, i.e. n * vcov.
 bread.sfareg <- function(x, ...) {
-  ## ON THE ESTIMATION SCALE, to match estfun(). This used to return
-  ## vcov(x) * n, which is the REPORTED scale, and sandwich::sandwich()
-  ## composes the two into bread %*% meat %*% bread without knowing they
-  ## disagree. Where the two scales have the same dimension that produced
-  ## finite, plausible, WRONG numbers -- on ttsfm("TTNE") the sigma standard
-  ## errors came out 29% low, 18% low and 26% high, each in a different
-  ## direction, while the betas (whose Jacobian is 1) were right. Where the
-  ## dimensions differ it produced "non-conformable arguments", which is how
-  ## ivsfm("IVLIML") surfaced it.
-  ##
-  ## So sandwich::sandwich() and sandwich::vcovCL() now return an
-  ## ESTIMATION-scale covariance: internally consistent, and for IVLIML
-  ## defined at all. For a covariance on the scale coef() reports, use
-  ## vcov(type = "sandwich") or vcov(type = "clustered"), which map through
-  ## par_index and par_scale afterwards. For every model whose two scales
-  ## agree -- sfm(), zsfm(), lcsfm(), psfm()'s TRE/GTRE family -- the two are
-  ## identical and nothing changes.
+  ## ON THE ESTIMATION SCALE, to match estfun().
   n <- if (!is.null(x$n_units)) x$n_units else stats::nobs(x)
   if (!is.finite(n)) {
     stop("bread(): the number of observations is unavailable for this fit.",
@@ -54,23 +33,6 @@ bread.sfareg <- function(x, ...) {
 }
 
 ## Invert a Hessian after equilibrating it to unit diagonal.
-##
-## solve(H) fails on these fits for a reason that is arithmetic, not
-## statistical. A variance component pinned near its floor makes the likelihood
-## enormously sharp in that one direction: on psfm("GTRE_FML") at N = 40, T = 5,
-## diag(H) runs 8e1 ... 1e3 for six parameters and 2.5e17 for the seventh, so
-## the reciprocal condition is 6e-17 and LAPACK refuses. The SCALED matrix is
-## perfectly healthy -- eigenvalues 0.13 to 2.4 -- so there is no flat
-## direction and nothing is unidentified. It is a units artefact.
-##
-## H^-1 = D^-1/2 (D^-1/2 H D^-1/2)^-1 D^-1/2 is exact, so this changes no
-## answer where the direct solve already worked: measured agreement 2e-14 on
-## seeds where both succeed. Where the direct solve failed it returns finite
-## standard errors for every parameter instead of a row of NaN, with the
-## boundary parameter's own error correctly near zero.
-##
-## Falls back to the plain solve when the diagonal is not usable (a
-## non-positive curvature is a real problem, not a scaling one).
 .sfa_solve_equilibrated <- function(H) {
   if (!is.matrix(H) || nrow(H) != ncol(H) || !all(is.finite(H))) return(NULL)
   dg <- diag(H)
@@ -86,26 +48,6 @@ bread.sfareg <- function(x, ...) {
 }
 
 ## Name the parameters a singular covariance is singular BECAUSE of.
-##
-## "the outer product of gradients is singular" is true and useless. When a
-## parameter is unidentified at the fitted point the likelihood is flat in it,
-## its score column is numerically dead, and NO covariance estimator can supply
-## a standard error for it -- so the useful thing to report is WHICH parameter,
-## not that a matrix inversion failed. The evidence is cheap: a score column at
-## 1e-9 beside neighbours at 1e1, a column at 1e15 that will cancel
-## catastrophically in crossprod(), or a coefficient pinned at machine epsilon.
-##
-## Observed in three places before this was written: psfm("GTRE_FML") with
-## sigr at 2.22e-16 and two score columns exactly zero beside two at 1e15;
-## psfm("K1990") with the decay parameters saturated at b = -17.3, c = -4.0 and
-## scores ~2.5e-9 against ~10-35; and sfm("NNAK") returning one constant
-## efficiency for every firm. See horserace/FUNCTIONALITY_GAPS.md A55.
-## H, when supplied, is read for its near-null eigenvectors. That is the
-## name-free way to answer "which parameter died": a flat direction IS a small
-## eigenvalue, and the loadings of its eigenvector say which coefficients move
-## along it. Reading it off the coefficients instead would mean guessing which
-## ones are scales from their names, which is fragile and wrong for the models
-## that report a lambda/sigma reparameterization.
 .sfa_dead_parameters <- function(x, G = NULL, H = NULL) {
   nm <- tryCatch(.sfa_est_names(x), error = function(e) NULL)
   dead <- character(0)
@@ -143,15 +85,7 @@ bread.sfareg <- function(x, ...) {
       max(apply(abs(G[, match(huge, if (!is.null(nm) && length(nm) == ncol(G)) nm else paste0("[", seq_len(ncol(G)), "]")), drop = FALSE]), 2L, max))))
   }
   if (!is.null(H) && is.matrix(H) && nrow(H) == ncol(H) && all(is.finite(H))) {
-    ## NORMALISE BY THE DIAGONAL FIRST. The raw Hessian here is badly scaled:
-    ## a variance component pinned near zero makes the likelihood enormously
-    ## SHARP in that direction, so its eigenvalue dwarfs the rest and a
-    ## threshold against max(eigenvalue) then calls every OTHER direction flat.
-    ## An earlier version of this did exactly that and named all six healthy
-    ## parameters while omitting the one that had collapsed -- worse than
-    ## silence, because it reads like an answer. Scaling to unit diagonal makes
-    ## the eigenvalues comparable across parameters, so a small one means a
-    ## genuinely flat direction rather than a units artefact.
+    ## NORMALISE BY THE DIAGONAL FIRST.
     dg <- diag(H)
     lab <- if (!is.null(nm) && length(nm) == nrow(H)) nm else
       paste0("[", seq_len(nrow(H)), "]")
@@ -219,12 +153,8 @@ estfun.sfareg <- function(x, ...) {
       call. = FALSE
     )
   }
-  ## Column names come from the ESTIMATION-scale vector, which is not always
-  ## the reported one. ttsfm(), copsfm() and ivsfm() estimate log-sigmas and
-  ## report sigmas, and ivsfm("IVLIML") estimates reduced-form nuisance
-  ## parameters it never reports -- so names(coefficients) can be the wrong
-  ## length or the wrong scale. Falling back to it blindly is how a score
-  ## matrix on the log scale gets labelled as if it were on the level scale.
+  ## Column names come from the ESTIMATION-scale vector, which is not always the
+  ## reported one.
   p <- length(par)
   nm <- .sfa_est_names(x)
 
@@ -232,9 +162,7 @@ estfun.sfareg <- function(x, ...) {
     v <- tryCatch(x$objective(theta, per_obs = TRUE), error = function(e) NULL)
     if (is.null(v)) {
       ## psfm()'s closures were never given the `per_obs` branch that sfm()'s
-      ## gained in 1.2.0, so keep_objective = TRUE stores an objective the
-      ## score matrix cannot use. Say which case this is rather than blaming a
-      ## stale fit for both.
+      ## gained in 1.2.0.
       stop("estfun(): the stored likelihood does not return per-observation ",
         "contributions, so the score matrix cannot be built.\n",
         if (!is.null(x$model_name)) {
@@ -255,18 +183,7 @@ estfun.sfareg <- function(x, ...) {
   n <- length(base)
   eps <- .Machine$double.eps^(1 / 3)
   sc <- matrix(NA_real_, n, p, dimnames = list(NULL, nm))
-  ## A bail penalty is a SENTINEL, not a likelihood value. Every closure
-  ## returns one when a step leaves the admissible region, and the smallest in
-  ## use is MAX_VALUE^0.1 ~ 6e30 -- finite, so it passes is.finite() and
-  ## differences to a score of order 1e150 that looks like a number. Catch it
-  ## by magnitude.
-  ##
-  ## The threshold is that penalty divided by n, because the per-observation
-  ## form SPREADS it: copsfm() and ivsfm() return rep(-PEN / n, n) while
-  ## psfm() returns rep(-PEN, n) undivided. Testing against PEN itself misses
-  ## the spread form entirely -- which it did, silently, until a synthetic
-  ## likelihood in test-sandwich.R was written to force the branch. Even
-  ## divided this sits ~25 orders above any real contribution.
+  ## A bail penalty is a SENTINEL, not a likelihood value.
   pen_floor <- .SFA_CONSTANTS$MAX_VALUE^0.1 / max(n, 1L)
   n_bailed <- 0L
   for (j in seq_len(p)) {

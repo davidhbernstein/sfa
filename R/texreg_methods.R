@@ -1,16 +1,5 @@
 ## extract() for "sfareg", so texreg renders these fits straight into LaTeX or
-## HTML regression tables. See notes/code_history/texreg_methods.md.
-##
-## This is the last step of nearly every applied workflow: without it a user
-## assembling a paper table formats `$out` by hand, which is where transcription
-## errors come from.
-##
-## Registered with methods::setMethod() in .onLoad(), NOT with NAMESPACE's
-## S3method(): texreg::extract is an S4 generic and S3 registration is invisible
-## to S4 dispatch. The header used to claim the NAMESPACE form was what made
-## this work, and it registered nothing for a full release (gap A79) -- the same
-## mistake the sandwich methods made, which the paragraph it replaced said was
-## "not worth making twice". See notes/code_history/texreg_methods.md.
+## HTML regression tables.
 
 ## Which rows of `out` are frontier coefficients rather than variance or shape
 ## parameters. A regression table wants the former in the body and the latter
@@ -22,15 +11,7 @@
   "sigmaSq_uv", "sigmaSq_hr"
 )
 
-## The prefixed names 1.3.0 introduced for variance and mixing determinants --
-## het.R:213's Zv./Zu./Zmu./scale., sfm.R:345's shape., ttsfm()'s Zu./Zw. and
-## the Zu./Zgamma. of gap A80 -- are NOT matched by the patterns above, because
-## they start with the prefix and not with "sigma". So every one of them was
-## classified as a FRONTIER coefficient: a texreg table of an `sfm(vhet = ~z)`
-## fit put Zv.(Intercept) and Zv.z in the body beside x1 and x2, and
-## include.scales = FALSE did not drop them, although it correctly drops
-## `lambda` and `sigma` from a plain NHN fit (gap A84). The prefix test is
-## anchored, so a user covariate genuinely called "scaled_input" is unaffected.
+## The prefixed names 1.3.0 introduced for variance and mixing determinants.
 .sfa_var_prefixes <- c("Zv", "Zu", "Zw", "Zmu", "Zgamma", "scale", "shape")
 
 .sfa_is_scale <- function(nm) {
@@ -85,10 +66,7 @@ extract.sfareg <- function(model,
   gof.names <- character(0)
   gof.decimal <- logical(0)
 
-  ## logLik() warns and returns NA for the moment-based estimators (C2SLS, the
-  ## GTRE_SEQ pair, the classical panel models), which is correct behaviour --
-  ## they maximise nothing. Suppress the warning here and simply omit the row,
-  ## rather than printing an NA that invites a comparison that cannot be made.
+  ## logLik() warns and returns NA for the moment-based estimators.
   ll <- suppressWarnings(tryCatch(as.numeric(stats::logLik(model)),
     error = function(e) NA_real_
   ))

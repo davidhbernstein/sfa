@@ -1,7 +1,5 @@
-## Which psfm() models are fit by maximum likelihood and can therefore hand a
-## per-firm score matrix to estfun(). Every one of these sums over FIRMS, so a
-## score row is a firm, not a firm-year -- see bread.sfareg() and `n_units`.
-## The rest are moment-based, FE/LSDV or sequential, and have no score.
+## psfm() models fit by ML, whose score matrices estfun() can build (one row per
+## firm).
 .PSFM_SCORE_MODELS <- c(
   "GTRE", "TRE", "GTRE_Z", "TRE_Z", "GTRE_FML", "TFE_WMLE", "FD",
   "PL80", "PL80_MVTN", "BC92", "K1990", "K1990modified"
@@ -66,17 +64,6 @@ psfm <- function(formula,
   model_name <- .match_model_name(model_name, eval(formals()$model_name))
 
   ## HETEROSKEDASTIC NOISE, for "FD" only.
-  ##
-  ## Wang and Ho (2010) first-difference the model, so the noise reaches the
-  ## likelihood as Var(D v_i) = D diag(sigma_v,it^2) D' -- a tridiagonal
-  ## matrix rather than sigma_v^2 times a fixed one. That generalisation is
-  ## exact and is what the FD branch below now builds. The simulated-ML
-  ## families have no such closed form once the noise varies within firm, and
-  ## the moment-based and fixed-effects estimators have no sigma_v to
-  ## parameterize at all, so this refuses rather than quietly ignoring the
-  ## argument.
-  ##
-  ## WITH `vhet` NULL NOTHING CHANGES ANYWHERE IN THIS FILE.
   if (!is.null(vhet)) {
     if (!inherits(vhet, "formula")) {
       stop("psfm(): `vhet` must be a one-sided formula, e.g. ~ z1 + z2.",
@@ -179,11 +166,7 @@ psfm <- function(formula,
     )
   }
 
-  ## How TRE/TRE_Z integrate the firm effect: exactly, by adaptive
-  ## Gauss-Hermite (default since 1.3.0, gap N4), or by simulation over the
-  ## draws, as before. Resolved after `estimator`, so a GTRE call is refused
-  ## under its resolved name. Only an EXPLICIT "quadrature" is refused for
-  ## other models: the default applies to TRE/TRE_Z and means nothing elsewhere.
+  ## How TRE/TRE_Z integrate the firm effect.
   integration_supplied <- !missing(integration)
   integration <- match.arg(integration)
   if (integration_supplied && identical(integration, "quadrature") &&
@@ -272,13 +255,7 @@ psfm <- function(formula,
   }
 
   ## A determinant block may be written as a pipe segment or as a named
-  ## argument, and the named one is spliced into its pipe position here, so
-  ## everything below this line sees one canonical formula and no likelihood,
-  ## data_proc() tier or bounds section had to change.
-  ##
-  ## PIPES ARE UNCHANGED. With no named argument given this returns `formula`
-  ## itself -- the identical object -- so an existing pipe call does not enter
-  ## the new path at all and cannot be affected by it.
+  ## argument.
   formula <- .sfa_splice_het_formula(formula, model_name, list(uhet = uhet, hhet = hhet, scaling = scaling),
                                      "psfm")
   .check_model_formula_pipes(formula, model_name)
@@ -288,10 +265,7 @@ psfm <- function(formula,
   ## plm::pdata.frame.
   data <- .as_panel_data(data, individual, time)
 
-  ## Mundlak adjustment terms (L10). Applied HERE, before data_proc() builds
-  ## any design matrix, because the whole point is that it widens the frontier
-  ## rather than changing the likelihood -- so every model_name that has a
-  ## frontier gets it for free, and none of the branches below need to know.
+  ## Mundlak adjustment terms (L10).
   if (!is.null(mundlak)) {
     if (model_name %in% c("TFE", "TFE_WMLE", "FD", "SSFE")) {
       stop("psfm(): `mundlak` is for models that treat the firm effect as ",
@@ -333,12 +307,7 @@ psfm <- function(formula,
       }
 
       if (identical(collinear_action, "warn_drop")) {
-        ## Dropping from the MODEL is only expressible at TERM granularity. A
-        ## factor whose dummies are only PARTLY collinear -- factor(year) in an
-        ## unbalanced panel is the common case -- cannot be removed wholesale
-        ## without discarding identified columns too, so those are left in the
-        ## formula and handled as "start_only" instead. Previously this branch
-        ## silently did nothing at all for such terms.
+        ## Dropping from the MODEL is only expressible at TERM granularity.
         drop_terms <- .terms_for_columns(fx_probe, data, collinear_chk$between_drop)
         if (length(drop_terms)) {
           .tf <- stats::terms(fx_probe)
@@ -521,10 +490,7 @@ psfm <- function(formula,
     ## neither carries an $opt component and logLik()/AIC()/BIC() return NA.
     if (model_name %in% c("CSS", "LS")) {
       Start.Time <- start.time()
-      ## data_proc2() has not run yet -- these estimators do not use the ML
-      ## starting values and running start_panel() first only produces
-      ## collinearity warnings about a regression they never touch -- so take
-      ## its row filter here.
+      ## data_proc2() has not run yet.
       data <- data[rownames(data_x), , drop = FALSE]
       setup <- .classical_panel_setup(formula_x, data, individual, time, y_var, model_name)
       FT <- if (identical(model_name, "CSS")) {
@@ -683,21 +649,12 @@ psfm <- function(formula,
 
       base <- .yv - as.vector(.Xall %*% x_x_vec)
       ## `base` is length n and the draw matrices are n x R, so adding them
-      ## recycles down each column -- which is the observation-wise pairing
-      ## wanted, and replaces the outer() that assumed shared draws.
-      ## TRE's draw term follows the orientation, as in fn_1_loop() (A108):
-      ## after the final `* inefdec_n` the error is inefdec_n * (y - X b) -
-      ## sigma_r * draw. This read `-x[3] * .H1`, which A108 fixed in the loop
-      ## but not here, so the two paths disagreed on every cost-frontier TRE
-      ## fit (by about 0.2 per firm at R = 40).
+      ## recycles down each column.
       c_pos <- if (model_name == "GTRE") -x[3] * .H1 + x[4] * .H2 * inefdec_n else -inefdec_n * x[3] * .H1
       ll <- .gtre_sim_logdens((base + c_pos) * inefdec_n, lam, sig, .gid, N)
 
       if (model_name == "GTRE") {
-        ## Second half of the +/- r mixture: r is symmetric, so the simulated
-        ## density averages the draw and its reflection -- on the DENSITY
-        ## scale. This line read 0.5 * (ll + ...), which averages the LOGS and
-        ## so returns the geometric mean, contradicting the sentence above it.
+        ## Second half of the +/- r mixture.
         c_neg <- x[3] * .H1 + x[4] * .H2 * inefdec_n
         ll <- .log_mean_exp2(ll, .gtre_sim_logdens((base + c_neg) * inefdec_n, lam, sig, .gid, N))
       }
@@ -818,11 +775,7 @@ psfm <- function(formula,
 
       End.Time <- end.time(Start.Time)
     }
-    ## A single-precision evaluator finds the optimum, but its rounding error
-    ## (~1e-6 per firm) is magnified by the finite-difference Hessian: standard
-    ## errors moved by up to 16% in testing. So the reported log-likelihood and
-    ## the Hessian are re-evaluated in double precision at the same point, by
-    ## the R stacked path over the same draws.
+    ## A single-precision evaluator finds the optimum, but its rounding error.
     if (!is.null(.torch_setup) && identical(.torch_setup$dtype_name, "float32")) {
       opt$value <- fn_1_vec(opt$par)
       if (isTRUE(optHessian)) {
@@ -1200,10 +1153,7 @@ psfm <- function(formula,
     results$inefdec <- isTRUE(inefdec)
     if (!is.null(.sm)) results$se_unresolved <- .sm
 
-    ## Both determinant blocks. GTRE_Z's whole point is separating persistent
-    ## from transient inefficiency, so reporting effects on only one of them
-    ## would be half the model. Located by name: the sigma_h block is the
-    ## TRAILING one, so positional slicing would silently swap them.
+    ## Both determinant blocks.
     results$z_spec <- .psfm_z_spec(data, z_vars, results$out[, "par"], "halfnormal",
                                    anchor = 3L + n_x_vars)
     results$z_spec_h <- .psfm_z_spec(data, zp_vars, results$out[, "par"],
@@ -1282,14 +1232,7 @@ psfm <- function(formula,
 
     Start.Time <- start.time()
 
-    ## sigma_v and sigma_r are floored here, not left at -Inf. This is the
-    ## only psfm() block that handed bobyqa an unbounded lower limit, and
-    ## sigma_r's SIGN is not identified: it enters the likelihood only as
-    ## x[2] * D1, a scale on symmetric draws, so +sigma_r and -sigma_r fit
-    ## equally well. bobyqa therefore reached the negative root on about 7%
-    ## of samples and every later stage inherited it -- their own lower1
-    ## floors are positive, so the value was already outside the box and no
-    ## longer correctable. The reported standard deviation came out negative.
+    ## sigma_v and sigma_r are floored here, not left at -Inf.
     .run_tre_z <- function(sv) {
       .sfa_staged_optimize(fn, sv,
         lower = function(s, differ) {
@@ -1348,10 +1291,7 @@ psfm <- function(formula,
     ## Appended, not rebuilt: re-listing a long value vector against a
     ## long name vector to add one field is how a misalignment gets in.
     if (!is.null(.sm)) results$se_unresolved <- .sm
-    ## The variance-determinant block, so marginal_effects() can report
-    ## dE[u]/dz without re-deriving the design. psfm() puts z'delta on the
-    ## VARIANCE, sigma_u = sqrt(exp(z'delta)) -- the opposite of sfm()'s
-    ## default; see C1 and sfm()'s z_link.
+    ## The variance-determinant block.
     results$z_spec <- .psfm_z_spec(data, z_vars, out["par", ], "halfnormal",
                                    anchor = 3L + n_x_vars)
     results$integration <- integration
@@ -1562,20 +1502,8 @@ psfm <- function(formula,
     sig_u <- opt$par[np]
     ## Already production-oriented: Y_vec and X_s carry inefdec_n (A107).
     eps <- as.numeric(Y_vec - inefdec_n * opt$par[1] - X_s %*% opt$par[2:(1 + Kx)])
-    ## Both efficiencies come from the SAME closed-skew-normal posterior the
-    ## simulated-likelihood route uses (Colombi et al. 2014), so the two
-    ## estimators of this model report the same estimand.
-    ##
-    ## Until 2026-11-12 the transient term here was .te_battese_coelli() -- the
-    ## TWO-component normal/half-normal posterior -- applied to `eps`, the raw
-    ## residual, which still carries alpha_i and h_i. Neither sigma_r nor
-    ## sigma_h entered it, so persistent inefficiency was charged to the
-    ## transient term. On the benchmark's GTRE design that showed up as
-    ## TE RMSE 0.237 against the simulated route's 0.156, about sixteen Monte
-    ## Carlo standard errors apart at near-identical parameter estimates, and
-    ## npsf's independent four-component fit sits with the simulated route.
-    ##
-    ## `fiml` requires a balanced panel, so every firm has BigT periods.
+    ## Both efficiencies from the closed-skew-normal posterior (Colombi et al.
+    ## 2014).
     e_i <- split(eps, gid)
     .te <- .gtre_csn_te(e_i, rep(BigT, N), sig_u, sig_v, sig_r, sig_h)
     U <- .te$U
@@ -1633,12 +1561,7 @@ psfm <- function(formula,
 
     like.tfe <- function(x, per_obs = FALSE) {
       x_x_vec <- x[3:as.numeric(n_x_vars + 2)]
-      ## The domain test comes BEFORE the sqrt rather than after it. optim()'s
-      ## numerical Hessian (hessian=TRUE) perturbs par by unconstrained finite
-      ## differences that ignore lower/upper entirely, so gamma steps past 1
-      ## and the ratio goes negative; sqrt() then emits "NaNs produced" before
-      ## the guard below ever sees the value. Same 1e12 in exactly the same
-      ## cases, without 13 warnings per fit.
+      ## The domain test comes BEFORE the sqrt rather than after it.
       lambda_eff <- if (gamma == FALSE) x[1] else .gamma_to_lambda(x[1])
       if (!is.finite(lambda_eff)) {
         ## Keep the penalty's length under per_obs, or estfun()'s central
@@ -1951,17 +1874,7 @@ psfm <- function(formula,
   if (model_name == "FD") {
     Start.Time <- start.time()
 
-    ## The sigma_v design, and its per-firm slices. Intercept-only when
-    ## `vhet` is NULL, which is the homoskedastic case.
-    ##
-    ## THE BLOCK PARAMETERIZES THE VARIANCE, sigma_v,it^2 = exp(zv'delta_v),
-    ## not the standard deviation. That is the slot's existing meaning here --
-    ## the homoskedastic parameter is `sig_v2` -- and it is also psfm()'s
-    ## family convention, the one GTRE_Z and TRE_Z already use. ttsfm() and
-    ## zsfm() put their `vhet` block on the log-SD scale because THEIR slots
-    ## hold standard deviations; the three agree with their own neighbours
-    ## rather than with each other, which is the existing inconsistency
-    ## CLAUDE.md records, not a new one.
+    ## The sigma_v design, and its per-firm slices.
     Zv <- .het_design(vhet, data, "vhet", caller = "psfm")
     n_zv_vars <- ncol(Zv)
     .fd_sv2 <- function(d) {
@@ -1969,11 +1882,6 @@ psfm <- function(formula,
     }
 
     ## Var(D v_i) for one firm, from that firm's per-period noise variances.
-    ## (D v)_t = v_{t+1} - v_t, so the diagonal is sv2[t+1] + sv2[t] and the
-    ## first off-diagonal is -sv2[t+1]; everything else is zero. With sv2
-    ## constant this is exactly sigma_v^2 * SIGMA[[i]], the matrix the
-    ## homoskedastic path builds, which is the check that the generalisation
-    ## is the right one.
     .fd_dvar <- function(sv2) {
       m <- length(sv2) - 1L
       S <- matrix(0, m, m)
@@ -2112,11 +2020,7 @@ psfm <- function(formula,
         mu_star <- ((.mu / x[1]) - t(eps_t) %*% qr.solve(SIG) %*% eps_h) * sig_star2
 
         l1 <- -0.5 * (t[i] - 1) * log(2 * pi)
-        ## l2 + l3 is -0.5 log det(SIG). In the homoskedastic case that
-        ## factorises -- det(sigma_v^2 * SIGMA_i) = (sigma_v^2)^(T-1) * T --
-        ## and the two terms below ARE that factorisation, kept verbatim so a
-        ## homoskedastic fit is not moved by a single bit. With a `vhet` there
-        ## is no factorisation and the determinant is taken directly.
+        ## l2 + l3 is -0.5 log det(SIG).
         if (is.null(vhet)) {
           l2 <- -0.5 * log(t[i])
           l3 <- -0.5 * (t[i] - 1) * log(x[2])
@@ -2145,10 +2049,7 @@ psfm <- function(formula,
       return(sum(fn1_apply[is.finite(fn1_apply)]))
     }
 
-    ## Lower bounds. The homoskedastic sigma_v^2 slot is bounded positive
-    ## because it IS a variance; the block holds a log-scale linear predictor,
-    ## which is unbounded by construction, so its bound is dropped rather than
-    ## widened. psoptim() needs FINITE bounds, hence the second form.
+    ## Lower bounds.
     .fd_lower <- function(free) {
       c(0.000001,
         if (is.null(vhet)) 0.000001 else rep(free, n_zv_vars),
@@ -2223,30 +2124,12 @@ psfm <- function(formula,
     for (i in seq_len(N)) {
       eps_t <- Y_diff[[i]]
 
-      ## `beta` and `delta` are the SAME vectors h_hat is built from, rather
-      ## than a second set of positional indices into opt$par. Two
-      ## independent index expressions for one quantity is how this loop came
-      ## to read the wrong slots -- see below.
+      ## `beta` and `delta` are the SAME vectors h_hat is built from.
       for (qq in seq_len(n_x_vars)) {
         eps_t <- eps_t - beta[qq] * data_i_vars_diff[[i]][, qq]
       }
 
       ## eps_h is diff(exp(z'delta)), formed EXACTLY as like.fd() forms it.
-      ##
-      ## Two defects are fixed here, both of which left the fit itself --
-      ## coefficients, standard errors, log-likelihood -- untouched and moved
-      ## only u_hat/exp_u_hat, because nothing in this loop feeds back into
-      ## the optimisation.
-      ##
-      ##  (1) the delta slice was `opt$par[3 + length(n_x_vars) + qq]`, and
-      ##      `n_x_vars` is a COUNT, so `length(n_x_vars)` is 1 whatever the
-      ##      model: with two or more regressors the loop read a beta where a
-      ##      delta belongs. like.fd() uses `n_x_vars + 3 + qq` and is right;
-      ##      the two sites disagreed.
-      ##  (2) the scaling function was applied as diff(z'delta) rather than
-      ##      diff(exp(z'delta)). h = exp(z'delta) is the Wang and Ho (2010)
-      ##      scaling function, which `h_hat` immediately above forms
-      ##      correctly, so this site was the only one missing the exp().
       eps_h <- rep(0, t[i])
       for (qq in seq_len(n_z_vars)) {
         eps_h <- eps_h + delta[qq] * as.numeric(data_z_vars[[i]][, qq])
@@ -2369,10 +2252,7 @@ psfm <- function(formula,
     }
 
     End.Time <- end.time(Start.Time)
-    ## Align by NAME, not by position: when the starting-value design was
-    ## reduced for collinearity, plm has fewer coefficients than the requested
-    ## formula has columns, and positional indexing silently misaligned them
-    ## (or errored on the length mismatch).
+    ## Align by NAME, not by position.
     st_err <- c(
       gamma_uv_se, sigmaSq_uv_se, gamma_hr_se, sigmaSq_hr_se,
       .expand_start_se(beta_se_named, colnames(out)[-c(1:4)])
@@ -2586,11 +2466,7 @@ psfm <- function(formula,
     out[1, ] <- reparam(par_hat)
 
     ## Built here rather than inside the st_err branch below, because vcov()
-    ## needs it too: this model ESTIMATES (sigma_v, sigma_u, beta, decay) and
-    ## REPORTS (beta, sigmaSq, gamma, decay), so the two scales differ by a
-    ## permutation as well as a transformation. Without it vcov() returned the
-    ## estimation-scale inverse Hessian under the reported names, which put
-    ## Var(sigma_v) on the intercept and Var(beta) on sigmaSq.
+    ## needs it too.
     jac_rep <- tryCatch(numDeriv::jacobian(reparam, par_hat), error = function(e) NULL)
 
     st_err <- if (.hessian_unusable(opt$hessian) | optHessian == FALSE) {

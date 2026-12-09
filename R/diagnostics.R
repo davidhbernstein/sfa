@@ -60,14 +60,7 @@ sfa_diagnostics <- function(object, ...) {
   }
   pnames <- names(object$coefficients)
   if (is.null(pnames)) pnames <- paste0("par", seq_along(object$coefficients))
-  ## Everything below that is indexed by opt$par -- the Hessian, the numerical
-  ## gradient, the likelihood slices -- lives on the ESTIMATION scale, which
-  ## is not always the reported one. ivsfm("IVLIML") estimates 11 parameters
-  ## and reports 6, so labelling an 11-vector with `pnames` named entries 4-6
-  ## "sigma_u", "sigma_v", "rho_x2" -- three names belonging to different
-  ## quantities -- and left the rest NA. The correlation diagnostic is the one
-  ## exception: it is built from vcov(), which is already on the reported
-  ## scale, so it keeps `pnames`.
+  ## Everything below that is indexed by opt$par.
   enames <- .sfa_est_names(object)
   opt <- object$opt
 
@@ -87,10 +80,7 @@ sfa_diagnostics <- function(object, ...) {
     ),
     message = if (!is.null(opt$message)) opt$message else NA_character_,
     counts = opt$counts,
-    ## Via logLik(), not -opt$value: the robust divergence estimators minimise
-    ## something that is not a log-likelihood, and lcsfm(penalty_c > 0)
-    ## maximises a penalised one. `objective` keeps the raw achieved value,
-    ## which is what a convergence diagnostic actually wants.
+    ## Via logLik(), not -opt$value.
     logLik = suppressWarnings(as.numeric(stats::logLik(object))),
     objective = if (is.numeric(opt$value)) -opt$value else NA_real_,
     objective_type = .sfa_objective_label(object)
@@ -105,10 +95,7 @@ sfa_diagnostics <- function(object, ...) {
     g <- tryCatch(numDeriv::grad(object$objective, opt$par), error = function(e) NULL)
     if (!is.null(g) && all(is.finite(g))) {
       names(g) <- enames
-      ## Scale-free version: a gradient of 1e-3 means very different things
-      ## for a parameter of size 0.001 and one of size 1000.
-      ## Scaled by the achieved objective, which exists for every fit --
-      ## conv$logLik is NA for the robust estimators.
+      ## Scale-free version.
       rel <- abs(g) * pmax(abs(opt$par), 1) / max(abs(conv$objective), 1, na.rm = TRUE)
       grad <- list(gradient = g, max_abs = max(abs(g)),
                    relative = stats::setNames(rel, enames), max_rel = max(rel))
@@ -204,10 +191,7 @@ print.sfadiag <- function(x, ...) {
   cat("--- sfa optimizer diagnostics ---\n")
   cat("Model:      ", x$model_name, "\n", sep = "")
   cat("Parameters: ", length(x$pnames), " (", paste(x$pnames, collapse = ", "), ")\n", sep = "")
-  ## When the two scales differ, say so: everything below this line -- the
-  ## Hessian, the gradient, the slices -- is about the ESTIMATED vector, not
-  ## the reported one, and silently showing six names for eleven numbers is
-  ## how the gradient came to be mislabelled.
+  ## When the two scales differ, say so.
   if (!identical(x$enames, x$pnames)) {
     cat("Estimated:  ", length(x$enames), " (", paste(x$enames, collapse = ", "),
       ")\n", sep = "")
@@ -300,14 +284,7 @@ plot.sfareg <- function(x, which = 1:4, n_grid = 41, span = 0.25, ...) {
   graphics::par(mfrow = grDevices::n2mfrow(npanel), mar = c(4, 4, 2.5, 1))
 
   if (1L %in% which) {
-    ## log = "y" needs a positive range. On a fit whose stored Hessian is all
-    ## zeros -- the case PR #91 (A76) addressed on the numerical side -- every
-    ## eigenvalue is 0, plot() has nothing to scale and STOPS, so the panel was
-    ## unavailable on exactly the fits whose diagnostics matter most (gap A81).
-    ## Non-positive and non-finite eigenvalues are dropped from the log panel
-    ## and counted in the subtitle; with fewer than two left there is no log
-    ## panel to draw and it falls back to a linear scale, which can show a row
-    ## of zeros. Either way it draws rather than raising.
+    ## log = "y" needs a positive range.
     ev <- abs(d$hessian$eigenvalues)
     pos <- is.finite(ev) & ev > 0
     sub <- sprintf("condition number %.3g", d$hessian$condition)

@@ -5,10 +5,7 @@
   CLIP_Z2_UPPER  =   8,
   CLIP_Z2_LOWER  = -37,
   HALTON_DISCARD =  1000,
-  ## Where sfm()'s NE branch stops forming eps^2/(2 sigma_v^2) and the tilt
-  ## separately and uses their analytic difference instead. Above z ~ 30,
-  ## log Phi(z) is within 1e-197 of zero, so the two forms agree to machine
-  ## precision; below it the tilt form is the accurate one.
+  ## z above which the NE branch uses the analytic tilt difference.
   NE_TILT_SWITCH = 30,
   MIN_POSITIVE   = .Machine$double.eps,
   ## Total objective penalty for a draw the likelihood cannot evaluate (A56).
@@ -108,10 +105,7 @@ data_proc <- function(formula, data, model_name, individual = NULL, inefdec) {
   data <- .add_response_column(formula_x, data, y_var)
 
   ## Keep the rows complete in EVERY segment, the response included, before any
-  ## design is built. Judged on the evaluated model frames, so a transformed term
-  ## (log(x), factor(f), I(z^2)) counts: matching design-column names to the data
-  ## missed those, and the segments then kept different rows. The factor levels,
-  ## starting values and unit count below all follow from the rows kept here.
+  ## design is built.
   .segs <- c(list(formula_x), if (parsed_f$n_parts >= 2) list(parsed_f$formula_z),
     if (parsed_f$n_parts >= 3) list(parsed_f$formula_zp))
   is_complete <- Reduce(`&`, lapply(.segs, function(f) {
@@ -355,15 +349,6 @@ print.sfareg <- function(x, ...) {
 
 ## A variance scale sitting on the zero boundary, shown by both print() and
 ## summary().
-##
-## The condition is already warned about at fit time, but a warning is a
-## one-off: it does not survive saveRDS(), a fresh session, or a loop that
-## suppressed warnings to keep the console readable. What people look at
-## afterwards is the printed table, and there a collapsed scale appears as an
-## ordinary coefficient of 0.0009 with nothing to say it is a boundary
-## solution, that the split it belongs to is unidentified in this sample, or
-## that the intercept moved to absorb the difference. So the flags the fit
-## already carries are reported here too.
 .sfa_report_boundary <- function(x) {
   ## Two cases, and they read in OPPOSITE directions (A60). This used to cite
   ## Waldman for both, which exculpates the fit the skew says is suspect.

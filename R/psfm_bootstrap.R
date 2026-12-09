@@ -1,10 +1,7 @@
 ## psfm_bootstrap() Parametric bootstrap for panel stochastic frontier models
 ## fit with psfm() from the sfa package.
 
-## Both GTRE arms below reach this, and they must say the same thing: the
-## "sml" route reports lambda/sigma with sigh and sigr alongside, the "fiml"
-## route reports the four raw scales, and the warning is about the model rather
-## than about either parameterization.
+## Both GTRE arms below reach this, and they must say the same thing.
 .warn_boot_boundary <- function(sig_h_hat, sigr_hat) {
   warning("psfm_bootstrap(): this fit has a persistent scale on the zero ",
     "boundary (sigh = ", signif(sig_h_hat, 4), ", sigr = ",
@@ -49,16 +46,7 @@ psfm_bootstrap <- function(psfm_object,
     )
   }
 
-  ## `inefdec` says whether the frontier is a production frontier (u enters
-  ## with a minus) or a cost frontier. It has no default here, and until now
-  ## omitting it failed inside parallel::clusterExport() -- the promise was
-  ## forced during serialization, so the message arrived from
-  ## postNode/sendData/serialize with nothing pointing at the user's call.
-  ##
-  ## Requiring it was the wrong contract anyway. The fit already knows: a user
-  ## who restates it can restate it WRONG, and bootstrapping a cost frontier
-  ## against a production fit is a silent error rather than a loud one. So it
-  ## is recovered from psfm_object$call and only asked for when that fails.
+  ## `inefdec` says whether the frontier is a production frontier.
   if (missing(inefdec)) {
     .cl <- psfm_object$call
     .arg <- if (!is.null(.cl)) as.list(.cl)[["inefdec"]] else NULL
@@ -86,11 +74,7 @@ psfm_bootstrap <- function(psfm_object,
     }
   }
 
-  ## Replication b of a run is seeded with b + seed_offset * seed_stride. The
-  ## seed used to be b + seed_offset, so a run at offset 1 repeated replications
-  ## 2..BOOT of the run at offset 0, and two runs pooled as independent shared
-  ## all but one draw (gap A46). The stride keeps offsets disjoint for any
-  ## BOOT up to it; offset 0 is unchanged, so earlier results reproduce.
+  ## Replication b of a run is seeded with b + seed_offset * seed_stride.
   seed_stride <- 100000L
   if (!is.numeric(seed_offset) || length(seed_offset) != 1L ||
     !is.finite(seed_offset) || seed_offset != round(seed_offset)) {
@@ -181,10 +165,7 @@ psfm_bootstrap <- function(psfm_object,
     "TRE_Z" = 1, ## sigv
     "GTRE" = ,
     "TRE" = 2, ## sigma (total SD, not lambda itself)
-    ## GTRE_FML reports raw scales in a different order, and its transient
-    ## noise scale sits after the frontier block rather than at a fixed row --
-    ## resolved by name below, since the row index depends on how many
-    ## regressors the formula has.
+    ## GTRE_FML reports raw scales in a different order.
     "GTRE_FML" = NA_integer_,
     "TFE" = ,
     "TFE_WMLE" = 2, ## sig
@@ -254,10 +235,7 @@ psfm_bootstrap <- function(psfm_object,
       sigv_hat <- out[sigv_row, 1]
       sigr_hat <- out[sigr_row, 1]
     } else if (model_name == "GTRE_FML") {
-      ## Same four-component data-generating process as GTRE -- the estimator
-      ## differs, the model does not -- but the parameter vector is the four
-      ## RAW scales in the order (sigr, sigv, sigh, sigu), after the frontier
-      ## block, rather than GTRE's lambda/sigma reparameterization.
+      ## Same four-component data-generating process as GTRE.
       h_type <- "scalar"
       Kx <- ncol(data_x)
       expected_n_par <- Kx + 4L
@@ -300,18 +278,7 @@ psfm_bootstrap <- function(psfm_object,
 
       if (model_name == "GTRE") {
         sig_h_hat <- out[4, 1]
-        ## A parametric bootstrap resamples from the FITTED model, so a fit
-        ## whose persistent scale collapsed to zero generates data with no
-        ## persistent component at all -- internally consistent, and useless.
-        ## Worse, the bootstrap is inconsistent on the boundary of the
-        ## parameter space: the resampled distribution piles up at the
-        ## boundary and the resulting interval understates the uncertainty
-        ## rather than reflecting it.
-        ##
-        ## This is not an edge case. One of GTRE's two persistent scales
-        ## collapses in roughly a third of samples -- see
-        ## notes/sigh_investigation_2026-08-29.md -- so this warning is
-        ## expected to fire in ordinary use, and is the point.
+        ## A parametric bootstrap resamples from the FITTED model.
         .ref_scale <- sigma_hat
         if (isTRUE(.panel_scale_at_bound(sig_h_hat, .ref_scale)) ||
           isTRUE(.panel_scale_at_bound(sigr_hat, .ref_scale))) {

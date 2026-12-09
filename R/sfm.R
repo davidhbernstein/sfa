@@ -56,24 +56,11 @@ sfm <- function(formula,
   )
   robust <- match.arg(robust)
   estimator <- match.arg(estimator)
-  ## Defaults reproduce the previous behaviour exactly -- Halton, no
-  ## antithetics, 1000 discarded -- so no existing result moves.
-  ## Which scale the variance-determinant linear predictor lives on. "sd" is
-  ## sfm()'s historical convention and stays the default; "var" matches psfm()
-  ## and every competitor, so deltas can be put on one footing across entry
-  ## points. See ?sfm Details.
+  ## Defaults reproduce the previous behaviour exactly.
   z_link <- match.arg(z_link)
   .z_sigma <- if (identical(z_link, "sd")) function(eta) exp(eta) else function(eta) sqrt(exp(eta))
 
-  ## Heteroskedastic noise (vhet) and heteroskedastic pre-truncation mean
-  ## (muhet), as named formulas rather than further pipe segments -- pipe
-  ## POSITION already means different things in different model families, and a
-  ## fourth position would be unreadable. See ?sfm Details.
-  ## COVARIATE-DEPENDENT SHAPE (G5). The gamma and Nakagami families carry a
-  ## SHAPE parameter as well as a scale, and only the scale could vary before.
-  ## mu_i = mu * exp(z_i'delta): a multiplicative factor on the baseline shape,
-  ## which keeps x[3] meaning what it always meant and so leaves the starting
-  ## values and the reported parameter untouched when `shapehet` is absent.
+  ## Heteroskedastic noise (vhet) and heteroskedastic pre-truncation mean.
   if (!is.null(shapehet)) {
     if (!inherits(shapehet, "formula")) {
       stop("sfm(): `shapehet` must be a one-sided formula, e.g. ~ z1 + z2.",
@@ -90,12 +77,7 @@ sfm <- function(formula,
     }
   }
 
-  ## OBSERVATION WEIGHTS (H6). Weights multiply the per-observation
-  ## log-likelihood contributions, which is exactly right for FREQUENCY weights
-  ## and gives a pseudo-likelihood for sampling weights. In the latter case the
-  ## Hessian-based standard errors are not consistent -- use the sandwich
-  ## methods, which this package now registers. Said in ?sfm rather than left
-  ## for the user to discover.
+  ## OBSERVATION WEIGHTS (H6).
   .wts <- NULL
   if (!is.null(weights)) {
     .wts <- as.numeric(weights)
@@ -225,11 +207,7 @@ sfm <- function(formula,
   ## moment conditions, so it shares the branch and differs only in `moment`.
   cols_moment <- if (estimator == "acols") "absolute" else "third"
 
-  ## Carree's binomial is a MOMENT model, not a likelihood one. Its inefficiency
-  ## is discrete, so there is no density to maximize in the shape that sfm()'s
-  ## scaffold expects, and the paper gives the corrected-OLS inversion and
-  ## nothing else. Refuse early and say which call works, rather than failing
-  ## somewhere inside the optimizer.
+  ## Carree's binomial is a MOMENT model, not a likelihood one.
   if (identical(model_name, "NB") && estimator != "cols") {
     stop("sfm(model_name = \"NB\"): the binomial inefficiency of Carree (2002) ",
       "is estimated by corrected OLS, not by maximum likelihood. Call it as ",
@@ -471,11 +449,7 @@ sfm <- function(formula,
     if (nb[["mu"]] > 0L) {
       results$mu_spec <- .blk(Zmu, nb[["beta"]] + nb[["v"]] + nb[["u"]] + seq_len(nb[["mu"]]))
     }
-    ## The scaling block sits last in the parameter vector (het.R's `is_`), and
-    ## n_blocks does not name it, which is the only reason marginal_effects()
-    ## could not report the scaling property (gap M4). Derived here rather than
-    ## by widening n_blocks, so het.R's contract is untouched; the names are
-    ## checked against the fit's own "scale.*" rows in test-m4-scaling.R.
+    ## The scaling block sits last in the parameter vector.
     if (!is.null(Zs) && ncol(Zs) > 0L) {
       off <- nb[["beta"]] + nb[["v"]] + nb[["u"]] + nb[["mu"]]
       results$s_spec <- .blk(Zs, off + seq_len(ncol(Zs)))
@@ -515,10 +489,7 @@ sfm <- function(formula,
         call. = FALSE
       )
     } else if (isTRUE(CF$wrong_skew) && identical(cols_moment, "absolute")) {
-      ## ACOLS never looks at m3, so the failure is not "wrong skew": it is
-      ## that the absolute-moment equation has no root on the admissible
-      ## interval, and the reported parameters sit at whichever end of it
-      ## comes closest.
+      ## ACOLS never looks at m3, so the failure is not "wrong skew".
       warning("sfm(estimator = \"acols\"): the absolute-moment equation of ",
         "Parmeter and Zhao (2023) has no solution in these data, so the ",
         "reported sigma_u is the closest admissible value rather than a root. ",
@@ -540,18 +511,10 @@ sfm <- function(formula,
       )
     }
 
-    ## The moment path fits on Yc = inefdec_n * Y, which is the PRODUCTION
-    ## orientation whatever the user asked for. For a cost frontier
-    ## y = x'b + v + u that means fitting -y = x'(-b) + (-v) - u, so the
-    ## coefficients that come back are -b and have to be flipped to report b.
-    ## The scale parameters are unaffected -- v is symmetric and u is the same
-    ## u -- which is why this was invisible: only the frontier coefficients
-    ## were wrong, and only under inefdec = FALSE. Released that way in 1.2.0.
+    ## The moment path fits on Yc = inefdec_n * Y.
     par_v <- c(CF$sigma_v, CF$sigma_u, CF$extra, inefdec_n * CF$beta)
-    ## Coelli (1995, Appendix 1): analytic delta-method errors for the variance
-    ## parameters, which are NOT the OLS ones -- sigma_u and sigma_v are
-    ## non-linear functions of the residual moments, not regression
-    ## coefficients. Half-normal only; NE and NG keep NA and the bootstrap.
+    ## Coelli (1995, App. 1) delta-method SEs for the variance parameters (NHN
+    ## only).
     .cse <- if (identical(model_name, "NHN") && identical(cols_moment, "third")) {
       .cols_se_nhn(CF$sigma_u, CF$sigma_v, length(Yc))
     } else {
@@ -605,11 +568,7 @@ sfm <- function(formula,
     out[3, ] <- par_v / se_v
 
     ## Efficiency at the COLS parameters, using the same predictor the ML path
-    ## uses FOR THAT DISTRIBUTION. It has to dispatch: E[exp(-u) | eps] is a
-    ## property of the assumed u, and the normal/half-normal posterior applied
-    ## to an exponential or a gamma u answers a different question. Undefined
-    ## when sigma_u collapses under wrong skew.
-    ## Already production-oriented: the engine fits Yc = inefdec_n * Y (A107).
+    ## uses FOR THAT DISTRIBUTION.
     eps_c <- CF$residuals
     if (CF$sigma_u > 0) {
       s2u <- CF$sigma_u^2
@@ -624,20 +583,14 @@ sfm <- function(formula,
           sigma_star = rep_len(CF$sigma_v, length(eps_c))
         ),
         "NG" = {
-          ## The same parabolic-cylinder form the ML branch uses, at the
-          ## moment estimates. CF$sigma_u is the gamma SCALE and extra["mu"]
-          ## the shape, matching .cols_fit()'s "NG" inversion.
-          ##
-          ## z^2/4 + log D(z) as one quantity, as there (gap A49).
+          ## The same parabolic-cylinder form the ML branch uses, at the moment
+          ## estimates.
           zg <- eps_c / CF$sigma_v + CF$sigma_v / CF$sigma_u
           mg <- unname(CF$extra[["mu"]])
           pmin(pmax(exp(.log_pcf_scaled_ratio(-mg, zg, CF$sigma_v)), 0), 1)
         },
         ## Carree's u is DISCRETE, so its posterior is a finite sum rather than
-        ## an integral: P(u = j | eps) proportional to C(n,j) p^j (1-p)^(n-j)
-        ## phi(eps + j; 0, sigma_v), j = 0..n. The moment estimate of n is a
-        ## real number and a binomial needs an integer, so the predictor rounds
-        ## it; `n_bin` in $out keeps the unrounded estimate.
+        ## an integral.
         "NB" = {
           nb <- max(1L, as.integer(round(unname(CF$extra[["n_bin"]]))))
           pb <- unname(CF$extra[["p_bin"]])
@@ -796,11 +749,7 @@ sfm <- function(formula,
   }
 
   if (model_name %in% c("NHN", "NE", "NR", "NG", "NNAK", "THT", "NTN", "NHN_Z", "NE_Z", "NU", "NGE", "NLN", "NW", "tHN", "TSL", "NGB2")) {
-    ## `per_obs = TRUE` returns the vector of per-observation log-likelihood
-    ## contributions instead of the negative sum. That is what estfun.sfareg()
-    ## differences to build the score matrix that `sandwich` needs; the
-    ## optimizers call this with one argument and are unaffected.
-    ## The z design is built once, not on every likelihood evaluation.
+    ## `per_obs = TRUE` returns per-observation log-likelihoods (estfun, BHHH).
     .Zz <- if (model_name %in% c("NE_Z", "NHN_Z")) {
       as.matrix(data.frame(subset(data, select = z_vars)))
     }
@@ -852,45 +801,13 @@ sfm <- function(formula,
       }
 
       if (model_name == "NE") {
-        ## log Phi(z) and the tilt eps/sigma_u + sigma_v^2/(2 sigma_u^2) both
-        ## diverge like z^2/2 as sigma_u -> 0 and cancel to catastrophic
-        ## precision loss; .log_phi_tilt() does that cancellation in closed
-        ## form.  See its comment in matrix_utils.R.
-        ##
-        ## Guard the DOMAIN, as NGE/NLN/NW already do. Without it the optimizer
-        ## probing sigma_u <= 0 evaluates log(x[2]) and emits "NaNs produced" --
-        ## 17 times in a single NE fit on a wrongly skewed sample -- burying any
-        ## warning that actually matters. This steers the search exactly as
-        ## before; it does not bound the ESTIMATE, which for these data can
-        ## legitimately sit on the zero boundary (see .wrong_skew_boundary()).
-        ## A large FINITE penalty, not .Machine$double.xmax: optim() differences
-        ## the objective for its gradient and differencing 1.8e308 overflows to
-        ## a non-finite value, aborting the fit with "non-finite
-        ## finite-difference value" instead of steering away. NGE, NGB2, NLN,
-        ## NW and tHN all use 1e12 for this reason too. (This comment used to
-        ## end "NGE still uses xmax and should be changed to match"; NGE was
-        ## changed, tHN was the one still using xmax, fixed 2026-09-30.)
+        ## Guard the domain; .log_phi_tilt() handles the sigma_u -> 0
+        ## cancellation.
         if (!is.finite(x[1]) || !is.finite(x[2]) || x[1] <= 0 || x[2] <= 0) {
           return(1e12)
         }
         z <- -(eps / x[1]) - (x[1] / x[2])
         ## The tilt form has its OWN cancellation, at the other boundary.
-        ## .log_phi_tilt(z) returns log Phi(z) + z^2/2. For eps < 0 with
-        ## sigma_v -> 0 the argument goes large POSITIVE, so log Phi(z) is ~0
-        ## and the returned value is essentially z^2/2 -- and the line that
-        ## consumes it then subtracts eps^2/(2 sigma_v^2), which is the same
-        ## magnitude. At sigma_v = 1e-8 both are ~5e15, where consecutive
-        ## doubles are ~1 apart, so what comes back is rounding noise: measured
-        ## on one sample the summed objective read -5188 where the truth is
-        ## +4398, i.e. a spuriously EXCELLENT fit, and the optimizer ran
-        ## straight at it. This is the sigma_v twin of the sigma_u cancellation
-        ## .log_phi_tilt() exists to fix.
-        ##
-        ## The subtraction is analytic, so there is no need to do it in floating
-        ## point: z^2/2 = eps^2/(2 sv^2) + eps/su + sv^2/(2 su^2) identically,
-        ## which leaves the 1.1.5 tilt and no large intermediate at all. Used
-        ## only where log Phi(z) is flat enough for the identity to be the whole
-        ## story; below the switch the tilt form is the accurate one.
         hi <- z > .SFA_CONSTANTS$NE_TILT_SWITCH
         like <- numeric(length(z))
         if (any(!hi)) {
@@ -920,11 +837,7 @@ sfm <- function(formula,
         ## Normal-generalized exponential: u ~ GE(2, lambda), i.e.
         sigv <- x[1]
         sigu <- x[2]
-        ## Finite penalty, not .Machine$double.xmax: optim() differences the
-        ## objective for its gradient, and differencing 1.8e308 overflows to a
-        ## non-finite value that aborts the fit outright. Measured before the
-        ## change: 3 of 45 NGE fits at N = 150 died with "non-finite
-        ## finite-difference value", including at sigma_u = 1, sigma_v = 0.3.
+        ## Finite penalty, not .Machine$double.xmax.
         if (!is.finite(sigv) || !is.finite(sigu) || sigv <= 0 || sigu <= 0) {
           return(1e12)
         }
@@ -1029,13 +942,7 @@ sfm <- function(formula,
         l3 <- -(1 / (2 * sig^2)) * (-eps - mu)^2
         aa <- ((mu / lam) - eps * lam) / sig
         bb <- (mu / sig) * sqrt(1 + lam^(-2))
-        ## Both arguments share mu / lam, so as lam -> 0 with mu < 0 each log
-        ## Phi reaches O(-1e13) while the difference is O(1) and is lost (issue
-        ## #55). Only THERE is the tilt used, which carries aa^2 - bb^2
-        ## analytically; the threshold is .log_phi_tilt()'s own switch, and
-        ## below it the direct form is accurate to 1e-11. Everywhere else this
-        ## stays bit-identical to the pre-#55 expression, which the flat
-        ## sigma_v ridge of A59 needs. notes/code_history/sfm.md.
+        ## Both arguments share mu / lam.
         .tl <- aa < -1e3 & bb < -1e3
         like <- numeric(length(aa))
         if (any(!.tl)) {
@@ -1053,10 +960,7 @@ sfm <- function(formula,
         sig_v <- x[1]
         sig_u <- x[2]
         lam <- x[3]
-        ## Both tilts go through .log_phi_tilt(), as NE/NGE already do: the
-        ## sig_v^2/(2 sig_u^2) + eps/sig_u raised by A cancels EXACTLY against
-        ## the same terms inside log Phi(aa), leaving -eps^2/(2 sig_v^2). Formed
-        ## as two pieces it cancels catastrophically as sig_u -> 0 (issue #28).
+        ## Both tilts go through .log_phi_tilt(), as NE/NGE already do.
         l1 <- log(2) + .log_exp_phi(eps, sig_v, 1 / sig_u)
         l2 <- .log_exp_phi(eps, sig_v, (1 + lam) / sig_u)
         like <- log1p(lam) - log(2 * lam + 1) - log(sig_u) +
@@ -1077,14 +981,7 @@ sfm <- function(formula,
         } else {
           x[3]
         }
-        ## `z^2/4 + log D(z)` is taken as ONE quantity, .log_pcf_scaled(): as
-        ## two it cancels to exactly 0 near a collapsed scale (gap A49).
-        ## Where z < 0, .log_pcf_scaled() is about z^2/2 and the -eps^2 term
-        ## about -z^2/2, so near sigma_v's floor their sum is rounding noise
-        ## (NG gained 18 spurious units at sigma_v = 1e-7, issue #30). There
-        ## the two are combined exactly -- NG: z^2/2 - eps^2/(2 sig_v^2) =
-        ## eps/sig_u + sig_v^2/(2 sig_u^2); NNAK: = -mu eps^2/sigma^2 -- and the
-        ## remainder log D(z) - z^2/4 comes from .log_pcf_w().
+        ## `z^2/4 + log D(z)` is taken as ONE quantity, .log_pcf_scaled()
         mu_o <- rep_len(mu, length(eps))
         if (model_name == "NG") {
           z <- eps / sig_v + sig_v / sig_u
@@ -1109,14 +1006,7 @@ sfm <- function(formula,
         }
       }
 
-      ## One guard, not three. The old form tested -Inf, Inf and NaN and missed
-      ## NA -- which is exactly what .log_pcf() returns when it cannot evaluate,
-      ## so NNAK leaked NA into the sum and optim died with "non-finite value
-      ## supplied by optim" on about a fifth of replications at N = 100.
-      ## `like[like == -Inf]` is worse than a missed case when NA is present:
-      ## the comparison yields NA and the subscript is then NA too.
-      ## !is.finite() covers NA, NaN, Inf and -Inf together, and for a `like`
-      ## that was already finite everywhere it changes nothing.
+      ## One guard, not three.
       like[!is.finite(like)] <- -.SFA_CONSTANTS$NONFINITE_PENALTY / length(like)
 
       ## Robust divergence estimation (MLqE/Psi/MDPD): swap the standard MLE
@@ -1236,10 +1126,7 @@ sfm <- function(formula,
     ## (the half-normal point, m = 0.5) does not reach.
     ng_starts <- NULL
     .ne_ref <- NULL
-    ## NTN nests NHN at mu = 0, which is INTERIOR here (lower_bob leaves mu
-    ## unbounded), so a fit below NHN's maximum is a real failure (issue #55).
-    ## Held at mu = 0, NTN's likelihood IS NHN's; polished from NHN's own start
-    ## and from splits of the residual variance. notes/code_history/sfm.md.
+    ## NTN nests NHN at mu = 0, which is INTERIOR here.
     .nhn_ref <- NULL
     if (model_name == "NTN" && isFALSE(is.numeric(start_val))) {
       .k2 <- mean((epsilon_hat - mean(epsilon_hat))^2)
@@ -1285,10 +1172,7 @@ sfm <- function(formula,
       .cand <- c(list(start_v), .cand)
       .is_extra <- seq_along(.cand) > 1L + .n_main
       .cand <- lapply(.cand, function(z) pmax(z, lower_bob + 1e-10))
-      ## NG nests NE at shape 1 (issue #45). Fit NG's likelihood with the shape
-      ## held at 1 -- NE's likelihood -- from a few splits of the residual
-      ## variance between u and v; the fit is checked against this point at the
-      ## end (below).
+      ## NG nests NE at shape 1 (issue #45).
       if (model_name == "NG") {
         .k2 <- mean((epsilon_hat - mean(epsilon_hat))^2)
         .ne_fits <- lapply(c(0.1, 0.3, 0.5, 0.7), function(w) {
@@ -1393,10 +1277,7 @@ sfm <- function(formula,
     End.Time <- end.time(Start.Time)
 
     if (optHessian == FALSE & PSopt == FALSE) {
-      ## Exactly one of nlminb and bobyqa runs (use.nlminb and use.bobyqa are
-      ## complements), so for the .nlminb_safe models bob1 is NULL and the
-      ## stage that ran is nlminb. Its result used to be discarded and `opt`
-      ## left NULL, a hard error below (gap A52a).
+      ## Exactly one of nlminb and bobyqa runs.
       opt <- .as_optim(if (!is.null(bob1)) bob1 else Opt.Nlminb$nlm1)
       st_err <- rep(NA, length(opt$par))
     }
@@ -1406,19 +1287,7 @@ sfm <- function(formula,
       st_err <- rep(NA, length(opt$par))
     }
 
-    ## NG/NNAK: the stages can end worse than the start they were handed -- on one
-    ## sample NG's polished multistart point scored -267.8 and the fit came back
-    ## at -443 (gap A25). Never return worse than that start: polish from it too
-    ## and keep the better.
-    ##
-    ## NG nests NE at shape 1 (issue #45), but on some samples every start led
-    ## the stages to sigma_u's floor -- the OLS point -- below NE's maximum. So
-    ## NG is checked the same way against the shape-1 fit made above. It is a
-    ## check at the end rather than another multistart candidate: as a
-    ## candidate it changed where the stages went on fits that never fell below
-    ## NE, and ended some of them lower than before.
-    ## NTN joins on the same terms (issue #55): checked at the end against the
-    ## mu = 0 fit, not started from it, for the reason recorded above.
+    ## NG/NNAK: never return worse than the start; polish from it too.
     if (optHessian == TRUE && model_name %in% c("NG", "NNAK", "NTN", "NW")) {
       for (.ref in Filter(Negate(is.null), list(.start_ref, .ne_ref, .nhn_ref))) {
         .ref_val <- tryCatch(like.fn(.ref), error = function(e) NA_real_)
@@ -1439,9 +1308,7 @@ sfm <- function(formula,
     }
 
     ## NR's supremum is often the sigma_v -> 0 corner while the fit stops
-    ## inside; adopt the corner only if it is genuinely higher (A27).
-    ## NTN is the same corner reached as lambda -> Inf, by a ladder (A59).
-    ## An adopted corner's stored Hessian belongs to the old point.
+    ## inside.
     .corner_adopted <- FALSE
     if (model_name %in% c("NR", "NTN") && robust == "mle" && is.finite(opt$value)) {
       .nc <- if (model_name == "NR") {
@@ -1649,11 +1516,7 @@ sfm <- function(formula,
 
     if (identical(model_name, "NGB2")) {
       ## nu is the tail-thickness parameter, and its generalized-gamma limit is
-      ## at infinity: past nu of roughly a few hundred the density has stopped
-      ## moving (the error against the limit falls like 1/nu, and is 2e-4 at
-      ## nu = 1e6). A large fitted nu is therefore a statement about the FAMILY
-      ## -- "generalized gamma, no heavy tail detected" -- and not an estimate
-      ## of a number. Say so, as model_name = "tHN" already does for its own nu.
+      ## at infinity.
       .nu_hat <- opt$par[3]
       if (is.finite(.nu_hat) && .nu_hat > 200) {
         warning("sfm(model_name = \"NGB2\"): nu converged to ", signif(.nu_hat, 4),
@@ -1712,10 +1575,7 @@ sfm <- function(formula,
       ## (w^2 - z^2)/2 = s z + s^2/2, without the cancellation (gap A34).
       exp_u_hat <- exp(s * z + s^2 / 2 + .log_nr_g(w) - .log_nr_g(z))
       exp_u_hat <- pmax(exp_u_hat, 0)
-      ## E[u | e]: the posterior is proportional to u phi((u + s z)/s) on u > 0,
-      ## so E[u | e] = s (-z + Phi(-z) / G(z)), G(z) = phi(z) - z Phi(-z) as in
-      ## .log_nr_g(). Stored so that sfma() and efficiency(type = "jlms") need
-      ## not substitute -log(exp_u_hat), which is not E[u | e] (A104).
+      ## E[u | e] for NR, stored for sfma() and efficiency(type = "jlms").
       u_hat <- pmax(s * (-z + exp(stats::pnorm(-z, log.p = TRUE) - .log_nr_g(z))), 0)
     }
 
@@ -1835,12 +1695,7 @@ sfm <- function(formula,
       eps_hat <- inefdec_n * (Y - rowSums(t(t(data_i_vars) * beta)))
       r1 <- 1 / sig_u
       r2 <- (1 + lam) / sig_u
-      ## Same cancellation as the likelihood above (issue #28); r1 != r2, so
-      ## the blowup does NOT cancel between lt1 and lt2 in d. The shared
-      ## -eps_hat^2/(2 sig_v^2) is dropped rather than carried: only d = lt2 -
-      ## lt1 is used below, and adding a large common term to both only to
-      ## subtract it again costs real digits -- measured, at eps_hat/sig_v =
-      ## 1e6 it loses 5 significant figures of d.
+      ## Same cancellation as the likelihood above (issue #28)
       lt1 <- log(2) + .log_exp_phi(eps_hat, sig_v, r1)
       lt2 <- .log_exp_phi(eps_hat, sig_v, r2)
       d <- pmin(lt2 - lt1, -.Machine$double.eps)
@@ -1854,11 +1709,7 @@ sfm <- function(formula,
     }
 
     if (model_name %in% c("NG", "NNAK")) {
-      ## Same stable helper the likelihood uses; the series form here also
-      ## carried a stray trailing comma inside log(). The ratio
-      ## exp((z + a)^2 / 4) D(z + a) / (exp(z^2 / 4) D(z)) is formed in logs
-      ## through .log_pcf_scaled(): as written before it overflowed to
-      ## Inf / Inf = NaN once z passed about 53 (gap A49).
+      ## Same stable helper the likelihood uses.
       beta <- opt$par[3L + seq_len(n_x_vars)]
       sig_v <- opt$par[1]
       sig_u <- opt$par[2]
@@ -1964,12 +1815,7 @@ sfm <- function(formula,
       results$inefdec <- isTRUE(inefdec)
     }
 
-    ## NTN additionally reports its sigma_v boundary flag. APPENDED rather than
-    ## rebuilt: NTN shares the results block above with seven other models, and
-    ## re-listing twelve values against twelve names to add one field is how a
-    ## name/value misalignment gets introduced. $ntn_sigma_v_at_bound is always
-    ## present for NTN and always logical, so a caller can test it without
-    ## checking for its existence.
+    ## NTN additionally reports its sigma_v boundary flag.
     if (model_name == "NTN") {
       results$ntn_sigma_v_at_bound <- ntn_sigma_v_at_bound
     }
@@ -2056,10 +1902,7 @@ sfm <- function(formula,
     }
 
     ## A one-sided scale on the zero boundary under wrong skew is the CORRECT
-    ## MLE, not a failure, but the MLE path used to report it silently -- the
-    ## user saw only a barrage of "NaNs produced" from the optimizer. The COLS
-    ## path has warned about this since 1.1.x; this is the same message for the
-    ## likelihood path. See .wrong_skew_boundary() in matrix_utils.R.
+    ## MLE.
     pv <- out["par", ]
     scale_nm <- intersect(c("sigu", "lambda"), names(pv))
     ## The skew diagnostic is about the OLS residuals, exactly as the COLS path

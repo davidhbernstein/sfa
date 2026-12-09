@@ -28,19 +28,7 @@ zsfm <- function(formula,
   model_name <- .match_model_name(model_name, eval(formals()$model_name))
 
   ## HETEROSKEDASTIC NOISE, as a named argument rather than a further pipe
-  ## segment. In zsfm() the reason is sharper than elsewhere: the second pipe
-  ## part of ZISF_Z is the MIXING PROBABILITY's linear predictor, not a
-  ## variance at all, so a reader cannot be asked to tell sigma_v from the
-  ## regime link by position.
-  ##
-  ## Both branches of the mixture are already written elementwise in eps --
-  ## the efficient regime is N(0, sigma_v^2) and the inefficient one is the
-  ## ordinary normal/half-normal composite -- so sigma_v varying by
-  ## observation changes what it IS and nothing about how either density is
-  ## formed. The mixing probability is untouched: `ghet` and `vhet` are
-  ## different blocks and may be given together.
-  ##
-  ## WITH `vhet` NULL NOTHING BELOW CHANGES.
+  ## segment.
   if (!is.null(vhet) && !inherits(vhet, "formula")) {
     stop("zsfm(): `vhet` must be a one-sided formula, e.g. ~ z1 + z2.",
       call. = FALSE
@@ -56,13 +44,7 @@ zsfm <- function(formula,
   )
 
   ## A determinant block may be written as a pipe segment or as a named
-  ## argument, and the named one is spliced into its pipe position here, so
-  ## everything below this line sees one canonical formula and no likelihood,
-  ## data_proc() tier or bounds section had to change.
-  ##
-  ## PIPES ARE UNCHANGED. With no named argument given this returns `formula`
-  ## itself -- the identical object -- so an existing pipe call does not enter
-  ## the new path at all and cannot be affected by it.
+  ## argument.
   formula <- .sfa_splice_het_formula(formula, model_name, list(ghet = ghet),
                                      "zsfm")
   .check_model_formula_pipes(formula, model_name)
@@ -139,17 +121,6 @@ zsfm <- function(formula,
   n_zv_vars <- ncol(Zv)
 
   ## sigma_v and its square from the block.
-  ##
-  ## The NULL branch reproduces the ORIGINAL expressions, x[i]^2 then sqrt(),
-  ## rather than the algebraically equal abs(x[i]). sqrt(x^2) and abs(x) are
-  ## not the same floating-point computation, and an existing fit must not
-  ## move by a single bit because this argument was added.
-  ##
-  ## A given `vhet` puts the block on the LOG-SD scale, exp(z'delta). zsfm()
-  ## has no `z_link` argument -- its one determinant block is the mixing
-  ## probability, which is a logit, not a variance -- so there is no
-  ## package-level link convention here to honour, and the log-SD form is the
-  ## one sfm()'s default and ttsfm() both use.
   .zi_sigv <- function(d) {
     if (is.null(vhet)) {
       sigvsq <- d[1L]^2
@@ -165,10 +136,7 @@ zsfm <- function(formula,
   .i_sv <- if (identical(model_name, "ZISF")) 2L else 1L
   .i_su <- .i_sv + n_zv_vars
 
-  ## Splice the block into the layout start_cs() built. Done HERE, not in
-  ## start_cs(), because that helper is shared with sfm() and every other
-  ## cross-sectional model; widening one slot there would reach models that
-  ## have no `vhet`.
+  ## Splice the block into the layout start_cs() built.
   if (!is.null(vhet)) {
     .nm0 <- colnames(out)
     .blk <- .het_block_start(Zv, start_v[.i_sv], "sd")
@@ -184,10 +152,7 @@ zsfm <- function(formula,
   }
 
   if (model_name %in% c("ZISF", "ZISF_Z")) {
-    ## `per_obs = TRUE` returns the vector of per-observation log-likelihood
-    ## contributions instead of the negative sum, which is what
-    ## estfun.sfareg() differences to build the score matrix behind
-    ## vcov(type = "bhhh"). The optimizers call this with one argument.
+    ## `per_obs = TRUE` returns per-observation log-likelihoods (estfun, BHHH).
     like.fn <- function(x, per_obs = FALSE) {
       ## Width of the sigma_v block; 1 unless `vhet` was given, in which case
       ## every index after it shifts by nzv - 1.
@@ -269,25 +234,6 @@ zsfm <- function(formula,
     Start.Time <- start.time()
 
     ## Multi-start over the mixing parameter, for the same reason NG has one.
-    ##
-    ## P(fully efficient) = exp(-gamma), so gamma -> Inf is the boundary where
-    ## the mass point vanishes and the model collapses to an ordinary frontier.
-    ## That boundary has its own local optimum, and the default start lands in
-    ## its basin on a small fraction of samples: measured on the convergence
-    ## design, 1 replication in 5000 returned gamma = 9.93 (p = 5e-5) where a
-    ## start from anywhere in the interior reached gamma = 0.31 with a
-    ## log-likelihood 188.7 points HIGHER. One such fit was enough to inflate
-    ## that sample size's mean MSE 144-fold and flatten the whole log-MSE-on-
-    ## log-n slope to zero, which is what made gamma read as non-convergent
-    ## when four of the five sample sizes were textbook.
-    ##
-    ## Cheap: the extra starts differ only in gamma, and the objective is
-    ## closed-form. The best attained objective wins, so this can only improve
-    ## the fit -- a start that does worse is discarded.
-    ## ZISF ONLY. ZISF_Z has no scalar gamma: its layout is
-    ## (sigv, sigu, beta, z-coefficients) and the mixing is parameterised
-    ## through the z block at the END, so start_v[1] there is sigma_v and
-    ## perturbing it would move the noise scale rather than the mixture.
     if (identical(model_name, "ZISF") && isFALSE(is.numeric(start_val))) {
       .zi_cand <- lapply(c(0.1, 0.3, 0.7, 1.5), function(g) replace(start_v, 1L, g))
       .zi_cand <- c(list(start_v), .zi_cand)
@@ -345,17 +291,8 @@ zsfm <- function(formula,
     start_feval <- Opt.Bobyqa$start_feval
     bob1 <- Opt.Bobyqa$bob1
 
-    ## lower.start() lays its bound vectors out from the HOMOSKEDASTIC
-    ## parameter order: it bounds two adjacent slots positive, because in that
-    ## order they are sigma_v and sigma_u. With a sigma_v BLOCK in place of
-    ## the first, both bounds land on the wrong slots -- the positive one on a
-    ## LOG-scale predictor, which may legitimately be negative, and none at
-    ## all on sigma_u.
-    ##
-    ## Pinning a log-scale slot at >= 1e-7 holds sigma_v at about 1 whatever
-    ## the data says. That is not hypothetical: it is what the first run of
-    ## this feature did, and it drove the mixing parameter to its boundary and
-    ## left sigma_u with a standard error of 21.
+    ## lower.start() lays its bound vectors out from the HOMOSKEDASTIC parameter
+    ## order.
     .ls_het <- function(differ) {
       lo <- start_v - differ
       lo[.i_su] <- .0000001
@@ -484,11 +421,7 @@ zsfm <- function(formula,
       zz <- mustar / sigstar
       ## In logs: dnorm(zz) / pnorm(zz) is 0 / 0 below zz ~ -37 (gap A30).
       jlms <- .jlms_u(mustar, sigstar)
-      ## Over BOTH regimes (gap A88): u = 0 with posterior probability
-      ## post.prob, so E[u | e] = (1 - post.prob) * jlms and
-      ## E[exp(-u) | e] = post.prob + (1 - post.prob) * E[exp(-u) | e, u > 0].
-      ## These are what efficiency() and predict() read; jlms stays the
-      ## regime-conditional quantity its help page documents.
+      ## Over BOTH regimes (gap A88)
       u_hat <- as.numeric((1 - post.prob) * jlms)
       exp_u_hat <- as.numeric(post.prob + (1 - post.prob) * .te_battese_coelli(mustar, sigstar))
     }

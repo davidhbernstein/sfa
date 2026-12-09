@@ -1,9 +1,4 @@
 ## Kim and Schmidt (2008), Journal of Econometrics 144:409-427.
-## Valid tests of whether technical inefficiency depends on firm characteristics.
-## See notes/code_history/uhet_test.md.
-##
-## The usual two-step test (regress JLMS u-hat on z) omits first-step estimation error
-## in psi and is invalid when z and x correlate; this corrects it, for NHN and NE.
 
 ## b(psi) = E[u | eps] - E[u], as an explicit function of the parameter vector,
 ## so its Jacobian in psi can be taken. Demeaning by the MODEL's E[u] rather
@@ -34,15 +29,7 @@
   .jlms_u(mu_star, sig_star) - Eu
 }
 
-#' Test whether inefficiency depends on firm characteristics
-#'
-#' @param object An `"sfareg"` fit from [sfm()], fitted WITHOUT `uhet` -- this
-#'   is the first step, estimated under the null.
-#' @param z A one-sided formula (e.g. `~ z1 + z2`) or a numeric matrix of the
-#'   characteristics whose effect is being tested.
-#' @param data The data the model was fitted to.
-#' @return A data frame with the corrected and naive statistics.
-#' @export
+## Test whether inefficiency depends on firm characteristics.
 uhet_test <- function(object, z, data = NULL) {
   if (!inherits(object, "sfareg")) {
     stop("`object` must be an \"sfareg\" fit.", call. = FALSE)
@@ -97,9 +84,7 @@ uhet_test <- function(object, z, data = NULL) {
   inefdec <- .sfa_inefdec(object)
   N <- length(Y)
   ## `data` has to be the data the model was FITTED to, not merely a data frame
-  ## with the right columns: the correction combines per-observation second-step
-  ## quantities with the fit's own per-observation scores, and a mismatch would
-  ## otherwise surface as "non-conformable arrays" further down.
+  ## with the right columns.
   n_fit <- tryCatch(as.integer(stats::nobs(object)), error = function(e) NA_integer_)
   if (is.finite(n_fit) && n_fit != N) {
     stop("uhet_test(): `data` has ", N, " usable rows but the fit used ",

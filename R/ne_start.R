@@ -1,7 +1,4 @@
-## Starting values for the normal-exponential frontier (Bernstein, Parmeter and Wright,
-## "Starting Values for the Normal-Exponential Stochastic Frontier Model"): four estimators
-## of sigma_u from OLS residuals; the default `bc` is mu1- corrected by h(lambda)^w.
-## See notes/code_history/ne_start.md.
+## Starting values for the normal-exponential frontier.
 
 ## h(lambda) = plim(mu1-)/sigma_u >= 1, the exact asymptotic bias factor of the mu1-
 ## start, formed in logs: its exp overflows below lambda ~ 0.03 as its Phi underflows.
@@ -58,11 +55,7 @@
   }, numeric(1))
 }
 
-## All four sigma_u starts from a vector of OLS residuals, plus the matching
-## sigma_v and the intercept correction E[u] = sigma_u.
-##
-## `rule` selects which one the caller gets back in $sigma_u.  Returns every
-## candidate in $candidates either way, so a caller can compare them.
+## All four sigma_u starts from a vector of OLS residuals.
 .ne_moment_start <- function(epsilon_hat, rule = c("bc", "min", "mu1", "mu3", "adaptive"),
                              shrink = TRUE) {
   rule <- match.arg(rule)
@@ -132,9 +125,6 @@
 }
 
 ## Drop-in replacement for the `model_name == "NE"` branch of start_cs().
-## Returns start_v in the package's NE order: (sigma_v, sigma_u, beta_0,
-## beta_slopes).  Only the intercept is corrected -- the OLS slopes are
-## already consistent.
 .ne_start <- function(epsilon_hat, beta_0_st, beta_hat, rule = "bc", shrink = TRUE) {
   ms <- .ne_moment_start(epsilon_hat, rule = rule, shrink = shrink)
   if (is.na(beta_0_st)) {

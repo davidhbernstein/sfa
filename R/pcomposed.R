@@ -1,28 +1,6 @@
-## pcomposed()/dcomposed(): the distribution of the composed error itself.
-## Gap L5, from Amsler, Schmidt and Tsay (2019), J Prod Anal 52:29-35.
-## See notes/code_history/pcomposed.md.
-##
-## Every likelihood in this package evaluates the composed error's DENSITY, and
-## none of them needs its CDF -- which is why there has never been one. Copula
-## models do need it: a Gaussian copula on the composed error contains
-## qnorm(F(eps)), so an F that saturates at 0 or 1 does not merely lose
-## precision, it returns -Inf or +Inf and takes the copula density with it.
-## That is the failure Amsler et al. set out to avoid, and it is the reason
-## this is a prerequisite for extending copsfm() rather than a convenience.
-##
-## There is no closed form for the skew-normal CDF except at lambda = 0 and
-## lambda = 1. Both are implemented as exact shortcuts AND reachable by the
-## general path, so the two can be compared against each other.
+## pcomposed()/dcomposed(): CDF and density of the composed error.
 
-## The composed density, which is closed form: a skew-normal.
-##
-##   eps = v - u  (production, inefdec = TRUE)   or   v + u  (cost)
-##   v ~ N(0, sigma_v^2),  u ~ N+(0, sigma_u^2),  independent
-##
-## With sigma^2 = sigma_u^2 + sigma_v^2 and lambda = sigma_u/sigma_v, the
-## density of the COST case is (2/sigma) phi(e/sigma) Phi(lambda e/sigma); the
-## production case is its mirror image, which is why only the sign of `e`
-## changes below rather than the formula.
+## The composed density, which is closed form.
 dcomposed <- function(x, sigma_u, sigma_v, inefdec = TRUE, log = FALSE) {
   .check_scales(sigma_u, sigma_v, "dcomposed")
   s <- sqrt(sigma_u^2 + sigma_v^2)
@@ -48,19 +26,7 @@ dcomposed <- function(x, sigma_u, sigma_v, inefdec = TRUE, log = FALSE) {
 }
 
 ## P(eps <= q), computed as an expectation over u rather than as a double
-## integral:
-##
-##   F(q) = E_u[ Phi( (q + s*u) / sigma_v ) ],   s = +1 production, -1 cost
-##
-## Conditioning on u leaves a normal CDF in closed form, so v is never drawn or
-## integrated. That is the whole trick in Amsler et al.: it removes one source
-## of error entirely, and it means the extreme tails inherit pnorm's own
-## accuracy, which is reliable twenty standard deviations out.
-##
-## The UPPER tail is computed by negating that argument, not as 1 - F. At
-## q = -12 with lambda = 1 the lower tail is around 3e-66; forming it as a
-## complement would return exactly 1 and the copula that needed it would see
-## qnorm(1) = Inf. This is the precision the gap was opened for.
+## integral.
 pcomposed <- function(q, sigma_u, sigma_v, inefdec = TRUE,
                       lower.tail = TRUE, log.p = FALSE,
                       method = c("quadrature", "simulate"),
@@ -93,21 +59,7 @@ pcomposed <- function(q, sigma_u, sigma_v, inefdec = TRUE,
     ))
   }
 
-  ## NOTE: lambda = 1 has the only non-trivial closed form there is,
-  ## P(Q) = Phi(Q/(sqrt(2) sigma_u))^2, and it is deliberately NOT used as a
-  ## fast path. Three reasons, in order of importance:
-  ##
-  ##  1. It is stated for the COST case. Production needs its complement,
-  ##     1 - Phi(-Q/(sqrt(2) sigma_u))^2 -- and a complement saturates to
-  ##     exactly 1 in the far tail, which is the precise failure this whole
-  ##     file exists to avoid.
-  ##  2. The quadrature already reproduces it to 1e-13 relative at values down
-  ##     to 1e-115, so the shortcut buys speed and no accuracy.
-  ##  3. Two paths through one function is two chances to get the
-  ##     production/cost sign backwards, and the first draft did.
-  ##
-  ## It earns its keep as a test oracle instead: test-pcomposed.R checks the
-  ## quadrature against it, which is what an exact standard is for.
+  ## The lambda = 1 closed form is deliberately not used as a fast path.
 
   if (method == "simulate") {
     if (!is.null(seed)) {
@@ -123,15 +75,7 @@ pcomposed <- function(q, sigma_u, sigma_v, inefdec = TRUE,
     return(if (isTRUE(log.p)) out else exp(out))
   }
 
-  ## Gauss-Legendre on (0, 1) mapped to u in (0, Inf) by u = t/(1-t), the same
-  ## map copsfm() uses, so the two agree about where the mass of a half-normal
-  ## sits.
-  ## The map carries sigma_u: u = sigma_u * t/(1-t), not t/(1-t). Without it
-  ## the nodes sit at a fixed set of absolute values while the half-normal
-  ## shrinks, so at sigma_u = 1e-8 every node falls in the far tail, every
-  ## density underflows, and the function returns 0 for every q. Scaling makes
-  ## the quadrature invariant in sigma_u -- and the sigma_u in the Jacobian
-  ## then cancels the one in the density, which is why neither appears below.
+  ## Gauss-Legendre on (0, 1), mapped to u = sigma_u t/(1 - t).
   gl <- .gauss_legendre_01(as.integer(n_nodes))
   tt <- gl$nodes
   zz <- tt / (1 - tt)

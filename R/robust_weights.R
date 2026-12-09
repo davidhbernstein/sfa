@@ -1,7 +1,4 @@
-## Density-power weights (gap L17): they respond to an observation far from the fitted
-## surface, not to a bad regressor the surface bends toward. Formed in logs so a
-## density below double.xmin keeps its own weight (gap A39). See
-## notes/code_history/robust_weights.md.
+## Density-power weights (gap L17), formed in logs.
 
 density_weights <- function(object, sigma_v = NULL, sigma_u = NULL, c = NULL,
                             normalize = TRUE, log = FALSE) {

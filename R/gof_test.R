@@ -1,7 +1,4 @@
 ## Goodness of fit for the assumed inefficiency distribution.
-## Wang, Amsler and Schmidt (2011), J Prod Anal 35:95-118.
-## Tests on eps, not u-hat: u-hat is monotone in eps and its distribution is not that
-## of u. Needs pcomposed_model(). See notes/code_history/gof_test.md.
 
 ## Two-sided KS distance between the PIT values and uniform.
 .gof_ks <- function(pit) {
@@ -20,18 +17,7 @@
   sum((O - E)^2 / E)
 }
 
-#' Goodness-of-fit test for the assumed inefficiency distribution
-#'
-#' @param object An `"sfareg"` fit from [sfm()].
-#' @param data The data the model was fitted to; defaults to the fit's stored data.
-#' @param test `"ks"`, `"chisq"`, or both.
-#' @param null How to get the null distribution: `"bootstrap"` (the parametric
-#'   bootstrap of Wang, Amsler and Schmidt) or `"asymptotic"`.
-#' @param B Bootstrap replications.
-#' @param cells Number of equiprobable cells for the chi-square test.
-#' @param seed Optional seed for the bootstrap.
-#' @return A data frame with one row per test.
-#' @export
+## Goodness-of-fit test for the assumed inefficiency distribution.
 gof_test <- function(object, data = NULL, test = c("ks", "chisq"),
                      null = c("bootstrap", "asymptotic"), B = 199,
                      cells = 10, seed = NULL) {
@@ -84,10 +70,7 @@ gof_test <- function(object, data = NULL, test = c("ks", "chisq"),
       p[["chisq"]] <- stats::pchisq(stat[["chisq"]], df = df, lower.tail = FALSE)
     }
     if ("ks" %in% test) {
-      ## Deliberately NOT the Kolmogorov distribution: with theta estimated the
-      ## statistic is stochastically smaller, so those critical values give a
-      ## conservative test of unknown size. Bai (2003) fixes it properly; the
-      ## bootstrap fixes it here.
+      ## Deliberately NOT the Kolmogorov distribution.
       warning("gof_test(): there is no valid asymptotic null for the KS ",
         "statistic once the parameters are estimated (Bai 2003 is not ",
         "implemented). Returning NA; use null = \"bootstrap\".",

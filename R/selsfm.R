@@ -1,7 +1,4 @@
-## Greene (2010), J Prod Anal 34:15-24. Two-step: probit for the selection
-## equation, then maximum SIMULATED likelihood for the frontier on the selected
-## subsample. See notes/code_history/selsfm.md for the derivation, the sigma_v
-## typo in the paper, and why the standard errors are conditional on alpha-hat.
+## Greene (2010), J Prod Anal 34:15-24.
 selsfm <- function(selection,
                    frontier,
                    data,
@@ -126,11 +123,7 @@ selsfm <- function(selection,
   alpha_hat <- probit$coefficients
   a_full <- as.numeric(Z %*% alpha_hat)
 
-  ## ---- frontier equation, on the SELECTED subsample only ------------------
-  ## The frontier's own rows are found by matching against the selection model
-  ## frame, so that a row dropped for a missing z is dropped here too.
-  ## Positions, not row names: names stop being positions once `data` has been
-  ## subset or reordered.
+  ## Frontier equation on the selected subsample only.
   keep_s <- .kept_rows(mf_s, nrow(data))
   sel_rows <- keep_s[d_num == 1]
 
@@ -194,9 +187,6 @@ selsfm <- function(selection,
   m2 <- mean(e0^2)
   m3 <- mean(e0^3)
   ## Olson inverts the second and third central moments of the composed error.
-  ## k3 is itself negative (1 - 4/pi = -0.273), so S * m3 >= 0 is the wrong-skew
-  ## case, where the cube root has no positive solution; fall back rather than
-  ## fail, and let the fit warn.
   k3 <- sqrt(2 / pi) * (1 - 4 / pi)
   su0 <- if (S * m3 < 0) (S * m3 / k3)^(1 / 3) else 0.5 * stats::sd(e0)
   su0 <- if (is.finite(su0)) max(su0, 1e-3) else max(0.5 * stats::sd(e0), 1e-3)
@@ -215,9 +205,7 @@ selsfm <- function(selection,
   ## in the tails long before the log-sum-exp does.
   cz <- .SFA_CONSTANTS
   ## `per_obs = TRUE` returns the vector of per-observation log-likelihood
-  ## contributions (over the SELECTED subsample) instead of the negative sum;
-  ## estfun.sfareg() differences it into the score matrix behind
-  ## vcov(type = "bhhh"). The optimizers call this with one argument.
+  ## contributions.
   like.fn <- function(theta, per_obs = FALSE) {
     ## A refused draw has to keep its shape under per_obs: returning the
     ## scalar barrier would hand estfun() a length-1 "score" and silently
@@ -292,11 +280,7 @@ selsfm <- function(selection,
   }
   if (!is.null(.sm)) warning(.sm$message, call. = FALSE)
 
-  ## ---- observation-specific inefficiency (A105) ----------------------------
-  ## E[u_i | eps_i, d_i = 1] and E[exp(-u_i) | eps_i, d_i = 1] under the model
-  ## at the fitted parameters, by quadrature rather than Greene's (21) over the
-  ## likelihood's prior draws: those put almost no draws where the posterior
-  ## lives in the tail (off by 0.68 at the default Nsim).
+  ## Observation-specific inefficiency by quadrature (A105).
   su <- abs(opt$par[1L])
   sv <- abs(opt$par[2L])
   rho <- opt$par[3L]
@@ -325,32 +309,14 @@ selsfm <- function(selection,
   ## vector to add one field is how a misalignment gets introduced.
   if (!is.null(.sm)) results$se_unresolved <- .sm
   ## Optionally retain the objective for estfun()/vcov(type = "bhhh").
-  ## CAVEAT: selsfm() is Greene's TWO-STEP estimator -- alpha_hat comes from
-  ## the first-stage probit and enters the second stage as if known. The OPG
-  ## therefore ignores first-stage estimation error, exactly as the stored
-  ## Hessian already does. It is not a correction for that; it is the same
-  ## conditional-on-alpha_hat variance computed a different way.
   results$used_rows <- f_rows
   if (isTRUE(keep_objective)) results$objective <- like.fn
-  ## `nobs` is the SELECTED count, not the rows supplied. The second-stage
-  ## likelihood is a sum over the selected observations only, so that is the n
-  ## that BIC() must divide by; without this nobs.sfareg() falls through to
-  ## re-evaluating the call's `data` and reports the whole sample.
+  ## `nobs` is the SELECTED count, not the rows supplied.
   .sfa_keep_data(results, data_supplied)
 }
 
 
-## Posterior of u_i ~ N+(0, su^2) in Greene's (2010) selection frontier, given
-## the residual r0 = y - x'b = v - S u and selection d_i = 1 (A105):
-##   log f(u | .) = -u^2/(2 su^2) - (r0 + S u)^2/(2 sv^2) + log Phi(x(u)) + const,
-##   x(u) = (rho (r0 + S u)/sv + a_i) / sqrt(1 - rho^2),  u >= 0.
-## The quadratic part has curvature exactly -1/s*^2, s* = su sv/sqrt(su^2+sv^2),
-## and log Phi of a linear function is concave, so the posterior is STRONGLY
-## log-concave: beyond the mode it falls at least as fast as a Gaussian of sd
-## s*. Hence: mode by damped Newton (vectorised, projected onto u >= 0), the
-## window [mode - 9 s*, mode + 9 s*] intersected with u >= 0 (mass outside
-## < e^-40), and composite Gauss-Legendre with breaks graded from the mode and
-## at the selection factor's step x(u) = 0, which near |rho| = 1 is a near-jump.
+## Posterior of u_i in Greene's (2010) selection frontier (A105).
 .selsfm_greene_posterior <- function(r0, a_i, su, sv, rho, S, n_nodes = 16L) {
   n <- length(r0)
   s2 <- su^2 + sv^2
@@ -377,12 +343,7 @@ selsfm <- function(selection,
     u <- un; gu <- gn
     if (done) break
   }
-  ## Local scale at the mode: the curvature there, or, with the mode on the
-  ## boundary u = 0 and the density falling, the slope -- either can be far
-  ## smaller than s*, which bounds only the tail. Panels are graded
-  ## geometrically outward from the mode in units of that scale, so a
-  ## posterior of width 1e-3 and one of width s* are both resolved, out to
-  ## the window [mode - 9 s*, mode + 9 s*] intersected with u >= 0.
+  ## Local scale at the mode.
   x <- xf(u); M <- exp(stats::dnorm(x, log = TRUE) - stats::pnorm(x, log.p = TRUE))
   g1 <- -u / su^2 - S * (r0 + S * u) / sv^2 + k * M
   g2 <- -1 / ss^2 - k^2 * .mills_curv(M, x)

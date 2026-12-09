@@ -1,65 +1,9 @@
-## lcsfm_homogeneity(): how many latent classes are there? Gap L3, from Stead,
-## Wheat and Greene (2023), J Prod Anal 60:37-48.
-## See notes/code_history/lcsfm_homogeneity.md and notes/L3_mlrt_design.md.
-##
-## `lcsfm()` fits J classes and, until now, gave no way to test whether J of
-## them are needed -- which is the first question anyone asks of a latent class
-## fit. The ordinary likelihood ratio test does not answer it, for three
-## reasons that stack:
-##
-##   1. Under homogeneity the second class's parameters are UNIDENTIFIED: if
-##      p = 0 then theta_2 can be anything at all.
-##   2. The mixing proportion sits on a BOUNDARY of the parameter space.
-##   3. The classes are INTERCHANGEABLE -- swapping theta_1 with theta_2 and p
-##      with 1 - p leaves the likelihood unchanged.
-##
-## So `2 * (logLik_J - logLik_1)` compared against a chi-square on the
-## parameter-count difference is wrong twice over, and wrong in the
-## anti-conservative direction: it rejects homogeneity too often, which means
-## reporting classes that are not there.
+## lcsfm_homogeneity(): test the number of latent classes (Stead et al. 2023).
 
-## The fix is a PENALISED likelihood. Chen et al. (2001) add
-## c * log(J^J * prod_j p_j), which diverges to -Inf as any class probability
-## approaches 0 or 1 and so keeps every class occupied; `lcsfm(penalty_c = )`
-## maximises that modified likelihood. The penalty is exactly 0 at equal
-## probabilities, so the null model is recovered without a handicap.
-##
-## WHY THE PUBLISHED chi^2_{0:1} NULL IS NOT THE DEFAULT HERE.
-##
-## Stead, Wheat and Greene report the modified statistic is asymptotically
-## chi^2_{0:1} -- a 50:50 mixture of a point mass at zero and chi^2_1. That
-## result is stated for the case where a SCALAR parameter differs between
-## classes: Zhu and Zhang (2004) require theta_1 and theta_2 scalar, and the
-## paper's own application restricts every parameter except the noise scale to
-## be common across classes.
-##
-## `lcsfm()`'s "LCM" does not do that. It lets EVERY parameter vary by class --
-## sigma_v, sigma_u and the whole frontier vector, per class -- so the model
-## here is not the one the theorem covers, and the limit does not carry over.
-##
-## This was measured rather than assumed. 200 replications of a one-class DGP
-## (n = 400, y = 1 + x + v - |w|), fitted with n_class = 2:
-##
-##   nominal   10%   ->  actual rejection  82.0%
-##   nominal    5%   ->  actual rejection  63.5%
-##   nominal    1%   ->  actual rejection  40.5%
-##
-## and the sampling distribution matches chi^2_5 (KS 0.122) -- 5 being exactly
-## the parameter-count difference -- not chi^2_{0:1}, whose median is 0 against
-## an observed 4.21. In other words the penalty cannot regularise a problem
-## with nine free class-specific parameters the way it regularises one.
-##
-## So the default null is a PARAMETRIC BOOTSTRAP, which is valid whatever the
-## parameter structure: simulate from the fitted one-class model, refit both
-## models on each simulated sample, and read the p-value off the resulting
-## distribution of the same statistic. `null = "chisq01"` is still available
-## for the restricted case the theory covers, and warns.
+## The fix is a PENALISED likelihood.
 
 
-## Null distribution of the statistic when the theorem does apply: a 50:50
-## mixture of a point mass at zero and chi^2_1, so the p-value is HALF the
-## one-degree-of-freedom tail and does not depend on how many parameters the
-## two models differ by.
+## Null distribution of the statistic when the theorem does apply.
 .chi2_01_p <- function(x) {
   ifelse(x <= 0, 1, 0.5 * stats::pchisq(x, df = 1, lower.tail = FALSE))
 }
@@ -144,11 +88,7 @@ lcsfm_homogeneity <- function(object, null = c("bootstrap", "chisq01"),
   }
   inefdec <- !.cost
 
-  ## One evaluation of the statistic on a given data frame: the penalised
-  ## J-class maximum against the one-class maximum. Written once so that the
-  ## observed value and every bootstrap replicate are produced by identical
-  ## code -- a bootstrap whose replicates are computed differently from the
-  ## observed statistic tests nothing.
+  ## One evaluation of the statistic on a given data frame.
   .mn <- object$model_name
   .stat_on <- function(d, f = frm) {
     fJ <- tryCatch(suppressWarnings(
@@ -177,14 +117,7 @@ lcsfm_homogeneity <- function(object, null = c("bootstrap", "chisq01"),
   boot <- NULL
   n_ok <- NA_integer_
   if (identical(null, "chisq01") && .restricted) {
-    ## "LCM_CN" IS the specification the limit is stated for, and restricting
-    ## to it takes the measured size from 63.5% to 8.0% at a nominal 5% -- so
-    ## no warning. It is still mildly LIBERAL in finite samples (150
-    ## replications, n = 400: 13.3% at 10%, 8.0% at 5%, 3.3% at 1%), partly
-    ## because the two-component optimizer lands below the one-component fit
-    ## on about half of null samples, piling 65% of the mass at exactly zero
-    ## against the 50% the mixture predicts. Reported through `size_note` so a
-    ## reader is not left thinking the p-value is exact.
+    ## "LCM_CN" IS the specification the limit is stated for.
     p <- .chi2_01_p(stat)
   } else if (identical(null, "chisq01")) {
     warning("lcsfm_homogeneity(null = \"chisq01\"): the chi^2_{0:1} limit is ",
@@ -197,10 +130,7 @@ lcsfm_homogeneity <- function(object, null = c("bootstrap", "chisq01"),
     )
     p <- .chi2_01_p(stat)
   } else {
-    ## Parametric bootstrap under the fitted ONE-class model, which is the
-    ## null. Valid whatever the parameter structure, because it never appeals
-    ## to an asymptotic distribution: it simulates the null the model actually
-    ## implies and re-runs the whole procedure.
+    ## Parametric bootstrap under the fitted ONE-class model, which is the null.
     if (!is.null(seed)) {
       .st <- .rng_snapshot()
       on.exit(.rng_restore(.st), add = TRUE)

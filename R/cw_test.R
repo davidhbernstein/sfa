@@ -1,8 +1,4 @@
 ## Chen and Wang (2012), Econometric Reviews 31(6):625-653.
-## Centered-residuals moment estimator and specification test.
-## Works from the components' moments and characteristic functions, never the
-## composed PDF/CDF; centred residuals make it valid off a plain LS fit.
-## See notes/code_history/cw_test.md.
 
 ## Theoretical moments, E[cos(tau eps_c)] and E[sin(tau eps_c)] of the centred composed
 ## error (Chen and Wang eqs 35, 39), over the composed CDF's own u-quadrature.
@@ -86,10 +82,7 @@
   )
 }
 
-## Solve (1/n) sum psi_1 = 0: match the sample central moments of order
-## 2..(p+1) to their theoretical values. For NHN and NE this has the closed
-## form Chen and Wang give in (32) and it IS the COLS inversion, so that is
-## used as the starting value and the solve only has to polish it.
+## Solve (1/n) sum psi_1 = 0.
 .cw_estimate <- function(m_hat, model_name, start, n_nodes = 256L) {
   obj <- function(l) {
     th <- exp(l)
@@ -109,51 +102,7 @@
   list(theta = exp(op$par), value = op$value, convergence = op$convergence)
 }
 
-#' Chen and Wang (2012) centered-residuals moment estimator and test
-#'
-#' @param x An `"sfareg"` fit, or a numeric vector of regression residuals.
-#' @param model_name The distributional pair being tested. Required when `x`
-#'   is a numeric vector; taken from the fit otherwise.
-#' @param tau Frequencies at which the characteristic function is compared.
-#'   Chen and Wang suggest values around 1, and a SINGLE frequency: combining
-#'   several oversizes the test in finite samples (see Details).
-#' @param type `"cosine"` (their recommendation) or `"sine"`.
-#' @param data Data the model was fitted to, when `x` is a fit.
-#' @param n_nodes Quadrature nodes for the theoretical moments.
-#' @return An object of class `"cw_test"` with the statistic, its p-value and
-#'   the moment estimates.
-#' @details
-#' The test never evaluates the composed-error density or distribution
-#' function. It compares the empirical characteristic function of the centred
-#' residuals with its theoretical value, which follows from the characteristic
-#' functions of the two components separately -- available in closed form for
-#' many pairs whose convolution is not.
-#'
-#' Centring the residuals is what makes the test valid off an ordinary least
-#' squares fit: a frontier's intercept is not identified separately from
-#' `E[u]`, so the LS intercept estimates `alpha - E[u]`, and centring cancels
-#' it. The variance corrects for two nuisances, estimating the scale parameters
-#' and centring; omitting the second understates it and oversizes the test.
-#'
-#' \bold{Use one frequency, not several.} Measured here over 500 replications
-#' at a nominal 5\%, half-normal data:
-#'
-#' \tabular{lrrrr}{
-#' test \tab n \tab tau=1 \tab tau=1.5 \tab tau=2 \cr
-#' cosine \tab 500 \tab 0.070 \tab 0.054 \tab 0.050 \cr
-#' cosine \tab 2000 \tab 0.046 \tab 0.044 \tab 0.050 \cr
-#' sine \tab 500 \tab 0.092 \tab 0.064 \tab 0.042 \cr
-#' sine \tab 2000 \tab 0.068 \tab 0.062 \tab 0.064
-#' }
-#'
-#' Against exponential inefficiency the cosine test's power at tau = 1 is 0.231
-#' at n = 500 and 0.952 at n = 2000, against 0.108 and 0.706 for the sine test.
-#' Both of Chen and Wang's conclusions reproduce: the cosine test is the less
-#' sensitive to the choice of tau and the more powerful. Passing several
-#' frequencies at once gives rejection rates of 0.09 to 0.15 at a nominal 5\%,
-#' because the cosine moments at nearby frequencies are close to collinear and
-#' the covariance matrix is then near-singular; the authors report the same.
-#' @export
+## Chen and Wang (2012) centered-residuals moment estimator and test.
 cw_test <- function(x, model_name = NULL, tau = 1,
                     type = c("cosine", "sine"), data = NULL, n_nodes = 256L) {
   type <- match.arg(type)

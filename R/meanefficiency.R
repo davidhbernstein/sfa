@@ -1,21 +1,6 @@
-## meanefficiency(): the model-implied mean efficiency, and mean efficiency
-## among the most efficient p of the distribution. Gap G6.
-## See notes/code_history/meanefficiency.md.
-##
-## This is a DIFFERENT quantity from the average of the per-observation
-## conditional predictions that print()/summary() report. That average is a
-## property of this sample; E[exp(-U)] is a property of the fitted model, which
-## is what a reader comparing two studies wants.
-##
-## Every closed form below is checked against numerical integration of the same
-## density in test-meanefficiency.R. That is the point of keeping the numeric
-## engine even where a closed form exists: the two must agree, and a wrong
-## algebraic simplification cannot survive the comparison.
+## meanefficiency(): model-implied mean efficiency and supra-percentile means.
 
 ## Distribution of u implied by a fit, as (density, quantile, closed form).
-## Parameterizations are the ones the package REPORTS, which are not always the
-## ones the generator uses -- `NHN` and `NTN` report lambda/sigma, so sigma_u
-## has to be reconstructed as lambda*sigma/sqrt(1+lambda^2).
 .u_spec <- function(object) {
   p <- object$out[, "par"]
   nm <- names(p)
@@ -100,10 +85,7 @@
            qf  = function(pr) stats::qweibull(pr, shape = k, scale = sc),
            closed = NULL)   # no closed form
     },
-    ## GB2 (Makiela and Mazur 2022). The density and the quantile are both
-    ## available in closed form, so this is the same two lines as the rest --
-    ## and the quantile is the one that matters, since every quantity here is
-    ## an integral over p.
+    ## GB2 (Makiela and Mazur 2022).
     NGB2 = {
       su <- g("sigu"); nu <- g("nu"); ps <- g("psi"); ta <- g("tau")
       list(dist = "GB2", par = c(sigma = su, nu = nu, psi = ps, tau = ta),
@@ -173,10 +155,7 @@ meanefficiency <- function(object,
   te <- if (closed_ok) spec$closed() else num_mean()
   method <- if (closed_ok) "closed form" else "numerical integration"
 
-  ## Supra-percentile: mean efficiency among the most efficient p of the
-  ## distribution -- that is, conditioning on the SMALLEST p of u, since
-  ## efficiency is decreasing in u. Always integrated: only the unconditional
-  ## mean has a closed form worth having.
+  ## Supra-percentile.
   supra <- vapply(p, function(pr) {
     if (pr >= 1) return(te)
     hi <- spec$qf(pr)
@@ -214,11 +193,7 @@ meanefficiency <- function(object,
   list(family = fam, su = su * h, mu = rep_len(mu * h, n))
 }
 
-## Mean efficiency, and supra-percentile means, of the sample mixture of
-## per-observation distributions of u. Closed forms throughout:
-##   truncated normal (half-normal at mu = 0), a = q - mu + s^2:
-##     int_0^q e^{-u} f(u) du = e^{-mu + s^2/2} [Phi(a/s) - Phi((s^2 - mu)/s)] / Phi(mu/s)
-##   exponential: (1 - e^{-q(1 + s)/s}) / (1 + s).
+## Mean efficiency, and supra-percentile means.
 .meaneff_mixture <- function(object, obs, p) {
   s <- obs$su; mu <- obs$mu
   if (!all(is.finite(s)) || any(s <= 0) || !all(is.finite(mu))) {

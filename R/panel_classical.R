@@ -1,7 +1,4 @@
-## Two classical time-varying fixed-effects frontier estimators. Neither is
-## maximum likelihood and neither assumes a distribution for u -- they buy
-## time-varying inefficiency with a parametric restriction on how it moves
-## instead. See notes/code_history/panel_classical.md.
+## Two classical time-varying fixed-effects frontier estimators.
 
 ## Shared setup: the response, the regressors with any intercept removed, and
 ## a firm/period index. The intercept goes because both estimators absorb it
@@ -28,11 +25,7 @@
   list(X = X, y = y, id = id, t = tv, idx = split(seq_len(nrow(data)), id, drop = TRUE))
 }
 
-## Cornwell, Schmidt and Sickles (1990): a firm-specific QUADRATIC IN TIME,
-## alpha_it = theta_i1 + theta_i2 t + theta_i3 t^2, swept out firm by firm.
-## Every firm gets its own three-parameter trajectory, so inefficiency may
-## cross over between firms -- the point of the estimator, and what
-## time-invariant models like SSFE and PL80 rule out by assumption.
+## Cornwell, Schmidt and Sickles (1990): firm-specific quadratic in time.
 .fit_css90 <- function(setup, inefdec) {
   X <- setup$X
   y <- setup$y
@@ -116,11 +109,7 @@
 }
 
 ## Residualize W on the LS factor's own derivatives, delta_t for alpha_i and
-## alpha_i for delta_t: the matrix beta's variance is built on, since beta is
-## estimated from y - delta_t * alpha_i. One delta column comes out for the
-## scale redundancy -- the largest, which stays correct under .fit_ls93()'s
-## norm-constraint fallback. Two sweeps, not N + T dummy columns. See
-## notes/code_history/panel_classical.md.
+## alpha_i for delta_t.
 .ls93_resid_factor <- function(W, id, tf, alpha, delta, idx) {
   W <- as.matrix(W)
   d_i <- delta[as.integer(tf)]
@@ -156,14 +145,7 @@
   r
 }
 
-## Lee and Schmidt (1993): one COMMON temporal pattern, scaled per firm --
-## alpha_it = delta_t * alpha_i. Far more parsimonious than CSS (N + T - 1
-## parameters rather than 3N), and it forbids crossover: every firm's
-## inefficiency moves in the same shape, only the amplitude differs.
-##
-## alpha_i * delta_t is a rank-one matrix, so this is a rank-one factor model
-## and is fitted by alternating least squares, which handles an unbalanced
-## panel without special-casing.
+## Lee and Schmidt (1993): one common time pattern, scaled per firm.
 .fit_ls93 <- function(setup, inefdec, maxit = 500L, tol = 1e-10) {
   X <- setup$X
   y <- setup$y
@@ -190,12 +172,7 @@
 
   ssr_old <- Inf
   it <- 0L
-  ## Tracked rather than inferred from `it`. `converged <- it < maxit` reported
-  ## FALSE for a run that met its tolerance ON the last allowed iteration --
-  ## the loop breaks with it == maxit there -- so a perfectly converged fit
-  ## warned that delta and the inefficiency scores were provisional (gap A83).
-  ## `it` is initialised because seq_len(0) never enters the loop, and
-  ## `iterations = it` below would then be an undefined symbol.
+  ## Tracked rather than inferred from `it`.
   it <- 0L
   converged <- FALSE
   for (it in seq_len(maxit)) {
@@ -220,9 +197,7 @@
     delta <- numd / pmax(dend, .SFA_CONSTANTS$MIN_POSITIVE)
 
     ## alpha_i*delta_t is unchanged by rescaling one against the other, so fix
-    ## the scale. delta_1 = 1 is Lee and Schmidt's own normalization; fall back
-    ## to a norm constraint if the first period's effect is near zero, where
-    ## dividing by it would be arbitrarily badly conditioned.
+    ## the scale.
     sc <- delta[1L]
     if (!is.finite(sc) || abs(sc) < 1e-8) sc <- sqrt(sum(delta^2) / Tn)
     if (is.finite(sc) && abs(sc) > 1e-12) {
@@ -272,10 +247,8 @@
        iterations = it, converged = converged, ssr = ssr_old)
 }
 
-## Both estimators identify inefficiency only RELATIVE to the best firm in
-## each period, so the frontier is renormalized period by period. That is what
-## makes them time-varying: with a time-invariant effect the comparison would
-## be the same in every period.
+## Both estimators identify inefficiency only RELATIVE to the best firm in each
+## period.
 .classical_panel_scores <- function(alpha_it, tvec, inefdec) {
   best <- if (isTRUE(inefdec)) {
     stats::ave(alpha_it, tvec, FUN = max)
@@ -287,34 +260,14 @@
   list(u_hat = u_hat, exp_u_hat = exp(-u_hat), frontier = best)
 }
 
-## Schmidt and Sickles (1984), the random-effects side. `SSFE` uses their
-## within/LSDV estimator; these two complete the family with the GLS estimator
-## and its correlated-random-effects correction. All three read inefficiency
-## off the firm effect as distance from the best firm, and none assumes a
-## distribution for u.
-##
-## The trade is the classic one. RE is more efficient than FE and identifies
-## coefficients on TIME-INVARIANT regressors, which the within estimator sweeps
-## away -- but only if the effects are uncorrelated with the regressors, and in
-## a frontier model that assumption says inefficiency is unrelated to input
-## choice, which is exactly what a manager would not do. CRE is the answer:
-## Mundlak (1978) adds the within-firm means of the time-varying regressors, so
-## the correlation is modelled rather than assumed away, and the remaining
-## slopes equal the within estimates while time-invariant regressors stay
-## identified.
-## x_vars_vec was a formal and was never read in the body (found with
-## codetools::checkUsagePackage(all = TRUE), gap A83). Dropped rather than
-## left: an argument that is accepted and ignored reads as a promise.
+## Schmidt and Sickles (1984), the random-effects side.
 .fit_ss_re <- function(formula_x, data, individual, model_name, inefdec) {
   cre <- identical(model_name, "SSCRE")
   form <- formula_x
   mund <- character(0)
 
   if (cre) {
-    ## Group means of the time-varying regressors. A regressor already constant
-    ## within firm has a mean identical to itself, so adding it would be exactly
-    ## collinear -- those are precisely the ones RE exists to identify, and they
-    ## are left alone.
+    ## Group means of the time-varying regressors.
     X <- stats::model.matrix(formula_x, data = data)
     icol <- match("(Intercept)", colnames(X))
     if (!is.na(icol)) X <- X[, -icol, drop = FALSE]
@@ -339,17 +292,7 @@
     )
   }
 
-  ## Wrapped for the same reason as start.tfe(): `data` reaches here with the
-  ## leftover `time` column that .as_panel_data()'s pdata.frame conversion
-  ## created but data_proc2() did not strip, so plm re-indexes and warns about
-  ## a column the package made itself. Muffled only when `time` is not a
-  ## variable of the model -- if it is, plm really would clobber it.
-  ## A singular between design otherwise surfaces as a bare LAPACK error.
-  ## See notes/code_history/panel_classical.md ("Singular variance components").
-  ## SSCRE's variance components are Swamy-Arora's for the model WITHOUT the
-  ## Mundlak means (gap A21). plm's "swar" step returns exactly those on a
-  ## balanced panel but is singular on an unbalanced one, where "walhus" on the
-  ## augmented model returns the same components -- checked below, not assumed.
+  ## Muffle plm's warning about the time column the package itself created.
   unbal <- cre && length(unique(as.integer(table(as.character(data[[individual]]))))) > 1L
   fit <- tryCatch(
     .quiet_time_index(plm::plm(form, data,

@@ -1,23 +1,7 @@
-## Kneip, Sickles and Song (2012): the firm effect is a smooth function of
-## time lying in an L-dimensional space whose basis is estimated FROM THE DATA
-## rather than assumed. See notes/code_history/kss.md.
-##
-## This nests the two estimators in panel_classical.R. Writing the effect as
-## alpha_it = sum_r theta_ir g_r(t):
-##
-##   SSFE  L = 1 with g_1(t) constant           -- effects fixed over time
-##   LS    L = 1 with g_1 free                  -- one common shape, free
-##   CSS   L = 3 with g fixed to {1, t, t^2}    -- basis assumed, not estimated
-##   KSS   L and g both estimated               -- neither assumed
-##
-## What is bought is that no functional form is imposed on the temporal
-## pattern. What is paid is two tuning choices (the rank L and the smoothing)
-## and a balanced panel.
+## KSS: firm effects in a data-estimated L-dimensional basis over time (Kneip et
+## al. 2012).
 
-## Discrete penalized smoother over the time grid. A second-difference penalty
-## rather than a full B-spline basis: T is typically 6-20 in a productivity
-## panel, and at that length the two coincide for practical purposes while this
-## one is exact, needs no knot placement, and stays defined at T = 3.
+## Discrete penalized smoother over the time grid.
 .kss_smoother <- function(Tn, kappa) {
   if (Tn < 3L || kappa <= 0) {
     return(diag(Tn))
@@ -46,12 +30,7 @@
   kappa_grid[which.min(sc)]
 }
 
-## Bai and Ng (2002) IC_p2 for the number of factors, evaluated on the raw
-## residual matrix against a basis estimated from the smoothed one. Not KSS's own selection
-## rule -- theirs is a threshold on the eigenvalue sequence -- but it is the
-## standard criterion for exactly this problem, and the book that motivates
-## this entry cites Bai and Ng (2002) and Bai (2009) as the comparable
-## estimators. `kss_L` overrides it.
+## Bai and Ng (2002) IC_p2 for the number of factors.
 .kss_select_L <- function(R, G_full, L_max) {
   n <- nrow(R)
   Tn <- ncol(R)
@@ -92,15 +71,7 @@
       call. = FALSE
     )
   }
-  ## Two caps, because they answer different questions. L_hard is what the
-  ## algebra permits; L_auto_cap is what the SELECTION CRITERION can be trusted
-  ## with. Bai-Ng needs T large relative to L: allowing the criterion up to
-  ## T - 1 lets the factors span nearly the whole time dimension, V(L)
-  ## collapses toward zero, and no penalty can compete. Measured at n = 100
-  ## over 5 seeds and two true ranks: with the cap at T - 1 the criterion
-  ## returned the cap on 10 of 10 designs at T = 6 and again at T = 8; with
-  ## floor(T/2) it recovers the true rank exactly from T = 8 upward. An
-  ## explicit `kss_L` is the user's own call and is allowed up to L_hard.
+  ## Two caps, because they answer different questions.
   L_hard <- max(1L, min(as.integer(kss_L_max), Tn - 1L, n - 1L))
   L_auto_cap <- max(1L, min(L_hard, Tn %/% 2L))
 
@@ -133,10 +104,7 @@
   for (it in seq_len(maxit)) {
     R <- yc - matrix(Xflat %*% b, n, Tn)
 
-    ## Step 2: smooth the firm curves, then take the eigenfunctions of their
-    ## empirical covariance. Smoothing FIRST is what makes the estimated basis
-    ## a set of smooth functions rather than T arbitrary period effects -- it
-    ## is the whole difference between this and an unrestricted factor model.
+    ## Step 2 of KSS.
     if (identical(kss_smooth, "auto")) kappa <- .kss_gcv(R, kappa_grid)
     S <- .kss_smoother(Tn, kappa)
     Rs <- R %*% t(S)
@@ -144,13 +112,7 @@
     ev <- eigen(crossprod(Rs) / n, symmetric = TRUE)
     G_full <- ev$vectors[, seq_len(L_hard), drop = FALSE]
 
-    ## Score the criterion on the RAW residuals, not the smoothed ones, even
-    ## though the basis comes from the smoothed. Bai-Ng works because V(L)
-    ## flattens out at the noise variance once the real factors are in; the
-    ## smoother has already removed most of that noise, so scoring on Rs makes
-    ## every extra factor keep paying and the rank runs to L_max. Measured on a
-    ## 2-factor design with eigenvalues 3.23, 0.50, 0.045, ...: scoring on Rs
-    ## selected 7, scoring on R selects 2.
+    ## Score the criterion on the RAW residuals.
     if (identical(kss_L, "auto")) L <- .kss_select_L(R, G_full, L_auto_cap)
     L <- max(1L, min(as.integer(L), L_hard))
     G <- G_full[, seq_len(L), drop = FALSE]

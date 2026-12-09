@@ -1,33 +1,6 @@
-## Copula stochastic frontier: dependence between the noise and the
-## inefficiency. Gap K5. See notes/code_history/copsfm.md.
-##
-## Every other model in this package assumes v and u are independent. That
-## assumption is ubiquitous in the frontier literature and, as Smith (2008)
-## argued, mostly an artefact of how easily the likelihood is then written
-## down: if a farmer misjudges a seasonal shock and mis-allocates inputs in
-## response, the shock and the inefficiency are the same event seen twice.
-##
-## The package's own taxonomy already states the general form (companion paper, Eq 6):
-##
-##   f_{V,U}(v, u) = f_V(v) f_U(u) c(F_V(v), F_U(u); rho)
-##
-## with every existing specification setting c = 1. This file relaxes that, and
-## nothing else: the marginals are the ordinary normal and half-normal.
-##
-## Composing, with eps = v - S*u so that v = eps + S*u,
-##
-##   f_eps(eps) = int_0^inf f_V(eps + S u) f_U(u) c(F_V(eps + S u), F_U(u)) du
-##
-## which is a one-dimensional integral per observation, done by Gauss-Legendre
-## on a transformed range rather than by simulation.
+## Copula stochastic frontier.
 
 ## Copula densities on the unit square, in LOGS.
-##
-## Only families whose density can be written down exactly and checked are
-## included. Each is verified in the tests two ways: it integrates to 1 over
-## [0,1]^2, and at the independence parameter it returns exactly 1.
-## q1, q2 are 1 - w1, 1 - w2 computed without cancellation; the upper-tail
-## families need them, since 1 - w is only good to 1e-16 absolute (A74).
 .cop_logc <- function(w1, w2, par, family, q1 = 1 - w1, q2 = 1 - w2) {
   switch(family,
     independent = rep(0, length(w1)),
@@ -42,20 +15,13 @@
       -0.5 * log(om) + (2 * rho * a * b - rho^2 * (a^2 + b^2)) / (2 * om)
     },
     fgm = {
-      ## Farlie-Gumbel-Morgenstern: c = 1 + theta (1-2 w1)(1-2 w2), |theta| <= 1.
-      ## Bounded dependence (Spearman rho is theta/3), so it cannot represent
-      ## strong association -- which is exactly why it is a useful contrast to
-      ## the Gaussian rather than a redundant second option.
+      ## Farlie-Gumbel-Morgenstern.
       th <- par
       if (abs(th) > 1) return(rep(NA_real_, length(w1)))
       v <- 1 + th * (1 - 2 * w1) * (1 - 2 * w2)
       ifelse(v > 0, log(v), NA_real_)
     },
-    ## Frank: the only other one-parameter family that spans BOTH signs of
-    ## dependence over the full range. theta and (1 - e^-theta) always share a
-    ## sign, so their product is positive and can be logged directly; the
-    ## independence limit theta -> 0 is taken explicitly because the ratio is
-    ## 0/0 there.
+    ## Frank.
     frank = {
       th <- par
       if (!is.finite(th)) return(rep(NA_real_, length(w1)))
@@ -112,12 +78,7 @@
   )
 }
 
-## Rotations. Clayton, Gumbel and Joe carry only POSITIVE dependence, which is
-## a real restriction here: nothing rules out a negative association between
-## noise and inefficiency, and a family that cannot express one will report the
-## independence boundary instead of a negative estimate. The 90 and 270 degree
-## rotations are exact reflections of the density, so they need no new algebra:
-##   c_90(u,v)  = c(1-u, v)      c_180(u,v) = c(1-u, 1-v)      c_270 = c(u, 1-v)
+## Rotations.
 .COP_ROT <- c(gaussian = NA, fgm = NA, frank = NA, independent = NA,
   clayton = 0, gumbel = 0, joe = 0,
   clayton90 = 90, clayton180 = 180, clayton270 = 270,
@@ -138,11 +99,7 @@
 ## Independence value of each family's parameter, and its admissible range.
 .cop_spec <- function(family) {
   ## Upper limits are where the density stops being computable in double
-  ## precision, not where the family stops being defined: Clayton at theta = 28
-  ## already has a Kendall tau of 0.93, and past that u^-theta overflows.
-  ## Independence sits ON the lower bound for Clayton/Gumbel/Joe, so par0 is set
-  ## just inside it -- starting the optimiser exactly at a bound is how a search
-  ## reports the boundary back as an estimate.
+  ## precision.
   base <- .cop_base(family)
   switch(base,
     gaussian = list(par0 = 0, lo = -0.95, hi = 0.95, name = "rho"),
@@ -156,16 +113,6 @@
 }
 
 ## Which families have been shown to recover their own dependence parameter.
-##
-## Measured 2026-09-04: 25 samples per family generated FROM that family at
-## n = 400, refitted with it, counting how often the estimate came back on the
-## independence boundary. A correct density does not imply a recoverable
-## parameter, and for most of these families it is not recoverable: on Gumbel
-## data with Spearman 0.685 at n = 2000, every family INCLUDING the true one
-## returns the boundary and their log-likelihoods differ by less than 0.04.
-## The likelihood is flat in the dependence parameter. That is the model, not
-## the code -- each density is verified against the second mixed partial of its
-## own CDF in test-copsfm.R.
 .COP_COLLAPSE <- c(gumbel = 36, joe = 40, clayton270 = 56, gumbel90 = 60)
 .COP_VERIFIED <- c("gaussian", "fgm", "frank", "clayton")
 
@@ -196,40 +143,10 @@
   invisible(NULL)
 }
 
-## ---------------------------------------------------------------------------
-## Marginal distributions for the two error components. Gap L18.
-## ---------------------------------------------------------------------------
-##
-## Bonanno and Domma (2022) pair an EXPONENTIAL inefficiency with a GENERALIZED
-## LOGISTIC noise carrying its own skewness parameter. Their argument is that
-## the wrong-skewness anomaly is a specification failure rather than a small
-## sample accident: the third moment of the composed error (their Eq. 5)
-## depends on the skew of v and on the dependence between v and u, and not only
-## on the skew of u, so a model in which v cannot be skewed has nowhere to put
-## a positive residual skewness except in a sigma_u that collapses to zero.
-##
-## Nothing here is copula-specific. The convolution is done by quadrature, so
-## the marginals vary independently of the dependence structure, and the
-## paper's four specifications -- (I,S), (I,A), (D,S), (D,A) -- are four
-## (copula, vdist) pairs rather than four separate estimators.
+## Marginal distributions for the two error components.
 
 ## Generalized logistic GL(alpha, delta), in Bonanno and Domma's centred
-## parameterization:
-##
-##   z    = v / delta + [psi(alpha) - psi(1)]
-##   G(v) = (1 + e^-z)^-alpha
-##   g(v) = (alpha / delta) e^-z (1 + e^-z)^-(alpha+1)
-##
-## The location term is the whole point: it holds E[V] = 0 for EVERY (alpha,
-## delta), so the two parameters move the spread and the skew of the noise
-## without moving its mean. A noise term with a non-zero mean is not noise, it
-## is part of the frontier, and would not be separately identified from the
-## intercept.
-##
-## Then Var(V) = delta^2 [psi'(alpha) + psi'(1)] -- NOT delta^2, which is why
-## the fitted scale is reported as `delta_v` and not as `sigma_v` -- and
-## E[V - E V]^3 = delta^3 [psi''(alpha) - psi''(1)]. alpha = 1 is the ordinary
-## logistic with scale delta; alpha < 1 skews negative, alpha > 1 positive.
+## parameterization.
 .gl_z <- function(v, alpha, delta) v / delta + (digamma(alpha) - digamma(1))
 
 .gl_ld <- function(v, alpha, delta) {
@@ -243,10 +160,7 @@
   delta * (-log(p^(-1 / alpha) - 1) - (digamma(alpha) - digamma(1)))
 }
 
-## alpha is bounded away from 0 rather than merely from below. psi(alpha) ~
-## -1/alpha as alpha -> 0, so the centring shift is delta/alpha and the density
-## walks off to infinity while remaining perfectly finite at every point the
-## optimizer evaluates -- a silent failure, not an error.
+## alpha is bounded away from 0 rather than merely from below.
 .GL_ALPHA <- c(0.05, 20)
 
 ## (log density, CDF) of each marginal. Both take the SCALE parameter; the
@@ -259,11 +173,7 @@
   }
 }
 
-## (F_U, 1 - F_U), each computed without cancellation. 2 Phi(x) - 1 keeps
-## only absolute accuracy near 0, where a lower-tail copula is most sensitive,
-## so below x = 0.25 the erf series is used; and 1 - F is never formed by
-## subtraction, because the upper-tail families need it to relative accuracy
-## and 1 - w is good only to 1e-16 absolute (A74).
+## (F_U, 1 - F_U), each computed without cancellation.
 .cop_u_pq <- function(u, su, udist) {
   x <- u / su
   if (identical(udist, "exponential")) return(list(p = -expm1(-x), q = exp(-x)))
@@ -416,12 +326,7 @@
   list(nodes = (x[o] + 1) / 2, weights = w[o] / 2)
 }
 
-## Nodes and log weights for the integral over u, per observation. The range
-## (0, Inf) is cut at the u where either marginal's log-odds cross a level in
-## .COP_LEV; each piece is weighed by the integrand at its ends, dropped if its
-## mass is negligible, and otherwise split into enough equal sub-pieces in
-## log u that m-point Gauss-Legendre resolves it. Returns long vectors with
-## the observation index `row`, and an offset per row for the log-sum.
+## Nodes and log weights for the integral over u, per observation.
 .cop_quad <- function(eps, S, su, sv, av, udist, vdist, copula, cpar,
                       tol = 1e-10, uA = .cop_u_at_lev(su, udist), m = 8L) {
   n <- length(eps)
@@ -495,11 +400,7 @@
   hL <- pmin(if (identical(udist, "exponential")) rep_len(su, n) else su^2 / bL, sv)
   M <- pmax(apply(score, 1L, max), sc[, 1L], sL + log(hL / bL))
   M[!is.finite(M)] <- 0
-  ## Prune, then cut. m-point Gauss-Legendre on exp(c x), x in (-1, 1), has
-  ## relative error 2^(2m+1) (m!)^4 c^(2m+1) / ((2m+1) ((2m)!)^3). Each piece
-  ## gets the rule and number of equal sub-pieces that bring that below tol
-  ## over its share of the row's mass at the fewest nodes, so a piece holding
-  ## 1e-20 of the mass costs two nodes.
+  ## Prune, then cut.
   rowk <- (seq_along(score) - 1L) %% n + 1L
   lp <- pmin(score - M[rowk], 0)
   keep <- which(ok & lp + lam - abs(sc[, j2, drop = FALSE] - sc[, j1, drop = FALSE]) > -40)
@@ -637,10 +538,7 @@ copsfm <- function(formula,
     out
   }
 
-  ## Starting values: OLS plus Olson's moments, independence for the copula and
-  ## a symmetric noise. The moment identities are per-distribution -- Olson
-  ## reads sigma_u out of the residual skewness, and the exponential and the
-  ## half-normal put different multiples of sigma_u^3 there.
+  ## Starting values.
   ols <- stats::lm.fit(x = X, y = y)
   e0 <- as.numeric(ols$residuals)
   m2 <- mean(e0^2); m3 <- mean(e0^3)
@@ -680,35 +578,21 @@ copsfm <- function(formula,
   }
   if (isTRUE(start_val)) names(start_v) <- par_names
 
-  ## A large FINITE penalty, not .Machine$double.xmax. optim() differences the
-  ## objective to build its gradient, and differencing 1.8e308 overflows to a
-  ## non-finite value -- which aborts the final stage with "non-finite
-  ## finite-difference value" and costs the standard errors for the whole fit.
-  ## sfm()'s NGE, NLN and NW branches already use 1e12 for exactly this reason.
+  ## A large FINITE penalty, not .Machine$double.xmax.
   .PEN <- 1e12
 
-  ## `per_obs = TRUE` returns the vector of per-observation log-likelihood
-  ## contributions instead of the negative sum, for estfun.sfareg() and
-  ## vcov(type = "bhhh"). The optimizers call this with one argument.
-  ## Note the scale: th holds LOG sigma_u and LOG sigma_v, so the scores are
-  ## on the log scale and vcov() delta-corrects them via `par_scale` below.
+  ## `per_obs = TRUE` returns per-observation log-likelihoods (estfun, BHHH).
   like.fn <- function(th, per_obs = FALSE) {
     ## A refused draw must keep its length under per_obs; the scalar barrier
     ## would collapse estfun()'s matrix to a single row.
     .bail <- function() if (isTRUE(per_obs)) rep(-.PEN / n, n) else .PEN
     if (!all(is.finite(th))) return(.bail())
     su <- exp(pmin(th[i_su], 12)); sv <- exp(pmin(th[i_sv], 12))
-    ## CLAMPED, not rejected. The optimizers already hold th[i_av] inside these
-    ## bounds; returning a huge penalty for the last ulp of floating-point slop
-    ## at the bound is how the final optim() stage aborts with a non-finite
-    ## finite-difference value, which is exactly what it did.
+    ## CLAMPED, not rejected.
     av <- if (is.na(i_av)) 1 else {
       exp(min(max(th[i_av], log(.GL_ALPHA[1L])), log(.GL_ALPHA[2L])))
     }
-    ## CLAMPED, not rejected -- the same reasoning as alpha_v above, and it
-    ## matters more here because a dependence parameter routinely ENDS UP on
-    ## its bound (FGM's theta especially). A 1e12 cliff one finite-difference
-    ## step from the reported optimum costs the standard errors.
+    ## CLAMPED, not rejected -- the same reasoning as alpha_v above.
     cpar <- if (has_cop) min(max(th[i_c], cs$lo), cs$hi) else NULL
     eps <- S * as.numeric(y - X %*% th[i_b])
     ll <- .log_dens(eps, su, sv, av, cpar)
@@ -807,10 +691,7 @@ copsfm <- function(formula,
   ## Appended, not rebuilt: re-listing twenty-one values against twenty-one
   ## names to add one field is how a misalignment gets introduced.
   if (!is.null(.sm)) results$se_unresolved <- .sm
-  ## Optionally retain the objective for estfun()/vcov(type = "bhhh"), with
-  ## the map from the estimation-scale vector `th` onto the reported one.
-  ## These mirror `par` and `se` above exactly: same positions, and the same
-  ## delta-method factors the Hessian standard errors already carry.
+  ## Optionally retain the objective for estfun()/vcov(type = "bhhh").
   results$par_index <- c(i_b, i_su, i_sv,
     if (!is.na(i_av)) i_av else NULL,
     if (has_cop) i_c else NULL

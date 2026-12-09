@@ -1,7 +1,5 @@
 ## Arguments that other R frontier packages (sfaR, frontier) use, and what sfa
-## calls them. Entry points take `...` only so these can be caught and answered
-## with the sfa spelling; anything else in `...` is still an unused-argument
-## error.
+## calls them.
 
 ## Distribution names, as sfaR's `udist` and common prose spell them, mapped to
 ## sfm() model names. Keys are normalised by .sfa_norm_dist().
