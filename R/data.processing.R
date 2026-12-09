@@ -159,7 +159,7 @@ data_proc <- function(formula, data, model_name, individual = NULL, inefdec) {
 
   data_x <- data_conform(formula = formula_x, data = data)
 
-  intercept <- attr(terms(formula_x), "intercept")
+  intercept <- attr(terms(formula_x, data = data), "intercept")
   inefdec_n <- if (isTRUE(inefdec)) {
     1
   } else {
@@ -187,7 +187,7 @@ data_proc <- function(formula, data, model_name, individual = NULL, inefdec) {
   }
 
   if (length(unlist(form_parts)) > 3) {
-    intercept_z <- attr(terms(formula_z), "intercept")
+    intercept_z <- attr(terms(formula_z, data = data), "intercept")
     z_vars_vec <- if (model_name %in% c("TFE", "TFE_WMLE", "FD") & intercept_z == 1) {
       colnames(data_z)[-c(1)]
     } else {

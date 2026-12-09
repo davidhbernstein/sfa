@@ -195,7 +195,7 @@ vuong <- function(object1, object2,
   }
   lr <- sum(m)
   ## Equation (14): the ML variance, dividing by n.
-  omega <- sqrt(mean(m^2) - mean(m)^2)
+  omega <- sqrt(mean((m - mean(m))^2))
   if (!is.finite(omega) || omega <= 0) {
     stop("vuong(): the two models give identical per-observation ",
       "log-likelihoods, so the test statistic is 0/0. This happens when the ",

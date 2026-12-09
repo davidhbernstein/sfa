@@ -710,6 +710,31 @@ wrong result came without an error or a warning.
 
 ## Bug fixes
 
+* **`meanefficiency()` works for fits whose inefficiency depends on
+  covariates.** It listed `NHN_Z` and `NE_Z` as supported but failed on every
+  such fit, and on `NHN`/`NE`/`NTN` fits with `uhet`, `vhet`, `muhet` or
+  `scaling`, saying the parameters were not finite. Those fits have one
+  distribution of u per observation. `meanefficiency()` now reports the mean of
+  their mixture over the sample, averaging the closed forms, and finds the
+  supra-percentile means by inverting the mixture CDF. The result matches direct
+  numerical integration to 1e-8.
+
+* **A `y ~ .` formula works in the fitters that go through `data_proc()`.** It
+  failed with "'.' in formula and no 'data' argument". The fit now equals the
+  one with the regressors written out.
+
+* `predict()`, `fitted()` and `residuals()` on an `lcsfm()` fit now say that a
+  latent class fit has no single frontier, instead of "None of this fit's
+  coefficients match the frontier design matrix".
+
+* `sfm("NG")` and `sfm("NNAK")` no longer leak "NaNs produced" warnings when
+  `optim()`'s numerical Hessian steps past a scale's lower bound. Estimates are
+  unchanged (bit-identical).
+
+* `vuong()` computes the standard deviation of the log-likelihood differences
+  as the mean of squared deviations, not as `mean(m^2) - mean(m)^2`, which loses
+  precision when the differences share a large common offset.
+
 * Fits with `vhet`, `uhet`, `muhet` or `scaling` work with `vuong()`,
   `vcov(type = "bhhh")` and the sandwich methods.
 * `gof_test()` and `lcsfm_homogeneity()` accept data with missing values, and

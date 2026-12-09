@@ -129,6 +129,13 @@ meanefficiency <- function(object,
   if (!inherits(object, "sfareg")) {
     stop("`object` must be an \"sfareg\" fit.", call. = FALSE)
   }
+  if (!is.numeric(p) || any(!is.finite(p)) || any(p <= 0) || any(p > 1)) {
+    stop("`p` must be numbers in (0, 1].", call. = FALSE)
+  }
+  ## Covariate-dependent u (the _Z models, uhet/muhet/scaling): the sample's u
+  ## is a mixture over observations, so average the per-observation closed forms.
+  obs <- .u_obs_spec(object)
+  if (!is.null(obs)) return(.meaneff_mixture(object, obs, p))
   spec <- .u_spec(object)
   if (is.null(spec)) {
     stop("meanefficiency(): no distribution of u is implemented for ",
@@ -143,9 +150,6 @@ meanefficiency <- function(object,
       " distribution are not all finite, so its mean efficiency is undefined.",
       call. = FALSE
     )
-  }
-  if (!is.numeric(p) || any(!is.finite(p)) || any(p <= 0) || any(p > 1)) {
-    stop("`p` must be numbers in (0, 1].", call. = FALSE)
   }
 
   integrand <- function(u) exp(-u) * spec$pdf(u)
@@ -187,6 +191,70 @@ meanefficiency <- function(object,
     parameters = spec$par,
     mean_efficiency = te,
     method = method,
+    supra = data.frame(p = p, mean_efficiency = supra)
+  )
+}
+
+## Per-observation parameters of u for a fit whose u depends on covariates,
+## read from the blocks the fitter attaches (z_spec, mu_spec, s_spec), in the
+## same arithmetic as het.R's .parts(). NULL for a homoskedastic fit.
+.u_obs_spec <- function(object) {
+  zs <- object$z_spec
+  m <- object$model_name
+  if (is.null(zs) || !(m %in% c("NHN", "NHN_Z", "NE", "NE_Z", "NTN"))) return(NULL)
+  fam <- if (is.null(zs$family)) {
+    if (m %in% c("NE", "NE_Z")) "exponential" else "halfnormal"
+  } else zs$family
+  cl <- .SFA_CONSTANTS$EXP_CLIP_UPPER
+  eta <- function(b) pmin(pmax(as.numeric(as.matrix(b$Z) %*% b$delta), -cl), cl)
+  su <- if (identical(zs$link, "var")) sqrt(exp(eta(zs))) else exp(eta(zs))
+  h <- if (is.null(object$s_spec)) 1 else exp(eta(object$s_spec))
+  mu <- if (is.null(object$mu_spec)) 0 else as.numeric(as.matrix(object$mu_spec$Z) %*% object$mu_spec$delta)
+  n <- length(su)
+  list(family = fam, su = su * h, mu = rep_len(mu * h, n))
+}
+
+## Mean efficiency, and supra-percentile means, of the sample mixture of
+## per-observation distributions of u. Closed forms throughout:
+##   truncated normal (half-normal at mu = 0), a = q - mu + s^2:
+##     int_0^q e^{-u} f(u) du = e^{-mu + s^2/2} [Phi(a/s) - Phi((s^2 - mu)/s)] / Phi(mu/s)
+##   exponential: (1 - e^{-q(1 + s)/s}) / (1 + s).
+.meaneff_mixture <- function(object, obs, p) {
+  s <- obs$su; mu <- obs$mu
+  if (!all(is.finite(s)) || any(s <= 0) || !all(is.finite(mu))) {
+    stop("meanefficiency(): the fitted per-observation parameters of u are not ",
+      "all finite and positive, so its mean efficiency is undefined.", call. = FALSE)
+  }
+  expo <- identical(obs$family, "exponential")
+  ## log Phi(b) - log Phi(a) for upper-tail arguments, as log(-expm1(.)).
+  lgap <- function(la, lb) log(-expm1(pmin(la - lb, 0)))
+  part <- function(q) {
+    if (expo) return(if (is.infinite(q)) 1 / (1 + s) else -expm1(-q * (1 + s) / s) / (1 + s))
+    lb <- stats::pnorm((mu - s^2) / s, log.p = TRUE)
+    la <- if (is.infinite(q)) -Inf else stats::pnorm(-(q - mu + s^2) / s, log.p = TRUE)
+    exp(-mu + s^2 / 2 + lb + lgap(la, lb) - stats::pnorm(mu / s, log.p = TRUE))
+  }
+  cdf <- function(q) {
+    if (expo) return(mean(-expm1(-q / s)))
+    mean(-expm1(stats::pnorm(-(q - mu) / s, log.p = TRUE) - stats::pnorm(mu / s, log.p = TRUE)))
+  }
+  te <- mean(part(Inf))
+  supra <- vapply(p, function(pr) {
+    if (pr >= 1) return(te)
+    hi <- 1
+    while (cdf(hi) < pr && hi < 1e8) hi <- hi * 2
+    q <- stats::uniroot(function(x) cdf(x) - pr, c(0, hi), tol = 1e-12)$root
+    mean(part(q)) / pr
+  }, numeric(1))
+  par <- c(sigma_u_mean = mean(s), sigma_u_min = min(s), sigma_u_max = max(s))
+  if (any(mu != 0)) par <- c(par, mu_mean = mean(mu))
+  list(
+    model = object$model_name,
+    distribution = paste0(if (expo) "exponential" else if (any(mu != 0)) "truncated normal" else "half-normal",
+      ", observation-specific parameters (sample mixture of ", length(s), ")"),
+    parameters = par,
+    mean_efficiency = te,
+    method = "closed form, averaged over observations",
     supra = data.frame(p = p, mean_efficiency = supra)
   )
 }

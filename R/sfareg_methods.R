@@ -607,6 +607,13 @@ nobs.sfareg <- function(object, ...) {
 
 ## Frontier design matrix and the matching beta, for any sfareg model.
 .sfa_xb <- function(object, newdata = NULL) {
+  if (is.character(object$model_name) && startsWith(object$model_name, "LCM")) {
+    stop("A latent class fit has one frontier per class, so there is no single ",
+      "frontier to predict from. Use efficiency(), which weights the classes ",
+      "by their posterior probabilities.",
+      call. = FALSE
+    )
+  }
   dat <- .sfa_data(object, newdata)
   f1 <- stats::formula(Formula::Formula(object$formula), lhs = 1, rhs = 1)
 

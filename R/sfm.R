@@ -1064,8 +1064,10 @@ sfm <- function(formula,
       }
 
       if (model_name %in% c("NG", "NNAK")) {
-        sig_v <- x[1]
-        sig_u <- x[2]
+        ## optim()'s Hessian differences past the lower bound; a non-positive
+        ## scale is penalised below either way, so take NaN without a warning.
+        sig_v <- if (x[1] > 0) x[1] else NaN
+        sig_u <- if (x[2] > 0) x[2] else NaN
         ## A vector shape where `shapehet` is given, a scalar otherwise.
         ## .log_pcf() recycles a scalar order, so both cases go the same path.
         mu <- if (length(i_sh)) {
