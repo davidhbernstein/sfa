@@ -79,6 +79,31 @@ results**.
 
 ## Changes that alter results
 
+* **`psfm_bootstrap()` refits each replication as the model that was fitted,
+  to convergence, and rejects TFE's boundary refits.** Three defects, each of
+  which gave wrong standard errors without a warning:
+  - A `psfm(model_name = "GTRE", estimator = "sml")` fit was refitted with
+    `psfm()`'s default `"fiml"`, whose parameters come in a different order,
+    and the results were read in the `"sml"` order: every reported standard
+    error belonged to another parameter. The refit now uses the fit's
+    estimator, and its `halton_num`, simulation settings, `gamma`,
+    `tfe_lambda_max` and `Method`.
+  - `maxit.bobyqa` and `maxit.optim` defaulted to 1. Without the particle swarm
+    (`"TFE"`, `"TFE_WMLE"`) a refit could not leave its starting values, the
+    fitted estimates, so every `"TFE_WMLE"` standard error was exactly 0. With
+    the swarm on, a refit could not leave the swarm's box around those values,
+    which truncated the bootstrap distribution. Both now default to `NULL`,
+    meaning `psfm()`'s own budgets.
+  - The check that drops refits on a degenerate boundary tested the total
+    sigma, which never nears zero when only sigma_u or sigma_v collapses. It now
+    tests both components, and for `"TFE"` it treats lambda at
+    `tfe_lambda_max` as that boundary. Such refits used to count as draws, which
+    gave lambda a standard error of 0.
+
+  Measured against the Monte Carlo spread of the convergence study's estimates
+  on the same design (N = 100, T = 10), the bootstrap standard errors of the
+  random-effects models were already close and are unchanged in kind.
+
 Each fix below changes estimates on at least some data. Before the fix, the
 wrong result came without an error or a warning.
 

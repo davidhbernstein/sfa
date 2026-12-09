@@ -28,9 +28,10 @@ psfm_bootstrap <- function(psfm_object,
                            inefdec,
                            rand.gtre = NULL,
                            rand.psoptim = NULL,
-                           maxit.bobyqa = 1,
-                           maxit.optim = 1) {
+                           maxit.bobyqa = NULL,
+                           maxit.optim = NULL) {
   h_type <- match.arg(h_type)
+  .caller <- parent.frame()
 
   ## Restore the caller's random stream on the way out.
   .rng_state <- .rng_snapshot()
@@ -159,6 +160,34 @@ psfm_bootstrap <- function(psfm_object,
   ## refit.
   PSopt_use <- if (model_name %in% c("TFE", "TFE_WMLE")) FALSE else TRUE
 
+  ## Refit budgets: psfm()'s own. A budget of 1 left a refit at its start
+  ## (TFE_WMLE: every one) or inside the swarm's box around it.
+  if (is.null(maxit.bobyqa)) maxit.bobyqa <- formals(psfm)$maxit.bobyqa
+  if (is.null(maxit.optim)) maxit.optim <- formals(psfm)$maxit.optim
+
+  ## Refit the model the fit used: its estimator and draw settings come from
+  ## its call. psfm(model_name = "GTRE") now defaults to "fiml", so a
+  ## simulated-ML GTRE fit refitted without this came back in GTRE_FML's layout.
+  .fit_arg <- function(nm) {
+    a <- if (!is.null(psfm_object$call)) as.list(psfm_object$call)[[nm]] else NULL
+    if (is.null(a)) return(NULL)
+    tryCatch(eval(a, envir = .caller), error = function(e)
+      stop("psfm_bootstrap(): the fit's `", nm, "` (", paste(deparse(a), collapse = ""),
+        ") no longer evaluates here, so the refits cannot match the fit.", call. = FALSE))
+  }
+  refit_extra <- list()
+  for (nm in c("halton_num", "gamma", "tfe_lambda_max", "sim_type", "antithetics",
+               "sim_burn", "sim_scrambling", "sim_prime", "Method")) {
+    v <- .fit_arg(nm)
+    if (!is.null(v)) refit_extra[[nm]] <- v
+  }
+  if (identical(model_name, "GTRE")) refit_extra$estimator <- "sml"
+  lam_cap <- if (identical(model_name, "TFE")) {
+    if (is.null(refit_extra$tfe_lambda_max)) formals(psfm)$tfe_lambda_max else refit_extra$tfe_lambda_max
+  } else Inf
+  lam_sig <- model_name %in% c("GTRE", "TRE", "TFE", "TFE_WMLE")
+  gamma_row <- identical(rownames(out)[1], "gamma")
+
   ## Row index of this family's "total scale" parameter in $out.
   scale_row <- switch(model_name,
     "GTRE_Z" = ,
@@ -173,6 +202,27 @@ psfm_bootstrap <- function(psfm_object,
   )
   degenerate_scale_floor <- 1e-6 ## well above .Machine$double.eps (~2.2e-16),
   ## far below any plausible fitted scale
+
+  ## A refit on a degenerate boundary, or NULL. Where $out holds (lambda,
+  ## sigma) the total sigma never nears zero when ONE component collapses, so
+  ## both components are tested; TFE's lambda cap is its sigma_v -> 0 boundary.
+  degenerate_reason <- function(p) {
+    fl <- degenerate_scale_floor
+    if (lam_sig) {
+      l <- p[1]; s <- p[2]
+      lam <- if (gamma_row) sqrt(l / (1 - l)) else l
+      su <- lam * s / sqrt(1 + lam^2); sv <- su / lam
+      if (!is.finite(su) || !is.finite(sv) || su < fl || sv < fl) {
+        return(paste0("sigma_u or sigma_v < ", fl))
+      }
+      if (lam >= lam_cap * (1 - 1e-6)) return(paste0("lambda at its cap of ", lam_cap))
+      return(NULL)
+    }
+    if (any(p[scale_row] < fl)) {
+      return(paste0(paste(names(p)[scale_row], collapse = "/"), " < ", fl))
+    }
+    NULL
+  }
 
   data_x <- model.matrix(form, data = data, rhs = 1)
   ## TFE and FD drop the intercept from their frontier (x) block entirely.
@@ -472,7 +522,7 @@ psfm_bootstrap <- function(psfm_object,
         rand.gtre     = rand.gtre,
         rand.psoptim  = rand.psoptim,
         start_val     = out[, 1]
-      ), if (!is.null(integration_use)) list(integration = integration_use))),
+      ), refit_extra, if (!is.null(integration_use)) list(integration = integration_use))),
       error = function(e) e
     )
 
@@ -500,14 +550,13 @@ psfm_bootstrap <- function(psfm_object,
       ))
     }
 
-    if (any(MOD$out[scale_row, 1] < degenerate_scale_floor)) {
+    why <- degenerate_reason(stats::setNames(MOD$out[, 1], rownames(MOD$out)))
+    if (!is.null(why)) {
       return(list(
         sim = b, ok = FALSE,
         msg = paste0(
-          "refit landed on a degenerate variance-boundary mode ",
-          "(", paste(rownames(MOD$out)[scale_row], collapse = "/"),
-          " < ", degenerate_scale_floor, "); excluded, or it would ",
-          "corrupt the bootstrap SE"
+          "refit landed on a degenerate variance-boundary mode (", why,
+          "); excluded, or it would corrupt the bootstrap SE"
         )
       ))
     }
@@ -541,7 +590,8 @@ psfm_bootstrap <- function(psfm_object,
       "timez", "uniq_ids", "ids", "n_id", "n_obs", "n_h",
       "y_name", "individual", "maxit.psoptim", "seed_offset", "seed_stride",
       "maxit.bobyqa", "maxit.optim", "inefdec", "rand.gtre", "rand.psoptim",
-      "integration_use"
+      "integration_use", "refit_extra", "degenerate_reason", "lam_sig", "gamma_row",
+      "lam_cap"
     ),
     envir = environment()
   )

@@ -27,8 +27,8 @@ psfm_bootstrap(psfm_object,
                inefdec,
                rand.gtre     = NULL,
                rand.psoptim  = NULL,
-               maxit.bobyqa  = 1,
-               maxit.optim   = 1)
+               maxit.bobyqa  = NULL,
+               maxit.optim   = NULL)
 }
 \arguments{
   \item{psfm_object}{A fitted model object of class \code{"sfareg"} returned by
@@ -99,10 +99,16 @@ psfm_bootstrap(psfm_object,
     bootstrap re-estimation. Default \code{NULL}.}
   \item{rand.psoptim}{Passed through to \code{psfm()} as \code{rand.psoptim} on
     each bootstrap re-estimation. Default \code{NULL}.}
-  \item{maxit.bobyqa}{Integer. Passed through to \code{psfm()} as
-    \code{maxit.bobyqa} on each bootstrap re-estimation. Default \code{1}.}
-  \item{maxit.optim}{Integer. Passed through to \code{psfm()} as
-    \code{maxit.optim} on each bootstrap re-estimation. Default \code{1}.}
+  \item{maxit.bobyqa}{Integer or \code{NULL}. Passed through to \code{psfm()} as
+    \code{maxit.bobyqa} on each bootstrap re-estimation. \code{NULL} (the
+    default) uses \code{psfm()}'s own default, so each refit is an ordinary
+    fit. Until 1.3.0 the default was 1, with \code{maxit.optim = 1}: a refit
+    could not leave its starting values (the fitted estimates) when the
+    particle swarm was off, so every \code{"TFE_WMLE"} bootstrap standard
+    error was 0, and with the swarm on it could not leave the swarm's box
+    around them, which truncated the bootstrap distribution.}
+  \item{maxit.optim}{Integer or \code{NULL}. Passed through to \code{psfm()} as
+    \code{maxit.optim}; \code{NULL} uses \code{psfm()}'s default, as for \code{maxit.bobyqa}.}
 }
 \details{
 \subsection{Supported models}{
@@ -184,7 +190,22 @@ degenerate variance-boundary mode (a scale parameter pinned near its
 numerical floor: the same well-understood boundary-mode phenomenon
 documented for \code{ttsfm()}'s \code{TTNE}/\code{TTHN} models) is treated
 as a per-replication FAILURE rather than silently corrupting the bootstrap
-standard error with a meaningless draw.
+standard error with a meaningless draw. Where \code{$out} reports
+\code{(lambda, sigma)} (\code{"GTRE"}, \code{"TRE"}, \code{"TFE"},
+\code{"TFE_WMLE"}), \eqn{\sigma_u} and \eqn{\sigma_v} are each tested, since the
+total \eqn{\sigma} stays away from zero when one of them collapses. For
+\code{"TFE"}, \eqn{\lambda} at \code{tfe_lambda_max} is that boundary
+(\eqn{\sigma_v \to 0}, where Greene's likelihood always has its supremum), and
+counts as a failure too. When most replications fail, as \code{"TFE"} does on
+short panels, the bootstrap has little to say, and the closing warning shows
+how many failed.
+
+Each refit uses the fit's own settings, read from its call: its estimator (a
+\code{"GTRE"} fit from \code{estimator = "sml"} is refitted by simulated ML,
+not by \code{psfm()}'s default \code{"fiml"}; until 1.3.0 it was refitted by
+\code{"fiml"} and the results were read in the wrong parameter order),
+\code{halton_num}, the simulation settings, \code{gamma},
+\code{tfe_lambda_max} and \code{Method}.
 
 Re-estimation failures (optimizer errors, or the degenerate-mode check just
 described) are caught per replication, recorded with their message, and set
