@@ -1978,6 +1978,7 @@ psfm <- function(formula,
       }
     }
 
+    .fd_T_first <- vapply(split(seq_len(N), t), `[`, 1L, 1L)
     like.fd <- function(x, per_obs = FALSE) {
       ## Width of the sigma_v block; 1 unless `vhet` was given. The layout is
       ## (sigma_u^2, <sigma_v block>, mu, beta, delta), so everything after
@@ -1996,6 +1997,10 @@ psfm <- function(formula,
 
       ## The firm's noise variances, once per likelihood evaluation.
       .sv2 <- if (is.null(vhet)) NULL else .fd_sv2(x[1L + seq_len(nzv)])
+      ## Without `vhet`, SIG depends on the firm only through T: solve once per T.
+      .SIGi_T <- if (is.null(vhet)) {
+        lapply(.fd_T_first, function(i) qr.solve(x[2] * SIGMA[[i]]))
+      }
 
       fn1 <- function(i) {
         ## Y_diff[[i]]/data_i_vars_diff[[i]] precomputed once above.
@@ -2011,13 +2016,11 @@ psfm <- function(formula,
 
         eps_h <- diff(exp(eps_h), lag = 1)
         eps_t <- eps_t * inefdec_n ## not exactly sure if this is sufficient for cost
-        SIG <- if (is.null(vhet)) {
-          x[2] * SIGMA[[i]]
-        } else {
-          .fd_dvar(.sv2[.firm_r[[i]]])
-        }
-        sig_star2 <- (t(eps_h) %*% qr.solve(SIG) %*% eps_h + (1 / x[1]))^-1
-        mu_star <- ((.mu / x[1]) - t(eps_t) %*% qr.solve(SIG) %*% eps_h) * sig_star2
+        SIG <- if (is.null(vhet)) NULL else .fd_dvar(.sv2[.firm_r[[i]]])
+        ## One solve, reused by all three quadratic forms.
+        SIGi <- if (is.null(vhet)) .SIGi_T[[as.character(t[i])]] else qr.solve(SIG)
+        sig_star2 <- (t(eps_h) %*% SIGi %*% eps_h + (1 / x[1]))^-1
+        mu_star <- ((.mu / x[1]) - t(eps_t) %*% SIGi %*% eps_h) * sig_star2
 
         l1 <- -0.5 * (t[i] - 1) * log(2 * pi)
         ## l2 + l3 is -0.5 log det(SIG).
@@ -2028,7 +2031,7 @@ psfm <- function(formula,
           l2 <- -0.5 * as.numeric(determinant(SIG, logarithm = TRUE)$modulus)
           l3 <- 0
         }
-        l4 <- -0.5 * t(eps_t) %*% qr.solve(SIG) %*% eps_t
+        l4 <- -0.5 * t(eps_t) %*% SIGi %*% eps_t
         l5 <- 0.5 * ((mu_star^2 / sig_star2) - ((.mu^2) / x[1]))
         l6 <- log(sqrt(sig_star2) * max(pnorm(mu_star / sqrt(sig_star2)), .SFA_CONSTANTS$MIN_POSITIVE))
         l7 <- -log(sqrt(x[1]) * max(pnorm(.mu / sqrt(x[1])), .SFA_CONSTANTS$MIN_POSITIVE))
@@ -2142,8 +2145,9 @@ psfm <- function(formula,
       } else {
         .fd_dvar(.sv2_hat[.firm_r[[i]]])
       }
-      sig_star2 <- (t(eps_h) %*% qr.solve(SIG) %*% eps_h + (1 / sigu2))^-1
-      mu_star <- ((mu / sigu2) - t(eps_t) %*% qr.solve(SIG) %*% eps_h) * sig_star2
+      SIGi <- qr.solve(SIG)
+      sig_star2 <- (t(eps_h) %*% SIGi %*% eps_h + (1 / sigu2))^-1
+      mu_star <- ((mu / sigu2) - t(eps_t) %*% SIGi %*% eps_h) * sig_star2
 
       for (tt in seq_len(t[i])) {
         num <- if (i > 1) {
