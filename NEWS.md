@@ -101,8 +101,12 @@ results**.
     gave lambda a standard error of 0.
 
   Measured against the Monte Carlo spread of the convergence study's estimates
-  on the same design (N = 100, T = 10), the bootstrap standard errors of the
-  random-effects models were already close and are unchanged in kind.
+  on the same design (N = 100, T = 10, 30 replications), the bootstrap standard
+  errors now track it for every supported model. For `"GTRE_FML"`, `"TRE"`,
+  `"TRE_Z"` and `"GTRE_Z"` they are unchanged. A `"TFE"` bootstrap on such a
+  short panel now reports that its refits fail, instead of returning a standard
+  error of 0. Running to convergence costs time: a simulated-ML `"GTRE"`
+  bootstrap took 5.5 times as long in that comparison.
 
 Each fix below changes estimates on at least some data. Before the fix, the
 wrong result came without an error or a warning.
