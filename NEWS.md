@@ -766,6 +766,13 @@ wrong result came without an error or a warning.
   is scored for the estimation sample only, as `predict(type = "efficiency")`
   already did.
 
+* **`psfm("FD")` warns when inefficiency is not identified.** In Wang and Ho's
+  model u_i enters as h_it u_i, so when no scaling variable varies within a firm
+  (no scaling segment, `| 1`, or only firm-constant determinants)
+  first-differencing removes it. Such a fit used to return `sig_u2` and `mu` at
+  their starting values, without standard errors and with NA efficiency scores,
+  and said nothing.
+
 * **Clearer messages from `logLik()` and `TIC()`.** On a COLS, CMLE, robust or
   `esfm()` fit they blamed `psfm()`'s moment estimators. They now name the
   estimator that made the fit, and `TIC()` no longer also emits `logLik()`'s

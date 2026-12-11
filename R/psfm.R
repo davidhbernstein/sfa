@@ -1978,6 +1978,20 @@ psfm <- function(formula,
       }
     }
 
+    ## u_i enters as h_it u_i; with h constant within every firm, differencing
+    ## removes it and sig_u2, mu are not identified.
+    .fd_h_varies <- n_z_vars > 0L && any(vapply(data_z_vars, function(zz) {
+      any(vapply(zz, function(col) length(unique(col)) > 1L, logical(1)))
+    }, logical(1)))
+    if (!.fd_h_varies) {
+      warning("psfm(model_name = \"FD\"): no scaling variable varies within ",
+        "a firm, so h_it is constant and first-differencing removes the ",
+        "inefficiency term. sig_u2 and mu are not identified (they are ",
+        "reported at or near their starting values) and the efficiency ",
+        "scores are not meaningful. Give the scaling function a ",
+        "time-varying determinant, as y ~ x | z or scaling = ~ z.",
+        call. = FALSE)
+    }
     .fd_T_first <- vapply(split(seq_len(N), t), `[`, 1L, 1L)
     like.fd <- function(x, per_obs = FALSE) {
       ## Width of the sigma_v block; 1 unless `vhet` was given. The layout is

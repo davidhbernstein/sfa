@@ -68,10 +68,11 @@ efficiency <- function(object,
   }
   ## newdata only rebuilds the frontier of the FITTED sample; scoring other
   ## observations would need their composed residuals, which this does not form.
-  if (!is.null(newdata) && !is.null(object$nobs) &&
-      NROW(newdata) != object$nobs) {
+  .n_fit <- if (is.null(newdata)) NA else
+    tryCatch(suppressWarnings(stats::nobs(object)), error = function(e) NA)
+  if (!is.null(newdata) && isTRUE(is.finite(.n_fit)) && NROW(newdata) != .n_fit) {
     stop("efficiency(): `newdata` has ", NROW(newdata), " rows but the fit has ",
-      object$nobs, " observations. efficiency() scores the estimation sample ",
+      .n_fit, " observations. efficiency() scores the estimation sample ",
       "only; `newdata` is for rebuilding that sample's frontier when ",
       "logDepVar = FALSE.",
       call. = FALSE)

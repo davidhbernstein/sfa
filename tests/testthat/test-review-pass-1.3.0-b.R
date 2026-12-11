@@ -62,3 +62,32 @@ test_that("efficiency() refuses a newdata that is not the estimation sample", {
   expect_error(efficiency(f, newdata = d[1:10, ]), "estimation sample only")
   expect_equal(efficiency(f, newdata = d), efficiency(f))
 })
+
+.rp2_panel <- function(N = 40, T = 5) {
+  set.seed(4)
+  id <- rep(seq_len(N), each = T); t <- rep(seq_len(T), N)
+  x <- rnorm(N * T); z <- rnorm(N * T); zi <- rep(rnorm(N), each = T)
+  data.frame(id, t, x, z, zi,
+    y = 1 + 0.5 * x + rnorm(N * T, sd = 0.2) - abs(rnorm(N * T, sd = 0.4)) * exp(0.3 * z))
+}
+
+test_that("psfm(\"FD\") warns when no scaling variable varies within a firm", {
+  d <- .rp2_panel()
+  msg <- "no scaling variable varies within"
+  for (fm in list(y ~ x, y ~ x | 1, y ~ x | zi)) {
+    w <- character(0)
+    withCallingHandlers(psfm(fm, data = d, model_name = "FD", individual = "id", time = "t"),
+      warning = function(c) { w <<- c(w, conditionMessage(c)); invokeRestart("muffleWarning") })
+    expect_true(any(grepl(msg, w)), info = deparse(fm))
+  }
+  w <- character(0)
+  withCallingHandlers(psfm(y ~ x | z, data = d, model_name = "FD", individual = "id", time = "t"),
+    warning = function(c) { w <<- c(w, conditionMessage(c)); invokeRestart("muffleWarning") })
+  expect_false(any(grepl(msg, w)))
+})
+
+test_that("efficiency() refuses a short newdata on a panel fit", {
+  d <- .rp2_panel()
+  f <- suppressWarnings(psfm(y ~ x, data = d, model_name = "TRE", individual = "id", time = "t"))
+  expect_error(efficiency(f, newdata = d[1:10, ]), "estimation sample only")
+})
