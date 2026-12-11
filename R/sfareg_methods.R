@@ -215,6 +215,14 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
     return(matrix(NA_real_, p, p, dimnames = list(nm, nm)))
   }
 
+  ## A psfm_bootstrap(write_back = TRUE) copy: its standard errors are the
+  ## bootstrap's, so its covariance must be too.
+  if (!is.null(object$boot_vcov) && identical(dim(object$boot_vcov), c(p, p))) {
+    V <- object$boot_vcov
+    dimnames(V) <- list(nm, nm)
+    return(V)
+  }
+
   if (!is.null(object$opt) && !is.null(object$opt$hessian)) {
     V <- .sfa_solve_equilibrated(object$opt$hessian)
     if (!is.null(V)) {

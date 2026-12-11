@@ -773,6 +773,14 @@ wrong result came without an error or a warning.
   their starting values, without standard errors and with NA efficiency scores,
   and said nothing.
 
+* **`psfm_bootstrap(write_back = TRUE)` returns a consistent object.** Its
+  `$model` had the bootstrap standard errors in `$out` but the Hessian ones in
+  `$std.errors`, `$t.values` and `vcov()`, so `confint()` ignored the bootstrap.
+  All now follow it; the covariance of the draws is `$boot_vcov` on the model
+  and `$vcov` on the result. `psfm_bootstrap()` also supports `psfm("FD")` with
+  `vhet` (it was refused with a misleading layout error), passes the fit's `time`
+  to every refit, and validates `BOOT` and an explicit `inefdec`.
+
 * **`psfm("TRE_Z")`, `"TFE_WMLE"` and `"FD"` no longer drop a failed firm from
   the likelihood.** A firm whose log-likelihood contribution was NaN or infinite
   was left out of the sum rather than penalised, so a parameter region where

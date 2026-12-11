@@ -118,3 +118,11 @@ test_that("psfm(\"FD\")'s objective penalises a failed firm instead of dropping 
   expect_equal(f$objective(q), .SFA_CONSTANTS$NONFINITE_PENALTY)
   expect_true(f$objective(q) > f$objective(p))
 })
+
+test_that("psfm_bootstrap() validates BOOT and inefdec before any work", {
+  d <- .rp2_panel()
+  f <- suppressWarnings(psfm(y ~ x, data = d, model_name = "TRE", individual = "id"))
+  expect_error(psfm_bootstrap(f, numCores = 1, BOOT = 1, individual = "id"), "at least 2")
+  expect_error(psfm_bootstrap(f, numCores = 1, BOOT = 2.5, individual = "id"), "whole number")
+  expect_error(psfm_bootstrap(f, numCores = 1, BOOT = 4, individual = "id", inefdec = NA), "TRUE or FALSE")
+})
