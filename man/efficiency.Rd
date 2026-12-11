@@ -22,7 +22,8 @@ efficiency(object, type = c("bc", "jlms", "mode"), logDepVar = TRUE,
   \eqn{f(x_i) / (f(x_i) + u_i)} for a cost frontier (\code{inefdec = FALSE}).}
 \item{newdata}{Data to rebuild the fitted frontier from, needed only when
   \code{logDepVar = FALSE}. Supply it when the data used for the fit can no
-  longer be recovered from the stored call.}
+  longer be recovered from the stored call. It must hold one row per
+  observation of the fit: efficiency is scored for the estimation sample only.}
 \item{component}{Which efficiency, for the four-component panel models that
   report two. \code{"transient"} (the default) is \eqn{E[\exp(-u_{it}) \mid
   \cdot]}, one value per observation; \code{"persistent"} is

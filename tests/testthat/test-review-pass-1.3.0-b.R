@@ -55,3 +55,10 @@ test_that("efficiency() and plot() work on an npsfm fit", {
   pdf(NULL); on.exit(dev.off())
   expect_no_error(plot(f))
 })
+
+test_that("efficiency() refuses a newdata that is not the estimation sample", {
+  d <- .rp2_data()
+  f <- sfm(y ~ x1 + x2, data = d, model_name = "NHN")
+  expect_error(efficiency(f, newdata = d[1:10, ]), "estimation sample only")
+  expect_equal(efficiency(f, newdata = d), efficiency(f))
+})

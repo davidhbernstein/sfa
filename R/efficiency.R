@@ -66,6 +66,16 @@ efficiency <- function(object,
   if (length(logDepVar) != 1L || !is.logical(logDepVar) || is.na(logDepVar)) {
     stop("`logDepVar` must be TRUE or FALSE.", call. = FALSE)
   }
+  ## newdata only rebuilds the frontier of the FITTED sample; scoring other
+  ## observations would need their composed residuals, which this does not form.
+  if (!is.null(newdata) && !is.null(object$nobs) &&
+      NROW(newdata) != object$nobs) {
+    stop("efficiency(): `newdata` has ", NROW(newdata), " rows but the fit has ",
+      object$nobs, " observations. efficiency() scores the estimation sample ",
+      "only; `newdata` is for rebuilding that sample's frontier when ",
+      "logDepVar = FALSE.",
+      call. = FALSE)
+  }
 
   ## The point estimate of u implied by each predictor. `bc` is a certainty
   ## equivalent rather than a moment of u, which is exactly why it differs from

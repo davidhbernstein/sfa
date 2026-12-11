@@ -760,6 +760,12 @@ wrong result came without an error or a warning.
   `plot()` draws observed against fitted output beside a histogram of the
   scores. `"mode"` and `newdata` are refused with a message.
 
+* **`efficiency(newdata = )` no longer ignores a different sample.** Given a
+  `newdata` with other rows than the fit's, it returned the in-sample scores
+  under the default `logDepVar = TRUE`. It now stops and says that efficiency
+  is scored for the estimation sample only, as `predict(type = "efficiency")`
+  already did.
+
 * **Clearer messages from `logLik()` and `TIC()`.** On a COLS, CMLE, robust or
   `esfm()` fit they blamed `psfm()`'s moment estimators. They now name the
   estimator that made the fit, and `TIC()` no longer also emits `logLik()`'s
