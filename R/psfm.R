@@ -2055,7 +2055,8 @@ psfm <- function(formula,
         return(-prod_vec_n)
       }
 
-      fn1_apply <- unlist(lapply(1:N, fn1))
+      ## Off the domain (the Hessian steps there at a bound) sqrt() yields NaN.
+      fn1_apply <- suppressWarnings(unlist(lapply(1:N, fn1)))
 
       if (isTRUE(per_obs)) {
         ## fn1() returns the NEGATIVE contribution; flip it back, one per firm.

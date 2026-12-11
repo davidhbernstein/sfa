@@ -773,6 +773,11 @@ wrong result came without an error or a warning.
   their starting values, without standard errors and with NA efficiency scores,
   and said nothing.
 
+* **`psfm("FD")` no longer floods the console with "NaNs produced"** when
+  `sig_u2` sits on its lower bound. The numerical Hessian steps across the bound
+  there; the fit's own warning that the coordinate has no standard error is the
+  one that remains. Estimates are unchanged.
+
 * **Clearer messages from `logLik()` and `TIC()`.** On a COLS, CMLE, robust or
   `esfm()` fit they blamed `psfm()`'s moment estimators. They now name the
   estimator that made the fit, and `TIC()` no longer also emits `logLik()`'s
