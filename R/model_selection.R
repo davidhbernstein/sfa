@@ -4,10 +4,18 @@
 .tic_penalty <- function(object) {
   if (is.null(object$opt) || is.null(object$opt$hessian)) {
     stop("TIC(): this fit stores no Hessian, so the Takeuchi penalty cannot ",
-      "be formed. psfm()'s moment-based and FE estimators have none by ",
-      "construction; a maximum-likelihood fit may have lost it to a failed ",
-      "third optimizer stage (convergence code 99), in which case refit with ",
-      "different starting values.",
+      "be formed. ",
+      if (inherits(object, "esfm")) {
+        "esfm() keeps neither its Hessian nor the per-observation likelihood the penalty needs; compare esfm() fits with AIC() or BIC()."
+      } else if (identical(object$estimator, "cmle")) {
+        "sfm(estimator = \"cmle\") reports moment-constrained standard errors and keeps no Hessian of the likelihood."
+      } else if (identical(object$optHessian, FALSE) || isFALSE(object$call$optHessian)) {
+        "Refit with optHessian = TRUE."
+      } else {
+        paste0("A maximum-likelihood fit can lose it to a failed third ",
+          "optimizer stage (convergence code 99); refit with different ",
+          "starting values.")
+      },
       call. = FALSE
     )
   }
@@ -44,11 +52,15 @@ TIC <- function(object, detail = FALSE) {
   if (!inherits(object, "sfareg")) {
     stop("`object` must be an \"sfareg\" fit.", call. = FALSE)
   }
-  ll <- as.numeric(stats::logLik(object))
+  ll <- as.numeric(suppressWarnings(stats::logLik(object)))
   if (!is.finite(ll)) {
-    stop("TIC(): this fit has no log-likelihood (psfm()'s GTRE_SEQ1, ",
-      "GTRE_SEQ2 and SSFE are not maximum likelihood), so no ",
-      "likelihood-based criterion applies to it.",
+    stop("TIC(): this fit has no log-likelihood (",
+      if (!is.null(object$robust) && !identical(object$robust, "mle")) {
+        paste0("robust = \"", object$robust, "\" minimises a divergence")
+      } else if (identical(object$model_name, "TTNLS")) {
+        "ttsfm(\"TTNLS\") is least squares"
+      } else .sfa_not_ml_reason(object),
+      "), so no likelihood-based criterion applies to it.",
       call. = FALSE
     )
   }

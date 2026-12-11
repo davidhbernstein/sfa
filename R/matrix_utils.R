@@ -793,6 +793,20 @@
   start_v
 }
 
+## Truncated-normal posterior of u at moment-based (COLS, CMLE) estimates of an
+## NHN or NE model; NULL for other models or a zero inefficiency scale.
+.cols_u_posterior <- function(model_name, eps, sigma_u, sigma_v) {
+  if (!(model_name %in% c("NHN", "NE")) || !(sigma_u > 0)) return(NULL)
+  s2u <- sigma_u^2
+  s2v <- sigma_v^2
+  if (model_name == "NHN") {
+    list(mu_star = -eps * s2u / (s2u + s2v),
+      sigma_star = rep_len(sigma_u * sigma_v / sqrt(s2u + s2v), length(eps)))
+  } else {
+    list(mu_star = -eps - s2v / sigma_u, sigma_star = rep_len(sigma_v, length(eps)))
+  }
+}
+
 .jlms_u <- function(mu_star, sigma_star) {
   sigma_star <- pmax(sigma_star, .SFA_CONSTANTS$MIN_POSITIVE)
   z <- mu_star / sigma_star

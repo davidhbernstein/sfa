@@ -54,8 +54,11 @@ efficiency <- function(object,
                        logDepVar = TRUE,
                        newdata = NULL,
                        component = c("transient", "persistent")) {
+  if (inherits(object, "npsfareg")) {
+    return(.efficiency_npsfm(object, match.arg(type), logDepVar, newdata))
+  }
   if (!inherits(object, "sfareg")) {
-    stop("`object` must be an \"sfareg\" fit.", call. = FALSE)
+    stop("`object` must be an \"sfareg\" or \"npsfareg\" fit.", call. = FALSE)
   }
   type <- match.arg(type)
   .component_given <- !missing(component)
@@ -156,6 +159,43 @@ efficiency <- function(object,
       "variable really is on a level scale.",
       call. = FALSE
     )
+  }
+  te
+}
+
+
+## efficiency() for an npsfm() fit, from the predictors it stores: u_hat is
+## E[u | e] (JLMS), exp_u_hat is E[exp(-u) | e] (Battese-Coelli).
+.efficiency_npsfm <- function(object, type, logDepVar, newdata) {
+  if (!is.null(newdata)) {
+    stop("efficiency(): an npsfm() fit scores only its estimation sample.", call. = FALSE)
+  }
+  if (length(logDepVar) != 1L || !is.logical(logDepVar) || is.na(logDepVar)) {
+    stop("`logDepVar` must be TRUE or FALSE.", call. = FALSE)
+  }
+  if (identical(type, "mode")) {
+    stop("efficiency(type = \"mode\") is not available for npsfm() fits; use ",
+      "\"bc\" or \"jlms\".", call. = FALSE)
+  }
+  v <- if (identical(type, "bc")) object$exp_u_hat else object$u_hat
+  if (is.null(v)) {
+    stop("efficiency(): this npsfm() fit stores no efficiency predictions. They ",
+      "are computed with eff = TRUE and dist = \"hn\" or \"exp\".", call. = FALSE)
+  }
+  u <- if (identical(type, "bc")) -log(v) else as.numeric(v)
+  if (isTRUE(logDepVar)) return(exp(-u))
+  f <- as.numeric(object$frontier)
+  if (length(f) != length(u)) {
+    stop("efficiency(logDepVar = FALSE): this fit's frontier and its scores ",
+      "differ in length.", call. = FALSE)
+  }
+  te <- if (isTRUE(object$cost)) f / (f + u) else 1 - u / f
+  if (any(!is.finite(te)) || any(te < 0, na.rm = TRUE)) {
+    warning("efficiency(logDepVar = FALSE): ",
+      sum(!is.finite(te) | te < 0, na.rm = TRUE), " of ", length(te),
+      " scores are negative or non-finite, which happens where the fitted ",
+      "frontier is at or below zero. Check that the dependent variable really ",
+      "is on a level scale.", call. = FALSE)
   }
   te
 }

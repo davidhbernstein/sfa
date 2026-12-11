@@ -747,6 +747,28 @@ wrong result came without an error or a warning.
 
 ## Bug fixes
 
+* **`efficiency(type = "jlms")`, `efficiency(type = "mode")` and
+  `efficiency_ci()` work on moment-based fits.** `sfm("NHN")` and `sfm("NE")`
+  with `estimator = "cols"`, `"mols"`, `"acols"` or `"cmle"` reported a
+  Battese-Coelli score but refused the other predictors, and `efficiency_ci()`
+  said these models had no truncated-normal posterior. The fit now stores that
+  posterior at its moment estimates. The Battese-Coelli scores are unchanged to
+  the last bit.
+
+* **`efficiency()` and `plot()` accept an `npsfm()` fit.** `efficiency()`
+  returns the stored score (`type = "bc"`) or `exp(-u_hat)` (`"jlms"`), and
+  `plot()` draws observed against fitted output beside a histogram of the
+  scores. `"mode"` and `newdata` are refused with a message.
+
+* **Clearer messages from `logLik()` and `TIC()`.** On a COLS, CMLE, robust or
+  `esfm()` fit they blamed `psfm()`'s moment estimators. They now name the
+  estimator that made the fit, and `TIC()` no longer also emits `logLik()`'s
+  warning.
+
+* **`sfm("THT")`'s stationarity warning reads correctly when the Newton
+  decrement cannot be evaluated** after the final polish. It used to print `NA`
+  as the size of the gain.
+
 * **`meanefficiency()` works for fits whose inefficiency depends on
   covariates.** It listed `NHN_Z` and `NE_Z` as supported but failed on every
   such fit, and on `NHN`/`NE`/`NTN` fits with `uhet`, `vhet`, `muhet` or
