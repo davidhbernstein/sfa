@@ -68,7 +68,7 @@ test_that("a frontier that crosses zero warns rather than returning nonsense", {
 test_that("efficiency() refuses what it cannot compute", {
   d <- eff_data()
   f <- sfm(y ~ x1 + x2, model_name = "NHN", data = d)
-  expect_error(efficiency(list()), "must be an \"sfareg\" fit")
+  expect_error(efficiency(list()), "must be an \"sfareg\" or \"npsfareg\" fit")
   expect_error(efficiency(f, "nonsense"))
   expect_error(efficiency(f, logDepVar = NA), "must be TRUE or FALSE")
 

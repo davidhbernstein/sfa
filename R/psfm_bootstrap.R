@@ -74,6 +74,13 @@ psfm_bootstrap <- function(psfm_object,
         call. = FALSE)
     }
   }
+  if (!isTRUE(inefdec) && !isFALSE(inefdec)) {
+    stop("psfm_bootstrap(): `inefdec` must be TRUE or FALSE.", call. = FALSE)
+  }
+  if (!is.numeric(BOOT) || length(BOOT) != 1L || !is.finite(BOOT) ||
+    BOOT < 2 || BOOT != round(BOOT)) {
+    stop("psfm_bootstrap(): `BOOT` must be a whole number of at least 2.", call. = FALSE)
+  }
 
   ## Replication b of a run is seeded with b + seed_offset * seed_stride.
   seed_stride <- 100000L
@@ -177,7 +184,7 @@ psfm_bootstrap <- function(psfm_object,
   }
   refit_extra <- list()
   for (nm in c("halton_num", "gamma", "tfe_lambda_max", "sim_type", "antithetics",
-               "sim_burn", "sim_scrambling", "sim_prime", "Method")) {
+               "sim_burn", "sim_scrambling", "sim_prime", "Method", "time", "vhet")) {
     v <- .fit_arg(nm)
     if (!is.null(v)) refit_extra[[nm]] <- v
   }
@@ -455,27 +462,38 @@ psfm_bootstrap <- function(psfm_object,
     }
     Kx <- ncol(data_x)
     Kz <- ncol(data_z)
+    ## With `vhet` the sig_v2 row is a block of log-variance coefficients.
+    vhet_f <- refit_extra$vhet
+    data_zv <- if (is.null(vhet_f)) NULL else
+      .het_design(vhet_f, data, "vhet", caller = "psfm_bootstrap")
+    Kv <- if (is.null(data_zv)) 1L else ncol(data_zv)
 
-    expected_n_par <- 3 + Kx + Kz
+    expected_n_par <- 2 + Kv + Kx + Kz
     if (n_par != expected_n_par) {
       stop("Row count of psfm_object$out (", n_par, ") does not match the expected ",
-        "FD layout (3 + Kx + Kz = ", expected_n_par, ").",
+        "FD layout (2 + ", if (is.null(data_zv)) "1" else "Kv", " + Kx + Kz = ",
+        expected_n_par, ").",
+        if (is.null(data_zv) && any(startsWith(rownames(out), "Zv."))) paste0(
+          " The fit has `vhet` rows, but its `vhet` could not be read from ",
+          "psfm_object$call."),
         call. = FALSE
       )
     }
 
     sig_u2_hat <- out[1, 1]
-    sig_v2_hat <- out[2, 1]
-    mu_hat <- out[3, 1]
-    x_rows <- 4:(3 + Kx)
-    z_rows <- (4 + Kx):(3 + Kx + Kz)
+    sig_v_it <- if (is.null(data_zv)) rep(sqrt(out[2, 1]), n_obs) else
+      sqrt(exp(as.vector(data_zv %*% out[1L + seq_len(Kv), 1])))
+    mu_hat <- out[2 + Kv, 1]
+    x_rows <- (3 + Kv):(2 + Kv + Kx)
+    z_rows <- (3 + Kv + Kx):(2 + Kv + Kx + Kz)
     beta_x_hat <- out[x_rows, 1]
     delta_hat <- out[z_rows, 1]
+    if (is.null(data_zv)) scale_row <- c(1, 2) else scale_row <- 1
 
     h_it <- as.vector(exp(data_z %*% delta_hat)) ## deterministic given the data
 
     simulate_dgp <- function(b) {
-      v <- rnorm(n_obs, 0, sqrt(sig_v2_hat))
+      v <- rnorm(n_obs, 0, sig_v_it)
       u_i <- truncnorm::rtruncnorm(n_id, a = 0, mean = mu_hat, sd = sqrt(sig_u2_hat))
       u <- rep(u_i, times = timez) * h_it
 
@@ -648,10 +666,24 @@ psfm_bootstrap <- function(psfm_object,
     failures   = if (length(failed_idx) > 0) failed_idx else NULL
   )
 
+  ## Covariance over the replications that succeeded, for vcov() and confint().
+  ok_rows <- stats::complete.cases(boot_par[, seq_len(n_par), drop = FALSE])
+  boot_vcov <- if (sum(ok_rows) >= 2L) {
+    stats::cov(boot_par[ok_rows, seq_len(n_par), drop = FALSE])
+  } else {
+    matrix(NA_real_, n_par, n_par)
+  }
+  dimnames(boot_vcov) <- list(rownames(out), rownames(out))
+  result$vcov <- boot_vcov
+
   if (write_back) {
     model_out <- psfm_object
     model_out$out[, 2] <- boot_se
     model_out$out[, 3] <- boot_tval
+    ## The copies of $out's columns, and the covariance vcov() reads, follow.
+    model_out$std.errors <- stats::setNames(boot_se, rownames(out))
+    model_out$t.values <- stats::setNames(boot_tval, rownames(out))
+    model_out$boot_vcov <- boot_vcov
     result$model <- model_out
   }
 

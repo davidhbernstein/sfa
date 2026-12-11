@@ -80,7 +80,10 @@ psfm_bootstrap(psfm_object,
   \item{write_back}{Logical. If \code{TRUE} (default), the returned list
     includes \code{model}, a copy of \code{psfm_object} with the bootstrap
     standard errors and t-values written into \code{$out[,2]} and
-    \code{$out[,3]}. If \code{FALSE}, only the raw bootstrap results are
+    \code{$out[,3]}, and into \code{$std.errors} and \code{$t.values}, and
+    the bootstrap covariance stored as \code{$boot_vcov}, which
+    \code{vcov()}, and so \code{confint()}, then return in place of the
+    inverse Hessian. If \code{FALSE}, only the raw bootstrap results are
     returned.}
   \item{pkgs}{Character vector of package names to load on each cluster
     worker via \code{\link[parallel]{clusterCall}}. Default
@@ -157,7 +160,11 @@ cross-checked against that model's own likelihood in \code{psfm.R}.
     \code{\link[truncnorm]{rtruncnorm}}), scaled by a deterministic
     time-varying factor \code{h_it = exp(z_it \%*\% delta)}, plus
     \code{v_it ~ N(0, sig_v2)}. \code{$out} row layout: \code{sig_u2, sig_v2,
-    mu, [x-block], [z-block]} (no intercept row in either the x- or z-block).}
+    mu, [x-block], [z-block]} (no intercept row in either the x- or z-block).
+    A fit with \code{vhet} has a block of \code{Zv.} rows in place of
+    \code{sig_v2}; the noise is then drawn with variance
+    \code{exp(z_v \%*\% delta_v)} per observation and \code{vhet} is passed to
+    each refit.}
 }
 }
 
@@ -246,11 +253,15 @@ A list with components:
     parameter in \code{psfm_object$out}.}
   \item{tval}{Named numeric vector of bootstrap t-values
     (\code{estimate / boot SE}) for every parameter in \code{psfm_object$out}.}
+  \item{vcov}{The covariance matrix of the parameter draws over the
+    replications that succeeded.}
   \item{failures}{Integer vector of replication indices \code{b} for which
     re-estimation failed, or \code{NULL} if none failed.}
   \item{model}{Only present when \code{write_back = TRUE}. A copy of
     \code{psfm_object} with \code{$out[,2]} and \code{$out[,3]} replaced by
-    the bootstrap standard errors and t-values.}
+    the bootstrap standard errors and t-values, \code{$std.errors} and
+    \code{$t.values} to match, and \code{$boot_vcov}, which \code{vcov()}
+    returns.}
 }
 \author{David H. Bernstein and Christopher F. Parmeter}
 \seealso{

@@ -2,6 +2,7 @@
 \alias{npsfm}
 \alias{print.npsfareg}
 \alias{summary.npsfareg}
+\alias{plot.npsfareg}
 \title{Nonparametric Stochastic Frontier Models}
 \description{Fits a stochastic frontier \eqn{y = m(x) + v - u} whose frontier \eqn{m(x)} is estimated by kernel methods rather than assumed linear. Five methods are available:
 \itemize{
@@ -87,6 +88,7 @@ An object of class \code{"npsfareg"}. This is deliberately \emph{not} an \code{"
 \item{bws}{The bandwidth object(s) used: one for \code{"FLW"}, and for \code{"PSZ"} and \code{"MY"} that of the \code{"FLW"} fit they start from; a list of three (\code{r1}, \code{r2}, \code{r3}) for \code{"SVKZ"} and for \code{"SZ"} without \code{prior.fit}.}
 \item{method, dist, formula, call, cost, regtype, bw.sel, nobs, total_time, data}{Settings and bookkeeping.}
 }
+\section{Methods}{\code{print()}, \code{summary()}, \code{fitted()}, \code{residuals()} and \code{nobs()} work as for other fits. \code{plot()} draws the observed response against the fitted frontier, and a histogram of \code{exp_u_hat} (of the residuals where the fit has none). \code{\link{efficiency}()} returns the stored scores. \code{plot()} and \code{efficiency()} are new in 1.3.0.}
 \references{
 Fan, Y., Li, Q. and Weersink, A. (1996) 'Semiparametric estimation of stochastic production frontier models', \emph{Journal of Business & Economic Statistics}, 14(4), pp. 460-468.
 
