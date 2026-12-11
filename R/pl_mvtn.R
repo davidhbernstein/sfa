@@ -41,16 +41,8 @@
        a = a, b = b, Sigma = diag(a, BigT) + b, r_Q = 1 / a2, q_Q = qq)
 }
 
-## Orthant probability log Pr(w <= 0) for w ~ N(m, r I + q J), one per ROW of
-## M (A100). Every covariance this likelihood meets is equicorrelated.
-## q >= 0: w_t = m_t + sqrt(r) z_t + sqrt(q) c with c ~ N(0, 1), so
-##   Pr = INT phi(c) prod_t Phi(-(m_t + sqrt(q) c) / sqrt(r)) dc,
-## whose log integrand is concave: adaptive Gauss-Hermite at the mode (Newton,
-## vectorised over rows), scaled by the curvature there. Exact to ~1e-12
-## relative, including far in the tail where the old mnormt::sadmvn() at its
-## defaults ("accuracy non achieved", status discarded) was off by ~3e-3.
-## q < 0 (A112): the same integral with an imaginary factor, sqrt(q) = i sqrt(-q),
-## taken along the line through its saddle point; see .equi_log_orthant_neg().
+## Orthant probability log Pr(w <= 0) for w ~ N(m, r I + q J), one per ROW of M
+## (A100).
 .equi_log_orthant <- function(M, r, q, n_nodes = 48L) {
   if (!is.matrix(M)) M <- matrix(M, nrow = 1L)
   n <- nrow(M); Tn <- ncol(M)
@@ -124,10 +116,7 @@
   out
 }
 
-## log Pr(w <= 0), w ~ N(m, r I + q J), q < 0, one per row of A = -M / sqrt(r);
-## g = sqrt(-q / r), delta = (r + T q) / r > 0. The integral over c of
-## phi(c) prod_t Phi(A_t - i g c), taken by the trapezoid rule along the line
-## through its saddle point. Rows that fail a check return NA.
+## log Pr(w <= 0), w ~ N(m, r I + q J), q < 0, one per row of A = -M / sqrt(r)
 .equi_log_orthant_neg <- function(A, g, delta) {
   n <- nrow(A)
   h <- function(k) k^2 / 2 + rowSums(pnorm(A + g * k, log.p = TRUE))
@@ -190,12 +179,7 @@
   })
 }
 
-## Posterior scores for the firm's w ~ N(mu_i, r I + q J) truncated to w <= 0
-## (inefficiency = -w), one row per firm (A100):
-##   E[exp(w_t)]  = exp(mu_t + (r+q)/2) Pr(mu + Q e_t) / Pr(mu)   (truncated MGF)
-##   E[w_t]       = mu_t - sum_s Q_ts F_s / Pr(mu)                (Tallis 1961)
-##   F_s = phi(0; mu_s, r+q) Pr_{T-1}(w_-s <= 0 | w_s = 0), whose conditional
-##   law is again equicorrelated: mean mu_-s - q/(r+q) mu_s, cov r I + qr/(r+q) J.
+## Posterior scores for the firm's w ~ N(mu_i, r I + q J) truncated to w <= 0.
 .pl_mvtn_scores <- function(MU, r, q) {
   Tn <- ncol(MU); v <- r + q
   lP <- .equi_log_orthant(MU, r, q)
@@ -213,13 +197,7 @@
   list(u_hat = pmax(-Ew, 0), exp_u_hat = pmin(pmax(BC, 0), 1))
 }
 
-## The out-of-domain penalty. NOT .SFA_CONSTANTS$MAX_VALUE, which is
-## .Machine$double.xmax: this is the one likelihood in the package handed
-## straight to stats::optim() with no derivative-free stage in front of it, so
-## L-BFGS-B differences the penalty against an ordinary value and
-## (1.8e308 - 239)/1e-8 overflows to Inf -- "non-finite value supplied by
-## optim" before the fit starts. ^0.1 is the same damping psfm() already
-## applies where an optimizer sees the penalty directly.
+## The out-of-domain penalty.
 .PL_MVTN_PEN <- function() .SFA_CONSTANTS$MAX_VALUE^0.1
 
 ## Negative summed log-likelihood. `par` is (sig_v, sig_u, rho, beta...);
@@ -342,13 +320,7 @@
   lower <- c(1e-3, 1e-3, -1 / (BigT - 1) + 0.02, rep(-Inf, np - 3))
   upper <- c(Inf, Inf, 0.95, rep(Inf, np - 3))
 
-  ## Three stages, not one. The orthant probability inside the likelihood is
-  ## computed to limited precision, so its finite-difference gradient is
-  ## noisy and L-BFGS-B alone stops at points that are not maxima -- while
-  ## still reporting convergence = 0. A derivative-free stage between two
-  ## L-BFGS-B runs is the same scaffold every other psfm() model uses. It
-  ## leaves already-converged fits untouched and recovers several
-  ## log-likelihood points where the single stage quit early.
+  ## Three stages, not one.
   .nll <- function(p) {
     .pl_mvtn_nll(p,
       Y_list = Y_list, X_list = X_list, BigT = BigT, inefdec_n = inefdec_n

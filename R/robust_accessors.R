@@ -5,10 +5,7 @@
 `%||%` <- function(a, b) if (is.null(a)) b else a
 
 ## sfm() reports NHN as (lambda, sigma), NOT as (sigma_v, sigma_u) -- see
-## start_cs(). Inverting the reparameterisation here, with the same two lines
-## sfm()'s own robust branch uses, keeps the accessor and the estimator in
-## agreement by construction. Direct sigma_v/sigma_u names are still honoured
-## first, for a hand-built list or a future layout that carries them.
+## start_cs().
 .NHN_SV <- c("sigma_v", "sigmav", "s_v")
 .NHN_SU <- c("sigma_u", "sigmau", "s_u")
 
@@ -45,11 +42,7 @@
 }
 
 ## Composed residuals in the v - u orientation, matching what sfm()'s own
-## likelihood forms: eps = inefdec_n * (y - x'beta), with inefdec_n = -1 for a
-## cost frontier. sfm() stores no model frame, so the data is re-fetched from
-## the call. It is evaluated in the formula's own environment rather than in
-## the caller's: the formula was created where the data lives, whereas the
-## caller here is whatever function happened to invoke the accessor.
+## likelihood forms.
 .robust_residuals <- function(object) {
   if (!inherits(object, "sfareg")) {
     stop("Not an 'sfareg' fit.", call. = FALSE)
@@ -86,18 +79,11 @@
   as.numeric(sgn * (y - X[, names(beta), drop = FALSE] %*% beta))
 }
 
-## Reference start for the multistart guard. `start_v` is reassigned through
-## every optimiser stage in sfm(), so on a returned fit it holds the parameters
-## the fit ENDED at, not the ones it began from -- which is what is wanted here
-## anyway: the MLE is the fixed point to fall back to when a warm start has
-## wandered into the degenerate basin. The fit itself is returned, because
-## sfm(start_from = ) takes an "sfareg" object and matches by parameter name.
+## Reference start for the multistart guard.
 .robust_ref_start <- function(object) object
 
 ## A closure that refits the same model at a given tuning value from a given
-## starting fit, and returns the pieces hscore_select() needs. Built by
-## re-issuing the original call with the robust arguments replaced, so it
-## inherits every option the user set.
+## starting fit.
 .robust_refit_fn <- function(object, method) {
   if (!inherits(object, "sfareg")) {
     stop("hscore_select() needs a fit from sfm().", call. = FALSE)

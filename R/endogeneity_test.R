@@ -1,20 +1,4 @@
-## endogeneity_test(): are the regressors endogenous at all?
-##
-## Hou, Ramalho and Roseta-Palma (2025), Energy Economics 151:108922, Eq. (25).
-## They compare five estimators and note that each of the endogeneity-correcting
-## ones carries a "correction parameter" that is zero under exogeneity, so a
-## Wald test on it is a Durbin-Wu-Hausman-style test for whether the correction
-## was needed. See notes/code_history/endogeneity_test.md.
-##
-## In this package the correction parameter is `rho`, the correlation between
-## the noise v and the reduced-form errors xi:
-##
-##   H0: rho = 0   (regressors exogenous, plain sfm() is consistent)
-##   H1: rho != 0  (they are not, and ivsfm() is doing real work)
-##
-## The null is INTERIOR -- rho lives in the open unit ball -- so this is an
-## ordinary chi-square, not the chi-bar-square mixture inefficiency_test()
-## needs for a null on the boundary.
+## endogeneity_test(): Wald test on the correction parameters (Hou et al. 2025).
 
 endogeneity_test <- function(object, level = 0.05) {
   if (!inherits(object, "sfareg")) {
@@ -43,10 +27,7 @@ endogeneity_test <- function(object, level = 0.05) {
     )
   }
 
-  ## Wald, Eq. (25): W = rho' Var(rho)^{-1} rho, asymptotically chi2(m) with m
-  ## the number of endogenous regressors. solve() rather than a pseudo-inverse:
-  ## a singular Var(rho) means the correction is not identified, and inverting
-  ## it anyway would return a statistic that looks fine and means nothing.
+  ## Wald statistic, Eq. (25): chi2 with one df per endogenous regressor.
   Vi <- tryCatch(solve(V), error = function(e) NULL)
   if (is.null(Vi)) {
     stop("endogeneity_test(): the estimated covariance of rho is singular, so ",

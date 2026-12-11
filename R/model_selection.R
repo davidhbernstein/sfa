@@ -1,39 +1,6 @@
-## TIC() and vuong(): choosing among model_names when the candidates are not
-## nested and none of them need be correct. Gap L1, from Lai and Huang (2010),
-## J Prod Anal 34:3-13. See notes/code_history/model_selection.md.
-##
-## The package ships fifty-odd model_names and, until now, no principled way to
-## choose between them. AIC() and BIC() are already available but both assume
-## the fitted model is correctly specified -- which is precisely the assumption
-## in doubt when someone is deciding between NHN, NE, NG and NTN. Worse, most
-## of those pairs are NOT nested, so the standard likelihood ratio test has no
-## chi-square limit either.
-##
-## Two things are implemented, and they answer different questions:
-##
-##   TIC()   -- Takeuchi's criterion. Like AIC, but the penalty is estimated
-##              from the data rather than assumed equal to the parameter count.
-##              Lower is better. Comparable across non-nested models.
-##   vuong() -- a pairwise TEST, with a p-value, for whether two competing
-##              specifications are distinguishable at all.
-##
-## A criterion always names a winner; a test is allowed to say "these two
-## models are not distinguishable on this data", which is frequently the honest
-## answer and is not available from AIC alone.
+## TIC() and vuong(): non-nested model choice (Lai and Huang 2010).
 
 ## tr[H(theta) I(theta)^-1], the Takeuchi penalty.
-##
-## I is the sample Fisher information -- the averaged negative Hessian of the
-## log-likelihood -- and H the averaged outer product of the per-observation
-## scores. Under CORRECT specification the information matrix equality gives
-## H = I, the trace collapses to the number of parameters, and TIC equals AIC.
-## Under misspecification the two disagree and the penalty moves; that gap is
-## the whole content of the criterion, and `TIC(fit, detail = TRUE)` returns it
-## so the equality can be inspected rather than trusted.
-##
-## Both matrices are used UNNORMALIZED: I = I_sum/n and H = H_sum/n, so the
-## 1/n cancels in H I^-1 and dividing twice would be a wasted step, not a
-## correction.
 .tic_penalty <- function(object) {
   if (is.null(object$opt) || is.null(object$opt$hessian)) {
     stop("TIC(): this fit stores no Hessian, so the Takeuchi penalty cannot ",
@@ -52,10 +19,7 @@
       call. = FALSE
     )
   }
-  ## At a parameter bound, or with a Hessian that is not positive definite, the
-  ## Takeuchi penalty is undefined and can come out absurd: -2.6e14 for an NR fit
-  ## with sigma_v on its bound, which gave that model all of sfma()'s TIC weight
-  ## (gap A37). Refuse rather than return it.
+  ## At a parameter bound, or with a Hessian that is not positive definite.
   ev <- eigen(I_sum, symmetric = TRUE, only.values = TRUE)$values
   if (!all(is.finite(ev)) || min(ev) <= 0) {
     stop("TIC(): the Hessian is not positive definite (smallest eigenvalue ",
@@ -93,13 +57,7 @@ TIC <- function(object, detail = FALSE) {
   if (!isTRUE(detail)) {
     return(val)
   }
-  ## `ratio` is the diagnostic worth reading: 1 means the information matrix
-  ## equality holds and TIC has nothing to add over AIC. Far from 1 means the
-  ## distributional assumption is doing real damage.
-  ## The penalty is a trace on the ESTIMATION scale, so the df it is compared
-  ## against has to be the estimated count too -- otherwise ivsfm("IVLIML")
-  ## reports ratio = 11/6 = 1.83 and reads as a gross violation of the
-  ## information matrix equality when nothing is wrong.
+  ## `ratio` is the diagnostic worth reading.
   df <- .sfa_npar(object)
   list(
     TIC = val,
@@ -133,21 +91,7 @@ TIC <- function(object, detail = FALSE) {
   as.numeric(v)
 }
 
-## Vuong's (1989) non-nested likelihood ratio test, in the form Lai and Huang
-## (2010) give as their equations (13) and (14).
-##
-##   m_i = log f_i(theta_f) - log g_i(theta_g)
-##   T   = n^-1/2 * sum(m_i) / sd(m)          -> N(0, 1) under H0
-##
-## H0 is that the two models are equally close to the truth in the
-## Kullback-Leibler sense. NEITHER model has to be correctly specified, which
-## is the entire reason to prefer this over a standard LR test here.
-##
-## The variance in (14) is the ML one, dividing by n rather than n-1. Kept as
-## published rather than "corrected" to the unbiased form: the statistic's
-## asymptotic distribution is stated for this estimator, and at the sample
-## sizes this package sees the difference is far below the decision margin
-## anyway.
+## Vuong's (1989) non-nested likelihood ratio test, in the form Lai and Huang.
 vuong <- function(object1, object2,
                   correction = c("none", "aic", "tic"),
                   level = 0.05) {
@@ -195,7 +139,7 @@ vuong <- function(object1, object2,
   }
   lr <- sum(m)
   ## Equation (14): the ML variance, dividing by n.
-  omega <- sqrt(mean(m^2) - mean(m)^2)
+  omega <- sqrt(mean((m - mean(m))^2))
   if (!is.finite(omega) || omega <= 0) {
     stop("vuong(): the two models give identical per-observation ",
       "log-likelihoods, so the test statistic is 0/0. This happens when the ",
@@ -205,13 +149,7 @@ vuong <- function(object1, object2,
     )
   }
 
-  ## Lai and Huang note that the plain statistic penalizes nothing, so it can
-  ## drift toward whichever model has more parameters. The Akaike and Takeuchi
-  ## bias corrections address that -- but they say in the same paragraph that
-  ## "further investigation of the asymptotic distribution of the modified
-  ## statistic is needed". So the corrections are offered and the p-value that
-  ## comes with them is flagged, rather than being reported as though the
-  ## normal limit had been established for it.
+  ## Lai and Huang note that the plain statistic penalizes nothing.
   pen1 <- pen2 <- 0
   if (correction == "aic") {
     pen1 <- .sfa_npar(object1)

@@ -45,13 +45,7 @@ lcsfm <- function(formula,
   )
 
   ## A determinant block may be written as a pipe segment or as a named
-  ## argument, and the named one is spliced into its pipe position here, so
-  ## everything below this line sees one canonical formula and no likelihood,
-  ## data_proc() tier or bounds section had to change.
-  ##
-  ## PIPES ARE UNCHANGED. With no named argument given this returns `formula`
-  ## itself -- the identical object -- so an existing pipe call does not enter
-  ## the new path at all and cannot be affected by it.
+  ## argument.
   formula <- .sfa_splice_het_formula(formula, model_name, list(classhet = classhet),
                                      "lcsfm")
   .check_model_formula_pipes(formula, model_name)
@@ -117,11 +111,7 @@ lcsfm <- function(formula,
     )
   }
 
-  ## ---------------------------------------------------------------------
-  ## LCM_CN, the contaminated normal frontier: only the noise scale differs across
-  ## components, so f_eps is a closed-form mixture of NHN densities sharing sigma_u --
-  ## the specification lcsfm_homogeneity()'s chi^2_{0:1} null is established for.
-  ## ---------------------------------------------------------------------
+  ## LCM_CN, the contaminated normal frontier.
   if (identical(model_name, "LCM_CN")) {
     J <- n_class
     Xm <- as.matrix(data_i_vars)
@@ -229,11 +219,7 @@ lcsfm <- function(formula,
     out[3, ] <- out[1, ] / out[2, ]
     rownames(out) <- c("par", "st_err", "t-val")
 
-    ## suppressWarnings() above discards R's own "NaNs produced", which was the
-    ## only signal that a standard error had gone missing (A65). Guarded on
-    ## optHessian because this branch's own test is not: with optHessian = FALSE
-    ## there is no Hessian by request, and reporting that none could be read
-    ## turns an answered question into a warning (caught by test-a52-opt-shape).
+    ## suppressWarnings() above discards R's own "NaNs produced".
     .sm <- if (optHessian == TRUE) {
       .se_missing_report(out["st_err", ], colnames(out), opt$hessian,
         paste0("lcsfm(model_name = \"", model_name, "\"): ")
@@ -289,13 +275,7 @@ lcsfm <- function(formula,
     if (!is.null(.sm)) results$se_unresolved <- .sm
     ## Rows actually used, not rows supplied: bread() scales by this.
     results$nobs <- length(as.numeric(Y))
-    ## Optionally retain the objective, so estfun()/vcov(type = "bhhh") can
-    ## difference it into a per-observation score matrix after the fact.
-    ## NOTE for LCM_CN: like.fn's per_obs branch returns the UNPENALISED
-    ## per-observation contributions -- a penalty on the class probabilities
-    ## is not a per-observation quantity. With the default penalty_c = 0 the
-    ## two coincide exactly; with penalty_c > 0 the scores are those of the
-    ## unpenalised likelihood, so the OPG is not the penalised estimator's.
+    ## Optionally retain the objective.
     if (isTRUE(keep_objective)) results$objective <- like.fn
     return(.sfa_keep_data(results, data_supplied))
   }
@@ -334,10 +314,7 @@ lcsfm <- function(formula,
         z2 <- pmin(pmax(-eps * lam / sig,
           .SFA_CONSTANTS$CLIP_Z1_LOWER
         ), .SFA_CONSTANTS$CLIP_Z1_UPPER)
-        ## log.p / log = TRUE rather than log(pnorm(.)): the far tail of the
-        ## half-normal factor underflows to zero on the natural scale for
-        ## exactly the observations a badly separated class is trying to
-        ## explain, and log(0) would discard them.
+        ## log.p / log = TRUE rather than log(pnorm(.))
         lf[, j] <- log(2) - log(sig) +
           stats::dnorm(eps / sig, log = TRUE) +
           stats::pnorm(z2, log.p = TRUE)
@@ -516,22 +493,12 @@ lcsfm <- function(formula,
     class_prob <- colMeans(exp(lpi))
     names(class_prob) <- paste0("class", seq_len(J))
 
-    ## With penalty_c > 0 the optimizer maximised the MODIFIED likelihood, so
-    ## opt$value is the penalised objective. logLik() must not report that as
-    ## the log-likelihood, so the penalty and the plain log-likelihood are
-    ## carried separately; lcsfm_homogeneity() needs both, and .sfa_penalty is
-    ## exactly 0 (not merely small) whenever penalty_c is 0.
-    ## At opt$par, which is what out[1, ] reports and what post.prob is built
-    ## from -- not start_v, which the optimizer stages overwrite.
+    ## With penalty_c > 0 the optimizer maximised the MODIFIED likelihood.
     .pen <- .lcm_penalty(opt$par)
     results <- list(
       t(out), c(opt), End.Time, start_v, model_name, formula, jlms, post.prob,
       jlms_class, class_assign, class_prob, J,
-      ## MINUS .pen, not plus. like.fn returns -(L + P), so -opt$value is
-      ## L + P and the plain log-likelihood is -opt$value - P. Adding it gave
-      ## L + 2P, double-counting the penalty downward (P <= 0 always, by
-      ## Jensen), so the stored "unpenalised" figure was further from the
-      ## truth than the penalised objective it was meant to correct.
+      ## MINUS .pen, not plus.
       .pen, -opt$value - .pen, penalty_c,
       out["par", ], out["st_err", ], out["t-val", ], call
     )
@@ -549,13 +516,7 @@ lcsfm <- function(formula,
     if (!is.null(.sm)) results$se_unresolved <- .sm
     ## Rows actually used, not rows supplied: bread() scales by this.
     results$nobs <- length(as.numeric(Y))
-    ## Optionally retain the objective, so estfun()/vcov(type = "bhhh") can
-    ## difference it into a per-observation score matrix after the fact.
-    ## NOTE for LCM_CN: like.fn's per_obs branch returns the UNPENALISED
-    ## per-observation contributions -- a penalty on the class probabilities
-    ## is not a per-observation quantity. With the default penalty_c = 0 the
-    ## two coincide exactly; with penalty_c > 0 the scores are those of the
-    ## unpenalised likelihood, so the OPG is not the penalised estimator's.
+    ## Optionally retain the objective.
     if (isTRUE(keep_objective)) results$objective <- like.fn
     return(.sfa_keep_data(results, data_supplied))
   }

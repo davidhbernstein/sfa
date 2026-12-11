@@ -1,15 +1,6 @@
 ## Coelli (1995), Journal of Productivity Analysis 6:247-268.
-##
-## Section 3's tests of H0: no technical inefficiency, and the appendix's
-## variance for the COLS estimator. See notes/code_history/inefficiency_test.md.
-##
-## The Wald and naive LR tests are mis-sized because gamma = 0 is a boundary; the
-## one-sided LR and third-moment tests are not (Coelli's Monte Carlo).
 
-## Battese-Corra gamma = sigma_u^2 / (sigma_u^2 + sigma_v^2), which is what
-## Coelli tests, from the (lambda, sigma) pair sfm() reports. lambda =
-## sigma_u/sigma_v, so gamma = lambda^2/(1 + lambda^2) and the delta-method
-## derivative is 2*lambda/(1 + lambda^2)^2.
+## Battese-Corra gamma from (lambda, sigma), with its delta-method derivative.
 .coelli_gamma <- function(object) {
   cf <- object$out[, "par"]
   if (!"lambda" %in% names(cf)) {
@@ -50,13 +41,7 @@
   }
 }
 
-#' Test whether there is any technical inefficiency
-#'
-#' @param object An `"sfareg"` fit from [sfm()].
-#' @param test Which statistics to compute; the one-sided LR test by default.
-#' @param level Significance level used for the `reject` column.
-#' @return A data frame, one row per test.
-#' @export
+## Test whether there is any technical inefficiency.
 inefficiency_test <- function(object,
                               test = "lr_1sided",
                               level = 0.05) {

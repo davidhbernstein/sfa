@@ -1,10 +1,5 @@
 ## A large FINITE penalty for an unusable parameter draw, NOT
-## .Machine$double.xmax. optim() differences the objective to get its gradient,
-## and differencing 1.8e308 overflows to a non-finite value -- which does not
-## steer the search away, it aborts the fit. sfm.R was converted to a finite
-## penalty for exactly this reason after NGE died on 3 of 45 fits at N = 150;
-## ttsfm.R was not, and its guard test only ever grepped sfm.R. See
-## notes/code_history/ttsfm.md.
+## .Machine$double.xmax.
 .TT_PENALTY <- 1e12
 
 ## rho reaches exactly +-1 once sigma_v is small enough relative to the two
@@ -13,19 +8,9 @@
 .TT_RHO_MAX <- 1 - 1e-12
 
 ## Turn per-observation log-densities into the objective, or refuse.
-##
-## A non-finite entry means the draw could not be evaluated, and the only
-## honest answer is the finite barrier the optimisers already understand. What
-## this replaces substituted -sqrt(.Machine$double.xmax / n) for each one --
-## about -9.5e152 at n = 200 -- which is 140 orders of magnitude past
-## .TT_PENALTY and undid the very thing that penalty was introduced for. It
-## also mapped a +Inf log-density to a huge NEGATIVE one, hiding the cause.
 .tt_objective <- function(ll, per_obs = FALSE) {
   if (is.null(ll) || !length(ll) || any(!is.finite(ll))) {
-    ## A refused draw has to keep its length under per_obs, or estfun()
-    ## silently collapses the score matrix to one row. With no usable `ll`
-    ## there is no length to keep, so the scalar barrier stands and the
-    ## caller surfaces it.
+    ## A refused draw has to keep its length under per_obs.
     if (isTRUE(per_obs) && !is.null(ll) && length(ll)) {
       return(rep(-.TT_PENALTY / length(ll), length(ll)))
     }
@@ -36,27 +21,13 @@
 }
 
 ## Phi2(x, y; rho) at n points, without a per-observation loop.
-##
-## mnormt::pmnorm() vectorises over the ROWS of x for one varcov, but not over
-## varcov, so the obvious mapply() costs one special-function call per
-## observation: 2n per TTHN likelihood evaluation, and with a NUMERICAL gradient
-## that is 2n(2p+1) per optimiser iteration. rho enters only through sigma_u and
-## sigma_w, so with homoskedastic u and w -- the default, and the whole
-## convergence design -- it is one number repeated n times and the entire vector
-## costs a single call. Heteroskedastic z is handled by grouping on the distinct
-## values of rho, which is never worse than the loop it replaces.
-##
-## Verified against the per-observation form: identical to the last bit.
 .tt_biv <- function(xvec, yvec, rhovec) {
   n <- max(length(xvec), length(yvec), length(rhovec))
   xvec <- rep_len(xvec, n)
   yvec <- rep_len(yvec, n)
   rhovec <- rep_len(rhovec, n)
   ru <- unique(rhovec)
-  ## Grouping only pays when the groups are large. With rho genuinely varying
-  ## per observation each group is one row, and a 1-row matrix call costs MORE
-  ## than the plain vector call -- measured at 0.60x, i.e. slower than the loop
-  ## it replaced. So fall back to that loop when there is nothing to group.
+  ## Grouping only pays when the groups are large.
   if (length(ru) > 0.5 * n) {
     return(mapply(function(xx, yy, rr) {
       mnormt::pmnorm(c(xx, yy), mean = c(0, 0),
@@ -75,19 +46,6 @@
 
 
 ## Keep whichever optimizer stage actually attained the lowest objective.
-##
-## Chris Parmeter, 2026-09-10, on TTHN: asked whether "comparison across
-## optimization stages" had been implemented. It had not -- the three stages
-## are CHAINED, each seeded from the last, and the final one is returned
-## whatever it did. On a surface with a nearly flat direction that is a real
-## hazard: stage 3 can wander a long way along the flat and come back with a
-## worse objective than stage 1 or 2 reached, and nothing notices.
-##
-## The objective is RE-EVALUATED here rather than read off each stage's own
-## `value`. That distinction is the whole safety of this: an earlier attempt at
-## cross-stage comparison elsewhere in the package trusted the reported values
-## and picked a stage whose value was +3.6e17, which is why it was reverted.
-## A stage whose parameters do not evaluate finitely is simply not a candidate.
 .tt_best_stage <- function(fn, cands, model_name, verbose = FALSE, optHessian = TRUE) {
   cands <- Filter(function(z) !is.null(z) && !is.null(z$par) && all(is.finite(z$par)), cands)
   if (!length(cands)) return(NULL)
@@ -97,14 +55,7 @@
   }, numeric(1))
   if (all(is.na(vals))) return(NULL)
   k <- which.min(vals)
-  ## optim() is the stage the chain ends on and the one with an exact Hessian,
-  ## so another stage displaces it only by a margin optim() itself would have
-  ## called an improvement: its own default relative tolerance, reltol =
-  ## sqrt(.Machine$double.eps). A bare which.min() was deciding on ties -- on
-  ## one TTHN seed a 2.8e-14 difference at an objective of 189, one unit in the
-  ## last place, between two stages at the same point to 1e-10 -- which made
-  ## the reported numbers platform-dependent and the warning a false alarm
-  ## (gap A51).
+  ## optim() is the stage the chain ends on and the one with an exact Hessian.
   ko <- match("optim", names(cands))
   if (!is.na(ko) && !is.na(vals[[ko]]) && k != ko &&
     vals[[k]] >= vals[[ko]] - sqrt(.Machine$double.eps) * max(1, abs(vals[[ko]]))) {
@@ -114,19 +65,13 @@
     message(sprintf("ttsfm() %s: stage objectives %s; keeping %s.", model_name,
       paste(sprintf("%s = %.4f", names(cands), vals), collapse = ", "), names(cands)[k]))
   }
-  ## Stages 1 and 2 return their OWN shapes, not optim()'s: bobyqa() gives
-  ## par/fval/feval/ierr/msg and psoptim() gives par/value/counts/convergence/
-  ## message. Neither carries a hessian. Returning one of them raw is gap A50.
-  ## See notes/code_history/ttsfm.md.
+  ## Stages 1 and 2 return their OWN shapes, not optim()'s.
   list(opt = .tt_as_optim(cands[[k]], fn, vals[[k]], names(cands)[k], optHessian,
                           ref = if (!is.na(ko)) cands[[ko]]),
        which = names(cands)[k], values = vals)
 }
 
-## Put a non-optim stage into optim()'s shape, with a Hessian of its own so the
-## reported standard errors describe the point actually being reported -- the
-## same requirement opt.optim()'s A42 guard imposes on its substitution.
-## The Hessian comes from optim()'s own estimator, or is optim()'s at a tie (A53).
+## Put a non-optim stage into optim()'s shape.
 .tt_as_optim <- function(z, fn, val, stage, optHessian, ref = NULL) {
   if (identical(stage, "optim")) {
     return(z)
@@ -153,30 +98,7 @@
   )
 }
 
-## Report the three scales on their NATURAL scale, with names that tell the two
-## one-sided components apart.  Chris Parmeter, 2026-09-11.
-##
-## ttsfm() used to put RAW OPTIMIZER VALUES in out[, "par"]: the row labelled
-## "sigv" held log sigma_v, and the two variance-determinant rows were BOTH
-## labelled "(Intercept)" in the homoskedastic case, so a reader could not tell
-## u from w and none of the three numbers was on the scale the label implied.
-## Reading that table without exponentiating is how one TTHN diagnosis went
-## wrong.
-##
-## Where determinants ARE present there is no single sigma_u to report, so
-## those rows stay as COEFFICIENTS and take the Zu./Zw. prefixes that sfm()'s
-## heteroskedastic path already uses -- which also makes the two blocks
-## distinguishable when both carry the same covariate names.
-##
-## The t-value stays par/se, as everywhere else in the package. Note that a
-## t-statistic on a scale parameter is testing a BOUNDARY null and is not a
-## conventional test; ?ttsfm says so.
-## `zv_names` is NULL in the homoskedastic case and holds the sigma_v design's
-## column names when `vhet` was given. It does double duty: it says how wide
-## the sigma_v block is and whether there is a single sigma_v to report on its
-## natural scale at all. With a `vhet` there is not -- those rows stay
-## COEFFICIENTS and take a Zv. prefix, exactly as the u and w blocks already do
-## when they carry determinants.
+## Report the three scales on their NATURAL scale.
 .tt_report <- function(par, se, nr, nzu, nzw, x_vars_vec, z_vars, zp_vars,
                        z_link = "sd", zv_names = NULL) {
   zs <- if (identical(z_link, "sd")) {
@@ -272,27 +194,11 @@ ttsfm <- function(formula,
       call. = FALSE
     )
   }
-  ## Scale the variance-determinant predictor sits on. ttsfm() has always used
-  ## the standard deviation, like sfm(); "var" matches psfm() and the competing
-  ## packages, so a delta can be compared across entry points. The default
-  ## preserves existing behaviour. See gap C1.
+  ## Scale the variance-determinant predictor sits on.
   z_link <- match.arg(z_link)
   .z_sigma <- if (identical(z_link, "sd")) function(eta) exp(eta) else function(eta) sqrt(exp(eta))
 
-  ## HETEROSKEDASTIC NOISE. sigma_v may be driven by its own covariates,
-  ## through a named argument rather than a further pipe segment -- the
-  ## decision sfm() already made for `vhet`, for the reason recorded in
-  ## notes/SIGMA_V_DESIGN_PROPOSAL.md: a pipe POSITION already means two
-  ## different things across the entry points and a fourth would make it
-  ## three.
-  ##
-  ## Both closed-form two-tier likelihoods are written elementwise in e, with
-  ## sigma_v the only scalar left in them, so this changes what sigma_v IS and
-  ## nothing about how either density is formed.
-  ##
-  ## WITH `vhet` NULL NOTHING BELOW CHANGES. The sigma_v block is then the
-  ## single log-scale slot it has always been, reached by the identical
-  ## expressions, so an existing call cannot be moved by this feature.
+  ## HETEROSKEDASTIC NOISE.
   if (!is.null(vhet)) {
     if (!inherits(vhet, "formula")) {
       stop("ttsfm(): `vhet` must be a one-sided formula, e.g. ~ z1 + z2.",
@@ -319,13 +225,7 @@ ttsfm <- function(formula,
   )
 
   ## A determinant block may be written as a pipe segment or as a named
-  ## argument, and the named one is spliced into its pipe position here, so
-  ## everything below this line sees one canonical formula and no likelihood,
-  ## data_proc() tier or bounds section had to change.
-  ##
-  ## PIPES ARE UNCHANGED. With no named argument given this returns `formula`
-  ## itself -- the identical object -- so an existing pipe call does not enter
-  ## the new path at all and cannot be affected by it.
+  ## argument.
   formula <- .sfa_splice_het_formula(formula, model_name, list(uhet = uhet, whet = whet),
                                      "ttsfm")
   .check_model_formula_pipes(formula, model_name)
@@ -391,10 +291,7 @@ ttsfm <- function(formula,
   }
   beta_0 <- beta_0_st
   ## The likelihood reads this slot as log(sigma_v) -- every branch below forms
-  ## sigv as exp(p[nr + 1]). The value 0.2 was carried over from the reference
-  ## implementation in `base code/ttsfm/2TierR.Rnw`, which parameterises sigma_v
-  ## DIRECTLY, so the optimiser was in fact starting at exp(0.2) = 1.22 rather
-  ## than at 0.2 -- four times the truth on the package's own TTHN design.
+  ## sigv as exp(p[nr + 1]).
   sigma_v <- log(0.2)
 
   DR2 <- data_proc2(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var, x_vars_vec, halton_num = NA, individual = NA, N, model_name, rand.gtre = NULL,
@@ -407,47 +304,23 @@ ttsfm <- function(formula,
   data_z_vars <- as.matrix(data.frame(subset(data, select = z_vars)))
   data_zp_vars <- as.matrix(data.frame(subset(data, select = zp_vars)))
 
-  ## The sigma_v design. Intercept-only when `vhet` is NULL, which IS the
-  ## homoskedastic case: one column of ones times one coefficient is the
-  ## single slot the likelihood has always read, so both cases are one code
-  ## path rather than two that have to be kept in step.
-  ##
-  ## Built here, after data_proc2(), because that is the step that settles
-  ## which rows survive; building it from the pre-processed frame would give a
-  ## design matrix with more rows than Y.
+  ## The sigma_v design.
   Zv <- .het_design(vhet, data, "vhet", caller = "ttsfm")
   n_zv_vars <- ncol(Zv)
 
   ## sigma_v from its block, for both likelihoods and both metric functions.
-  ##
-  ## With `vhet` NULL, Zv is one column of ones and `Zv %*% d` is d exactly
-  ## -- multiplying by 1 is exact in floating point -- so this is the same
-  ## exp(p[nr + 1]) the branches below have always formed, returned as a
-  ## length-n vector of one repeated value. Every expression that consumes it
-  ## is elementwise, so it treats that vector exactly as it treated the scalar.
-  ##
-  ## `clip` is passed by the TTHN branch only, because that branch clips its
-  ## predictor and the TTNE branch does not. Clipping where TTNE never did
-  ## would change which draws it refuses, so the asymmetry is deliberate.
   .tt_sigv <- function(d, clip = FALSE) {
     eta <- as.numeric(Zv %*% d)
     if (isTRUE(clip)) eta <- pmin(eta, .SFA_CONSTANTS$EXP_CLIP_UPPER)
     if (is.null(vhet)) exp(eta) else .z_sigma(eta)
   }
 
-  ## The starting vector and the label matrix are built HERE rather than above
-  ## because both now depend on Zv.
-  ##
-  ## The sigma_v block occupies the slot the single `sigv` parameter used to,
-  ## so every index below shifts by n_zv_vars - 1 and by nothing at all in the
-  ## homoskedastic case.
+  ## Starting vector and labels depend on Zv, so they are built here.
   sigma_v_block <- if (is.null(vhet)) {
     sigma_v
   } else {
     ## A given `vhet` puts the block on `z_link`'s scale, like `uhet` and
-    ## `whet`; the NULL case keeps log(sigma_v) whatever `z_link` says,
-    ## because that is what the homoskedastic parameterization has always
-    ## been and changing it would move existing fits.
+    ## `whet`.
     .het_block_start(Zv, exp(sigma_v), z_link)
   }
 
@@ -496,17 +369,8 @@ ttsfm <- function(formula,
     results$nobs <- length(as.numeric(Y))
     results$anchor_resid <- .sfa_anchor_resid(data_i_vars, Y)
     ## Optionally retain the objective for estfun()/vcov(type = "bhhh").
-    ## `fn` is a function of the ESTIMATION-scale vector (log sigmas), so the
-    ## Jacobian .tt_report() already built for the Hessian standard errors is
-    ## stored beside it and reused verbatim by vcov(); there is no second copy
-    ## of the transform to fall out of step.
     results$par_scale <- RP$jac
-    ## Provenance for a heteroskedastic-noise fit, and the fitted vector
-    ## itself. With `vhet` given there is no single sigma_v row in
-    ## out[, "par"] for a downstream tool to read -- those rows are
-    ## COEFFICIENTS -- so the per-observation scale is stored here rather than
-    ## left to be reconstructed from the deltas, which is where a link
-    ## convention gets misremembered.
+    ## Provenance for a heteroskedastic-noise fit, and the fitted vector itself.
     if (!is.null(vhet)) {
       results$vhet <- vhet
       results$sigma_v <- as.numeric(
@@ -519,10 +383,7 @@ ttsfm <- function(formula,
   }
 
   if (model_name == "TTNE") {
-    ## `per_obs = TRUE` returns the per-observation log-likelihood
-    ## contributions instead of the negative sum, for estfun.sfareg() and
-    ## vcov(type = "bhhh"). p holds LOG sigmas; vcov() delta-corrects onto
-    ## the reported scale with `par_scale`.
+    ## `per_obs = TRUE` returns per-observation log-likelihoods (estfun, BHHH).
     fn <- function(p, per_obs = FALSE) {
       nr <- n_x_vars ## number of regressors in regression
       nzu <- n_z_vars ## number of determinants for u component
@@ -669,20 +530,12 @@ ttsfm <- function(formula,
     return(.finish(fn, out, opt, RP, End.Time, start_v, metric.ne.res))
   } else if (model_name == "TTHN") {
     ## Normal - Half Normal - Half Normal two-tier stochastic frontier.
-    ## `per_obs = TRUE` returns the per-observation log-likelihood
-    ## contributions instead of the negative sum, for estfun.sfareg() and
-    ## vcov(type = "bhhh"). p holds LOG sigmas; vcov() delta-corrects onto
-    ## the reported scale with `par_scale`.
     fn <- function(p, per_obs = FALSE) {
       nr <- n_x_vars ## number of regressors in regression
       nzu <- n_z_vars ## number of determinants for u component
       nzw <- n_zp_vars ## number of determinants for w component
 
-      ## Clip the linear predictors BEFORE exponentiating. The TTNE branch
-      ## above already clips its exponentials at EXP_CLIP_UPPER; this branch
-      ## did not, so an eta above 709 gave sigu = Inf and every quantity below
-      ## it became NaN -- reaching the objective as a fabricated number rather
-      ## than as a refusal.
+      ## Clip the linear predictors BEFORE exponentiating.
       ec <- .SFA_CONSTANTS$EXP_CLIP_UPPER
       nzv <- n_zv_vars ## width of the sigma_v block; 1 unless `vhet` was given
       sigv <- .tt_sigv(p[nr + seq_len(nzv)], clip = TRUE)
@@ -727,21 +580,7 @@ ttsfm <- function(formula,
       D <- PP$p1 - PP$p2
 
       ## D is a difference of two bivariate normal CDFs of the same order of
-      ## magnitude, and in parts of the parameter space it cancels completely:
-      ## at sigma_v = 0.3, sigma_u = 1, sigma_w = 0.2 on a 400-observation draw,
-      ## one observation's D comes back as exactly 0 while both CDFs are O(0.1).
-      ##
-      ## pmax(D, .Machine$double.xmin) does NOT repair that. It invents
-      ## log(D) = -708.4 for the observation, and one such observation moved the
-      ## summed objective by 715 log-units in a surface whose real curvature is
-      ## a few units per 0.1 step in log sigma. That cliff is what L-BFGS-B
-      ## reports as ABNORMAL_TERMINATION_IN_LNSRCH. It also treated a legitimate
-      ## small D, a rounded zero and a negative rounding artefact identically.
-      ##
-      ## So: refuse the draw instead. The tolerance is the rounding error of the
-      ## subtraction itself, which leaves genuinely tiny probabilities alone --
-      ## a D of 6e-94 where both CDFs are also ~1e-94 has full significance and
-      ## is kept.
+      ## magnitude.
       dtol <- 8 * .Machine$double.eps * pmax(abs(PP$p1), abs(PP$p2))
       if (any(!is.finite(D)) || any(D <= pmax(dtol, .Machine$double.xmin))) {
         ## Refuse the draw, but keep one entry per observation under per_obs.
@@ -891,12 +730,6 @@ ttsfm <- function(formula,
     return(.finish(fn, out, opt, RP, End.Time, start_v, metric.hn.res))
   } else if (model_name == "TTNLS") {
     ## Two-tier stochastic frontier via nonlinear least squares.
-    ## The `per_obs` formal is here only so all three of ttsfm()'s closures
-    ## share one signature -- R CMD check flags local functions of the same
-    ## name with different formals. TTNLS minimises a sum of squares, not a
-    ## log-likelihood, so it has no per-observation log-likelihood
-    ## contributions and refuses rather than inventing some; nothing calls it
-    ## this way, because TTNLS never stores its objective.
     fn <- function(p, per_obs = FALSE) {
       if (isTRUE(per_obs)) {
         stop("TTNLS is estimated by nonlinear least squares and has no ",
@@ -949,17 +782,7 @@ ttsfm <- function(formula,
     if (optHessian == TRUE) {
       st_err <- rep(NA_real_, length(opt$par))
       if (!isTRUE(as.numeric(sum(colMeans(opt$hessian))) == 0)) {
-        ## Standard errors for the frontier coefficients only. Two things
-        ## used to be wrong here. The Hessian kept the unidentified sigma_u
-        ## and sigma_w directions, along which the intercept trades off one
-        ## for one, so the intercept's "standard error" depended only on n
-        ## (40.8 at n = 300, 12.9 at n = 3000), whatever the data. And it
-        ## was inverted as if it were an information matrix: the objective
-        ## is a sum of squares, whose Hessian in beta is exactly 2 X'X, so
-        ## Var(beta) = 2 s^2 H^-1 with s^2 = SS / (n - k). Without that
-        ## factor the slopes' errors did not depend on the noise in the
-        ## data at all. Where sigma_u and sigma_w carry determinants these
-        ## are conditional on the fitted determinant coefficients.
+        ## Standard errors for the frontier coefficients only.
         H_b <- opt$hessian[1:n_x_vars, 1:n_x_vars, drop = FALSE]
         df_res <- length(as.numeric(Y)) - n_x_vars
         s2 <- if (df_res > 0) as.numeric(opt$value) / df_res else NA_real_

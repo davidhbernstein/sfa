@@ -79,6 +79,35 @@ results**.
 
 ## Changes that alter results
 
+* **`psfm_bootstrap()` refits each replication as the model that was fitted,
+  to convergence, and rejects TFE's boundary refits.** Three defects, each of
+  which gave wrong standard errors without a warning:
+  - A `psfm(model_name = "GTRE", estimator = "sml")` fit was refitted with
+    `psfm()`'s default `"fiml"`, whose parameters come in a different order,
+    and the results were read in the `"sml"` order: every reported standard
+    error belonged to another parameter. The refit now uses the fit's
+    estimator, and its `halton_num`, simulation settings, `gamma`,
+    `tfe_lambda_max` and `Method`.
+  - `maxit.bobyqa` and `maxit.optim` defaulted to 1. Without the particle swarm
+    (`"TFE"`, `"TFE_WMLE"`) a refit could not leave its starting values, the
+    fitted estimates, so every `"TFE_WMLE"` standard error was exactly 0. With
+    the swarm on, a refit could not leave the swarm's box around those values,
+    which truncated the bootstrap distribution. Both now default to `NULL`,
+    meaning `psfm()`'s own budgets.
+  - The check that drops refits on a degenerate boundary tested the total
+    sigma, which never nears zero when only sigma_u or sigma_v collapses. It now
+    tests both components, and for `"TFE"` it treats lambda at
+    `tfe_lambda_max` as that boundary. Such refits used to count as draws, which
+    gave lambda a standard error of 0.
+
+  Measured against the Monte Carlo spread of the convergence study's estimates
+  on the same design (N = 100, T = 10, 30 replications), the bootstrap standard
+  errors now track it for every supported model. For `"GTRE_FML"`, `"TRE"`,
+  `"TRE_Z"` and `"GTRE_Z"` they are unchanged. A `"TFE"` bootstrap on such a
+  short panel now reports that its refits fail, instead of returning a standard
+  error of 0. Running to convergence costs time: a simulated-ML `"GTRE"`
+  bootstrap took 5.5 times as long in that comparison.
+
 Each fix below changes estimates on at least some data. Before the fix, the
 wrong result came without an error or a warning.
 
@@ -708,7 +737,40 @@ wrong result came without an error or a warning.
   at every quadrature node. Estimates, standard errors and efficiency scores
   are unchanged to the last bit.
 
+* **`psfm("FD")` is about four times faster** (47 s to 12 s on 100 firms over
+  10 periods). Each likelihood evaluation used to solve the firm's differenced
+  noise covariance three times per firm. It now solves once per firm with
+  `vhet`, and once per distinct panel length without it, since that matrix
+  then depends on the firm only through its number of periods. Estimates,
+  standard errors and efficiency scores are unchanged to the last bit, on
+  balanced and unbalanced panels and with `vhet`.
+
 ## Bug fixes
+
+* **`meanefficiency()` works for fits whose inefficiency depends on
+  covariates.** It listed `NHN_Z` and `NE_Z` as supported but failed on every
+  such fit, and on `NHN`/`NE`/`NTN` fits with `uhet`, `vhet`, `muhet` or
+  `scaling`, saying the parameters were not finite. Those fits have one
+  distribution of u per observation. `meanefficiency()` now reports the mean of
+  their mixture over the sample, averaging the closed forms, and finds the
+  supra-percentile means by inverting the mixture CDF. The result matches direct
+  numerical integration to 1e-8.
+
+* **A `y ~ .` formula works in the fitters that go through `data_proc()`.** It
+  failed with "'.' in formula and no 'data' argument". The fit now equals the
+  one with the regressors written out.
+
+* `predict()`, `fitted()` and `residuals()` on an `lcsfm()` fit now say that a
+  latent class fit has no single frontier, instead of "None of this fit's
+  coefficients match the frontier design matrix".
+
+* `sfm("NG")` and `sfm("NNAK")` no longer leak "NaNs produced" warnings when
+  `optim()`'s numerical Hessian steps past a scale's lower bound. Estimates are
+  unchanged (bit-identical).
+
+* `vuong()` computes the standard deviation of the log-likelihood differences
+  as the mean of squared deviations, not as `mean(m^2) - mean(m)^2`, which loses
+  precision when the differences share a large common offset.
 
 * Fits with `vhet`, `uhet`, `muhet` or `scaling` work with `vuong()`,
   `vcov(type = "bhhh")` and the sandwich methods.

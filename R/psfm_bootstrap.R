@@ -1,10 +1,7 @@
 ## psfm_bootstrap() Parametric bootstrap for panel stochastic frontier models
 ## fit with psfm() from the sfa package.
 
-## Both GTRE arms below reach this, and they must say the same thing: the
-## "sml" route reports lambda/sigma with sigh and sigr alongside, the "fiml"
-## route reports the four raw scales, and the warning is about the model rather
-## than about either parameterization.
+## Both GTRE arms below reach this, and they must say the same thing.
 .warn_boot_boundary <- function(sig_h_hat, sigr_hat) {
   warning("psfm_bootstrap(): this fit has a persistent scale on the zero ",
     "boundary (sigh = ", signif(sig_h_hat, 4), ", sigr = ",
@@ -31,9 +28,10 @@ psfm_bootstrap <- function(psfm_object,
                            inefdec,
                            rand.gtre = NULL,
                            rand.psoptim = NULL,
-                           maxit.bobyqa = 1,
-                           maxit.optim = 1) {
+                           maxit.bobyqa = NULL,
+                           maxit.optim = NULL) {
   h_type <- match.arg(h_type)
+  .caller <- parent.frame()
 
   ## Restore the caller's random stream on the way out.
   .rng_state <- .rng_snapshot()
@@ -49,16 +47,7 @@ psfm_bootstrap <- function(psfm_object,
     )
   }
 
-  ## `inefdec` says whether the frontier is a production frontier (u enters
-  ## with a minus) or a cost frontier. It has no default here, and until now
-  ## omitting it failed inside parallel::clusterExport() -- the promise was
-  ## forced during serialization, so the message arrived from
-  ## postNode/sendData/serialize with nothing pointing at the user's call.
-  ##
-  ## Requiring it was the wrong contract anyway. The fit already knows: a user
-  ## who restates it can restate it WRONG, and bootstrapping a cost frontier
-  ## against a production fit is a silent error rather than a loud one. So it
-  ## is recovered from psfm_object$call and only asked for when that fails.
+  ## `inefdec` says whether the frontier is a production frontier.
   if (missing(inefdec)) {
     .cl <- psfm_object$call
     .arg <- if (!is.null(.cl)) as.list(.cl)[["inefdec"]] else NULL
@@ -86,11 +75,7 @@ psfm_bootstrap <- function(psfm_object,
     }
   }
 
-  ## Replication b of a run is seeded with b + seed_offset * seed_stride. The
-  ## seed used to be b + seed_offset, so a run at offset 1 repeated replications
-  ## 2..BOOT of the run at offset 0, and two runs pooled as independent shared
-  ## all but one draw (gap A46). The stride keeps offsets disjoint for any
-  ## BOOT up to it; offset 0 is unchanged, so earlier results reproduce.
+  ## Replication b of a run is seeded with b + seed_offset * seed_stride.
   seed_stride <- 100000L
   if (!is.numeric(seed_offset) || length(seed_offset) != 1L ||
     !is.finite(seed_offset) || seed_offset != round(seed_offset)) {
@@ -175,16 +160,41 @@ psfm_bootstrap <- function(psfm_object,
   ## refit.
   PSopt_use <- if (model_name %in% c("TFE", "TFE_WMLE")) FALSE else TRUE
 
+  ## Refit budgets: psfm()'s own. A budget of 1 left a refit at its start
+  ## (TFE_WMLE: every one) or inside the swarm's box around it.
+  if (is.null(maxit.bobyqa)) maxit.bobyqa <- formals(psfm)$maxit.bobyqa
+  if (is.null(maxit.optim)) maxit.optim <- formals(psfm)$maxit.optim
+
+  ## Refit the model the fit used: its estimator and draw settings come from
+  ## its call. psfm(model_name = "GTRE") now defaults to "fiml", so a
+  ## simulated-ML GTRE fit refitted without this came back in GTRE_FML's layout.
+  .fit_arg <- function(nm) {
+    a <- if (!is.null(psfm_object$call)) as.list(psfm_object$call)[[nm]] else NULL
+    if (is.null(a)) return(NULL)
+    tryCatch(eval(a, envir = .caller), error = function(e)
+      stop("psfm_bootstrap(): the fit's `", nm, "` (", paste(deparse(a), collapse = ""),
+        ") no longer evaluates here, so the refits cannot match the fit.", call. = FALSE))
+  }
+  refit_extra <- list()
+  for (nm in c("halton_num", "gamma", "tfe_lambda_max", "sim_type", "antithetics",
+               "sim_burn", "sim_scrambling", "sim_prime", "Method")) {
+    v <- .fit_arg(nm)
+    if (!is.null(v)) refit_extra[[nm]] <- v
+  }
+  if (identical(model_name, "GTRE")) refit_extra$estimator <- "sml"
+  lam_cap <- if (identical(model_name, "TFE")) {
+    if (is.null(refit_extra$tfe_lambda_max)) formals(psfm)$tfe_lambda_max else refit_extra$tfe_lambda_max
+  } else Inf
+  lam_sig <- model_name %in% c("GTRE", "TRE", "TFE", "TFE_WMLE")
+  gamma_row <- identical(rownames(out)[1], "gamma")
+
   ## Row index of this family's "total scale" parameter in $out.
   scale_row <- switch(model_name,
     "GTRE_Z" = ,
     "TRE_Z" = 1, ## sigv
     "GTRE" = ,
     "TRE" = 2, ## sigma (total SD, not lambda itself)
-    ## GTRE_FML reports raw scales in a different order, and its transient
-    ## noise scale sits after the frontier block rather than at a fixed row --
-    ## resolved by name below, since the row index depends on how many
-    ## regressors the formula has.
+    ## GTRE_FML reports raw scales in a different order.
     "GTRE_FML" = NA_integer_,
     "TFE" = ,
     "TFE_WMLE" = 2, ## sig
@@ -192,6 +202,27 @@ psfm_bootstrap <- function(psfm_object,
   )
   degenerate_scale_floor <- 1e-6 ## well above .Machine$double.eps (~2.2e-16),
   ## far below any plausible fitted scale
+
+  ## A refit on a degenerate boundary, or NULL. Where $out holds (lambda,
+  ## sigma) the total sigma never nears zero when ONE component collapses, so
+  ## both components are tested; TFE's lambda cap is its sigma_v -> 0 boundary.
+  degenerate_reason <- function(p) {
+    fl <- degenerate_scale_floor
+    if (lam_sig) {
+      l <- p[1]; s <- p[2]
+      lam <- if (gamma_row) sqrt(l / (1 - l)) else l
+      su <- lam * s / sqrt(1 + lam^2); sv <- su / lam
+      if (!is.finite(su) || !is.finite(sv) || su < fl || sv < fl) {
+        return(paste0("sigma_u or sigma_v < ", fl))
+      }
+      if (lam >= lam_cap * (1 - 1e-6)) return(paste0("lambda at its cap of ", lam_cap))
+      return(NULL)
+    }
+    if (any(p[scale_row] < fl)) {
+      return(paste0(paste(names(p)[scale_row], collapse = "/"), " < ", fl))
+    }
+    NULL
+  }
 
   data_x <- model.matrix(form, data = data, rhs = 1)
   ## TFE and FD drop the intercept from their frontier (x) block entirely.
@@ -254,10 +285,7 @@ psfm_bootstrap <- function(psfm_object,
       sigv_hat <- out[sigv_row, 1]
       sigr_hat <- out[sigr_row, 1]
     } else if (model_name == "GTRE_FML") {
-      ## Same four-component data-generating process as GTRE -- the estimator
-      ## differs, the model does not -- but the parameter vector is the four
-      ## RAW scales in the order (sigr, sigv, sigh, sigu), after the frontier
-      ## block, rather than GTRE's lambda/sigma reparameterization.
+      ## Same four-component data-generating process as GTRE.
       h_type <- "scalar"
       Kx <- ncol(data_x)
       expected_n_par <- Kx + 4L
@@ -300,18 +328,7 @@ psfm_bootstrap <- function(psfm_object,
 
       if (model_name == "GTRE") {
         sig_h_hat <- out[4, 1]
-        ## A parametric bootstrap resamples from the FITTED model, so a fit
-        ## whose persistent scale collapsed to zero generates data with no
-        ## persistent component at all -- internally consistent, and useless.
-        ## Worse, the bootstrap is inconsistent on the boundary of the
-        ## parameter space: the resampled distribution piles up at the
-        ## boundary and the resulting interval understates the uncertainty
-        ## rather than reflecting it.
-        ##
-        ## This is not an edge case. One of GTRE's two persistent scales
-        ## collapses in roughly a third of samples -- see
-        ## notes/sigh_investigation_2026-08-29.md -- so this warning is
-        ## expected to fire in ordinary use, and is the point.
+        ## A parametric bootstrap resamples from the FITTED model.
         .ref_scale <- sigma_hat
         if (isTRUE(.panel_scale_at_bound(sig_h_hat, .ref_scale)) ||
           isTRUE(.panel_scale_at_bound(sigr_hat, .ref_scale))) {
@@ -505,7 +522,7 @@ psfm_bootstrap <- function(psfm_object,
         rand.gtre     = rand.gtre,
         rand.psoptim  = rand.psoptim,
         start_val     = out[, 1]
-      ), if (!is.null(integration_use)) list(integration = integration_use))),
+      ), refit_extra, if (!is.null(integration_use)) list(integration = integration_use))),
       error = function(e) e
     )
 
@@ -533,14 +550,13 @@ psfm_bootstrap <- function(psfm_object,
       ))
     }
 
-    if (any(MOD$out[scale_row, 1] < degenerate_scale_floor)) {
+    why <- degenerate_reason(stats::setNames(MOD$out[, 1], rownames(MOD$out)))
+    if (!is.null(why)) {
       return(list(
         sim = b, ok = FALSE,
         msg = paste0(
-          "refit landed on a degenerate variance-boundary mode ",
-          "(", paste(rownames(MOD$out)[scale_row], collapse = "/"),
-          " < ", degenerate_scale_floor, "); excluded, or it would ",
-          "corrupt the bootstrap SE"
+          "refit landed on a degenerate variance-boundary mode (", why,
+          "); excluded, or it would corrupt the bootstrap SE"
         )
       ))
     }
@@ -574,7 +590,8 @@ psfm_bootstrap <- function(psfm_object,
       "timez", "uniq_ids", "ids", "n_id", "n_obs", "n_h",
       "y_name", "individual", "maxit.psoptim", "seed_offset", "seed_stride",
       "maxit.bobyqa", "maxit.optim", "inefdec", "rand.gtre", "rand.psoptim",
-      "integration_use"
+      "integration_use", "refit_extra", "degenerate_reason", "lam_sig", "gamma_row",
+      "lam_cap"
     ),
     envir = environment()
   )

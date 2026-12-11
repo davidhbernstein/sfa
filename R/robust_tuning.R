@@ -1,23 +1,4 @@
-## Choosing the robustness tuning parameter: data-driven (H-score) and fixed
-## (weight-matching calibration). Gap L17, from Bernstein, Parmeter and Wright
-## (2026). See notes/code_history/robust_tuning.md.
-##
-## Two silent failure modes are guarded here, both of which otherwise return a
-## converged fit and a finite criterion value:
-##
-##   - Grid loss. Evaluated naively the H-score is non-finite wherever a fitted
-##     density underflows, which discards candidates NON-randomly -- the ones
-##     nearest maximum likelihood survive -- and so understates the robustness
-##     the data call for. hscore() evaluates in log space instead.
-##   - Warm-start capture. Walking the grid upward and warm-starting each fit
-##     from the previous one is efficient but unguarded: once one fit falls into
-##     the degenerate sigma_u -> 0 basin, every later fit inherits it. With
-##     multistart = TRUE each candidate is fitted from both the warm start and
-##     the original MLE fit, keeping the better attained objective.
-##
-## The starts are passed as "sfareg" OBJECTS, not parameter vectors, because
-## that is what sfm(start_from = ) takes -- it matches by parameter name (see
-## .start_from() in matrix_utils.R), so a numeric vector is rejected outright.
+## Choosing the robustness tuning parameter.
 
 hscore_select <- function(object,
                           method = c("mlqe", "psi", "mdpd"),
@@ -116,12 +97,7 @@ calibrate_c <- function(sigma_v, sigma_u,
   out
 }
 
-## Per-observation data term at the mean-objective scale, reparameterised in
-## (intercept shift, log sigma_v, log sigma_u) so it can be differentiated in
-## all three directions. The integral correction is NOT divided by n: these are
-## mean-scale objectives, so it sits at the same order as the data term. Scaling
-## it down erases the very asymmetry across criteria the calibration exists to
-## capture, and collapses the answer to a common c.
+## Per-observation data term in (shift, log sigma_v, log sigma_u).
 .per_obs_term <- function(method, e_base, b, log_sv, log_su, c) {
   sigma_v <- exp(log_sv); sigma_u <- exp(log_su)
   e <- e_base - b
@@ -152,19 +128,7 @@ calibrate_c <- function(sigma_v, sigma_u,
 .calibrate_one <- function(method, sigma_v, sigma_u, target, k, range) {
   obj <- function(c) .weight_ratio(method, sigma_v, sigma_u, c, k) - target
   ## The ratio is NOT monotone in c for the Fisher-consistency-corrected
-  ## criteria: the integral correction pulls it back up again, so Psi and MDPD
-  ## cross the target twice, at sigma_v = 0.3, sigma_u = 0.6 near c = 0.239 and
-  ## again near c = 0.539. uniroot() on the whole interval is therefore refused
-  ## for a reason -- the endpoints share a sign -- and the earlier version fell
-  ## through to picking the grid point of smallest |obj|, which is accurate only
-  ## to the grid step (it returned 0.5397 for a root at 0.53854, and matched the
-  ## target to 1.5e-4 rather than to solver precision).
-  ##
-  ## Scan for sign changes instead and solve each bracket exactly. The LARGEST
-  ## root is returned: it is the calibration reported in the paper, and it is
-  ## the one on the far side of the dip, so the target down-weighting holds
-  ## there rather than being passed through on the way. All roots are attached
-  ## so the non-monotonicity is visible rather than silently resolved.
+  ## criteria.
   g <- seq(range[1], range[2], length.out = 400)
   v <- vapply(g, obj, numeric(1))
   fin <- is.finite(v)

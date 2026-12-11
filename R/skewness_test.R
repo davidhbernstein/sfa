@@ -1,7 +1,4 @@
 ## Formal tests for wrong skewness in the OLS residuals.
-##
-## sfm() flags wrong skew ($wrong_skew, a warning); these tests say whether it is wrong
-## by more than sampling noise. See notes/code_history/skewness_test.md.
 
 ## Central moments with the n-denominator, which is what both tests assume.
 .skew_moments <- function(e) {

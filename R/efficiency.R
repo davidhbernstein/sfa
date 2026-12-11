@@ -1,33 +1,9 @@
-## efficiency(): the three point predictors on either scale of the dependent
-## variable. See notes/code_history/efficiency.md.
-##
-## Two gaps closed at once, because they are the same decision seen twice: what
-## exactly is being reported as "efficiency".
-##
-##  - H7. The package assumed throughout that the dependent variable is logged,
-##    without saying so anywhere in a signature. `logDepVar` makes the
-##    assumption visible and gives the level-scale alternative.
-##  - G7. Only two of the three usual predictors were available. `type = "mode"`
-##    adds the third.
+## efficiency(): the three point predictors, on either scale of y.
 
-## Mode of the posterior of u given the composed residual. For the models whose
-## posterior is a truncated normal N+(mu_star, sigma_star^2) this is simply
-## mu_star censored at zero: the untruncated normal's mode is its mean, and
-## truncation to the positive half-line moves it to the boundary whenever the
-## mean is negative.
-##
-## The mode is the ONLY one of the three predictors that can be exactly zero,
-## and it is zero for every observation whose posterior mean is negative --
-## which is most of the efficient tail. That is a property of the estimator,
-## not a defect: the most likely value of u really is the boundary there.
+## Mode of the posterior of u given the composed residual.
 .u_mode <- function(mu_star) pmax(mu_star, 0)
 
-## The persistent efficiency of a four-component panel fit. psfm()'s GTRE,
-## GTRE_FML and GTRE_Z store it as $H, one value per FIRM, beside the
-## transient $U, one value per observation. TRE and TRE_Z have a persistent
-## random effect but no persistent inefficiency, so they have no $H and asking
-## for one is an error rather than a silent fall back to the transient score --
-## which is exactly the component mix-up gap A9 shipped.
+## The persistent efficiency of a four-component panel fit.
 .te_persistent_slot <- function(object) object$H
 
 ## E[u | e] as the fit stores it, or rebuilt from its truncated-normal
@@ -93,29 +69,18 @@ efficiency <- function(object,
   ## `jlms` by Jensen's inequality and not by noise.
   u <- switch(type,
     jlms = {
-      ## Prefer the stored value; fall back to rebuilding it from the posterior
-      ## with the SAME helper efficiency_ci() uses, so the two cannot drift.
-      ## Most cross-sectional fits store exp_u_hat and the posterior but not
-      ## E[u | e] itself.
+      ## E[u | e]: the stored value, else rebuilt from the posterior as
+      ## efficiency_ci() does.
       v <- .eff_jlms_u(object)
       if (is.null(v)) {
-        ## NOT derived from the stored E[exp(-u) | e]. -log(E[exp(-u) | e]) is
-        ## not E[u | e]; they differ by Jensen's inequality, and reporting one
-        ## under the other's name is the defect gap A68 recorded for
-        ## efficiency_ci(). A fit that stores only the Battese-Coelli score is
-        ## told so, and told what it CAN answer.
+        ## NOT derived from the stored E[exp(-u) | e].
         stop(.eff_nothing_stored(object, "jlms", component), call. = FALSE)
       }
       as.numeric(v)
     },
     bc = {
       v <- if (identical(component, "persistent")) .te_persistent_slot(object) else {
-        ## Exhaustive rather than enumerated (gap A78). The chain used to end
-        ## at $efficiency and so returned nothing for every psfm() GTRE/TRE
-        ## entry, which store the components as $U and $H, nor for esfm(),
-        ## which writes $Efficiency with a capital E. predict.sfareg() already
-        ## carried the $U rung (R/sfareg_methods.R), so the two generics
-        ## disagreed about whether a GTRE fit has an efficiency measure at all.
+        ## Exhaustive rather than enumerated (gap A78).
         w <- object$exp_u_hat
         if (is.null(w)) w <- object$efficiency
         if (is.null(w)) w <- object$Efficiency
@@ -125,13 +90,8 @@ efficiency <- function(object,
       if (is.null(v)) {
         stop(.eff_nothing_stored(object, "bc", component), call. = FALSE)
       }
-      ## A four-component fit has TWO efficiencies, and "the" efficiency of
-      ## such a fit is ambiguous. Said only when the caller did not choose --
-      ## a user who passed component = explicitly already knows -- and only
-      ## once a score has actually been found, so a call that is about to
-      ## error does not also emit advice. Gap A9 was persistent inefficiency
-      ## arriving inside a transient score, so silence here is the wrong
-      ## default.
+      ## A four-component fit has TWO efficiencies, and "the" efficiency of such
+      ## a fit is ambiguous.
       if (!.component_given && identical(component, "transient") &&
           !is.null(.te_persistent_slot(object))) {
         message("efficiency(): model_name \"",
@@ -158,18 +118,12 @@ efficiency <- function(object,
   )
 
   if (isTRUE(logDepVar)) {
-    ## y in logs: u is a proportional shortfall and TE = exp(-u). For `bc` this
-    ## returns E[exp(-u) | e] unchanged, since the log and the exp cancel --
-    ## deliberately, so the default path reports the stored number rather than
-    ## a round-tripped copy of it.
+    ## y in logs.
     return(exp(-u))
   }
 
   ## A persistent score carries one value per FIRM and the fitted frontier one
-  ## per OBSERVATION, so the level-scale ratio below has nothing to divide by.
-  ## Recycling would misalign silently, which is how a firm-level quantity gets
-  ## read as an observation-level one (see convergence/efficiency/, whose
-  ## te_expand() refuses for the same reason).
+  ## per OBSERVATION.
   if (identical(component, "persistent")) {
     stop("efficiency(component = \"persistent\", logDepVar = FALSE): the ",
       "persistent score is one value per firm and the fitted frontier is one ",
@@ -179,15 +133,7 @@ efficiency <- function(object,
     )
   }
 
-  ## y in levels: the frontier is f(x) and TE = (f - u)/f = 1 - u/f. This is a
-  ## RATIO of two estimated quantities, so it is less well behaved than the log
-  ## version -- it is undefined where the fitted frontier is zero and negative
-  ## where u exceeds it, both of which happen near zero output.
-  ## .sfa_xb() rebuilds the frontier by re-evaluating the call's `data`
-  ## argument, which fails whenever the fit was made inside a function whose
-  ## environment has since gone -- a limitation shared by fitted(), residuals()
-  ## and predict(). `newdata` is the escape hatch, and the error says so rather
-  ## than reporting that the frontier does not exist.
+  ## y in levels.
   f <- tryCatch(as.numeric(.sfa_xb(object, newdata)$xb), error = function(e) NULL)
   if (is.null(f) || length(f) != length(u)) {
     stop("efficiency(logDepVar = FALSE): could not rebuild the fitted frontier ",

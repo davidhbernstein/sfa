@@ -1,17 +1,4 @@
-## simulation_se(): how much of a fitted parameter's uncertainty is SIMULATION
-## noise rather than sampling noise. Gap J4.
-## See notes/code_history/simulation_se.md.
-##
-## Simulated maximum likelihood replaces an integral with an average over draws,
-## so a reported standard error from the Hessian answers "how much would this
-## estimate move in a new SAMPLE" and says nothing about "how much would it move
-## with the same sample and different DRAWS". Randomizing the sequence makes the
-## second question answerable: refit K times with independent randomizations and
-## take the standard deviation across refits.
-##
-## This is only possible because the draws are randomized by SHIFTING. An
-## unrandomized Halton lattice gives the same answer every time, so the
-## diagnostic would report exactly zero and mean nothing by it.
+## simulation_se(): the simulation share of a simulated-ML standard error.
 
 ## Which argument randomizes the draws, and whether this model simulates at all.
 ## NULL means the fit is closed-form, in which case there is no simulation
@@ -114,10 +101,7 @@ simulation_se <- function(object, K = 10, seeds = NULL, quiet = FALSE,
     estimate = as.numeric(base),
     sampling_se = as.numeric(samp),
     simulation_se = as.numeric(sim),
-    ## The number a reader actually wants: what share of the reported standard
-    ## error is an artefact of having simulated the integral rather than a
-    ## statement about the population. Large values mean "raise Nsim", not
-    ## "collect more data".
+    ## The number a reader actually wants.
     ratio = as.numeric(sim / samp),
     row.names = NULL,
     stringsAsFactors = FALSE

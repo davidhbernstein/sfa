@@ -2,11 +2,8 @@
 ## and technical efficiency estimated jointly, the choice depending on u itself (delta).
 ## See notes/code_history/selsfm_kts.md.
 
-## Half-normal-weighted integral over u >= 0, mapped to [0,1] by the
-## half-normal's own CDF: with w = 2 Phi(u/sigma) - 1 the weight becomes
-## uniform, so int_0^inf g(u) f+(u|sigma) du = int_0^1 g(sigma qnorm((1+w)/2)) dw
-## and Gauss-Legendre on the unit interval integrates it. Same device copsfm()
-## uses, and it needs no truncation point.
+## Half-normal-weighted integral over u >= 0, mapped to [0,1] by the half-
+## normal's own CDF.
 .kts_nodes <- function(n_nodes) {
   gl <- .gauss_legendre_01(as.integer(n_nodes))
   list(z = stats::qnorm((1 + gl$nodes) / 2), w = gl$weights)
@@ -68,10 +65,7 @@
   log(p)
 }
 
-## E[u | y_i, I_i], by the same quadrature: the posterior mean of u under the
-## mixture density the likelihood integrates, so the predictor and the
-## likelihood cannot drift apart.
-## `g` gives E[g(u) | y_i, I_i]; exp(-u) gives the Battese-Coelli score.
+## E[u | y_i, I_i], by the same quadrature.
 .kts_jlms <- function(theta, y, X0, X1, Z, I, nd, S = 1, g = identity) {
   k <- ncol(X0); m <- ncol(Z)
   b0 <- theta[1:k]; b1 <- theta[(k + 1):(2 * k)]
@@ -151,10 +145,7 @@
   nd <- .kts_nodes(n_nodes)
   k <- ncol(X); m <- ncol(Z)
 
-  ## Starting values: OLS within each regime for the two frontiers, the OLS
-  ## residual sd split between the two components the way start_cs() does, and
-  ## a probit for gamma with delta at zero -- delta = 0 is the model without the
-  ## dual role, so the search starts from the hypothesis it exists to test.
+  ## Starting values.
   st_reg <- function(sel) {
     fit <- stats::lm.fit(X[sel, , drop = FALSE], y[sel])
     list(b = fit$coefficients, s = stats::sd(fit$residuals))

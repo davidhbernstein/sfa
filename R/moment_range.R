@@ -1,17 +1,4 @@
-## moment_range(): what skewness and excess kurtosis can this pair PRODUCE?
-## Gap L26, from Papadopoulos and Parmeter (2021), EJOR 293:990-1001, sections
-## 2.1-2.3. See notes/code_history/moment_range.md.
-##
-## spec_test() (gap L2) is the formal test from the same authors. This is the
-## cruder thing that comes before it and that PP2021 derive first: the composed
-## error of a given (v, u) pair can only reach certain skewness and excess
-## kurtosis values at all, so residual moments outside that set refute the pair
-## without any test statistic. PP2021 call that a Type II failure, to sit
-## alongside the Type I failure (wrong skew) of Waldman (1982).
-##
-## Their own warning, section 2.3.4, is the reason this is a diagnostic and not
-## a test: the check "may carry a high Type I error" in small samples. The
-## print method repeats it and points at spec_test().
+## moment_range(): attainable skewness and kurtosis for a pair of distributions.
 
 ## Excess kurtosis of the symmetric component; its skewness is 0 by symmetry.
 ## Student t is included with a degrees-of-freedom argument because the package
@@ -28,16 +15,7 @@
   list(z1 = z1, z2 = z2, z3 = z3, z4 = z4)
 }
 
-## Skewness and excess kurtosis of a truncated normal u ~ TN(mu, sigma_u)
-## truncated below at 0, as a function of z = mu/sigma_u. z = 0 is the
-## half-normal and returns (0.9953, 0.8692); z -> -Inf tends to (2, 6).
-##
-## Accurate to ~1e-5 for |z| <= 10, checked against direct integration. Further
-## into the left tail zeta4 is a difference of terms of order z*zeta3 against a
-## result of order 6/z^4, and precision goes: at z = -30 this gives 5.925,
-## quadrature gives 5.948 and PP2021's own table says 5.909. Nothing here
-## depends on that region -- the supremum 6 is used analytically, and
-## .MR_TN_G2MIN searches only z in [0, 6].
+## Skewness and excess kurtosis of TN(mu, sigma_u) as a function of mu/sigma_u.
 .mr_tn_moments <- function(z) {
   ze <- .mr_zeta(z)
   d <- 1 + ze$z2
@@ -45,18 +23,6 @@
 }
 
 ## The attainable set of (gamma1(u), gamma2(u)) for each inefficiency family.
-## `g1max`/`g2max` are suprema, not maxima: they are approached as the shape
-## parameter runs to its limit and are not attained inside the family.
-##
-## Half-normal uses the closed forms sqrt(2)(4-pi)/(pi-2)^{3/2} and
-## 8(pi-3)/(pi-2)^2 rather than the rounded 0.9953/0.8692 that spec_test()
-## carries. Generalized exponential has no clean closed form and is computed
-## once from its own quantile function.
-##
-## Gamma is the interesting row: gamma1(u) = 2/sqrt(k) and gamma2(u) = 6/k are
-## unbounded as k -> 0, so a gamma inefficiency term can NEVER suffer a Type II
-## failure. PP2021 note the price -- k < 1 makes the density log-convex, which
-## costs the composed error its log-concavity.
 .mr_ineff_set <- function(family) {
   switch(family,
     halfnormal = {
@@ -82,12 +48,8 @@
   )
 }
 
-## Generalized exponential with shape 2, the one spec_test() draws as
-## -log(1 - sqrt(U)). Its cumulant generating function is
-## K(t) = log Gamma(3) + log Gamma(1-t) - log Gamma(3-t), so every cumulant is
-## a difference of polygammas and nothing needs simulating:
-##   kappa_r = (-1)^r [psi^(r-1)(1) - psi^(r-1)(3)].
-## These come out at 1.6099 and 4.0800, the rounded pair spec_test() carries.
+## Generalized exponential with shape 2, the one spec_test() draws as -log(1 -
+## sqrt(U)).
 .MR_GENEXP <- local({
   k2 <- psigamma(1, 1) - psigamma(3, 1)
   k3 <- -psigamma(1, 2) + psigamma(3, 2)
@@ -101,10 +63,7 @@
   o$objective
 })
 
-## Range of gamma2(eps) = gamma2(v)(1-R)^2 + gamma2(u) R^2 over R in (0,1) and
-## over the family's gamma2(u), PP2021 equation (10). Linear in gamma2(u), so
-## its extremes sit at the endpoints; quadratic in R, so the candidates are the
-## two endpoints plus the stationary point where that falls inside (0,1).
+## Range of gamma2(eps) over R and the family's gamma2(u), PP2021 Eq. (10).
 .mr_g2_range <- function(g2v, g2u_lo, g2u_hi) {
   cand <- numeric(0)
   for (g2u in c(g2u_lo, g2u_hi)) {

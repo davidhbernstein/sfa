@@ -241,14 +241,7 @@
 }
 
 
-## Helper: Gauss-Legendre quadrature nodes/weights on (0, 1)
-## Gauss-Legendre nodes and weights on (0, 1), MEMOISED on n.
-##
-## The rule depends on nothing but n, and building it is an eigendecomposition
-## of an n x n matrix -- which numDeriv, differencing a quadrature-based moment
-## function, would otherwise repeat hundreds of times per call. Caching also
-## keeps eigen() out of forked workers: on macOS the threaded BLAS is not
-## fork-safe and mclapply() segfaulted inside eigen() before this was added.
+## Gauss-Legendre nodes and weights on (0, 1), memoised on n.
 .GL_CACHE <- new.env(parent = emptyenv())
 
 .gauss_legendre_01 <- function(n = 64L) {
@@ -736,23 +729,6 @@
   raw <- raw[seq_len(n_need), , drop = FALSE]
 
   ## RANDOMIZE BY SHIFTING, for the deterministic sequences.
-  ##
-  ## halton() and torus() ignore set.seed() entirely -- they are fixed lattices
-  ## -- so before this, passing `seed` with the default sim_type did precisely
-  ## nothing while looking as though it controlled the draws. Worse, it left
-  ## the cross-sectional simulated-ML models with UNrandomized draws, so the
-  ## asymptotic theory for simulation-based estimators (which assumes random
-  ## draws) was formally unjustified for them, even though the panel path had
-  ## been randomized since 1.2.0 by .gtre_halton_draws().
-  ##
-  ## A shift mod 1 rather than a permutation: it preserves the lattice
-  ## structure the sequence exists for, which is Train's (9.3.4) recommended
-  ## randomization and exactly what the panel path already does. With seed
-  ## NULL nothing shifts, so the default draws are unchanged.
-  ## No snapshot/restore here: the `seed` block above already took one and
-  ## registered its on.exit. A second pair would run AFTER that one and restore
-  ## the post-set.seed(seed) state instead of the caller's, quietly leaking the
-  ## seed into the caller's stream -- which is what a first attempt at this did.
   if (!is.null(seed) && sim_type %in% c("halton", "torus")) {
     set.seed(seed)
     sh <- stats::runif(dim)
@@ -782,17 +758,7 @@
 }
 
 
-## G2/I3: seed a hard model from a simpler one already fitted.
-##
-## Matching is BY PARAMETER NAME, not by position. Position would be actively
-## dangerous here: `NHN` reports (lambda, sigma) where `NE` reports
-## (sigv, sigu), so a positional copy would slide a variance ratio into a
-## standard deviation and produce a confidently wrong start. By name, the two
-## documented idioms both work -- NE -> NG shares sigv/sigu, NHN -> NTN shares
-## lambda/sigma -- and a pair that shares nothing but the betas carries only
-## the betas, which is the honest answer rather than a silent misalignment.
-##
-## Anything not matched keeps the start the package computed for it.
+## Seed a hard model from a simpler fitted one, matching parameters by name.
 .start_from <- function(start_v, out, from, model_name, quiet = FALSE) {
   if (!inherits(from, "sfareg")) {
     stop("`start_from` must be a fitted \"sfareg\" object.", call. = FALSE)
@@ -834,10 +800,7 @@
 }
 
 
-## Helper: the composed density of normal noise and a one-sided inefficiency,
-## by multiple importance sampling. Half the draws come from the noise and half
-## from the inefficiency, each weighted by the balance heuristic, so the
-## estimate stays accurate whichever of the two densities is the narrower.
+## Composed density by multiple importance sampling over both components.
 .sml_mis <- function(eps, sigma_v, FiMat, ldens, qdens) {
   m <- ncol(FiMat) %/% 2L
   e_v <- as.numeric(eps)
@@ -1102,11 +1065,7 @@
   )
 }
 
-## An orthant probability of the GTRE posterior needs a covariance that is
-## symmetric with a positive diagonal and det > 0 (tmvtnorm, used until gap A25,
-## refused anything else). It is positive definite in theory; when rounding
-## breaks that (gap A38) the eigenvalues are clipped at a relative floor. A
-## defect larger than rounding is refused, not repaired.
+## Repair a GTRE posterior covariance that rounding made non-positive-definite.
 .tmv_sigma <- function(L, name = "posterior system", floor_rel = 1e-10,
                        tol_rel = sqrt(.Machine$double.eps)) {
   ok <- function(M) {
@@ -1132,10 +1091,7 @@
   R
 }
 
-## n draws from N(0, Sigma) truncated to the negative orthant (gap A25, replacing
-## tmvtnorm::rtmvnorm()). One Gibbs chain per draw, so the draws are independent:
-## each coordinate's full conditional is a normal truncated at zero, drawn with
-## truncnorm, for `burn` sweeps. Checked against the exact truncated moments.
+## n draws from N(0, Sigma) truncated to the negative orthant.
 .rtmvn_neg_orthant <- function(n, Sigma, burn = 100L) {
   d <- nrow(Sigma)
   P <- solve(Sigma)
@@ -1313,12 +1269,7 @@
 }
 
 
-## optim() applies lower/upper for "L-BFGS-B" only. Every opt.optim() call in
-## this package passes bounds that hold the scale parameters positive, so any
-## other method makes optim() warn and then search UNBOUNDED (gap A57). That is
-## invisible on an interior optimum and lets a standard deviation reach or cross
-## zero on a boundary fit. Relax this once G8's log reparameterization removes
-## the need for bounds. See notes/code_history/matrix_utils.md.
+## optim() applies lower/upper for "L-BFGS-B" only.
 .SFA_OPTIM_BOUNDED_METHODS <- "L-BFGS-B"
 
 .check_optim_method <- function(Method) {
@@ -1339,32 +1290,8 @@
   invisible(Method)
 }
 
-## ---------------------------------------------------------------------------
 ## Pipe segments and named determinant arguments are two ways of writing the
-## same thing, and as of 1.3.0 a caller may use either.
-##
-## WHY BOTH. Pipe POSITION carries different meanings in different families:
-## the second RHS part is sigma_u everywhere, but the third is sigma_w in
-## ttsfm() and sigma_h in psfm()'s GTRE_Z, and in zsfm("ZISF_Z") the second
-## part is not a variance at all -- it is the mixing probability's linear
-## predictor. A caller who writes `y ~ x | z | zp` has to remember which
-## family they are in to know what they just said. The named form says it:
-## `uhet = ~z, whet = ~zp`. sfm() has offered exactly this choice for sigma_u
-## since the heteroskedasticity engine landed (see the guard in R/sfm.R), and
-## SIGMA_V_DESIGN_PROPOSAL.md left the question of which syntax to standardise
-## on explicitly open. The answer is both, which is why this is an alias
-## layer and not a second mechanism.
-##
-## HOW. The named formula is spliced into the pipe position its model reads
-## that block from, and everything downstream sees one canonical formula. So
-## no likelihood, no data_proc() tier and no bounds section changes, the two
-## routes are the same code path by construction, and a test can assert the
-## two give bit-identical fits. Nothing here adds a determinant block to a
-## model that did not have one: a named argument is accepted exactly where its
-## pipe segment is accepted, and refused elsewhere with a message naming the
-## model that does have it.
-##
-## Slot k means RHS part k + 1, i.e. the k-th determinant segment.
+## same thing.
 .sfa_het_pipe_slots <- list(
   NHN_Z  = c(uhet = 1L),
   NE_Z   = c(uhet = 1L),
@@ -1571,10 +1498,7 @@
 }
 
 
-## Parmeter and Zhao (2023), "An alternative corrected ordinary least squares
-## estimator for the stochastic frontier model", Empirical Economics 64:2831.
-## Gap L29.  See notes/code_history/matrix_utils.md for why the root selection
-## below is what it is.
+## ACOLS root selection (Parmeter and Zhao 2023).
 .abs_mom_nhn <- function(su, e, r2) {
   mean(abs(sqrt(pi / 2) * e - su)) - sqrt(r2 + (2 / pi) * su^2)
 }
@@ -1605,19 +1529,6 @@
 }
 
 ## Solve g(t) = 0 on [lo, hi] by a grid sweep and bracketed refinement.
-##
-## The moment equation has more than one root in roughly a quarter of samples
-## (measured: 18% at lambda = 0.2 up to 36% at lambda = 1.5, n = 200), and the
-## paper's recipe -- minimize g^2 from many starting values -- does not say
-## which to keep, because every root attains the same objective of zero. The
-## rule here is to keep the root with the highest profile likelihood. It
-## reproduces the paper's failure rates and, unlike "always the first" or
-## "always the last", is never far off its mean squared errors at either end
-## of the lambda range.
-##
-## No sign change at all means the moment equation has no solution; the
-## minimizer of g^2 is returned instead, exactly as the paper does, and
-## `n_roots` is 0 so the caller can report the boundary.
 .abs_mom_solve <- function(g, ll, e, r2, lo, hi, ngrid = 257L) {
   gr <- seq(lo, hi, length.out = ngrid)
   gv <- vapply(gr, g, 0, e = e, r2 = r2)
@@ -1666,11 +1577,7 @@
   wrong <- !is.finite(m3) || m3 >= 0
   n_roots <- NA_integer_
 
-  ## ACOLS (Parmeter and Zhao 2023): the same second moment, but the FIRST
-  ## absolute moment of the composed error in place of the third. The third
-  ## moment is what fails in small samples -- it is the only ingredient that
-  ## can send sigma_u to the boundary -- and E|eps| carries the same
-  ## information about the mix without cubing the residuals.
+  ## ACOLS: first absolute moment in place of the third.
   if (identical(moment, "absolute")) {
     if (!model_name %in% c("NHN", "NE")) {
       stop("estimator = \"acols\" is implemented for model_name \"NHN\" and ",
@@ -1730,28 +1637,7 @@
           sigma_u = su, extra = c(mu = sh), eu = sh * su
         )
       },
-      ## Carree (2002): u ~ Binomial(n, p). Gap L19.
-      ##
-      ## The only inefficiency distribution in the package that can be skewed
-      ## EITHER way, and the reason it is here. Every other one-sided law -- half
-      ## normal, exponential, gamma, truncated normal -- is positively skewed, so
-      ## a production frontier implies a negatively skewed composed error and a
-      ## positive residual skew has nowhere to go but sigma_u = 0. Carree's point
-      ## is that "no inefficiency" is not the only reading of that: a binomial
-      ## with p > 1/2 is negatively skewed, which says most firms carry
-      ## considerable inefficiency and only a few sit near the frontier. Same
-      ## sample moment, opposite economics.
-      ##
-      ## Inverting the second, third and fourth central moments (his Eq. 7):
-      ##
-      ##   m2 = sigma_v^2 + n p (1-p)
-      ##   m3 = -n p (1-p) (1 - 2p)
-      ##   m4 - 3 m2^2 = n p (1-p) (1 - 6p + 6p^2)
-      ##
-      ## whose ratio x = (m4 - 3 m2^2) / m3 = (6p^2 - 6p + 1)/(2p - 1) is a
-      ## quadratic in p with the two roots of his Eq. (8). This uses the FOURTH
-      ## moment, so it is markedly more fragile than the NHN and NE inversions
-      ## above -- as Greene's gamma estimator is, and for the same reason.
+      ## Carree (2002) binomial inefficiency, by corrected OLS.
       "NB" = {
         k4 <- m4 - 3 * m2^2
         xr <- if (is.finite(m3) && m3 != 0) k4 / m3 else NA_real_
@@ -1817,20 +1703,6 @@
 
 
 ## log Phi(z) + z^2/2, without ever forming either term.
-##
-## Every exponentially tilted Gaussian in this package (NE, NGE, and the
-## two-tier likelihoods) needs log Phi(z) added to a tilt that equals z^2/2 up
-## to terms in eps^2/sigma_v^2.  Computed separately the two diverge with
-## opposite signs as the one-sided scale goes to zero, and their sum is a
-## catastrophic cancellation: at z = -5.9e9 the terms are -/+1.7e19, where
-## consecutive doubles are 2048 apart, so the sum returns rounding noise --
-## positive noise, which an optimiser will happily maximise.
-##
-## For z -> -Inf,
-##   log Phi(z) = -z^2/2 - log(2 pi)/2 - log(-z) + log1p(-1/z^2 + 3/z^4 - ...)
-## so the z^2/2 cancels analytically and nothing large is ever formed.  The
-## direct form is exact for moderate z and is kept there; the switch at -1e3
-## is conservative (the naive sum only starts losing digits near |z| ~ 1e6).
 .log_phi_tilt <- function(z, z_switch = -1e3) {
   out <- numeric(length(z))
   ok <- z > z_switch
@@ -1871,11 +1743,7 @@
   out
 }
 
-## log(sum_j exp(M[i, j])) for each row of a matrix -- the J-class
-## generalisation of .log_add2, used to mix the latent-class components and to
-## normalise the multinomial-logit class probabilities. Kept on the log scale
-## throughout: a class contribution can easily underflow to zero in absolute
-## terms while still carrying the posterior weight for that observation.
+## log(sum_j exp(M[i, j])) for each row of a matrix.
 .log_row_sum_exp <- function(M) {
   M <- as.matrix(M)
   mx <- do.call(pmax, c(lapply(seq_len(ncol(M)), function(j) M[, j]), na.rm = TRUE))
@@ -2013,15 +1881,7 @@
 }
 
 
-## Starting values for the normal-Nakagami model (issue #30). NNAK's u has
-## u^2 ~ Gamma(m, sigma_u^2 / m), so E[u] = sigma_u sqrt(1/m) Gamma(m + 1/2) / Gamma(m)
-## and Var(u) = sigma_u^2 - E[u]^2. Its default start is the half-normal moment
-## point (m = 0.5); with the likelihood exact (.log_pcf_w()), NNAK often has a
-## second, higher mode at small shape that the stages do not reach from there.
-## As for NG, E[u] is held at a moment anchor and the shape swept along that
-## ridge -- here down to small shapes, where a Nakagami u is a spike near zero
-## with a long tail. Where a small shape's variance would exceed the residual
-## variance, sigma_u is shrunk to leave sigma_v a tenth of it.
+## Starting values for the normal-Nakagami model (issue #30).
 .nnak_start_candidates <- function(epsilon_hat, beta_0_st, beta_hat,
                                    mu_grid = c(0.01, 0.03, 0.1, 0.25, 0.5, 1, 2),
                                    small_mu = c(0.001, 0.003, 0.01, 0.03),
@@ -2057,11 +1917,7 @@
     b0 <- if (is.na(beta_0_st)) NULL else unname(beta_0_st) + su * r
     cands <- c(cands, list(unname(c(sv, su, m, b0, beta_hat))))
   }
-  ## The E[u] anchor above makes sigma_u tiny at small shape, which misses a
-  ## mode where u is mostly near zero with a long tail: E[u^2] = sigma_u^2 a
-  ## sizeable share of the residual variance and the shape near 0.001. On two
-  ## issue #30 samples that mode is 10-14 log-likelihood units above NHN. So
-  ## for small shapes also anchor sigma_u^2 on a share of the variance.
+  ## The E[u] anchor above makes sigma_u tiny at small shape.
   cands <- Filter(function(z) all(is.finite(z)), cands)
   n_main <- length(cands)
   for (m in small_mu) {
@@ -2323,14 +2179,7 @@
 }
 
 
-## Helper: per-firm simulated log-density for psfm()'s GTRE/TRE likelihood,
-## evaluated for EVERY firm at once.
-## Average two log-densities on the DENSITY scale: log((A + B) / 2), not
-## 0.5 * (log A + log B). The two are equal only when A == B, and the second is
-## the geometric mean, which AM-GM puts strictly below the first. Used to
-## combine the +r and -r halves of GTRE's antithetic simulation, where they are
-## two draws of the same density and belong under one average. Done by
-## log-sum-exp so neither half has to be exponentiated on its own.
+## log((A + B)/2) for two log-densities, on the density scale.
 .log_mean_exp2 <- function(a, b) {
   m <- pmax(a, b)
   ## Both halves -Inf: the mean is -Inf too, and exp(-Inf - -Inf) is NaN.
@@ -2346,12 +2195,7 @@
   unlist(lapply(Mlist, function(M) as.vector(M %*% v)), use.names = FALSE)
 }
 
-## Each firm's simulated density, all firms at once: the mean over draws of the
-## product over periods of the normal/half-normal density at E. E is n x R
-## (production-oriented) with each firm's rows contiguous (first row `first`,
-## t rows); lam and sig are scalars or one per row. The product runs row by
-## row and each firm's mean is mean() itself, so the numbers are those of one
-## call per firm (the per-firm form this replaced).
+## Each firm's simulated density, all firms at once.
 .re_sim_mean_stacked <- function(E, lam, sig, first, t, floor, clip = FALSE) {
   z1 <- E / sig
   z2 <- -E * lam / sig
@@ -2398,11 +2242,7 @@
     a <- a_v[i]
     if (!is.finite(zz) || !is.finite(a) || a <= 0) return(NA_real_)
     g <- function(t) (a - 1) * log(t) - t^2 / 2 - zz * t
-    ## g'(t) = (a-1)/t - t - z. For a > 1 that has one positive root and the
-    ## integrand has an interior peak worth factoring out. For a <= 1 it has
-    ## none -- g is decreasing on (0, Inf) and diverges as t -> 0 -- so there is
-    ## no finite maximum to factor, and none is needed: a small shape keeps the
-    ## integrand at moderate values and the plain integral is safe.
+    ## g'(t) = (a-1)/t - t - z.
     hi_t <- 0
     if (a > 1) {
       tstar <- (-zz + sqrt(zz^2 + 4 * (a - 1))) / 2
@@ -2429,10 +2269,7 @@
   }, numeric(1))
 }
 
-## log D_nu(z) for nu < 0, in pure R (gap A25 retired gsl). With p = -nu,
-## D_nu(z) = exp(-z^2/4) / Gamma(p) * int_0^Inf t^(p-1) exp(-t^2/2 - z t) dt. The
-## integral is a power series in z where that does not cancel, and otherwise a
-## peak-centred trapezoid in log t. See notes/code_history/matrix_utils.md.
+## log D_nu(z) for nu < 0, in pure R (gap A25 retired gsl).
 .log_pcf <- function(nu, z) {
   z <- as.numeric(z)
   ## nu may be a vector, one order per observation (gap G5); a scalar recycles.
@@ -2447,11 +2284,7 @@
   pp <- p[ok]
   val <- rep(NA_real_, length(ok))
   ## Below z = -sqrt(2 * EXP_CLIP_UPPER) this used to reproduce the gsl code it
-  ## replaced, which evaluated its series at a CLIPPED argument: at nu = -1,
-  ## z = -42.9 that gave log D = 240.9 against the true 461.0 (issue #30). The
-  ## peak form below is exact there, so nothing is special-cased any more.
-  ## Series where its cancellation ratio is small, binned by |z| so that a few
-  ## large arguments do not set the series length for every observation.
+  ## replaced.
   cand <- which(zz >= -10 & zz <= 12)
   az <- abs(zz[cand])
   for (b in list(cand[az <= 3], cand[az > 3 & az <= 6], cand[az > 6])) {
@@ -2471,22 +2304,7 @@
   out
 }
 
-## log D_nu(z) + z^2/4, for nu < 0: the combination NG's and NNAK's densities
-## actually use (gap A49). .log_pcf() returns -z^2/4 + (a term of order
-## log z), so adding z^2/4 back cancels catastrophically once z is large -- and
-## in NG z is about sigma_v / sigma_u, so it is large exactly when sigma_u
-## approaches its lower bound. Measured on 200 observations: the summed NG
-## log-likelihood was off by 0.03 at sigma_u = 1e-7, by +117 (spuriously
-## BETTER) at 1e-9, and exactly 0 at 1e-10 and below -- a finite value the
-## non-finite guard cannot catch, and a strong attractor for the optimizer.
-##
-## For large z the asymptotic expansion (Abramowitz and Stegun 19.8.1) gives
-## the combination directly, with nothing to cancel:
-##   D_nu(z) e^(z^2/4) = z^nu sum_s (-1)^s nu(nu-1)...(nu-2s+1) / (s! (2 z^2)^s),
-## whose term ratio for p = -nu is -(p + 2s)(p + 2s + 1) / (2 (s + 1) z^2).
-## Where z^2 exceeds 1e3 (p + 2)^2 the first term dropped is below 1e-18
-## relative within ten terms. Elsewhere z^2/4 is small enough that the plain
-## sum loses nothing that matters, and .log_pcf() is used unchanged.
+## log D_nu(z) + z^2/4, for nu < 0.
 .log_pcf_scaled <- function(nu, z) {
   z <- as.numeric(z)
   nu <- rep_len(as.numeric(nu), length(z))
@@ -2510,15 +2328,7 @@
   out
 }
 
-## log D_nu(z) - z^2/4, for nu < 0: what NG and NNAK need where z < 0 (issue
-## #30). There .log_pcf_scaled() is about z^2/2, and the densities add it to
-## -eps^2/(2 sigma_v^2), which is about -z^2/2: with sigma_v near its floor both
-## are ~1e14 and the sum was rounding noise (NG came out 18 log-likelihood
-## units too HIGH at sigma_v = 1e-7). The z^2/2 part is instead combined with
-## the eps^2 term in closed form by the caller, and this returns the rest,
-##   -lgamma(p) + log int_0^Inf t^(p-1) exp(-(t + z)^2 / 2) dt,
-## which for z far below zero is a peak-centred trapezoid with nothing to cancel.
-## Elsewhere z^2/4 is small enough to subtract from .log_pcf() directly.
+## log D_nu(z) - z^2/4, for nu < 0.
 .log_pcf_w <- function(nu, z) {
   z <- as.numeric(z)
   nu <- rep_len(as.numeric(nu), length(z))
@@ -2538,10 +2348,7 @@
   out
 }
 
-## log of [e^((z+a)^2/4) D_nu(z+a)] / [e^(z^2/4) D_nu(z)], the ratio NG's and
-## NNAK's efficiency predictions take. Where z < 0 it is formed as
-## W(z + a) - W(z) + a z + a^2/2 through .log_pcf_w(), for the reason given
-## there; elsewhere as the difference of .log_pcf_scaled() values, as before.
+## log of [e^((z+a)^2/4) D_nu(z+a)] / [e^(z^2/4) D_nu(z)].
 .log_pcf_scaled_ratio <- function(nu, z, a) {
   z <- as.numeric(z)
   a <- rep_len(as.numeric(a), length(z))
@@ -2679,61 +2486,19 @@
 ## log(1 + e^x), overflowing at neither end.
 .log1pexp <- function(x) ifelse(x > 0, x + log1p(exp(-x)), log1p(exp(x)))
 
-## ---------------------------------------------------------------------------
-## Generalized beta of the second kind. Gap L20.
-## ---------------------------------------------------------------------------
-##
-## Makiela and Mazur (2022), Eq. 4:
-##
-##   f(u) = (psi/sigma) / [B(tau/psi, nu/psi) nu^(tau/psi)] (u/sigma)^(tau-1)
-##          [1 + (1/nu) (u/sigma)^psi]^(-(tau+nu)/psi)
-##
-## sigma is a scale; nu governs tail thickness (and therefore which moments
-## exist, like the degrees of freedom of a t); psi and tau are shape. The
-## reason for carrying four parameters on ONE error component is that the
-## limits are the rest of the package:
-##
-##   nu -> Inf                       generalized gamma  (their Eq. 9)
-##   nu -> Inf, tau = 1, psi = 2     half-normal        -> model_name "NHN"
-##   nu -> Inf, tau = psi = 1        exponential        -> model_name "NE"
-##   tau = 1, psi = 2                half-Student t
-##   nu -> Inf, psi = 1              gamma              -> model_name "NG"
-##
-## so a single fit says which of them the data want, instead of a table of
-## separate fits saying it by their likelihoods.
-##
-## Everything is in logs. nu^(tau/psi) overflows long before nu is large
-## enough to reach the generalized-gamma limit, and that limit is the whole
-## point of the parameter.
+## Generalized beta of the second kind.
 .gb2_ld <- function(u, sigma, nu, psi, tau) {
   lz <- log(u) - log(sigma)
   log(psi) - log(sigma) - lbeta(tau / psi, nu / psi) - (tau / psi) * log(nu) +
     (tau - 1) * lz - ((tau + nu) / psi) * .log1pexp(psi * lz - log(nu))
 }
 
-## The quantile, through the beta. With w = (u/sigma)^psi / [nu + (u/sigma)^psi]
-## the density above is exactly a Beta(tau/psi, nu/psi) in w, so
-## u = sigma [nu w / (1 - w)]^(1/psi) and no root-finding is needed -- which is
-## what makes the GB2 usable by the simulated-ML path at all.
+## The quantile, through the beta.
 .gb2_q <- function(p, sigma, nu, psi, tau) {
   ## 1 - w is taken from the MIRRORED beta rather than by subtracting w from 1.
-  ## For a heavy tail (nu below about 1) qbeta returns exactly 1 well before
-  ## the quantile is actually infinite, and u = sigma (nu w/(1-w))^(1/psi)
-  ## would then divide by zero -- which reaches the likelihood as a non-finite
-  ## draw and steers the optimizer away from the very region nu is there to fit.
-  ## Whichever of w and 1 - w is the SMALL one is taken from qbeta directly and
-  ## the other by subtraction, so the ratio w/(1-w) never divides by a
-  ## catastrophically cancelled number. Doing it only one way round leaves the
-  ## opposite tail wrong: with nu below about 1, qbeta returns exactly 1 well
-  ## before the quantile is genuinely infinite, and the resulting non-finite
-  ## draw steers the optimizer away from the very region nu exists to fit.
   a <- tau / psi; b <- nu / psi
   lo <- p <= 0.5
-  ## Seeded from `p` rather than allocated with numeric(): the simulated-ML
-  ## path hands this a MATRIX of draws, and numeric(length(p)) silently drops
-  ## the dimensions. cbind() then recycles the vector against the other
-  ## proposal and the importance weights are formed from misaligned draws --
-  ## no error, just a wrong likelihood.
+  ## Keep p's dimensions: the simulated path passes a matrix of draws.
   w <- p; omw <- p
   if (any(lo)) { w[lo] <- stats::qbeta(p[lo], a, b); omw[lo] <- 1 - w[lo] }
   if (any(!lo)) {
@@ -2755,52 +2520,9 @@
   )
 }
 
-## The composed density for the GB2 inefficiency:
-##
-##   f_eps(eps) = int_0^inf phi(eps + u; 0, sigma_v) f_U(u) du
-##
-## by DETERMINISTIC quadrature with TWO node sets, combined by the balance
-## heuristic. One node set will not do, and the reason is worth stating.
-##
-## Reparameterizing by u's own quantiles, u = Q(p), turns the integral into
-## int_0^1 phi(eps + Q(p)) dp with a bounded integrand -- but the bump in p is
-## narrow whenever sigma_v is small relative to how fast Q moves, and Q moves
-## arbitrarily fast in the tails for a spiky GB2. Measured on a grid of 243
-## (sigma_v, sigma_u, nu, psi, tau) settings, that scheme was wrong by up to
-## 12 in log f AT THE PEAK of the density, not merely in the tails.
-## Reparameterizing by the noise instead fails in the mirror image: it misses a
-## concentrated u.
-##
-## So use both. Proposal A puts nodes at the quantiles of u; proposal B puts
-## them at the quantiles of the noise truncated to u > 0 -- the same
-## construction .sml_mis() uses for NLN and NW, but with quadrature nodes and
-## their weights rather than random draws. Weighting each node set by
-## a/(a+b) and b/(a+b), which sum to 1 pointwise, makes the combination exact
-## whenever either set alone would be, and the algebra collapses: BOTH sets
-## contribute w * a(u) phi(eps+u) / (a(u) + b(u)), differing only in where
-## their nodes are.
-##
-## This model was first written on the simulated-ML path, alongside NLN and
-## NW, and that was wrong in a way worth recording. With 100 draws per proposal
-## the simulated likelihood is biased UPWARD, and the optimizer chases the
-## bias: on n = 400 generated from the half-normal it walked to psi = 88,
-## tau = 0.22 -- a near point mass, where importance sampling from the
-## inefficiency overstates the density badly -- and reported a log-likelihood
-## of -336.9 where the exact value at those parameters is -458.7. Simulated ML
-## rewards whatever parameters maximise its own simulation error, and a
-## four-parameter family gives it room to find them.
+## The composed density for the GB2 inefficiency.
 
-## Nodes per proposal. Fixed rather than adaptive: the whole point of carrying
-## two node sets is that neither has to be widened to cover the other's regime,
-## and a Gauss-Legendre rule costs O(m^3) to build (0.18 s at 1024 nodes).
-##
-## 512 measured against a 4096-node reference over 243 (sigma_v, sigma_u, nu,
-## psi, tau) settings. Where the density is not negligible (log f > -20) the
-## largest error is 3.2e-1 at 128 nodes, 1.2e-1 at 256, 3.4e-2 at 512 and
-## 6.7e-3 at 1024. What is left at 512 sits entirely in the extreme lower
-## tail -- an observation whose composed density is e^-20 -- and adaptive
-## integrate() disagrees with ITSELF by up to 0.9 in that same region, so it is
-## not a reference that would justify going further.
+## Nodes per proposal.
 .GB2_NODES <- 512L
 
 ## The pieces shared by the density and the efficiency predictor, so the two
@@ -2820,10 +2542,7 @@
   uA <- matrix(uAv, n, m, byrow = TRUE)
   laA <- matrix(laAv, n, m, byrow = TRUE)
 
-  ## Proposal B: the quantiles of the noise, conditioned on u > 0. With
-  ## v = eps + u, u > 0 is v > eps, whose log probability is lC; the node sits
-  ## at the quantile of that truncated normal. Kept in logs throughout: lC
-  ## underflows for a very efficient unit.
+  ## Proposal B.
   lC <- stats::pnorm(e / sigma_v, lower.tail = FALSE, log.p = TRUE)
   Tm <- stats::qnorm(lC + log1p(-matrix(gl$nodes, n, m, byrow = TRUE)),
     lower.tail = FALSE, log.p = TRUE)
@@ -3029,34 +2748,7 @@
   )
 }
 
-## Helper: is a fitted one-sided scale sitting on the zero boundary because the
-## residuals are skewed the wrong way?
-##
-## sigma_u = 0 under wrong skew is the CORRECT maximum likelihood estimate, not
-## a numerical failure -- Waldman (1982) showed the likelihood has a stationary
-## point there, and Olson, Schmidt and Waldman (1980) call it the Type I
-## failure. It is common in small samples: at lambda = 0.75 with N = 100, 13.2%
-## of samples come out wrongly skewed and 17.7% of THOSE put sigma_u on the
-## boundary, while not one correctly skewed sample does. So the right response
-## is to say so, not to bound sigma_u away from zero -- a bound would corrupt
-## the very samples where the boundary is the answer.
-##
-## `scale_hat` is the fitted one-sided scale (or lambda), `ref` the residual
-## scale it is judged against.
-## `rel_tol` is how small the one-sided scale has to be, relative to the
-## residual SD, to count as collapsed. 1e-2 rather than the 1e-3 this used at
-## first: on the NE design the test uses, the collapsed sample sits at
-## 8.6e-4 and the five non-collapsed ones at 0.47-0.71. 1e-3 therefore cleared
-## the boundary case by a factor of 1.16 while clearing the others by 470 --
-## knife-edge on the side that matters, and the optimizer's stopping point
-## moves by more than 16% between BLAS implementations. It passed here and
-## failed R CMD check on CI's macOS. 1e-2 sits in the middle of a gap spanning
-## nearly three orders of magnitude: 12x clear of the boundary case, 47x clear
-## of the nearest interior one.
-##
-## Loosening this is low-risk because it is only ever the SECOND condition.
-## The warning needs wrong skew (m3 >= 0) as well, and that is a deterministic
-## function of the data.
+## Is a one-sided scale on zero because of wrong skew?
 .wrong_skew_boundary <- function(resid, scale_hat, ref, model_name,
                                  rel_tol = 1e-2) {
   e <- as.numeric(resid)
@@ -3209,11 +2901,7 @@
   )
 }
 
-## Helper: the variance-determinant block of a psfm() _Z fit, in the shape
-## marginal_effects() expects. psfm() places z'delta on the VARIANCE, so the
-## link is "var"; sfm()'s default is "sd". The delta coefficients are the
-## trailing n_z entries of the parameter vector, named "(Intercept u)" and then
-## the z variables.
+## Variance-determinant block of a psfm() _Z fit, for marginal_effects().
 .psfm_z_spec <- function(data, z_vars, par, family = "halfnormal",
                         anchor = "(Intercept u)") {
   if (!length(z_vars)) {
@@ -3235,12 +2923,7 @@
     return(NULL)
   }
   k <- ncol(Z)
-  ## Locate the block BY NAME, not by position. TRE_Z ends with the sigma_u
-  ## block, but GTRE_Z carries two -- "(Intercept u)", z..., "(Intercept h)",
-  ## zp... -- so taking the trailing k entries would silently return the
-  ## sigma_h coefficients for GTRE_Z.
-  ## A numeric anchor is the block's first position, which also finds a
-  ## block written without an intercept (no "(Intercept u)" to match).
+  ## Locate the block BY NAME, not by position.
   nm <- names(par)
   start <- if (is.numeric(anchor)) {
     as.integer(anchor)
@@ -3260,40 +2943,13 @@
 }
 
 ## Halton draws for the panel simulated-ML models, one INDEPENDENT block per
-## firm. See notes/code_history/matrix_utils.md.
-##
-## Two departures from what psfm() did before, both fixing defects recorded as
-## gaps J1 and J2.
-##
-## J1: every firm used to be integrated against the SAME R draws, because a
-## single R x 2 block was built once and recycled. Train (2002, p. 228) is
-## explicit that Halton's advantage comes from its coverage *and the negative
-## correlation it induces across observations* -- and that second half only
-## exists when observations get different blocks of the sequence. Sharing one
-## block also means each firm's simulation error is the same realization
-## rather than an independent one, so the errors cannot average out as N
-## grows. sfm() already blocks by observation and says why; this makes psfm()
-## consistent with it.
-##
-## J2: the old code drew 9999 random permutations of dimension 1 and kept
-## whichever correlated least with dimension 2. A 2-d Halton sequence is worth
-## having because the PAIRS cover the unit square evenly; permuting one column
-## preserves each margin, destroys the pairing, and leaves joint coverage no
-## better than random. Measured at R = 150 with primes 2 and 3 and 1000
-## discarded -- psfm()'s exact configuration -- joint discrepancy went from
-## 0.0217 to 0.0550 against purely random pairing's 0.1400, to remove a
-## correlation of 0.008 that was never a problem. The randomization here is
-## instead a uniform shift modulo 1 (Tuffin 1996; Train 9.3.4), which moves the
-## lattice without disturbing its structure: same measurement, 0.0250.
+## firm.
 .gtre_halton_draws <- function(N, R, rand.gtre = NULL,
                                burn = .SFA_CONSTANTS$HALTON_DISCARD,
                                clamp = 1e-6, sim_type = "halton",
                                antithetics = FALSE, scrambling = 0L,
                                prime = NULL) {
-  ## Same uniforms as .sml_draws(dim = 2) -- contiguous per-firm blocks, a shift
-  ## by runif(2) under rand.gtre, clamped -- so the panel models share the
-  ## cross-sectional draw controls (gap H10). Defaults reproduce the previous
-  ## draws exactly; see notes/code_history/matrix_utils.md.
+  ## Per-firm Halton uniforms, shared with the cross-sectional draw controls.
   UU <- .sml_draws(n_units = N, n_draws = R, dim = 2L, sim_type = sim_type,
                    antithetics = antithetics, burn = burn,
                    scrambling = scrambling, prime = prime, seed = rand.gtre,
@@ -3304,23 +2960,6 @@
 }
 
 ## A persistent scale sitting on the zero boundary in a panel fit.
-##
-## The panel analogue of the cross-sectional wrong-skew case. There, negative
-## skew is absent and sigma_u = 0 is the CORRECT maximum likelihood estimate
-## (Waldman 1982), which sfm() reports rather than suppresses. Here, the
-## likelihood can prefer to merge the two persistent components -- setting
-## sigma_h to zero and letting sigma_r absorb the persistent variation -- and
-## that too can be the genuine maximum.
-##
-## Measured on a GTRE replication whose realized sigma_h scale was 0.3695, so
-## persistent inefficiency was certainly present: the boundary solution beat
-## the TRUE parameter vector by 3.66 log units, a likelihood ratio of about 39.
-## It is not an optimizer failure and must not be reported as one.
-##
-## The tell is that sigma_r comes back inflated whenever this happens: 0.30-0.34
-## against a true 0.20 in every collapsed replication observed.
-## sigma_v on its lower bound in a cross-sectional fit: the deterministic
-## frontier corner. Same 1e-3 rule as NTN's. notes/code_history/sfm.md (A63).
 .sigma_v_corner <- function(sig_v, sig_u) {
   isTRUE(sig_v / sqrt(sig_u^2 + sig_v^2) < 1e-3)
 }
@@ -3409,22 +3048,7 @@
   scale_hat / ref < rel_tol
 }
 
-## Set $sigh_at_bound / $sigr_at_bound on a fitted GTRE object and warn if
-## either persistent scale has collapsed.
-##
-## Factored out because psfm() reaches this point by two different routes with
-## two different parameter layouts: estimator = "sml" reports the
-## lambda/sigma reparameterization with sigh and sigr alongside, while
-## estimator = "fiml" -- the DEFAULT -- reports the four raw scales. The check
-## used to live only in the "sml" branch, so the default estimator carried no
-## boundary flag at all. `ref` is the transient scale sqrt(su^2 + sv^2) under
-## both layouts, which is what makes the 1% rule mean the same thing in each.
-## TRE / TRE_Z: sigma_r enters the likelihood only through |sigma_r|, so
-## sigma_r = 0 is a stationary point for any data, and the staged optimizer can
-## stop there with a higher interior maximum available (gap A113). When the
-## finished fit has |sigma_r| below 2% of `ref`, rerun from it with sigma_r reset
-## to each of `cands` and return the best rerun if its objective is strictly
-## lower; otherwise NULL. `run(start)` returns a list with $opt.
+## Flag and warn on collapsed GTRE persistent scales.
 .tre_sigr_restart <- function(opt, fn, run, idx, ref, cands) {
   if (!isTRUE(.panel_scale_at_bound(abs(opt$par[idx]), ref, rel_tol = 0.02))) {
     return(NULL)
@@ -3474,11 +3098,7 @@
       "unidentified in this sample."
     )
   }
-  ## The intercept is not a bystander here. E[y] = beta0 - E[h] - E[u], so
-  ## moving mass between sigma_h and sigma_r moves E[h] = sigma_h*sqrt(2/pi)
-  ## and the fitted intercept absorbs the difference -- measured at -0.30
-  ## against a predicted -0.319 when sigma_h collapses from a true 0.40. A user
-  ## reading a level off coef() needs to be told that, not just the scales.
+  ## The intercept is not a bystander here.
   msg <- paste0(msg, " The frontier intercept has shifted with it: it carries ",
     "E[h] = sigh*sqrt(2/pi), so a collapsed persistent scale displaces the ",
     "estimated intercept by roughly that amount. Treat levels from coef() ",
@@ -3489,11 +3109,7 @@
 
 
 ## Build the reduced random-effects starting-value regression at COLUMN
-## granularity. Dropping whole formula TERMS cannot express "keep 13 of a
-## factor's 24 dummies", which is exactly what factor(year) in an unbalanced
-## panel needs, so the reduced design is assembled from the model matrix and
-## handed to plm() under placeholder names. Returns NULL if it cannot be built,
-## in which case the caller keeps the unreduced formula.
+## granularity.
 .re_start_design <- function(formula_x, data, drop_cols) {
   df <- as.data.frame(data)
   idx <- tryCatch(as.data.frame(plm::index(data)), error = function(e) NULL)
@@ -3551,10 +3167,7 @@
   stats::setNames(v, nm)
 }
 
-## Align a named SE vector to the requested coefficient names, leaving NA for
-## columns the starting-value regression could not identify. The point
-## estimates for those come from a pooled OLS fit (.expand_start_beta), which
-## carries no comparable standard error, so NA is the honest entry.
+## Align a named SE vector to the requested coefficient names.
 .expand_start_se <- function(se_named, target) {
   out <- stats::setNames(rep(NA_real_, length(target)), target)
   if (!is.null(se_named) && length(se_named) && !is.null(names(se_named))) {
@@ -3566,14 +3179,6 @@
 
 
 ## Delta-method standard errors for the GTRE two-step (moment) decomposition.
-## Extracted from psfm()'s GTRE_SEQ2 branch so the algebra is unit-testable.
-## `n_eps`/`n_alp` are the counts the two moment sets are averaged over.
-##
-## Note the maintained assumption: the moment variances below are the iid ones,
-## so they describe sampling variability around the estimator's PROBABILITY
-## LIMIT, and for fixed T that plim is not the truth (see the GTRE_SEQ note in
-## ?psfm). They are also optimistic for the epsilon side, whose n residuals are
-## correlated within firm.
 .gtre_two_step_se <- function(eps_hat, alp_hat, n_eps, n_alp, beta_se1 = NA_real_) {
   k <- sqrt(pi / 2) * (pi / (pi - 4))
   na5 <- stats::setNames(rep(NA_real_, 5), c(
@@ -3633,20 +3238,7 @@
 }
 
 
-## GTRE_SEQ1/GTRE_SEQ2 are LARGE-T estimators. Both take plm's random-effects
-## decomposition and treat the two generated series as if they were draws from
-## the latent composite errors, which they are not at finite T:
-##
-##   alpha_hat is the shrunken BLUP  c * (alpha_i + ebar_i),
-##       c = T s2a / (T s2a + s2e)
-##   eps_hat   is the quasi-demeaned residual  (1-th) alpha_i + e_it - th ebar_i,
-##       th = 1 - s2e^0.5 / (T s2a + s2e)^0.5
-##
-## so the second stage inverts the moments of the PREDICTORS. Measured against
-## the latent draws this attenuates the third central moment by
-## (1 - th/T)^3 + (T-1)(-th/T)^3 on the epsilon side (0.81 at T = 10) and
-## scales the alpha side by c^2 and c^3. Neither factor goes to 1 as N grows
-## with T held fixed, so the estimators converge to the wrong constants.
+## GTRE_SEQ1/GTRE_SEQ2 are LARGE-T estimators.
 .gtre_seq_finiteT_warning <- function(N, n, model_name) {
   Tbar <- if (is.finite(N) && N > 0) n / N else NA_real_
   warning(
@@ -3668,10 +3260,7 @@
 }
 
 
-## Central moments 2..6 of the normal-half-normal composite error, in the
-## (gamma, sigmaSq) parameterization. Factored out of .gtre_two_step_se() so
-## the COLS standard errors below use the SAME expressions rather than a second
-## hand-derivation of the same algebra.
+## Central moments 2-6 of the normal-half-normal error, (gamma, sigmaSq) form.
 .nhn_central_moments <- function(g, ssq) {
   mu2 <- ssq * ((1 - g) + g * ((pi - 2) / pi))
   mu3 <- ssq^(3 / 2) * (sqrt(2 / pi) * (1 - (4 / pi)) * g^(3 / 2))
@@ -3685,21 +3274,7 @@
   c(mu2 = mu2, mu3 = mu3, mu4 = mu4, mu5 = mu5, mu6 = mu6)
 }
 
-## Coelli (1995, Appendix 1) standard errors for COLS, expressed in the
-## (sigma_v, sigma_u) parameterization sfm(estimator = "cols") reports rather
-## than the (gamma, sigma^2) one the paper writes them in.
-##
-## Most applications of COLS quote the OLS standard errors for the variance
-## parameters. Those are not appropriate: sigma_u and sigma_v are non-linear
-## functions of the residual moments m2 and m3, not regression coefficients.
-## The delta method on (m2, m3) is, with all of these divided by n,
-##
-##   V(m2) = mu4 - mu2^2,  V(m3) = mu6 - mu3^2 - 6 mu2 mu4 + 9 mu2^3,
-##   C(m2, m3) = mu5 - 4 mu2 mu3,
-##
-## and the higher central moments evaluated at the estimates themselves.
-## HALF-NORMAL ONLY: the paper derives it for that case and the moment
-## inversion is distribution-specific, so NE and NG keep NA and the bootstrap.
+## Coelli (1995) COLS standard errors in (sigma_v, sigma_u) form.
 .cols_se_nhn <- function(sigma_u, sigma_v, n) {
   na3 <- c(sigma_v = NA_real_, sigma_u = NA_real_, eu = NA_real_)
   if (!is.finite(sigma_u) || !is.finite(sigma_v) ||
@@ -3720,12 +3295,7 @@
   Vm3 <- (mu6 - mu3^2 - 6 * mu2 * mu4 + 9 * mu2^3) / n
   Cm <- (mu5 - 4 * mu2 * mu3) / n
 
-  ## sigma_u = (c m3)^(1/3) with c = 1/(sqrt(2/pi)(1 - 4/pi)); it depends on
-  ## m3 alone, which is why the wrong-skew boundary is a m3 condition.
-  ## cst is NEGATIVE, because 1 - 4/pi is, so cst^(1/3) is NaN in R even though
-  ## (cst * m3)^(1/3) is perfectly real. Write the derivative through sigma_u
-  ## instead: sigma_u^3 = cst * m3, so d sigma_u / d m3 = cst / (3 sigma_u^2),
-  ## which never takes a fractional power of a negative number.
+  ## sigma_u = (c m3)^(1/3) with c = 1/(sqrt(2/pi)(1 - 4/pi))
   cst <- 1 / (sqrt(2 / pi) * (1 - 4 / pi))
   du_m3 <- cst / (3 * s2u)
   ## sigma_v = sqrt(m2 - (1 - 2/pi) sigma_u^2)
@@ -3743,10 +3313,7 @@
 }
 
 
-## Suppress plm's "column 'time' overwritten by time index" -- but only when
-## `time` is not a variable of the model, in which case plm is overwriting a
-## column the package itself created and the warning carries no information.
-## See notes/code_history/matrix_utils.md.
+## Suppress plm's "column 'time' overwritten by time index".
 .quiet_time_index <- function(expr, formula_x) {
   if ("time" %in% all.vars(formula_x)) {
     return(expr)
@@ -3759,31 +3326,13 @@
 }
 
 
-## gamma = sigma_u^2/sigma^2 in [0,1) -> lambda = sigma_u/sigma_v. Behaves
-## exactly as sqrt(g/(1-g)) did, minus the "NaNs produced" warning: the domain
-## is tested before the sqrt rather than after it. Note the interval is
-## HALF-OPEN. g = 0 has to return 0 rather than NaN, because sqrt(0/1) is 0
-## and finite, so the old code carried on with lambda = 0 there; returning NaN
-## would have turned that into an infeasible point and changed the fit. Every
-## other input the old form sent to NaN, Inf or NA -- g <= -0, g >= 1, NA,
-## NaN, Inf -- still comes back non-finite, which is the only property the
-## callers test.
+## gamma = sigma_u^2/sigma^2 in [0,1) -> lambda = sigma_u/sigma_v.
 .gamma_to_lambda <- function(g) {
   if (isTRUE(g >= 0 && g < 1)) sqrt(g / (1 - g)) else NaN
 }
 
 
-## Zhao and Parmeter (2022), "The 'wrong skewness' problem: Moment constrained
-## maximum likelihood estimation of the stochastic frontier model", Economics
-## Letters 221:110901.  Gap L30.
-##
-## The two constraints pin the variance parameters GIVEN beta, so the
-## constrained problem is a profile over beta alone and needs no augmented
-## Lagrangian: for the half normal both sigmas are closed forms of the residual
-## moments, for the exponential one scalar root-find supplies them. Clamping at
-## the edge of the admissible set rather than rejecting keeps the profile
-## continuous in beta, which is what the minimizer scaffold needs; a fit that
-## ends up clamped is a boundary solution and is flagged as such.
+## Moment-constrained MLE for wrong skewness (Zhao and Parmeter 2022).
 
 ## Eq. (2.2) and (2.3): E|eps| = sigma sqrt(2/pi) and
 ## Var(eps) = sigma_v^2 + (pi-2)/pi sigma_u^2.
@@ -3899,10 +3448,7 @@
   sg <- .cmle_sig(model_name, m1, s2)
 
   ## Standard errors from the UNCONSTRAINED information at the constrained
-  ## estimate. Zhao and Parmeter show the two estimators are asymptotically
-  ## identical, so this is the right large-sample variance; it is not a
-  ## finite-sample variance for the constrained problem, and the constraints
-  ## themselves are not differenced.
+  ## estimate.
   th <- c(b, log(sg$sigma_v), log(sg$sigma_u))
   fn2 <- function(tt) {
     -.cmle_ll(model_name, as.numeric(Y - X %*% tt[seq_len(ncol(X))]),
@@ -3930,32 +3476,7 @@
   )
 }
 
-## Closed-skew-normal posterior efficiencies for the four-component panel
-## model, following Colombi, Kumbhakar, Martini and Vittadini (2014).
-##
-## Extracted from psfm()'s "GTRE" branch so that BOTH routes to the
-## four-component model can use it. Before this, estimator = "fiml"
-## (model_name "GTRE_FML") predicted transient efficiency with
-## .te_battese_coelli() -- the TWO-component normal/half-normal posterior --
-## applied to the raw residual, which still carries the persistent components.
-## It therefore charged persistent inefficiency to the transient term and
-## reported a different estimand from the one the model defines, with neither
-## sigma_r nor sigma_h entering the calculation at all.
-##
-## The caller supplies the residuals it already uses, so each branch keeps its
-## own sign and clamping conventions, and extraction leaves "GTRE" numerically
-## unchanged.
-##
-##   e_i    list of length N: firm i's residuals, already oriented for
-##          production/cost, NOT clamped (A95)
-##   t      per-firm number of periods (length N)
-##   sig_u, sig_v, sig_r, sig_h   on the natural (standard-deviation) scale
-##
-## Returns list(H = one persistent efficiency per FIRM,
-##              U = one transient efficiency per OBSERVATION), each capped at 1.
-## sig_u is a scalar or one per row (stacked by firm), sig_h a scalar or one per
-## firm. `na_on_failure` gives a firm whose posterior cannot be formed NA scores
-## and lists it in `failed`, instead of stopping.
+## Closed-skew-normal posterior efficiencies for the four-component panel model.
 .gtre_csn_te <- function(e_i, t, sig_u, sig_v, sig_r, sig_h, na_on_failure = FALSE) {
   N <- length(e_i)
   n <- sum(t)
@@ -4030,18 +3551,7 @@
 .mills_curv <- function(M, x) pmin(pmax(M * (x + M), 0), 1)
 
 
-## Exact per-firm log-likelihood of the true random-effects frontier (TRE,
-## TRE_Z), integration = "quadrature" (gap N4). With d ~ N(0, 1) the
-## standardised firm effect, alpha = sig_r d,
-##   L_i = INT phi(d) prod_t (2/sig_t) phi(z_t) Phi(-lam_t z_t) dd,
-##   z_t = (e_t - sig_r d) / sig_t,
-## the integral the simulated likelihood averages over draws of d. The log
-## integrand is concave, so: damped Newton to each firm's mode, vectorised over
-## firms (as in .equi_log_orthant()), then Gauss-Hermite at the mode scaled by
-## the curvature there. 24 nodes reach machine precision against integrate().
-##
-##   e         residuals inefdec_n * (y - X b), stacked; gid firm (1..N) per row
-##   lam, sig  scalars (TRE) or one per row (TRE_Z); sig_r scalar
+## Exact per-firm log-likelihood of the true random-effects frontier.
 .tre_quad_loglik <- function(e, gid, N, lam, sig, sig_r, gh) {
   n <- length(e)
   lam <- rep_len(as.numeric(lam), n)
@@ -4089,18 +3599,7 @@
 }
 
 
-## Transient efficiency for the true random-effects frontier (TRE, TRE_Z):
-## E[exp(-u_it) | e_i] and E[u_it | e_i] under y_it = x'b + alpha_i + v_it - u_it,
-## alpha_i ~ N(0, sig_r^2), v ~ N(0, sig_v^2), u_it ~ N+(0, sig_u,it^2) (A96, A97).
-## Given alpha_i the firm's observations are independent normal-half-normal, so
-## the posterior is a 1-D integral over alpha_i. Its density is log-concave
-## (normal prior times log-concave NHN terms), so adaptive Gauss-Hermite centred
-## at the mode, scaled by the curvature there, converges fast.
-##
-##   e       residuals y - x'b, oriented so u enters negatively, any row order
-##   id      firm of each row
-##   sig_u   scalar or one per row (TRE_Z); sig_v, sig_r scalars
-## Returns list(U = E[exp(-u)|e_i], u = E[u|e_i]), one per row, in e's order.
+## Transient efficiency for the true random-effects frontier (TRE, TRE_Z)
 .tre_posterior_te <- function(e, id, sig_u, sig_v, sig_r, n_nodes = 64L) {
   n <- length(e)
   su <- rep_len(as.numeric(sig_u), n)
@@ -4238,14 +3737,7 @@
   )
 }
 
-## Draws and firm-level lists for the simulated panel models. One INDEPENDENT
-## block of draws per firm, randomized by shift rather than permutation (gaps J1
-## and J2); within a firm the same draws serve every period. R_H is firm 1's
-## block. `blocks` names the columns of each design matrix.
-##
-## Kept compact: y is one vector per firm and the draws one N x R matrix per
-## component (d2 already absolute). .re_draw_eps() expands a firm's T x R
-## matrix inside the likelihood, so a fit no longer holds 3 n x R copies.
+## Draws and firm-level lists for the simulated panel models.
 .re_firm_data <- function(data, individual, N, y_var, halton_num, rand.gtre, sim_ctrl, blocks) {
   R <- if (isTRUE(is.numeric(halton_num))) halton_num else ceiling(sqrt(nrow(data))) + 100
   draws <- do.call(.gtre_halton_draws, c(list(N = N, R = R, rand.gtre = rand.gtre), sim_ctrl))
@@ -4262,10 +3754,7 @@
   )
 }
 
-## Row indices of each firm, in the order of `indiv`: the same sets, in the same
-## order, as which(id == indiv[ii]) for each ii, in one pass instead of N.
-## unclass() keeps match() from deparsing a "noquote" numeric table to strings;
-## a missing id matches no firm, as `==` gives NA for it.
+## Row indices of each firm, in the order of `indiv`.
 .firm_rows <- function(id, indiv) {
   g <- match(id, unclass(indiv))
   g[is.na(id)] <- NA_integer_

@@ -1,8 +1,4 @@
 ## Optional torch evaluator for the GTRE and TRE simulated likelihoods.
-## It computes the same quantity as .gtre_sim_logdens() over the same
-## firm-specific draws, on a CPU or GPU through the torch package (Suggests).
-## The optimizer and every default are unchanged; see
-## notes/code_history/sim_torch.md.
 
 ## Resolve backend, device and precision once per fit.
 .sim_torch_setup <- function(sim_backend, sim_device, sim_dtype, model_name) {
@@ -101,23 +97,14 @@
   )
 }
 
-## Row blocks of at most `cells` observation-by-draw cells. The whole n x R
-## array at once fell off a cliff on a 16 GB Apple GPU: at 1e7 cells one
-## evaluation took 26 s against 4 s for the R path, while at 2.5e6 it was 8x
-## faster. Blocks accumulate into the per-firm sums by index_add, so any row
-## split gives the same likelihood. Same idea as SFrontiers.jl's `chunks`.
+## Row blocks of at most `cells` observation-by-draw cells.
 .sim_torch_chunks <- function(n, R, cells = getOption("sfa.torch_chunk_cells", 1e6)) {
   rows <- max(1L, as.integer(floor(cells / R)))
   starts <- seq.int(1L, n, by = rows)
   lapply(starts, function(s) c(s, min(n, s + rows - 1L)))
 }
 
-## log Phi(z), stable in single precision. In double, log(erfc(-z/sqrt 2)/2)
-## is exact down to the -37 clip. In single precision Phi underflows below
-## about z = -13, so below -10 this switches to the Mills-ratio series
-## log Phi(z) = -z^2/2 - log(-z) - log(2 pi)/2 + log(1 - z^-2 + 3 z^-4
-## - 15 z^-6 + 105 z^-8), whose truncation error at z = -10 is about 1e-8,
-## below single precision.
+## log Phi(z), stable in single precision.
 .torch_log_pnorm <- function(z, single) {
   direct <- torch::torch_log(torch::torch_erfc(-z / sqrt(2)) / 2)
   if (!single) return(direct)
@@ -143,12 +130,7 @@
   C <- .SFA_CONSTANTS
   z1 <- torch::torch_clamp(E / sigma, min = C$CLIP_Z1_LOWER, max = C$CLIP_Z1_UPPER)
   z2 <- torch::torch_clamp(-E * (lambda / sigma), min = C$CLIP_Z2_LOWER, max = C$CLIP_Z2_UPPER)
-  ## Every expression puts the TENSOR first. In R's torch, `scalar - tensor`
-  ## converts the scalar to a float32 tensor before the arithmetic, so a
-  ## leading R double silently costs a float64 evaluation about 1e-8 per
-  ## term. `tensor - scalar` keeps the tensor's precision.
-  ## sigma is an R double on the plain path and a tensor under autograd; the
-  ## plain path keeps its constant in R double precision, as before.
+  ## Every expression puts the TENSOR first.
   lc <- if (inherits(sigma, "torch_tensor")) {
     torch::torch_log(sigma$reciprocal() * 2) - 0.5 * log(2 * pi)
   } else {
@@ -211,13 +193,7 @@
   ll
 }
 
-## Exact derivatives of the negative summed simulated log-likelihood, by
-## reverse-mode automatic differentiation through .gtre_sim_ll_core() over the
-## fit's own draws (gap N3). Double precision only: psfm() refuses
-## derivatives = "autograd" with float32. Returns gr(x) and he(x); either gives
-## NA on a non-finite result, which the callers already degrade on. The clamps
-## in .torch_log_terms() are differentiated as written, so the derivatives are
-## those of the objective the optimizer actually sees.
+## Exact derivatives of the negative summed simulated log-likelihood.
 .sim_torch_autograd <- function(prep, model_name, inefdec_n, n_x_vars) {
   leaf <- function(x) {
     torch::torch_tensor(as.numeric(x), dtype = prep$setup$dtype,

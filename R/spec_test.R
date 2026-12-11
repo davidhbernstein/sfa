@@ -1,16 +1,5 @@
-## spec_test(): is this PAIR of distributions defensible? Gap L2, from
-## Papadopoulos and Parmeter (2023), Economics Letters 233:111390, resting on
-## Papadopoulos and Parmeter (2021), EJOR 293:990-1001.
-## See notes/code_history/spec_test.md and notes/L2_spec_test_design.md.
-##
-## `skewness_test()` already asks whether the residuals are skewed the way
-## inefficiency makes them. That is a test of whether there IS inefficiency,
-## not of whether the assumed distributions are the right ones -- and the
-## package offers fifteen cross-sectional distributions.
-##
-## This test asks the second question, and asks it BEFORE anything is fitted:
-## it needs only the OLS residuals, so it costs nothing and cannot be
-## contaminated by a frontier optimizer that failed.
+## spec_test(): moment test of a pair of distributions (Papadopoulos and
+## Parmeter 2023).
 
 ## Skewness and excess kurtosis of the two components. gamma1(v) is 0 for any
 ## symmetric noise, so only its excess kurtosis matters.
@@ -22,18 +11,6 @@
 )
 
 ## The restriction being tested.
-##
-## With R = SNR^2/(1 + SNR^2), the share of composed-error variance coming from
-## u, PP2021's equations (5) and (10) become
-##
-##   |gamma1(eps)| = gamma1(u) R^{3/2}                    -- identifies R
-##   gamma2(eps)   = gamma2(v)(1-R)^2 + gamma2(u) R^2     -- the restriction
-##
-## so the skewness pins R down and the kurtosis then has nothing left to fit.
-## Gamma is the gap between the two, and is 0 when the assumed pair is right.
-##
-## Note |gamma1|^{2/3} = |m3|^{2/3}/m2, which is what keeps the derivatives
-## below short.
 .spec_gamma <- function(m2, m3, m4, g1u, g2u, g2v) {
   R <- (abs(m3)^(2 / 3) / m2) * g1u^(-2 / 3)
   g2 <- m4 / m2^2 - 3
@@ -55,11 +32,7 @@
   )
 }
 
-## Asymptotic covariance of the central moments (m2, m3, m4). These are the
-## standard expressions, and are the ones PP2023 reprints. PP2021's own
-## equation (13) is deliberately NOT used: PP2023 records that its H_k terms
-## are missing squares, and there is no reason to transcribe an equation whose
-## authors have published a correction to it.
+## Asymptotic covariance of the central moments (m2, m3, m4).
 .spec_moment_vcov <- function(m) {
   m2 <- m[2]; m3 <- m[3]; m4 <- m[4]; m5 <- m[5]
   m6 <- m[6]; m7 <- m[7]; m8 <- m[8]
@@ -74,10 +47,7 @@
 }
 
 
-## Draws from each component with a GIVEN standard deviation. The scale
-## parameter is recovered numerically from a unit-scale sample rather than
-## derived per distribution: three closed forms hand-derived is three chances
-## to be wrong, and this is exact to the precision of the reference draw.
+## Draws from each component with a GIVEN standard deviation.
 .SPEC_SD1 <- local({
   set.seed(1L)
   N <- 2e6
@@ -177,17 +147,10 @@ spec_test <- function(object,
 
   boot <- NULL
   if (identical(null, "asymptotic") || isTRUE(type2)) {
-    ## The delta-method p-value. Measurably unreliable when the inefficiency
-    ## term is heavy-tailed: the variance needs moments up to the 8th, and for
-    ## an exponential u at n = 500-2000 that estimate is far too noisy. See the
-    ## size table in ?spec_test. Under Type II failure the pair is refuted by
-    ## the skewness alone and there is nothing to bootstrap under.
+    ## The delta-method p-value.
     p <- if (is.finite(stat)) 2 * stats::pnorm(-abs(stat)) else NA_real_
   } else {
-    ## Parametric bootstrap under the ASSUMED pair. The skewness identifies the
-    ## variance share R and m2 the total variance, so the two component scales
-    ## are pinned down and the null can be simulated directly. Cheap, because
-    ## nothing is fitted -- each replicate is n draws and eight moments.
+    ## Parametric bootstrap under the ASSUMED pair.
     if (!is.null(seed)) {
       .st <- .rng_snapshot()
       on.exit(.rng_restore(.st), add = TRUE)
@@ -213,10 +176,7 @@ spec_test <- function(object,
         call. = FALSE
       )
     }
-    ## Two-sided and EQUAL-TAILED, on the studentised statistic. Not
-    ## |boot| >= |stat|: under the null z is shifted and skewed, so a symmetric
-    ## rule lets the long tail answer for the short one and power falls below
-    ## size. See notes/code_history/spec_test.md.
+    ## Two-sided and EQUAL-TAILED, on the studentised statistic.
     nb <- length(boot)
     p <- min(1, 2 * min(1 + sum(boot >= stat), 1 + sum(boot <= stat)) / (nb + 1))
   }
@@ -245,11 +205,7 @@ spec_test <- function(object,
   out
 }
 
-## Run every pair at once. The paper's own advice: "the researcher can run all
-## 12 and use the obtained p-values as comparative evidence". They are not
-## sequential tests, so no multiplicity correction is implied by the procedure
-## itself -- but reading twelve p-values and picking the largest is a selection,
-## and the print method says so.
+## Run every pair at once.
 spec_test_all <- function(object, level = 0.05) {
   rows <- list()
   for (v in names(.SPEC_NOISE)) {

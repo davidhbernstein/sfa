@@ -1,21 +1,7 @@
-## sfma(): average over inefficiency distributions instead of picking one.
-## Gap L8, from Parmeter, Wan and Zhang (2019), J Prod Anal 51:91-103.
-## See notes/code_history/sfma.md.
-##
-## TIC() and vuong() answer "which distribution?". This answers the harder
-## question of what to do when the honest reply is "the data does not say".
-## Selecting a model and then reporting its efficiencies as though the choice
-## had been free understates the uncertainty: the standard errors condition on
-## a decision that was itself estimated.
-##
-## The package is unusually well placed for this. The whole point of putting
-## ten inefficiency distributions behind one interface is that fitting all of
-## them is a loop, and the averaging then costs one small quadratic program.
+## sfma(): average over inefficiency distributions (Parmeter, Wan and Zhang
+## 2019).
 
-## Euclidean projection onto the unit simplex (Duchi et al. 2008). Sorting
-## once and finding the threshold is exact -- not an iterative approximation --
-## which matters because the weights are the output, and a weight that should
-## be exactly zero should BE exactly zero.
+## Exact Euclidean projection onto the unit simplex (Duchi et al. 2008).
 .proj_simplex <- function(v) {
   u <- sort(v, decreasing = TRUE)
   cs <- cumsum(u) - 1
@@ -25,12 +11,6 @@
 }
 
 ## min over the simplex of ||A w - r||^2 + c' w, by projected gradient.
-##
-## Convex, so a fixed step of 1/L with L the Lipschitz constant of the
-## gradient converges without a line search. Written out rather than taken
-## from a QP package because the only ones available are not in Imports, and
-## fifteen lines that can be checked against a brute-force grid is a better
-## trade than a new dependency.
 .simplex_qp <- function(A, r, cvec, maxit = 5000, tol = 1e-12) {
   S <- ncol(A)
   AtA <- crossprod(A)
@@ -114,10 +94,7 @@ sfma <- function(formula, data,
     if (is.null(v)) NA_real_ else v
   }, numeric(1))
 
-  ## Information-criterion weights, in Buckland et al.'s (1997) smoothed form:
-  ## w_s proportional to exp(-IC_s / 2), normalised. TIC is the interesting one
-  ## here, because unlike AIC it does not assume the candidate is correct --
-  ## which is the whole premise of averaging in the first place.
+  ## Information-criterion weights, in Buckland et al.'s (1997) smoothed form.
   ic_weights <- function(ic) {
     d <- ic - min(ic, na.rm = TRUE)
     w <- exp(-d / 2)
@@ -152,28 +129,7 @@ sfma <- function(formula, data,
     tic[!is.finite(tic)] <- max(tic, na.rm = TRUE) + 1e3
     w <- ic_weights(tic)
   } else {
-    ## Parmeter, Wan and Zhang's criterion (their eq. 13):
-    ##
-    ##   C(w) = || rho(w) - rho_full ||^2  +  n^{1/2} log(n) k'w
-    ##
-    ## The unobservable target is replaced by the prediction from the FULL
-    ## model, exactly as Mallows' Cp replaces an unknown sigma^2 with the full
-    ## model's estimate. Without the penalty all the weight goes to the largest
-    ## candidate by construction.
-    ##
-    ## "Full" is the candidate with the most parameters, which is the nested
-    ## reading of their setup -- their Theorem 1 is about models that NEST the
-    ## truth.
-    ##
-    ## That requires a unique largest candidate, and refusing without one is
-    ## not pedantry. If every candidate has the same k the penalty
-    ## n^{1/2} log(n) k'w is the SAME for all of them, so it drops out as a
-    ## constant and the criterion collapses to "be as close as possible to
-    ## rho_full" -- which is minimised by putting weight 1 on whichever model
-    ## happened to be chosen as full. Measured on exponential data with
-    ## candidates NHN/NE/NR (all k = 5) that put 0.879 on NHN, the wrong
-    ## distribution, while TIC gave NE 0.934. A silent tie-break would have
-    ## produced a confident wrong answer.
+    ## Parmeter, Wan and Zhang's criterion, their Eq. (13).
     if (sum(k == max(k)) > 1L) {
       stop("sfma(weights = \"sfma\"): the criterion of Parmeter, Wan and ",
         "Zhang needs a single most general candidate to stand in for the ",
@@ -206,10 +162,7 @@ sfma <- function(formula, data,
     u_by_model = R,
     fits = fits,
     models = names(fits),
-    ## The REQUESTED set, kept because print.sfma() reported "k of k" -- it
-    ## built both sides of the "of" from the surviving list, so a run that
-    ## dropped a specification printed as though nothing had been dropped,
-    ## which is the one thing that line exists to say (gap A82).
+    ## The REQUESTED set, kept because print.sfma() reported "k of k".
     models_requested = models,
     k = k, logLik = ll, nobs = n,
     weight_type = weights,

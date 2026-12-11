@@ -5,22 +5,7 @@ coef.sfareg <- function(object, ...) {
 }
 
 ## Map a covariance matrix from the ESTIMATION scale onto the scale coef()
-## reports. Several entry points do not estimate what they report: ttsfm(),
-## copsfm() and ivsfm() estimate LOG sigmas, ivsfm() reports
-## rho = t / sqrt(1 + t't), and ivsfm("IVLIML") additionally estimates
-## reduced-form parameters it never reports.
-##
-## Before this existed, vcov() named the estimation-scale matrix with the
-## reported names and returned it: on a copsfm() fit sqrt(diag(vcov(f)))
-## came back a factor of 1/sigma_u away from the sigma_u standard error the
-## fit itself printed, and on ivsfm("IVLIML") -- 11 estimated, 6 reported --
-## it failed outright in dimnames(). Both paths, Hessian and BHHH, go through
-## here so the two can no longer disagree.
-##
-## Order matters. Subsetting is done on the INVERSE, because the marginal
-## covariance of a sub-block is that block of the inverse, not the inverse of
-## the block; the latter conditions on the nuisance parameters being known and
-## understates every standard error.
+## reports.
 .sfa_map_vcov <- function(V, idx, jac, p, nm, what) {
   if (is.matrix(jac)) {
     ## J is (reported x estimated), so it subsets and transforms at once --
@@ -65,13 +50,7 @@ coef.sfareg <- function(object, ...) {
   V
 }
 
-## The fit's own verdict on whether a standard error exists outranks anything
-## re-derived from the stored Hessian. These two flags mark the sites where
-## sfm() declares that NO finite standard error exists -- sigma_v on its lower
-## bound, where the likelihood is flat in lambda and the boundary IS the
-## maximum -- and null every standard-error entry in $out accordingly. The
-## Hessian polished at that point still inverts, so each accessor has to be
-## told rather than left to re-derive. notes/code_history/sfm.md.
+## The fit's own verdict on whether a standard error exists.
 .sfa_se_void <- function(object) {
   if (isTRUE(object$sigma_v_at_bound)) {
     return("$sigma_v_at_bound")
@@ -82,10 +61,7 @@ coef.sfareg <- function(object, ...) {
   NULL
 }
 
-## Positions at which the fit reports no standard error, whatever the reason --
-## a boundary corner, $se_at_bound, or an entry the Hessian returned as a
-## negative variance ($se_unresolved). Read off $out, the documented source of
-## truth, with $std.errors as the fallback.
+## Positions at which the fit reports no standard error, whatever the reason.
 .sfa_na_se_index <- function(object, p) {
   se <- NULL
   if (is.matrix(object$out) && "st_err" %in% colnames(object$out)) {
@@ -100,10 +76,7 @@ coef.sfareg <- function(object, ...) {
 }
 
 ## Blank row j and column j for every parameter whose standard error the fit
-## withheld. A variance the fit refused to report cannot be reinstated by
-## re-inverting the same Hessian through a different accessor, and a zero
-## off-diagonal is as much of a claim as a non-zero one. Applied to the
-## Hessian path only, for the reason given at that path.
+## withheld.
 .sfa_mask_vcov <- function(V, object, p, nm, what) {
   j <- .sfa_na_se_index(object, p)
   if (!length(j)) {
@@ -128,15 +101,7 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
   p <- length(object$coefficients)
   nm <- names(object$coefficients)
 
-  ## BHHH: the inverse of the outer product of the per-observation scores.
-  ## Worth having because it needs no Hessian at all -- it is defined whenever
-  ## the scores are, which is exactly the case the default path fails on. When
-  ## the Hessian is singular vcov() otherwise falls back to a DIAGONAL
-  ## approximation, discarding every covariance; BHHH keeps them.
-  ##
-  ## It is only as good as the information-matrix equality, so it disagrees
-  ## with the Hessian under misspecification -- which is a feature when the two
-  ## are compared deliberately and a trap when they are not. Not the default.
+  ## BHHH: inverse outer product of the scores; needs no Hessian.
   if (identical(type, "bhhh")) {
     G <- tryCatch(estfun.sfareg(object), error = function(e) NULL)
     if (is.null(G)) {
@@ -158,14 +123,7 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
   }
 
   ## Sandwich and clustered covariances, computed HERE rather than left to the
-  ## sandwich package. Both are built on the ESTIMATION scale and only then
-  ## mapped to the reported one, which is the step sandwich::sandwich() cannot
-  ## take: it composes bread and meat itself and knows nothing about
-  ## par_index/par_scale. Composing a reported-scale bread with an
-  ## estimation-scale meat is what made those estimates silently wrong for
-  ## every model whose two scales differ -- and impossible for ivsfm("IVLIML"),
-  ## which estimates 11 parameters and reports 6, where the dimensions do not
-  ## even conform.
+  ## sandwich package.
   if (type %in% c("sandwich", "clustered")) {
     what <- sprintf("vcov(type = \"%s\")", type)
     G <- tryCatch(estfun.sfareg(object), error = function(e) NULL)
@@ -203,10 +161,7 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
     if (identical(type, "sandwich")) {
       meat <- crossprod(G)
     } else {
-      ## The unit a cluster indexes is the row of estfun(), which for psfm()
-      ## and the other panel likelihoods is a FIRM, not a firm-year. Saying so
-      ## is worth more than the length check on its own: an N*T column is the
-      ## natural thing to reach for and it is the wrong length by construction.
+      ## The unit a cluster indexes is the row of estfun()
       if (is.null(cluster)) {
         stop(what, ": `cluster` is required. It indexes the rows of the score ",
           "matrix, which is one row per ", if (!is.null(object$n_units)) {
@@ -237,12 +192,7 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
         )
       }
       ## Cluster adjustment M/(M-1) ONLY, which is what sandwich::vcovCL()
-      ## applies by default -- it does not also apply the HC1 observation
-      ## factor (n-1)/(n-k). Adding that factor made the two disagree by
-      ## exactly (n-1)/(n-k), 1.4% on a 300-observation fit, which is how the
-      ## difference was identified. Matching an established implementation is
-      ## worth more here than picking the correction on first principles, and
-      ## it lets the agreement be asserted in a test.
+      ## applies by default.
       meat <- crossprod(Gc) * (M / (M - 1))
     }
     V <- Hi %*% meat %*% Hi
@@ -251,13 +201,7 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
     ))
   }
 
-  ## The default path, and so the one every generic reaches: coeftest(),
-  ## confint(), bread.sfareg() and sandwich::sandwich() all arrive here. The
-  ## boundary check is deliberately NOT applied to the three types above.
-  ## Those are alternative estimators the caller asked for by name, defined
-  ## where this one is not, which is the reason they exist and what the
-  ## advice in their own error messages rests on -- whether either is
-  ## meaningful AT a boundary is a separate question from this one.
+  ## The default path, and so the one every generic reaches.
   .void <- .sfa_se_void(object)
   if (!is.null(.void)) {
     warning("vcov(): this fit sits on the boundary recorded in ", .void,
@@ -293,17 +237,7 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
   matrix(NA_real_, p, p, dimnames = list(nm, nm))
 }
 
-## Degrees of freedom: the number of parameters ESTIMATED, which is not always
-## the number reported. ivsfm("IVLIML") maximises over 11 and reports 6, so
-## taking length(coefficients) charged AIC and BIC for 6 -- a free gift of
-## 2 * 5 = 10 AIC points against any model that reports what it estimates.
-## Falls back to the reported count for the estimators that carry no $opt.
-## Names for the ESTIMATION-scale parameter vector, which is not always the
-## reported one. ttsfm(), copsfm() and ivsfm() estimate log-sigmas and report
-## sigmas; ivsfm("IVLIML") estimates 11 and reports 6. Anything indexed by
-## opt$par -- the score matrix, the Hessian, a numerical gradient, a
-## likelihood slice -- must be labelled with these, or entry j carries the
-## name of a different parameter.
+## Degrees of freedom.
 .sfa_est_names <- function(object) {
   par <- object$opt$par
   if (is.null(par)) {
@@ -329,12 +263,7 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
 
 logLik.sfareg <- function(object, ...) {
   ## The robust divergence estimators minimise an MLq / psi / density-power
-  ## objective, NOT a negative log-likelihood, so -opt$value is not a log
-  ## likelihood and AIC()/BIC() built on it are not comparable with anything.
-  ## Measured on a 300-observation NHN fit: AIC came back -2471 against the
-  ## MLE's +609, handing the robust fit a 3080-point advantage that is purely
-  ## a change of objective. estfun() and TIC() already refuse these fits; this
-  ## refuses them in the same terms rather than returning a plausible number.
+  ## objective.
   if (!is.null(object$robust) && !identical(object$robust, "mle")) {
     warning("logLik(): the robust divergence estimators (robust = ",
       dQuote(object$robust, FALSE), ") minimise a divergence, not a negative ",
@@ -369,12 +298,8 @@ logLik.sfareg <- function(object, ...) {
       class = "logLik"
     ))
   }
-  ## opt$value is the OBJECTIVE the optimizer minimised, which is not always
-  ## the negative log-likelihood. lcsfm("LCM_CN") with penalty_c > 0 maximises
-  ## a penalised likelihood and stores the plain one separately; reporting the
-  ## penalised objective here overstated logLik by the penalty and understated
-  ## AIC by twice it -- a bias that always favoured the regularised fit, which
-  ## is backwards, since a penalty is not evidence.
+  ## opt$value is the OBJECTIVE the optimizer minimised, which is not always the
+  ## negative log-likelihood.
   val <- if (is.numeric(object$logLik_unpenalised) &&
     length(object$logLik_unpenalised) == 1L &&
     is.finite(object$logLik_unpenalised)) {
@@ -461,20 +386,14 @@ nobs.sfareg <- function(object, ...) {
   if (all(keep)) dat else dat[keep, , drop = FALSE]
 }
 
-## OLS residuals of the frontier on the rows a fit used, kept on zsfm() and
-## ttsfm() fits as `anchor_resid` so .sfa_data_check() can rebuild them from
-## recovered data and compare -- the decisive tier, where a row count alone
-## passes any decoy of the same shape (gap A48). n doubles per fit.
+## OLS residuals of the frontier on the rows a fit used.
 .sfa_anchor_resid <- function(X, Y) {
   tryCatch(as.numeric(stats::lm.fit(as.matrix(X), as.numeric(Y))$residuals),
     error = function(e) NULL
   )
 }
 
-## Does `dat` identify itself as this fit's data? Three tiers, strongest
-## first; which apply depends on what the entry point stored. nobs.sfareg() is
-## deliberately not one of them -- it re-evaluates the call itself, so the
-## check would be circular (gap A47).
+## Does `dat` identify itself as this fit's data?
 .sfa_data_check <- function(object, dat) {
   no <- function(what) list(ok = FALSE, checked = what)
   dat <- tryCatch(as.data.frame(dat), error = function(e) NULL)
@@ -490,13 +409,7 @@ nobs.sfareg <- function(object, ...) {
     return(no("variables"))
   }
 
-  ## Tier 1, decisive where the fit kept its OLS residuals: rebuild and
-  ## compare, either sign (sfm() stores them signed by `inefdec`). A tier that
-  ## cannot be computed falls through rather than rejecting.
-  ## zsfm() and ttsfm() keep the same residuals as `anchor_resid`: a private
-  ## name, because skewness_test(), spec_test() and others read
-  ## `ols_residuals` and would change behaviour on those fits (gap A48). Not
-  ## `data_*`: `object$data` above partial-matches any such name.
+  ## Tier 1, decisive where the fit kept its OLS residuals.
   orr <- object$ols_residuals
   if (is.null(orr)) orr <- object$anchor_resid
   orr <- suppressWarnings(tryCatch(as.numeric(orr), error = function(e) NULL))
@@ -549,10 +462,7 @@ nobs.sfareg <- function(object, ...) {
   list(ok = TRUE, checked = "variables")
 }
 
-## Recover the data a fit was built from: explicit newdata wins, then the copy
-## some models store on the object, then a validated search of the call.
-## Keep the caller's data on the fit, so the methods never have to find it
-## again (gap A45). A branch that already stores its own `data` keeps it.
+## Recover the data a fit was built from.
 .sfa_keep_data <- function(results, data) {
   if (is.null(results[["data", exact = TRUE]]) && !is.null(data)) {
     results$data <- data
@@ -607,6 +517,13 @@ nobs.sfareg <- function(object, ...) {
 
 ## Frontier design matrix and the matching beta, for any sfareg model.
 .sfa_xb <- function(object, newdata = NULL) {
+  if (is.character(object$model_name) && startsWith(object$model_name, "LCM")) {
+    stop("A latent class fit has one frontier per class, so there is no single ",
+      "frontier to predict from. Use efficiency(), which weights the classes ",
+      "by their posterior probabilities.",
+      call. = FALSE
+    )
+  }
   dat <- .sfa_data(object, newdata)
   f1 <- stats::formula(Formula::Formula(object$formula), lhs = 1, rhs = 1)
 
@@ -703,10 +620,7 @@ predict.sfareg <- function(object, newdata = NULL,
   z$xb - (if (cost) -1 else 1) * as.numeric(u)
 }
 
-## TRUE for a cost frontier (inefdec = FALSE), FALSE for production (the
-## default), NA if the call's `inefdec` is a name that can no longer be
-## evaluated. It is looked up where the formula was created, which is where a
-## variable passed as `inefdec` normally lives.
+## TRUE for a cost frontier (inefdec = FALSE), FALSE for production.
 .is_cost_fit <- function(object) {
   ## Every fit records the orientation it used, so a saved one resolves without
   ## re-evaluating the call's `inefdec` in an environment that may be gone.

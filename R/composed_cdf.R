@@ -83,10 +83,7 @@
         scale = g("sigu"), upper = Inf, noise = norm(g("sigv")))
     },
     "TSL" = {
-      ## Truncated skew-Laplace (Wang 2012). Read off the log-likelihood's own
-      ## normalising constant: f(u) = ((1+l)/(2l+1))(1/s)[2e^{-u/s} -
-      ## e^{-(1+l)u/s}], which integrates to 1 because 2 - 1/(1+l) =
-      ## (2l+1)/(1+l).
+      ## Truncated skew-Laplace (Wang 2012).
       s <- g("sigu"); l <- g("lambda")
       list(ldens = function(u) {
         a <- log(2) - u / s
@@ -124,16 +121,7 @@
   }
 }
 
-#' Composed-error distribution function for any cross-sectional model
-#'
-#' @param q Numeric vector of quantiles.
-#' @param model_name The model whose composed error is wanted.
-#' @param par A named parameter vector, as in `fit$out[, "par"]`.
-#' @param inefdec `TRUE` for a production frontier, `FALSE` for a cost frontier.
-#' @param lower.tail,log.p As elsewhere in R.
-#' @param n_nodes Quadrature nodes over the inefficiency term.
-#' @return A numeric vector, `P(eps <= q)` (or its log / upper tail).
-#' @export
+## Composed-error distribution function for any cross-sectional model.
 pcomposed_model <- function(q, model_name, par, inefdec = TRUE,
                             lower.tail = TRUE, log.p = FALSE, n_nodes = 128) {
   if (!is.numeric(q)) stop("`q` must be numeric.", call. = FALSE)
@@ -185,16 +173,7 @@ pcomposed_model <- function(q, model_name, par, inefdec = TRUE,
   if (isTRUE(log.p)) out else exp(out)
 }
 
-#' Composed-error CDF evaluated from a fitted model
-#'
-#' @param object An `"sfareg"` fit from [sfm()].
-#' @param q Quantiles. Defaults to the fit's own composed-error residuals,
-#'   which requires `data`.
-#' @param data The data frame the model was fitted to, needed whenever `q` is
-#'   not given. Defaults to the data stored on the fit, else the fit's `call`.
-#' @param ... Passed to [pcomposed_model()].
-#' @return A numeric vector of probabilities.
-#' @export
+## Composed-error CDF evaluated from a fitted model.
 composed_cdf <- function(object, q = NULL, data = NULL, ...) {
   if (!inherits(object, "sfareg")) {
     stop("`object` must be an \"sfareg\" fit.", call. = FALSE)

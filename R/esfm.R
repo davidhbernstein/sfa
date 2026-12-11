@@ -1,8 +1,4 @@
 ## Hafner, Manner and Simar (2018), Econometric Reviews 37(4):380-400.
-## The "wrong skewness" problem: a model that tolerates it.
-## One parameter gamma: its size is the inefficiency scale, its sign the skewness
-## direction. gamma > 0 is the classical model; gamma = 0 is interior, so the LR
-## test of no inefficiency is chi2(1). See notes/code_history/esfm.md.
 
 ## a0 solves E[u | h-] = E[u | h+]; both are quoted to ten digits in the paper
 ## for the half-normal, and derived here for the exponential from
@@ -54,12 +50,7 @@
       B <- a0 * g
       z2 <- w / sigma_v - sigma_v / g
       z1 <- z2 + B / sigma_v
-      ## f(w) = C exp(sv^2/(2 g^2) - w/g) [Phi(z1) - Phi(z2)]. For z2 <= 0 it is
-      ## written through .log_phi_tilt(z2) so the exp(-w/g) tilt never forms.
-      ## For z2 > 0 both Phi's are near 1 and log Phi(z1) - log Phi(z2)
-      ## cancels to nothing (the density came out 200 log-units too HIGH at
-      ## w = 20, A103b), so the difference is taken in the upper tails,
-      ## Phi(-z2) - Phi(-z1), where it is stable.
+      ## f(w) = C exp(sv^2/(2 g^2) - w/g) [Phi(z1) - Phi(z2)].
       C <- -log(g) - a0 - log1p(-exp(-a0))
       out <- numeric(length(w))
       lo <- z2 <= 0
@@ -72,15 +63,7 @@
   }
 }
 
-#' Stochastic frontier tolerating the wrong skewness
-#'
-#' @param formula,data Model and data, as for [sfm()].
-#' @param dist `"halfnormal"` or `"exponential"` for the base inefficiency
-#'   density.
-#' @param inefdec `TRUE` for a production frontier, `FALSE` for a cost frontier.
-#' @param start Optional numeric start, `c(gamma, sigma_v, beta)`.
-#' @return An object of class `"esfm"` (also `"sfareg"`).
-#' @export
+## Stochastic frontier tolerating the wrong skewness.
 esfm <- function(formula, data, dist = c("halfnormal", "exponential"),
                  inefdec = TRUE, start = NULL) {
   dist <- match.arg(dist)
@@ -242,12 +225,7 @@ esfm <- function(formula, data, dist = c("halfnormal", "exponential"),
       num / den
     }, numeric(1)))
   }
-  ## Exponential: the posterior is a normal with sd sigma_v truncated to the
-  ## support. gamma > 0: u ~ Exp(g) on [0, Inf), mean -w - sv^2/g, which is
-  ## Battese-Coelli. gamma < 0: the MIRRORED density, prop. to exp(-(B - u)/g)
-  ## = exp(+u/g) on [0, B] -- the one the likelihood uses -- so the mean is
-  ## -w + sv^2/g, truncated to [0, B] (A103a: this integrated exp(-u/g) for
-  ## both signs). Both in closed form.
+  ## Exponential.
   g <- abs(gam)
   if (gam > 0) {
     return(.te_battese_coelli(-w - sv^2 / g, sv))
@@ -271,11 +249,7 @@ esfm <- function(formula, data, dist = c("halfnormal", "exponential"),
   out
 }
 
-#' Likelihood ratio test that the composed error is symmetric
-#'
-#' @param object An `"esfm"` fit.
-#' @return A one-row data frame.
-#' @export
+## Likelihood ratio test that the composed error is symmetric.
 symmetry_test <- function(object) {
   if (!inherits(object, "esfm")) {
     stop("`object` must come from esfm().", call. = FALSE)

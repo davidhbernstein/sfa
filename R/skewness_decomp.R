@@ -1,28 +1,4 @@
-## Bonanno, De Giovanni and Domma (2017), "The 'wrong skewness' problem: a
-## re-specification of stochastic frontiers", Journal of Productivity Analysis
-## 47:49-64.  Gap L31.
-##
-## Their argument, and the reason this function exists: the composed error
-## eps = v - u has a third central moment that splits into three additive
-## pieces, and the classic model forces TWO of them to zero. Write
-## Utilde = u - E u and Vtilde = v - E v; then
-##
-##   E[(eps - E eps)^3] = E[Vtilde^3] - E[Utilde^3] - 3E[Vtilde^2 Utilde]
-##                                                  + 3E[Vtilde Utilde^2]
-##
-## and the last two vanish under independence. A normal v kills the first as
-## well, leaving nothing but the inefficiency term -- which is why, under the
-## textbook specification, a positively skewed residual has nowhere to go but
-## sigma_u = 0. Skew in the noise, or dependence between the two components,
-## are perfectly ordinary explanations that the textbook model cannot express.
-## That is the sense in which the wrong-skewness anomaly is, in their phrase,
-## an ill-posed problem.
-##
-## For an exponential u, a generalized-logistic v and an FGM copula the three
-## pieces have the closed form of their Eq. (11); this function computes the
-## dependence piece by quadrature instead, which agrees with that closed form
-## (see tests/testthat/test-skewdecomp.R) and also covers the marginals and
-## copulas Eq. (11) does not.
+## Wrong-skewness decomposition (Bonanno, De Giovanni and Domma 2017).
 
 ## Quantile functions on the (0,1) scale, so the cross moments become an
 ## integral over the unit square against the copula density.
@@ -60,11 +36,7 @@
   list(mean = 0, var = vr, m3 = m3)
 }
 
-## Gauss-Legendre on (0,1)^2. The copula density's FIRST argument is the noise
-## margin and its second the inefficiency margin, matching copsfm(); the
-## rotated families are not symmetric in their arguments, so the order is not
-## a free choice. 160 nodes per side is where the FGM case stops moving in the
-## ninth digit.
+## Gauss-Legendre on (0,1)^2.
 .sd_grid <- function(su, sv, av, udist, vdist, copula, cpar, nodes) {
   gl <- .gauss_legendre_01(as.integer(nodes))
   a <- gl$nodes
@@ -90,10 +62,7 @@
   )
 }
 
-## The median of eps = v - u. No closed form exists for any of these pairs.
-## P(eps <= q) = int_0^1 int_0^{G_V(q + Q_U(a))} c(b, a) db da: the inner
-## integral is the copula density over the noise margin at fixed inefficiency,
-## so no copula CDF is needed.
+## The median of eps = v - u.
 .sd_median <- function(su, sv, av, udist, vdist, copula, cpar, nodes) {
   gl <- .gauss_legendre_01(as.integer(nodes))
   a <- gl$nodes
@@ -175,10 +144,7 @@ skewness_decomp <- function(object, nodes = 160L) {
   gg <- .sd_grid(su, sv, av, udist, vdist, cop, cpar, nodes)
   cr <- .sd_cross(gg)
 
-  ## Under independence the two cross terms are exactly zero -- E[Vtilde] and
-  ## E[Utilde] are both zero and the expectations factor -- so they are set,
-  ## not integrated. Quadrature would put 1e-6 of its own noise on a quantity
-  ## that is analytically nil, and readers would reasonably wonder what it was.
+  ## Under independence the two cross terms are exactly zero.
   indep <- identical(cop, "independent") || !is.finite(cpar)
   comp <- c(
     inefficiency = -um$m3,
@@ -187,10 +153,7 @@ skewness_decomp <- function(object, nodes = 160L) {
   )
   tot <- sum(comp)
 
-  ## Zenga's median-based measure, their Eq. (13). It is the quantity whose
-  ## SIGN says which way the density actually leans; the third central moment
-  ## can disagree with it, and when it does the "wrong skewness" reading of a
-  ## positive m3 is the wrong reading.
+  ## Zenga's median-based skewness, their Eq. (13).
   e_mean <- vm$mean - um$mean
   e_var <- vm$var + um$var - if (indep) 0 else 2 * cr[["vu"]]
   e_med <- .sd_median(su, sv, av, udist, vdist, cop, cpar, nodes)

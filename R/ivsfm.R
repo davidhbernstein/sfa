@@ -1,8 +1,5 @@
 ## Amsler, Prokhorov and Schmidt (2016) JoE 190:280-288, and (2017) JoE
-## 199:131-140. Endogenous regressors in a stochastic frontier: correlation
-## between the regressors and the NOISE v. See notes/code_history/ivsfm.md for
-## the derivation, the parameterization that keeps sigma_c positive, and why
-## the two papers share one likelihood.
+## 199:131-140.
 ivsfm <- function(formula,
                   endogenous,
                   instruments,
@@ -239,16 +236,8 @@ ivsfm <- function(formula,
     return(.sfa_keep_data(results, data_supplied))
   }
 
-  ## ---- the LIML / control-function likelihood ----------------------------
-  ## Parameter layout:
-  ##   beta (k) | log sigma_u | log sigma_v | delta (n_q) | t (m) |
-  ##   [ Pi (L*m) | chol(Sigma_xi) (m(m+1)/2)  -- IVLIML only ]
-  ##
-  ## `t` carries the v-to-xi correlation through r = t/sqrt(1+||t||^2), which
-  ## lands in the open unit ball for ANY real t. That matters: sigma_c^2 =
-  ## sigma_v^2 (1 - ||r||^2), so an unconstrained rho could drive the
-  ## conditional noise variance negative and the likelihood undefined. This
-  ## transform makes that unreachable rather than merely penalized.
+  ## LIML / control-function likelihood; see code_history for the parameter
+  ## layout.
   k <- ncol(X)
   i_b <- 1:k
   i_su <- k + 1L
@@ -271,11 +260,7 @@ ivsfm <- function(formula,
   diag(ch0) <- log(pmax(diag(ch0), 1e-6))
   ch0 <- ch0[lower.tri(ch0, diag = TRUE)]
 
-  ## `per_obs = TRUE` returns the per-observation log-likelihood contributions
-  ## instead of the negative sum, for estfun.sfareg() and vcov(type = "bhhh").
-  ## th is the ESTIMATION-scale vector: log sigmas, the raw t behind rho, and
-  ## (IVLIML only) reduced-form parameters that are never reported. vcov()
-  ## maps it onto the reported scale with the `par_scale` Jacobian below.
+  ## `per_obs = TRUE` returns per-observation log-likelihoods (estfun, BHHH).
   like.core <- function(th, use_full, per_obs = FALSE) {
     ## A refused draw keeps one entry per observation under per_obs; the
     ## scalar barrier would collapse estfun()'s score matrix.
@@ -325,25 +310,7 @@ ivsfm <- function(formula,
   start_v <- c(b_2sls, log(su0), log(sv0), rep(0, n_q), rep(0, m))
   if (has_int) start_v[1L] <- start_v[1L] + S * su0 * sqrt(2 / pi)
 
-  ## IVLIML is seeded from the IVCF solution rather than from t = 0. See
-  ## notes/code_history/ivsfm.md; the short version is that t = 0 is the WORST
-  ## available start for this likelihood. rho = t/sqrt(1+t't), so t = 0 is
-  ## rho = 0 exactly, the point where the frontier and reduced-form blocks are
-  ## independent and the data carry no gradient information about which way
-  ## rho should move. It is also the centre of the box, since
-  ## span = pmax(10*abs(start_v), 10) makes the bound +-10 when the start is
-  ## zero, so the far corner t = -10 (rho = -10/sqrt(101) = -0.99503719) sits
-  ## exactly as far away as the true optimum. On the Hou, Ramalho and
-  ## Roseta-Palma (2025) design the optimizer took that corner on 27 of 300
-  ## draws at rho = 0.8 and 6 of 300 at rho = 0.4, returning beta2 near 6
-  ## against a truth of 0.5, with no error and no warning.
-  ##
-  ## IVCF is the same likelihood with Pi and chol(Sigma_xi) pinned at their OLS
-  ## values, so its solution is a valid point of THIS parameter space once
-  ## those two blocks are appended -- not an approximation being borrowed from
-  ## a different model. It never fails on these designs (0 of 300), costs a
-  ## fraction of a second, and lands t near its optimum, which both gives the
-  ## search a gradient and recentres the box away from the corner.
+  ## IVLIML is seeded from the IVCF solution rather than from t = 0.
   if (full) {
     like.cf <- function(th) like.core(th, FALSE)
     span0 <- pmax(10 * abs(start_v), 10)
@@ -398,18 +365,7 @@ ivsfm <- function(formula,
   End.Time <- end.time(Start.Time)
   st_err <- .hessian_se(opt, optHessian)
 
-  ## Report on the scale users think in: sigma_u, sigma_v and the correlations
-  ## rho, not their unconstrained transforms. Delta-method throughout.
-  ##
-  ## rho's standard errors used to be NA here, on the ground that r = t/s with
-  ## s = sqrt(1 + t't) is a vector map whose Jacobian is not diagonal. It is
-  ## not diagonal, but it is short:
-  ##
-  ##   dr_i/dt_j = delta_ij/s - t_i t_j/s^3   =>   J = (I - r r') / s,
-  ##
-  ## so Var(rho) = J V_tt J'. At the null rho = 0 the map is the identity, which
-  ## is what makes endogeneity_test() well behaved there. See
-  ## notes/code_history/ivsfm.md.
+  ## Report on the scale users think in.
   th <- opt$par
   su <- exp(th[i_su])
   sv <- exp(th[i_sv])
@@ -460,11 +416,8 @@ ivsfm <- function(formula,
   }
   if (!is.null(.sm)) warning(.sm$message, call. = FALSE)
 
-  ## ---- inefficiency, APS (2016) Eqs (14)-(15) -----------------------------
-  ## The predictor conditions on eta as well as epsilon: eta is correlated with
-  ## v and so carries information about u even though u is independent of eta.
-  ## That is what sigma_c < sigma_v buys, and it is a strictly better predictor
-  ## than the plain JLMS.
+  ## Inefficiency predictor conditioning on eta as well as eps (APS 2016, Eqs
+  ## 14-15).
   Pim <- if (full) matrix(th[i_pi], L, m) else Pi_ols
   Lc <- if (full) .chol_from(th[i_ch]) else Lc_ols
   Xi <- P - Z %*% Pim
@@ -503,17 +456,7 @@ ivsfm <- function(formula,
   ## Appended, not rebuilt: re-listing a long value vector against a long name
   ## vector to add one field is how a misalignment gets introduced.
   if (!is.null(.sm)) results$se_unresolved <- .sm
-  ## Optionally retain the objective for estfun()/vcov(type = "bhhh"), with a
-  ## FULL delta-method Jacobian rather than a diagonal one. Two reasons it has
-  ## to be a matrix here:
-  ##
-  ##   * rho = t / sqrt(1 + t't) is a vector function of the whole t block, so
-  ##     d rho / d t is the dense (I - rho rho')/ss that the Hessian path
-  ##     already applies as J_rho -- reused verbatim, not recomputed.
-  ##   * IVLIML additionally estimates Pi and chol(Sigma_xi), which it never
-  ##     reports. Those columns are zero here, so J marginalises them: the
-  ##     reported block of the INVERSE, which is what vcov() forms, rather
-  ##     than the inverse of the reported block.
+  ## Optionally retain the objective, with a full delta-method Jacobian.
   {
     p_rep <- length(par)
     Jm <- matrix(0, p_rep, length(th))
