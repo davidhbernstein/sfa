@@ -773,6 +773,19 @@ wrong result came without an error or a warning.
   their starting values, without standard errors and with NA efficiency scores,
   and said nothing.
 
+* **`psfm("TRE_Z")`, `"TFE_WMLE"` and `"FD"` no longer drop a failed firm from
+  the likelihood.** A firm whose log-likelihood contribution was NaN or infinite
+  was left out of the sum rather than penalised, so a parameter region where
+  firms fail scored better than it should -- the defect fixed for `sfm()`,
+  `lcsfm()` and `zsfm()` in 1.3.0's finite-penalty change. Such a contribution
+  now adds the same finite penalty. With it, those three models also adopt the
+  rule `sfm()` uses at a bound: a parameter within the Hessian's differencing
+  step of its lower bound has no standard error, the others are conditional on
+  it, `$se_at_bound` names it and a warning says so. Without that rule the
+  penalty would have handed such a parameter a spurious standard error. On the
+  convergence designs for all four entries, estimates and standard errors are
+  unchanged to the last bit.
+
 * **`psfm("FD")` no longer floods the console with "NaNs produced"** when
   `sig_u2` sits on its lower bound. The numerical Hessian steps across the bound
   there; the fit's own warning that the coordinate has no standard error is the

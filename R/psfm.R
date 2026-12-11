@@ -1209,8 +1209,9 @@ psfm <- function(formula,
 
       fn1_apply[which(fn1_apply == Inf)] <- (.SFA_CONSTANTS$MAX_VALUE)^.1
       fn1_apply[which(fn1_apply == -Inf)] <- -(.SFA_CONSTANTS$MAX_VALUE)^.1
+      fn1_apply[!is.finite(fn1_apply)] <- .SFA_CONSTANTS$NONFINITE_PENALTY / length(fn1_apply)
 
-      return(sum(fn1_apply[is.finite(fn1_apply)]))
+      return(sum(fn1_apply))
     }
 
     ## integration = "quadrature": the exact likelihood, sigma_u per row.
@@ -1255,7 +1256,8 @@ psfm <- function(formula,
     start_v <- Opt$start_v
     End.Time <- end.time(Start.Time)
 
-    .ft <- .psfm_fill_out(out, opt, optHessian, model_name, unusable = .hessian_unusable(opt$hessian))
+    .ft <- .psfm_fill_out(out, opt, optHessian, model_name, unusable = .hessian_unusable(opt$hessian),
+      lower = c(rep(.SFA_CONSTANTS$MIN_POSITIVE, 2), rep(-Inf, length(opt$par) - 2L)))
     out <- .ft$out
     .sm <- .ft$sm
 
@@ -1291,6 +1293,7 @@ psfm <- function(formula,
     ## Appended, not rebuilt: re-listing a long value vector against a
     ## long name vector to add one field is how a misalignment gets in.
     if (!is.null(.sm)) results$se_unresolved <- .sm
+    if (!is.null(.ft$se_at_bound)) results$se_at_bound <- .ft$se_at_bound
     ## The variance-determinant block.
     results$z_spec <- .psfm_z_spec(data, z_vars, out["par", ], "halfnormal",
                                    anchor = 3L + n_x_vars)
@@ -1595,7 +1598,8 @@ psfm <- function(formula,
         ll_i[!is.finite(ll_i)] <- -sqrt(.SFA_CONSTANTS$MAX_VALUE / length(ll_i))
         return(unname(ll_i))
       }
-      return(sum(fn1_apply[is.finite(fn1_apply)]))
+      fn1_apply[!is.finite(fn1_apply)] <- .SFA_CONSTANTS$NONFINITE_PENALTY / length(fn1_apply)
+      return(sum(fn1_apply))
     }
 
     Start.Time <- start.time()
@@ -1679,7 +1683,8 @@ psfm <- function(formula,
     exp_u_hat <- .te_battese_coelli(-eps_hat * sig_u^2 / sig^2, sig_star)
 
     .ft <- .psfm_fill_out(out, opt, optHessian, model_name,
-      unusable = .hessian_unusable(opt$hessian))
+      unusable = .hessian_unusable(opt$hessian),
+      lower = c(rep(.SFA_CONSTANTS$MIN_POSITIVE, 2), rep(-Inf, length(opt$par) - 2L)))
     out <- .ft$out
     .sm <- .ft$sm
     results <- list(t(out), c(opt), End.Time, start_v, r_hat_m, exp_u_hat, model_name, formula, data, .out_row(out, "par"), .out_row(out, "st_err"), .out_row(out, "t-val"), call)
@@ -1689,6 +1694,7 @@ psfm <- function(formula,
     ## Appended, not rebuilt: re-listing a long value vector against a
     ## long name vector to add one field is how a misalignment gets in.
     if (!is.null(.sm)) results$se_unresolved <- .sm
+    if (!is.null(.ft$se_at_bound)) results$se_at_bound <- .ft$se_at_bound
     if (isTRUE(keep_objective)) {
       results$objective <- like.tfe
       results$n_units <- N
@@ -2064,7 +2070,8 @@ psfm <- function(formula,
         ll_i[!is.finite(ll_i)] <- -sqrt(.SFA_CONSTANTS$MAX_VALUE / length(ll_i))
         return(unname(ll_i))
       }
-      return(sum(fn1_apply[is.finite(fn1_apply)]))
+      fn1_apply[!is.finite(fn1_apply)] <- .SFA_CONSTANTS$NONFINITE_PENALTY / length(fn1_apply)
+      return(sum(fn1_apply))
     }
 
     ## Lower bounds.
@@ -2180,7 +2187,8 @@ psfm <- function(formula,
     }
 
     .ft <- .psfm_fill_out(out, opt, optHessian, model_name,
-      unusable = .hessian_unusable(opt$hessian), inverse = qr.solve)
+      unusable = .hessian_unusable(opt$hessian), inverse = qr.solve,
+      lower = .fd_lower(-Inf))
     out <- .ft$out
     .sm <- .ft$sm
     results <- list(t(out), c(opt), End.Time, start_v, model_name, formula, u_hat, h_hat, exp_u_hat, data, .out_row(out, "par"), .out_row(out, "st_err"), .out_row(out, "t-val"), call)
@@ -2197,6 +2205,7 @@ psfm <- function(formula,
     ## Appended, not rebuilt: re-listing a long value vector against a
     ## long name vector to add one field is how a misalignment gets in.
     if (!is.null(.sm)) results$se_unresolved <- .sm
+    if (!is.null(.ft$se_at_bound)) results$se_at_bound <- .ft$se_at_bound
     if (isTRUE(keep_objective)) {
       results$objective <- like.fd
       results$n_units <- N

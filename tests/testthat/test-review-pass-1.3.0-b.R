@@ -91,3 +91,30 @@ test_that("efficiency() refuses a short newdata on a panel fit", {
   f <- suppressWarnings(psfm(y ~ x, data = d, model_name = "TRE", individual = "id", time = "t"))
   expect_error(efficiency(f, newdata = d[1:10, ]), "estimation sample only")
 })
+
+test_that(".psfm_fill_out() withholds the SE of a coordinate on its bound (A56)", {
+  H <- matrix(c(4, 1, 0, 1, 3, 0.5, 0, 0.5, 2), 3, 3)
+  out <- matrix(0, 3, 3, dimnames = list(c("par", "st_err", "t-val"), c("a", "b", "c")))
+  opt <- list(par = c(1e-6 + 1e-4, 0.5, 1), hessian = H)
+  ## No bound given: the full inverse, as before.
+  r0 <- .psfm_fill_out(out, opt, TRUE, "FD", unusable = FALSE)
+  expect_equal(unname(r0$out["st_err", ]), sqrt(diag(solve(H))))
+  expect_null(r0$se_at_bound)
+  ## First coordinate within the stencil of its bound: NA there, the rest from
+  ## the free block.
+  expect_warning(r1 <- .psfm_fill_out(out, opt, TRUE, "FD", unusable = FALSE,
+    lower = c(1e-6, -Inf, -Inf)), "lies on its lower bound")
+  expect_true(is.na(r1$out["st_err", "a"]))
+  expect_equal(unname(r1$out["st_err", c("b", "c")]), sqrt(diag(solve(H[2:3, 2:3]))))
+  expect_identical(r1$se_at_bound, "a")
+})
+
+test_that("psfm(\"FD\")'s objective penalises a failed firm instead of dropping it", {
+  d <- .rp2_panel()
+  f <- suppressWarnings(psfm(y ~ x | z, data = d, model_name = "FD", individual = "id",
+    time = "t", keep_objective = TRUE))
+  p <- f$opt$par
+  q <- p; q[1] <- -abs(p[1]) - 1e-3   # sig_u2 < 0: every firm's term is NaN
+  expect_equal(f$objective(q), .SFA_CONSTANTS$NONFINITE_PENALTY)
+  expect_true(f$objective(q) > f$objective(p))
+})

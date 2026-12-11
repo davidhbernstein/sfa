@@ -3682,27 +3682,45 @@
 }
 
 ## Fill the 3 x p table; the missing-SE warning is raised here (A65).
-.psfm_fill_out <- function(out, opt, optHessian, model_name, unusable, inverse = solve) {
+.psfm_fill_out <- function(out, opt, optHessian, model_name, unusable, inverse = solve,
+                           lower = NULL) {
+  ## A coordinate within optim()'s Hessian stencil of its lower bound was
+  ## differenced across the domain penalty: no SE for it, the rest conditional
+  ## on it (A56, as in sfm()).
+  at_bound <- if (is.null(lower)) rep(FALSE, length(opt$par)) else
+    .hessian_stencil_at_bound(opt$par, lower)
   st_err <- if (unusable || optHessian == FALSE) {
     rep(NA, length(opt$par))
   } else {
+    free <- which(!at_bound)
+    se <- rep(NA_real_, length(opt$par))
     ## A singular but non-zero Hessian makes solve() error; keep the fit (A65).
-    tryCatch(suppressWarnings(.sfa_se_from_var(diag(inverse(opt$hessian)))),
-      error = function(e) rep(NA_real_, length(opt$par))
+    se[free] <- tryCatch(
+      suppressWarnings(.sfa_se_from_var(diag(as.matrix(inverse(
+        opt$hessian[free, free, drop = FALSE]))))),
+      error = function(e) rep(NA_real_, length(free))
     )
+    se
   }
   out[1, ] <- opt$par
   out[2, ] <- st_err
   out[3, ] <- opt$par / st_err
-  sm <- if (optHessian == TRUE) {
-    .se_missing_report(out["st_err", ], colnames(out), opt$hessian,
-      paste0("psfm(model_name = \"", model_name, "\"): ")
-    )
-  } else {
-    NULL
+  label <- paste0("psfm(model_name = \"", model_name, "\"): ")
+  sm <- NULL
+  se_at_bound <- NULL
+  if (optHessian == TRUE) {
+    se_chk <- out["st_err", ]
+    se_chk[at_bound] <- 0
+    sm <- .se_missing_report(se_chk, colnames(out), opt$hessian, label)
+    if (!unusable && any(at_bound)) se_at_bound <- colnames(out)[at_bound]
   }
   if (!is.null(sm)) warning(sm$message, call. = FALSE)
-  list(out = out, sm = sm)
+  if (!is.null(se_at_bound)) {
+    warning(label, paste(se_at_bound, collapse = ", "), " lies on its lower ",
+      "bound, so it has no standard error. The other standard errors are ",
+      "conditional on it. Inspect $se_at_bound.", call. = FALSE)
+  }
+  list(out = out, sm = sm, se_at_bound = se_at_bound)
 }
 
 .psfm_re_results <- function(out, opt, data, total_time, start_v, model_name, formula,
