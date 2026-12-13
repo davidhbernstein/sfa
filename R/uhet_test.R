@@ -3,16 +3,16 @@
 ## b(psi) = E[u | eps] - E[u], as an explicit function of the parameter vector,
 ## so its Jacobian in psi can be taken. Demeaning by the MODEL's E[u] rather
 ## than by the sample mean is what makes b a clean function of psi.
-.ks_b_of_psi <- function(psi, Y, X, model_name, inefdec) {
-  k <- ncol(X)
-  p <- length(psi)
-  beta <- psi[(p - k + 1L):p]
+.ks_b_of_psi <- function(psi, Y, X, model_name, inefdec, ix) {
+  ## The scales by name, the slopes by their positions in psi: a regressor may
+  ## be called "sigma" too, and then only the first "sigma" is the scale.
+  beta <- psi[ix]
   eps <- as.numeric(Y - X %*% beta)
   if (!isTRUE(inefdec)) eps <- -eps
 
   if (identical(model_name, "NHN")) {
-    lam <- psi[1]
-    sg <- psi[2]
+    lam <- psi[["lambda"]]
+    sg <- psi[["sigma"]]
     s2 <- sg^2
     su <- sg * lam / sqrt(1 + lam^2)
     sv <- sg / sqrt(1 + lam^2)
@@ -20,8 +20,8 @@
     sig_star <- su * sv / sg
     Eu <- su * sqrt(2 / pi)
   } else {
-    sv <- psi[1]
-    su <- psi[2]
+    sv <- psi[["sigv"]]
+    su <- psi[["sigu"]]
     mu_star <- -eps - sv^2 / su
     sig_star <- rep_len(sv, length(eps))
     Eu <- su
@@ -81,6 +81,20 @@ uhet_test <- function(object, z, data = NULL) {
     )
   }
   X <- X[, bn, drop = FALSE]
+  ## Homoskedastic fits only: with uhet, vhet or the like the scales are
+  ## determinant coefficients, and the half-normal or exponential E[u | eps]
+  ## below would read the wrong parameters.
+  scale_nm <- if (identical(mn, "NHN")) c("lambda", "sigma") else c("sigv", "sigu")
+  if (!is.null(object$het) || length(psi) != length(scale_nm) + ncol(X) ||
+    !identical(names(psi)[seq_along(scale_nm)], scale_nm)) {
+    stop("uhet_test(): implemented for the homoskedastic ", mn, " model, ",
+      "whose scales are ", paste(scale_nm, collapse = " and "), ". This fit ",
+      "models the variances with determinants (uhet, vhet or the like), so ",
+      "test them by their own coefficients in the fit instead.",
+      call. = FALSE
+    )
+  }
+  ix <- unname(ix)
   inefdec <- .sfa_inefdec(object)
   N <- length(Y)
   ## `data` has to be the data the model was FITTED to, not merely a data frame
@@ -117,7 +131,7 @@ uhet_test <- function(object, z, data = NULL) {
     )
   }
 
-  bhat <- .ks_b_of_psi(psi, Y, X, mn, inefdec)
+  bhat <- .ks_b_of_psi(psi, Y, X, mn, inefdec, ix)
   B <- crossprod(Z) / N
   Bi <- tryCatch(solve(B), error = function(e) NULL)
   if (is.null(Bi)) {
@@ -140,7 +154,7 @@ uhet_test <- function(object, z, data = NULL) {
       call. = FALSE
     )
   }
-  S <- S[, names(psi), drop = FALSE]
+  if (!identical(colnames(S), names(psi))) S <- S[, names(psi), drop = FALSE]
   Io <- crossprod(S) / N
   ## Near the boundary the OPG information is not merely singular but close
   ## enough to it that solve() succeeds and returns nonsense, so test the
@@ -157,7 +171,7 @@ uhet_test <- function(object, z, data = NULL) {
   Ii <- solve(Io)
   R <- S %*% t(Ii) ## r_i', one row per observation
 
-  Jb <- numDeriv::jacobian(function(t) .ks_b_of_psi(t, Y, X, mn, inefdec), psi)
+  Jb <- numDeriv::jacobian(function(t) .ks_b_of_psi(t, Y, X, mn, inefdec, ix), psi)
   G <- crossprod(Z, Jb) / N ## k x p
   U <- Z * res + R %*% t(G)
   A_corr <- crossprod(U) / N

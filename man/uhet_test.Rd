@@ -6,9 +6,10 @@ uhet_test(object, z, data = NULL)
 }
 \arguments{
 \item{object}{An \code{"sfareg"} fit from \code{\link{sfm}} with
-\code{model_name = "NHN"} or \code{"NE"}, fitted \emph{without} \code{uhet}
-and with \code{keep_objective = TRUE}. This is the first step, estimated
-under the null.}
+\code{model_name = "NHN"} or \code{"NE"}, homoskedastic (fitted
+\emph{without} \code{uhet}, \code{vhet} or any other variance determinant;
+such a fit is refused) and with \code{keep_objective = TRUE}. This is the
+first step, estimated under the null.}
 \item{z}{A one-sided formula (e.g. \code{~ z1 + z2}) or a numeric matrix of
 the characteristics whose effect on inefficiency is being tested.}
 \item{data}{The data the model was fitted to.}
