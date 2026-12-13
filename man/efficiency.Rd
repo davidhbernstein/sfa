@@ -30,7 +30,10 @@ efficiency(object, type = c("bc", "jlms", "mode"), logDepVar = TRUE,
   \eqn{E[\exp(-h_i) \mid \cdot]}, one value per \emph{firm}. Only
   \code{psfm()}'s \code{"GTRE"}, \code{"GTRE_FML"} and \code{"GTRE_Z"} have
   a persistent component; asking any other fit for one is an error rather than
-  a silent fall back to the transient score.}
+  a silent fall back to the transient score. Those fits store the persistent
+  score as \eqn{E[\exp(-h_i) \mid \cdot]} only, so \code{"persistent"} is
+  available with \code{type = "bc"}; with \code{"jlms"} or \code{"mode"} it
+  is an error.}
 }
 \details{
 \bold{Which predictor.} The three differ in what they report about the same

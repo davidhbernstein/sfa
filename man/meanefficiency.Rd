@@ -56,7 +56,10 @@ the quantile of the mixture, so the supra-percentile means are those of the
 sample's most efficient \eqn{p}, with closed-form partial integrals. New in
 1.3.0; these fits used to give an error. \code{parameters} then gives the
 mean, minimum and maximum of \eqn{\sigma_U} (and the mean of \eqn{\mu}
-where it varies).
+where it varies). An \code{"NG"} fit with \code{shapehet} is handled the same
+way, from the gamma closed forms with each observation's own shape;
+\code{parameters} then gives the scale and the mean, minimum and maximum of
+the shape. An \code{"NNAK"} fit with \code{shapehet} is an error.
 }
 \value{
 A list with \code{model}, \code{distribution}, the \code{parameters} used,

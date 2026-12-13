@@ -1631,24 +1631,29 @@
         su <- if (wrong) 0 else (m3 / (sqrt(2 / pi) * (1 - 4 / pi)))^(1 / 3)
         list(
           sigma_v = sqrt(max(m2 - su^2 * (1 - 2 / pi), .Machine$double.eps)),
-          sigma_u = su, extra = NULL, eu = su * sqrt(2 / pi)
+          sigma_u = su, extra = NULL, eu = su * sqrt(2 / pi),
+          vu = su^2 * (1 - 2 / pi)
         )
       },
       "NE" = {
         su <- if (wrong) 0 else (-m3 / 2)^(1 / 3)
         list(
           sigma_v = sqrt(max(m2 - su^2, .Machine$double.eps)),
-          sigma_u = su, extra = NULL, eu = su
+          sigma_u = su, extra = NULL, eu = su, vu = su^2
         )
       },
       "NG" = {
         k4 <- m4 - 3 * m2^2
         bad <- wrong || !is.finite(k4) || k4 <= 0
         su <- if (bad) 0 else -k4 / (3 * m3)
-        sh <- if (bad || su <= 0) 1 else -m3 / (2 * su^3)
+        ## No admissible solution: the shape is not estimated, so NA rather
+        ## than a placeholder that reads as an estimate.
+        sh <- if (bad || su <= 0) NA_real_ else -m3 / (2 * su^3)
+        vu <- if (is.na(sh)) 0 else sh * su^2
         list(
-          sigma_v = sqrt(max(m2 - sh * su^2, .Machine$double.eps)),
-          sigma_u = su, extra = c(mu = sh), eu = sh * su
+          sigma_v = sqrt(max(m2 - vu, .Machine$double.eps)),
+          sigma_u = su, extra = c(mu = sh), eu = if (is.na(sh)) 0 else sh * su,
+          vu = vu, k4_bad = !wrong && bad
         )
       },
       ## Carree (2002) binomial inefficiency, by corrected OLS.
@@ -1692,6 +1697,13 @@
     if (identical(model_name, "NB")) wrong <- !is.finite(pars$extra[["n_bin"]])
   }
 
+  ## No admissible solution although the skew is right: NG's fourth cumulant
+  ## is not positive, or (the Type II failure of Olson, Schmidt and Waldman)
+  ## the implied Var(u) exceeds m2, so sigma_v^2 would be negative and
+  ## sigma_v is only its floor.
+  ng_k4_bad <- isTRUE(pars$k4_bad)
+  type_ii <- !wrong && !ng_k4_bad && isTRUE(pars$vu > m2)
+
   ## The only coefficient COLS corrects. OLS slopes are already consistent.
   b_cols <- b
   if (!is.na(intercept_col) && intercept_col >= 1 && intercept_col <= length(b)) {
@@ -1711,6 +1723,7 @@
     beta = b_cols, se_beta = se_b, sigma_v = pars$sigma_v,
     sigma_u = pars$sigma_u, extra = pars$extra, eu = pars$eu,
     residuals = as.numeric(Y - X %*% b_cols), wrong_skew = wrong,
+    ng_k4_bad = ng_k4_bad, type_ii = type_ii,
     moments = c(m2 = m2, m3 = m3, m4 = m4), moment = moment, n_roots = n_roots
   )
 }
