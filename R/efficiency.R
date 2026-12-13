@@ -169,6 +169,7 @@ efficiency <- function(object,
   }
 
   ## y in levels.
+  if (identical(object$model_name, "KTS")) .sfa_xb(object, newdata)
   f <- tryCatch(as.numeric(.sfa_xb(object, newdata)$xb), error = function(e) NULL)
   if (is.null(f) || length(f) != length(u)) {
     stop("efficiency(logDepVar = FALSE): could not rebuild the fitted frontier ",

@@ -189,6 +189,11 @@ test_that("a KTS fit keeps its data and the rows it used", {
   expect_identical(f$data, d)
   expect_identical(f$used_rows, setdiff(seq_len(n), 4L))
   expect_equal(f$nobs, n - 1L)
+  ## Two frontiers, so the single-frontier methods refuse it by name.
+  expect_error(fitted(f), "two frontiers")
+  expect_error(residuals(f), "two frontiers")
+  expect_error(efficiency(f, logDepVar = FALSE), "two frontiers")
+  expect_length(efficiency(f), n - 1L)
 })
 
 ## ---- plot.npsfareg() ------------------------------------------------------

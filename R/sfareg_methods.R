@@ -585,6 +585,13 @@ nobs.sfareg <- function(object, ...) {
       call. = FALSE
     )
   }
+  if (identical(object$model_name, "KTS")) {
+    stop("A KTS fit (selsfm(model_name = \"kts\")) has two frontiers, one per ",
+      "technology, so there is no single frontier to predict from. coef() holds ",
+      "both, as the t0. and t1. rows; efficiency() gives the scores.",
+      call. = FALSE
+    )
+  }
   dat <- .sfa_data(object, newdata)
   f1 <- stats::formula(Formula::Formula(object$formula), lhs = 1, rhs = 1)
 

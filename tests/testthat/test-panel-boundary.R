@@ -23,7 +23,7 @@ test_that("GTRE reports a collapsed persistent scale, in both directions", {
     d <- data_gen_p(t = 6, N = 200, rand = seed, sig_u = 1, sig_v = 0.3,
                     sig_r = 0.2, sig_h = 0.4, cons = 0.5, beta1 = 0.5,
                     beta2 = 0.5)
-    pd <- plm::pdata.frame(d, index = c("name", "year"))
+    pd <- plm::pdata.frame(as.data.frame(d), index = c("name", "year"))
     w <- character(0)
     f <- withCallingHandlers(
       psfm(y_gtre ~ x1 + x2, "GTRE", pd, individual = "name",
@@ -54,7 +54,7 @@ test_that("the warning explains that the boundary can be the correct MLE", {
   skip_on_cran()
   d <- data_gen_p(t = 6, N = 200, rand = 1005, sig_u = 1, sig_v = 0.3,
                   sig_r = 0.2, sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5)
-  pd <- plm::pdata.frame(d, index = c("name", "year"))
+  pd <- plm::pdata.frame(as.data.frame(d), index = c("name", "year"))
   expect_warning(
     psfm(y_gtre ~ x1 + x2, "GTRE", pd, individual = "name", halton_num = 50,
          rand.gtre = 7L, estimator = "sml"),
@@ -71,7 +71,7 @@ test_that("psfm_bootstrap warns when bootstrapping a boundary fit", {
   ## persistent split rather than represent it.
   d <- data_gen_p(t = 6, N = 200, rand = 1005, sig_u = 1, sig_v = 0.3,
                   sig_r = 0.2, sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5)
-  pd <- plm::pdata.frame(d, index = c("name", "year"))
+  pd <- plm::pdata.frame(as.data.frame(d), index = c("name", "year"))
   f <- suppressWarnings(
     psfm(y_gtre ~ x1 + x2, "GTRE", pd, individual = "name", halton_num = 50,
          rand.gtre = 7L, estimator = "sml"))
