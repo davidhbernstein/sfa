@@ -601,6 +601,20 @@ wrong result came without an error or a warning.
   the time before and 94% after; with `x` unrelated to the effects they barely
   move.
 
+* **`"KSS"` no longer smooths by default on panels shorter than 40 periods.**
+  The cross-validated penalty flattened the basis on short panels, and what it
+  missed of the firm effects stayed in the residual, correlated with `x`. With
+  `x` correlated with the effects and a sine-shaped factor, the default biased a
+  true slope of 0.5 by 0.1 to 0.3 at T = 6 to 16, and 95% intervals covered 0%
+  to 36% of the time. Unsmoothed, the slope was unbiased at every T. The
+  number of factors is chosen unsmoothed too: it can then run to its cap of
+  floor(T/2), which leaves the slope unbiased, while choosing it smoothed
+  picked too few factors far more often in a noisy design (32% to 95% of
+  draws, against 0% to 51%), which biases the slope.
+  `kss_smooth = "gcv"` (new) or a number smooths anyway, `$kss$smooth_auto_off`
+  says when the default skipped it, and a `kss_smooth` that is not `"auto"`,
+  `"gcv"` or one non-negative number is refused.
+
 * **`mundlak` averages over the rows the fit uses.** A row dropped for a missing
   value elsewhere in the formula still entered its firm's mean, so on such data
   the `mbar_` columns were not the means of the sample being fitted (off by up

@@ -32,3 +32,43 @@ test_that("uhet_test() reads z on the rows the fit used when it dropped an NA ro
   r3 <- uhet_test(f, d$z, data = d)
   expect_equal(unname(r3$statistic), unname(r2$statistic), tolerance = 1e-8)
 })
+
+test_that("KSS kss_smooth = \"auto\" does not smooth below 40 periods", {
+  skip_on_cran()
+  set.seed(3)
+  fit_T <- function(Tn, ...) {
+    n <- 40
+    g2 <- sin(2 * pi * seq_len(Tn) / Tn)
+    alpha <- outer(stats::rnorm(n), rep(1, Tn)) + outer(stats::rnorm(n), g2)
+    x <- 0.8 * alpha + matrix(stats::rnorm(n * Tn), n, Tn)
+    y <- 1 + 0.5 * x + alpha + matrix(stats::rnorm(n * Tn), n, Tn)
+    d <- data.frame(name = rep(seq_len(n), Tn), year = rep(seq_len(Tn), each = n),
+      y = as.numeric(y), x1 = as.numeric(x))
+    list(d = d, f = suppressWarnings(psfm(y ~ x1, "KSS", data = d,
+      individual = "name", time = "year", ...)))
+  }
+  a <- fit_T(12)
+  expect_true(a$f$kss$smooth_auto_off)
+  expect_identical(a$f$kss$kappa, 0)
+  z <- suppressWarnings(psfm(y ~ x1, "KSS", data = a$d, individual = "name",
+    time = "year", kss_smooth = 0))
+  expect_equal(a$f$out, z$out, tolerance = 1e-10)
+  ## A number is still used as given on a short panel.
+  s <- suppressWarnings(psfm(y ~ x1, "KSS", data = a$d, individual = "name",
+    time = "year", kss_smooth = 5))
+  expect_identical(s$kss$kappa, 5)
+  expect_false(s$kss$smooth_auto_off)
+  ## "gcv" smooths on a short panel; a bad value is refused.
+  g <- suppressWarnings(psfm(y ~ x1, "KSS", data = a$d, individual = "name",
+    time = "year", kss_smooth = "gcv"))
+  expect_false(g$kss$smooth_auto_off)
+  expect_true(is.finite(g$kss$kappa))
+  for (bad in list("yes", -1, c(1, 2), NA_real_)) {
+    expect_error(suppressWarnings(psfm(y ~ x1, "KSS", data = a$d,
+      individual = "name", time = "year", kss_smooth = bad)), "kss_smooth must be")
+  }
+  ## From 40 periods "auto" chooses the penalty by GCV.
+  b <- fit_T(40)
+  expect_false(b$f$kss$smooth_auto_off)
+  expect_true(is.finite(b$f$kss$kappa))
+})

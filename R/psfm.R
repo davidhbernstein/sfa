@@ -503,7 +503,7 @@ psfm <- function(formula,
       results$kss <- list(
         L = KS$L, kappa = KS$kappa, basis = KS$basis, loadings = KS$loadings,
         eigenvalues = KS$eigenvalues, iterations = KS$iterations,
-        converged = KS$converged
+        converged = KS$converged, smooth_auto_off = KS$smooth_auto_off
       )
       return(results)
     }
