@@ -162,7 +162,21 @@
   ## less L^2 for the orthonormality normalization.
   df <- n * Tn - K - (n * L + Tn * L - L^2)
   s2 <- sum(resid^2) / max(df, 1L)
-  vc <- tryCatch(s2 * solve(crossprod(Xflat)), error = function(e) NULL)
+  ## The fixed point of the alternation is beta = (sum X_i' M_G X_i)^-1 sum
+  ## X_i' M_G y_i, so the regressors that identify beta are the ones left after
+  ## projecting off the estimated basis -- and, since the loadings are
+  ## estimated too, off the loadings in the cross-section: Bai (2009,
+  ## Econometrica 77, Theorem 3), Z_i = M_G X_i - (1/n) sum_k a_ik M_G X_k. Using
+  ## X'X here understated the standard errors whenever x moves with the effects.
+  PG <- G %*% t(G)
+  tq <- tryCatch(qr(theta), error = function(e) NULL)
+  Zflat <- Xflat
+  for (k in seq_len(K)) {
+    Mk <- Xc[, , k] - Xc[, , k] %*% PG
+    if (!is.null(tq)) Mk <- Mk - qr.fitted(tq, Mk)
+    Zflat[, k] <- as.numeric(Mk)
+  }
+  vc <- tryCatch(s2 * solve(crossprod(Zflat)), error = function(e) NULL)
   se <- if (is.null(vc)) rep(NA_real_, K) else .sfa_se_from_var(diag(vc))
 
   ## Back to the original row order.

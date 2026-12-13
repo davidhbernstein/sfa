@@ -295,6 +295,7 @@ Caveats:
 \itemize{
   \item \bold{\eqn{L} is chosen by Bai and Ng's (2002) \eqn{IC_{p2}}, not the threshold rule of the original paper}, and a different rule can choose a different \eqn{L}. Set \code{kss_L} to fix it, and inspect \code{$kss$eigenvalues} to see whether the choice was close. \code{kss_smooth} defaults to generalized cross-validation.
   \item \bold{The criterion needs a long enough panel.} On a short panel the factors can span almost the whole time dimension and no penalty competes, so an uncapped criterion picks its maximum. The automatic search is therefore capped at \eqn{\lfloor T/2 \rfloor}, which recovers the true rank from about \eqn{T = 8}. When the choice lands on the cap, \code{psfm} warns: read it as \dQuote{at least this many}, and prefer a longer panel to a larger \code{kss_L_max}.
+  \item \bold{Standard errors condition on the selected \eqn{L} and smoothing.} They are those of Bai (2009, Theorem 3) for the interactive-effects estimator the iteration converges to: \eqn{\hat\sigma^2 (\sum_i Z_i'Z_i)^{-1}}, with \eqn{Z_i} the period-centred regressors projected off both the estimated basis and the estimated loadings. Before 1.3.0 they used the centred regressors unprojected, which understated them whenever \eqn{x} moves with the firm effects.
   \item \bold{\code{alpha_hat} is not comparable across models.} Period centering removes the period mean from \code{"KSS"}'s \code{alpha_hat} but not from \code{"CSS"}'s or \code{"LS"}'s. Compare \code{u_hat}, a within-period contrast that is invariant to the shift.
 }
 }
@@ -357,7 +358,7 @@ is: it is another spelling, not a way to add a determinant block to a model
 that has none.
 }
 }
-\references{Filippini and Greene (2016, JPA); Colombi, Kumbhakar, Martini and Vittadini (2014, JPA) on the closed-skew-normal four-component likelihood, with Colombi (2010) and Colombi, Martini and Vittadini (2011) on the two-step estimator used to seed it; Greene (2005, JoE and JPA); Wang and Ho (2010, JoE); Chen, Schmidt and Wang (2014, JoE); Kumbhakar (1990, JoE); Pitt and Lee (1980, JoE); Battese and Coelli (1992, JPA); Battese and Coelli (1988, JoE); Jondrow, Lovell, Materov and Schmidt (1982, JoE); Schmidt and Sickles (1984, JBES)}
+\references{Filippini and Greene (2016, JPA); Colombi, Kumbhakar, Martini and Vittadini (2014, JPA) on the closed-skew-normal four-component likelihood, with Colombi (2010) and Colombi, Martini and Vittadini (2011) on the two-step estimator used to seed it; Greene (2005, JoE and JPA); Wang and Ho (2010, JoE); Chen, Schmidt and Wang (2014, JoE); Kumbhakar (1990, JoE); Pitt and Lee (1980, JoE); Battese and Coelli (1992, JPA); Battese and Coelli (1988, JoE); Jondrow, Lovell, Materov and Schmidt (1982, JoE); Schmidt and Sickles (1984, JBES); Bai (2009, Econometrica) on the interactive-effects standard errors used by \code{"KSS"}}
 \author{David H. Bernstein}
 
 \seealso{\code{\link{sfm}} for cross-sectional models, \code{\link{psfm_bootstrap}} for bootstrap standard errors, \code{\link{data_gen_p}} for simulating panel data with known true parameters, \code{\link{sfareg-methods}} for extracting results, and \code{vignette("sfa_numerical_notes", package = "sfa")} for the measurements behind the caveats above.}
