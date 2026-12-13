@@ -57,3 +57,22 @@ test_that("pcomposed_model() is accurate when the noise is much narrower than u"
       tolerance = 1e-8)
   }
 })
+
+test_that("npsfm(FLW, dist = 'gamma') refuses wrong-skew residuals", {
+  skip_on_cran()
+  skip_if_not_installed("np")
+  set.seed(2)
+  n <- 300
+  x <- runif(n, 1, 3)
+  ## Positively skewed composed error: a cost-type sample fitted as production.
+  d <- data.frame(x = x, y = log(x) + rnorm(n, 0, 0.2) + abs(rnorm(n, 0, 0.4)))
+  expect_warning(
+    f <- npsfm(y ~ x, data = d, dist = "gamma", bw = 0.3),
+    "do not identify a gamma"
+  )
+  ## Used to be sigma_u < 0 and a NEGATIVE mean correction.
+  expect_true(is.na(f$theta))
+  expect_true(is.na(f$sigma.u))
+  expect_equal(f$mean.correction, 0)
+  expect_equal(f$frontier, f$conditional.mean)
+})
