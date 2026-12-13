@@ -150,17 +150,19 @@
 
 
 ## SVKZ: Simar, Van Keilegom and Zelenyuk (2017)
-.npsfm_svkz <- function(xdat, ydat, bw.sel, cost) {
+.npsfm_svkz <- function(xdat, ydat, bw.sel, cost, bw = NULL) {
   cost_sc <- if (cost) -1 else 1
   yy <- cost_sc * ydat
 
   ## r1: conditional mean
-  r1 <- .npsfm_kreg(xdat = xdat, ydat = yy, regtype = "ll", bw.sel = bw.sel)
+  ## A supplied `bw` is used for all three regressions, as ?npsfm says; it
+  ## used to be ignored here, so cross-validation ran regardless.
+  r1 <- .npsfm_kreg(xdat = xdat, ydat = yy, regtype = "ll", bw.sel = bw.sel, bw = bw)
   e1 <- r1$resid
 
   ## r2, r3: conditional second and third moments of the residual
-  r2 <- .npsfm_kreg(xdat = xdat, ydat = e1^2, regtype = "ll", bw.sel = bw.sel)
-  r3 <- .npsfm_kreg(xdat = xdat, ydat = e1^3, regtype = "ll", bw.sel = bw.sel)
+  r2 <- .npsfm_kreg(xdat = xdat, ydat = e1^2, regtype = "ll", bw.sel = bw.sel, bw = bw)
+  r3 <- .npsfm_kreg(xdat = xdat, ydat = e1^3, regtype = "ll", bw.sel = bw.sel, bw = bw)
 
   ## SVKZ (3.5): sigma_u(x)^3 = sqrt(pi/2) * (pi/(pi-4)) * r3(x).
   sigu3 <- sqrt(pi / 2) * (pi / (pi - 4)) * r3$fitted
@@ -251,11 +253,23 @@ npsfm <- function(formula, data, method = c("FLW", "SVKZ", "PSZ", "KPST", "MY", 
     stop("npsfm() needs at least one covariate on the right-hand side.", call. = FALSE)
   }
   n_obs <- length(ydat)
+  ## PSZ and MY expand every covariate linearly around each point, and SZ
+  ## feeds them to DEA; a factor column reached the arithmetic as a character
+  ## matrix and failed with "non-numeric argument to binary operator".
+  if (method %in% c("PSZ", "MY", "SZ") &&
+    !all(vapply(xdat, function(z) is.numeric(z), logical(1)))) {
+    stop("npsfm(method = \"", method, "\"): every covariate must be numeric. ",
+      "A factor, logical or character column has no local-linear expansion ",
+      "(or DEA input); use method = \"FLW\" or \"SVKZ\", whose kernel ",
+      "regressions take mixed data.",
+      call. = FALSE
+    )
+  }
 
   start_time <- Sys.time()
   fit <- switch(method,
     FLW  = .npsfm_flw(xdat, ydat, dist, regtype, bw.sel, bw, cost),
-    SVKZ = .npsfm_svkz(xdat, ydat, bw.sel, cost),
+    SVKZ = .npsfm_svkz(xdat, ydat, bw.sel, cost, bw),
     PSZ  = .npsfm_psz(xdat, ydat, bw.sel, bw, cost, maxit, verbose, cores),
     MY   = .npsfm_my(xdat, ydat, bw.sel, bw, cost, tol, iter, maxit, verbose, cores),
     SZ   = .npsfm_sz(xdat, ydat, bw.sel, bw, cost, rts, prior.fit, log.form)
@@ -664,7 +678,7 @@ plot.npsfareg <- function(x, ...) {
   ## Stage 1: a smooth frontier to monotonize. Default to SVKZ, as the paper does.
   base <- NULL
   if (is.null(prior.fit)) {
-    base <- .npsfm_svkz(xdat, ydat, bw.sel, cost = FALSE)
+    base <- .npsfm_svkz(xdat, ydat, bw.sel, cost = FALSE, bw = bw)
     prior.fit <- base$frontier
   }
   if (length(prior.fit) != length(ydat)) {

@@ -86,6 +86,16 @@ lcsfm <- function(formula,
   lower_bob <- Start_Cs$lower_bob
   out <- Start_Cs$out
   start_v <- Start_Cs$start_v
+  ## A wrong length used to stop inside the optimizer with "length(lower) == n
+  ## is not TRUE".
+  if (isTRUE(is.numeric(start_val)) &&
+    (length(start_val) != ncol(out) || any(!is.finite(start_val)))) {
+    stop("lcsfm(): `start_val` must be ", ncol(out), " finite numbers, in the ",
+      "order ", paste(colnames(out), collapse = ", "), "; it has length ",
+      length(start_val), ".",
+      call. = FALSE
+    )
+  }
 
   DR2 <- data_proc2(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var, x_vars_vec, halton_num = NA, individual = NA, N, model_name, rand.gtre = NULL)
 
