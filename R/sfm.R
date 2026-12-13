@@ -109,6 +109,16 @@ sfm <- function(formula,
   ## The scaling property is a CONSTRAINED heteroskedastic model, so it rides
   ## the same fitter rather than duplicating the likelihood.
   het_on <- !is.null(vhet) || !is.null(uhet) || !is.null(muhet) || !is.null(scaling)
+  ## The heteroskedastic fitter has its own parameter layout, which no fitted
+  ## model's names map onto; `start_val` is taken there by position.
+  if (het_on && !is.null(start_from)) {
+    stop("sfm(): `start_from` cannot be combined with `vhet`, `uhet`, `muhet` ",
+      "or `scaling`. Their variance blocks are on a log scale and match no ",
+      "parameter of another fit by name. Supply `start_val` instead, in the ",
+      "order of the fit's coefficients.",
+      call. = FALSE
+    )
+  }
   if (!is.null(scaling)) {
     if (!inherits(scaling, "formula")) {
       stop("sfm(): `scaling` must be a one-sided formula, e.g. ~ z1 + z2.",
@@ -337,8 +347,20 @@ sfm <- function(formula,
       )
     }
     n_sh <- ncol(Zsh)
-    i_sh <- length(start_v) + seq_len(n_sh)
-    start_v <- c(start_v, rep(0, n_sh))
+    i_sh <- ncol(out) + seq_len(n_sh)
+    if (isTRUE(is.numeric(start_val))) {
+      ## A supplied start covers the shape block too.
+      if (length(start_val) != ncol(out) + n_sh) {
+        stop("sfm(): `start_val` has length ", length(start_val), ", but this ",
+          "fit has ", ncol(out) + n_sh, " parameters: ",
+          paste(c(colnames(out), paste0("shape.", colnames(Zsh))), collapse = ", "),
+          ".",
+          call. = FALSE
+        )
+      }
+    } else {
+      start_v <- c(start_v, rep(0, n_sh))
+    }
     lower_bob <- c(lower_bob, rep(-Inf, n_sh))
     out <- cbind(out, matrix(0, nrow = nrow(out), ncol = n_sh))
     colnames(out)[i_sh] <- paste0("shape.", colnames(Zsh))
@@ -412,7 +434,8 @@ sfm <- function(formula,
       Zu = Zu, Zv = Zv, Zmu = Zmu, inefdec_n = inefdec_n,
       z_sigma = .z_sigma, z_link = z_link, x_names = x_vars_vec,
       maxit.nlminb = maxit.nlminb, maxit.optim = maxit.optim,
-      optHessian = optHessian, verbose = verbose, Zs = Zs, wts = .wts
+      optHessian = optHessian, verbose = verbose, Zs = Zs, wts = .wts,
+      start_val = if (isTRUE(is.numeric(start_val))) start_val else NULL
     )
 
     results <- list(
