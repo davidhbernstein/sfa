@@ -112,7 +112,7 @@
 .selsfm_kts_fit <- function(selection, frontier, data, n_nodes, inefdec,
                             maxit.bobyqa, maxit.psoptim, maxit.optim,
                             start_val, PSopt, optHessian, Method, verbose,
-                            rand.psoptim, call) {
+                            rand.psoptim, call, data_supplied = NULL) {
   Start.Time <- Sys.time()
   S <- if (isTRUE(inefdec)) 1 else -1
 
@@ -218,5 +218,7 @@
   results$par_scale <- replace(rep(1, length(par)), iss, par[iss])
   ## E[exp(-u) | y, I] for efficiency(type = "bc"); `efficiency` is exp(-jlms) (A102).
   results$exp_u_hat <- .kts_jlms(th, y, X, X, Z, I, nd, S, g = function(u) exp(-u))
-  results
+  ## Rows of `data` complete in both equations, which the fit used.
+  results$used_rows <- which(ok)
+  .sfa_keep_data(results, data_supplied)
 }
