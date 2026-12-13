@@ -1605,7 +1605,8 @@ psfm <- function(formula,
     return(results)
   }
   if (model_name == "TFE_WMLE") {
-    Start.Tfe <- start.tfe(formula_x, data, model_name, start_val, intercept, x_vars_vec, gamma, individual, N, y_var, n_x_vars)
+    Start.Tfe <- start.tfe(formula_x, data, model_name, start_val, intercept, x_vars_vec, gamma, individual, N, y_var, n_x_vars,
+      inefdec_n = inefdec_n)
 
     data_i <- Start.Tfe$data_i
     data_i_vars <- Start.Tfe$data_i_vars
@@ -1776,7 +1777,8 @@ psfm <- function(formula,
   }
   if (model_name == "TFE") {
     ## Greene's (2005) true fixed effects stochastic frontier.
-    Start.Tfe <- start.tfe(formula_x, data, model_name, start_val, intercept, x_vars_vec, gamma, individual, N, y_var, n_x_vars)
+    Start.Tfe <- start.tfe(formula_x, data, model_name, start_val, intercept, x_vars_vec, gamma, individual, N, y_var, n_x_vars,
+      inefdec_n = inefdec_n)
 
     out <- Start.Tfe$out
     start_v <- Start.Tfe$start_v

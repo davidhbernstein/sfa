@@ -135,10 +135,21 @@ uhet_test <- function(object, z, data = NULL) {
   ## The characteristics, with an intercept: b is demeaned in the population
   ## but not in the sample, and Kim and Schmidt's own motivation is an F test
   ## on the coefficients OTHER than the intercept.
+  ## The rows of `data` the frontier used (those complete in its formula), so
+  ## that z is read on the same rows when the fit dropped some for an NA.
+  keep <- match(rownames(mf), rownames(as.data.frame(data)))
   Z <- if (inherits(z, "formula")) {
-    stats::model.matrix(z, data = data)
+    zf <- stats::model.frame(z, data = as.data.frame(data)[keep, , drop = FALSE],
+      na.action = stats::na.pass)
+    if (anyNA(zf)) {
+      stop("uhet_test(): `z` has missing values on rows the fit used.",
+        call. = FALSE
+      )
+    }
+    stats::model.matrix(z, data = zf)
   } else {
     zz <- as.matrix(z)
+    if (nrow(zz) == nrow(as.data.frame(data)) && nrow(zz) != N) zz <- zz[keep, , drop = FALSE]
     if (is.null(colnames(zz))) colnames(zz) <- paste0("z", seq_len(ncol(zz)))
     cbind("(Intercept)" = 1, zz)
   }
