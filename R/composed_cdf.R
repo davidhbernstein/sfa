@@ -156,7 +156,7 @@ pcomposed_model <- function(q, model_name, par, inefdec = TRUE,
     vapply(qq, function(qi) {
       ## .logsumexp() drops non-finite terms, which would turn NA into 0.
       if (is.na(qi)) return(as.numeric(qi))
-      .logsumexp(lw + .noise_lcdf(sgn * (qi + s * uu) / sv, sp$noise, TRUE)) - ltot
+      .composed_lcdf_one(qi, sp, s, sgn, n_nodes, nd)
     }, numeric(1))
   }
 
@@ -344,4 +344,61 @@ composed_cdf <- function(object, q = NULL, data = NULL, ...) {
   ## Renormalise on the quadrature's own total mass rather than assuming 1, so
   ## a slightly under-resolved density cannot bias the result either way.
   list(u = uu, lw = lw, ltot = .logsumexp(lw), w = exp(lw - .logsumexp(lw)))
+}
+
+
+## Composite quadrature for one q, for when the noise CDF is sharper than u's
+## own scale. The single mapped rule above places its nodes on u's scale; when
+## sigma_v is far smaller (lambda well above 1), Phi((q + s u)/sigma_v) is a
+## near-step at u* = -s q, or a fast decay off u = 0, that falls between those
+## nodes, and the result was off by tens of percent in the tails (lambda = 30,
+## q = -3: 5%; lambda = 10, q = -8: 80%). Here [0, upper) is cut into panels
+## at u*, at multiples of sigma_v around it, at the decay scale h0 near 0 and
+## at multiples of u's scale (and, for bounded support, the decay scale hU
+## below the bound), each with its own Gauss-Legendre rule; the last panel, if
+## unbounded, keeps the t/(1-t) map.
+.composed_u_panels <- function(sp, n_nodes, ustar, sv, h0, hU = NA_real_) {
+  U <- sp$upper
+  sc <- sp$scale
+  br <- c(sc * 4^(-2:2), h0 * 4^(0:3),
+    ustar + sv * c(-(4^(3:0)), 0, 4^(0:3)), U - hU * 4^(0:3))
+  br <- br[is.finite(br) & br > 0 & br < U]
+  br <- sort(unique(c(0, br, if (is.finite(U)) U)))
+  m <- max(16L, as.integer(n_nodes) %/% 4L)
+  gm <- .gauss_legendre_01(m)
+  a <- br[-length(br)]
+  w <- diff(br)
+  uu <- rep(a, each = m) + rep(w, each = m) * gm$nodes
+  lj <- rep(log(gm$weights), length(a)) + rep(log(w), each = m)
+  if (!is.finite(U)) {
+    gl <- .gauss_legendre_01(as.integer(n_nodes))
+    uu <- c(uu, br[length(br)] + sc * gl$nodes / (1 - gl$nodes))
+    lj <- c(lj, log(gl$weights) + log(sc) - 2 * log1p(-gl$nodes))
+  }
+  lw <- lj + sp$ldens(uu)
+  keep <- is.finite(lw)
+  list(u = uu[keep], lw = lw[keep], ltot = .logsumexp(lw[keep]))
+}
+
+## log P(sgn (v + s u) <= sgn q) for one finite q: the base nodes `nd` when
+## they resolve the noise, the panels above when they do not. `normalise`
+## divides by the rule's own mass (pcomposed_model()) or not (pcomposed()).
+.composed_lcdf_one <- function(qi, sp, s, sgn, n_nodes, nd, normalise = TRUE) {
+  sv <- sp$noise$sigma_v
+  z0 <- sgn * qi / sv
+  h0 <- sv / max(1, -z0)
+  if (!is.finite(qi) || h0 >= sp$scale) {
+    num <- .logsumexp(nd$lw + .noise_lcdf(sgn * (qi + s * nd$u) / sv,
+      sp$noise, TRUE))
+    return(if (normalise) num - nd$ltot else num)
+  }
+  hU <- if (is.finite(sp$upper)) {
+    sv / max(1, -sgn * (qi + s * sp$upper) / sv)
+  } else {
+    NA_real_
+  }
+  pn <- .composed_u_panels(sp, n_nodes, -s * qi, sv, h0, hU)
+  num <- .logsumexp(pn$lw + .noise_lcdf(sgn * (qi + s * pn$u) / sv,
+    sp$noise, TRUE))
+  if (normalise) num - pn$ltot else num
 }

@@ -84,12 +84,19 @@ pcomposed <- function(q, sigma_u, sigma_v, inefdec = TRUE,
   ## log of weight * jacobian * half-normal density at each node.
   lw <- log(gl$weights) - 2 * log1p(-tt) +
     log(2) + stats::dnorm(zz, log = TRUE)
+  ## When sigma_v is small against sigma_u the noise CDF is a near-step these
+  ## nodes cannot resolve; .composed_lcdf_one() then switches to panels.
+  sp <- list(
+    ldens = function(u) log(2) + stats::dnorm(u, 0, sigma_u, log = TRUE),
+    scale = sigma_u, upper = Inf,
+    noise = list(type = "normal", sigma_v = sigma_v, df = NA_real_)
+  )
+  nd <- list(u = uu, lw = lw)
 
   out <- vapply(q, function(qi) {
     ## .logsumexp() drops non-finite terms, which would turn NA into 0.
     if (is.na(qi)) return(as.numeric(qi))
-    lg <- stats::pnorm(sgn * (qi + s * uu) / sigma_v, log.p = TRUE)
-    .logsumexp(lw + lg)
+    .composed_lcdf_one(qi, sp, s, sgn, n_nodes, nd, normalise = FALSE)
   }, numeric(1))
   ## The weights sum to 1 only to rounding, so far in the tail the rule can
   ## return a probability a few ulps above 1. A probability is at most 1.
