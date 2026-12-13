@@ -395,6 +395,23 @@ psfm <- function(formula,
     formula_x <- DR1$formula_x
     y_var <- DR1$y_var
     model_name <- DR1$model_name
+    ## These build their own estimates or starts and never read `start_val`:
+    ## it was ignored without a word, and "GTRE_SEQ1"/"GTRE_SEQ2" stopped with
+    ## an unrelated error because it also skipped their first-stage regression.
+    if (isTRUE(is.numeric(start_val)) && model_name %in% c(
+      "GTRE_SEQ1", "GTRE_SEQ2", "SSFE", "SSRE", "SSCRE", "CSS", "LS", "KSS",
+      "PL80", "BC92", "K1990", "K1990modified"
+    )) {
+      warning("`start_val` is ignored for model_name \"", model_name, "\", ",
+        if (model_name %in% c("PL80", "BC92", "K1990", "K1990modified")) {
+          "which builds its own starting values (OLS slopes and a split of the residual variance)."
+        } else {
+          "which is not estimated iteratively from a starting point."
+        },
+        call. = FALSE
+      )
+      start_val <- FALSE
+    }
     data_x <- DR1$data_x
     intercept <- DR1$intercept
     inefdec_n <- DR1$inefdec_n
@@ -465,6 +482,13 @@ psfm <- function(formula,
     ## Pitt and Lee (1981) Model III -- the multivariate truncated normal
     ## likelihood from their Appendix 2.
     if (identical(model_name, "PL80_MVTN")) {
+      if (isTRUE(is.numeric(start_val)) && length(start_val) != length(x_vars_vec) + 3L) {
+        warning("`start_val` has length ", length(start_val), " but \"PL80_MVTN\" ",
+          "has ", length(x_vars_vec) + 3L, " parameters (sigma_v, sigma_u, rho, ",
+          "then the frontier); it is ignored and the default start is used.",
+          call. = FALSE
+        )
+      }
       return(.psfm_pl_mvtn(
         data = data, y_var = y_var, x_vars_vec = x_vars_vec,
         individual = individual, inefdec_n = inefdec_n,

@@ -148,3 +148,29 @@ test_that("psfm('TFE_WMLE')'s r_hat_m is named by unit", {
     tapply(r, d$cid, mean)[names(f$r_hat_m)] + sqrt(2 / pi) * su,
     tolerance = 1e-8, ignore_attr = TRUE)
 })
+
+test_that("psfm() says when it ignores start_val", {
+  d <- .rpe_a_panel(t = 5, N = 30, rand = 11)
+  sv <- c(1, 1, 1, .5, .3, .1)
+  warns <- function(expr) {
+    w <- character(0)
+    val <- withCallingHandlers(expr, warning = function(cnd) {
+      w <<- c(w, conditionMessage(cnd))
+      invokeRestart("muffleWarning")
+    })
+    list(value = val, warnings = w)
+  }
+  ## "GTRE_SEQ1"/"GTRE_SEQ2" stopped with "NAs are not allowed in subscripted
+  ## assignments" / "argument is of length zero".
+  for (m in c("GTRE_SEQ1", "GTRE_SEQ2")) {
+    r <- warns(psfm(y_gtre ~ x1 + x2, m, data = d, individual = "name", start_val = sv))
+    expect_true(any(grepl("`start_val` is ignored", r$warnings, fixed = TRUE)))
+    ref <- suppressWarnings(psfm(y_gtre ~ x1 + x2, m, data = d, individual = "name"))
+    expect_equal(r$value$out, ref$out)
+  }
+  for (m in c("SSFE", "SSRE", "CSS", "PL80")) {
+    r <- warns(psfm(y_gtre ~ x1 + x2, m, data = d, individual = "name", time = "year",
+      start_val = sv, trace = 0))
+    expect_true(any(grepl("`start_val` is ignored", r$warnings, fixed = TRUE)))
+  }
+})
