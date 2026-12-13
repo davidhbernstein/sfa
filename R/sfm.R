@@ -1943,7 +1943,13 @@ sfm <- function(formula,
     if (!is.null(ols_resid)) results$ols_residuals <- ols_resid
     if (length(scale_nm) && !is.null(ols_resid)) {
       ref <- if (identical(scale_nm[1], "lambda")) 1 else stats::sd(ols_resid)
-      ws <- .wrong_skew_boundary(ols_resid, unname(pv[[scale_nm[1]]]), ref, model_name)
+      ## NLN's sigu is the sd of log(u); u collapses when E[u] does.
+      .sc_hat <- if (identical(model_name, "NLN")) {
+        exp(unname(pv[["mu"]]) + unname(pv[["sigu"]])^2 / 2)
+      } else {
+        unname(pv[[scale_nm[1]]])
+      }
+      ws <- .wrong_skew_boundary(ols_resid, .sc_hat, ref, model_name)
       results$wrong_skew <- ws$wrong_skew
       results$sigma_u_at_bound <- ws$at_bound
       results$residual_m3 <- ws$m3

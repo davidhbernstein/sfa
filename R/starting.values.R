@@ -280,6 +280,8 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
     sv_st <- max(0.5 * s_eps, 1e-3 * min(uy, 1))
     su_st <- max(s_eps, 1e-3 * min(uy, 1))
     th_st <- if (model_name == "NLN") log(max(s_eps, 1e-3 * min(uy, 1))) else 1
+    ## NLN's sigu is the sd of log(u), so it has no units.
+    if (model_name == "NLN") su_st <- su_st / uy
     start_v <- if (is.na(beta_0_st)) {
       unname(c(sv_st, su_st, th_st, beta_hat))
     } else {
@@ -411,7 +413,8 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
 ## scales in the response's, frontier coefficients by regressor, the rest 1.
 .start_cs_units <- function(nms, model_name, plm_lm, uy, z_vars, data) {
   u <- rep(1, length(nms))
-  scale_nm <- c("sigma_v", "sigv", "sigu", "sigma", "theta", if (model_name == "NTN") "mu")
+  scale_nm <- c("sigma_v", "sigv", if (model_name != "NLN") "sigu", "sigma", "theta",
+    if (model_name == "NTN") "mu")
   base <- sub("_class[0-9]+$", "", nms)
   X <- stats::model.matrix(plm_lm)
   k <- ncol(X)
