@@ -416,10 +416,23 @@ ttsfm <- function(formula,
       e <- Y - data_i_vars %*% p[1:nr]
       denom <- sigu + sigw
 
-      ## Two exponentially tilted Gaussians by log-sum-exp (gap A32), each
-      ## through .log_exp_phi() so a small scale cannot cancel large terms.
-      l1 <- .log_exp_phi(as.numeric(e), sigv, as.numeric(1 / sigu))
-      l2 <- .log_exp_phi(-as.numeric(e), sigv, as.numeric(1 / sigw))
+      a <- (sigv^2) / (2 * sigw^2) - e / sigw
+      b <- e / sigv - sigv / sigw
+
+      alpha <- e / sigu + (sigv^2) / (2 * sigu^2)
+      beta <- -e / sigv - sigv / sigu
+
+      ## log(pnorm(beta) e^alpha + pnorm(b) e^a) by log-sum-exp: nothing to
+      ## clip and neither pnorm() can underflow (gap A32). Where a tilt is
+      ## large its two terms cancel, so those entries go through .log_exp_phi().
+      l1 <- pnorm(beta, log.p = TRUE) + alpha
+      l2 <- pnorm(b, log.p = TRUE) + a
+      .b1 <- which(!is.finite(alpha) | abs(alpha) > 50)
+      .b2 <- which(!is.finite(a) | abs(a) > 50)
+      if (length(.b1)) l1[.b1] <- .log_exp_phi(as.numeric(e)[.b1], rep_len(sigv, length(e))[.b1],
+        rep_len(as.numeric(1 / sigu), length(e))[.b1])
+      if (length(.b2)) l2[.b2] <- .log_exp_phi(-as.numeric(e)[.b2], rep_len(sigv, length(e))[.b2],
+        rep_len(as.numeric(1 / sigw), length(e))[.b2])
       ll <- -log(denom) + pmax(l1, l2) + log1p(exp(-abs(l1 - l2)))
 
       ## NOTE: fn is passed to minimizers (bobyqa/psoptim/optim all minimize

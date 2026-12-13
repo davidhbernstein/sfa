@@ -779,8 +779,16 @@ sfm <- function(formula,
         if (!is.finite(sigv) || sigv <= 0) {
           return(if (isTRUE(per_obs)) rep(-1e12 / length(eps), length(eps)) else 1e12)
         }
-        like <- -log(as.numeric(sigma_u_fun)) +
-          .log_exp_phi(as.numeric(eps), sigv, as.numeric(1 / sigma_u_fun))
+        l1 <- log(1 / sigma_u_fun)
+        l2 <- pnorm(-(eps / sigv) - (sigv / sigma_u_fun), log.p = TRUE)
+        l3 <- (eps / sigma_u_fun) + (sigv^2 / (2 * sigma_u_fun^2))
+        like <- l1 + l2 + l3
+        ## Where the tilt l3 is large, l2 and l3 cancel: use the stable form.
+        .big <- which(!is.finite(l3) | abs(l3) > 50)
+        if (length(.big)) {
+          like[.big] <- l1[.big] + .log_exp_phi(as.numeric(eps)[.big], sigv,
+            as.numeric(1 / sigma_u_fun)[.big])
+        }
       }
 
       if (model_name == "NHN") {

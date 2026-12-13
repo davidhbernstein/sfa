@@ -109,7 +109,7 @@ results**.
   rewarded `theta -> 0`. `selsfm(model_name = "kts")`, and `psfm()`'s simulated
   `"GTRE"`, `"GTRE_Z"` and `"TRE_Z"`, floored a density in levels, so a poorly
   fitted observation or firm cost at most a fixed amount; they now work in logs.
-  `psfm("FD")` floored its truncation terms in levels too. `psfm()`'s
+  `psfm()`'s
   `"PL80"`, `"BC92"`, `"K1990"`, `"K1990modified"` and `"GTRE_Z"` dropped a firm
   whose contribution was not finite instead of penalising it, the defect fixed
   for other models as A56 and A114.
