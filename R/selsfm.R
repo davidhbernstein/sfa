@@ -68,6 +68,16 @@ selsfm <- function(selection,
     }
   }
 
+  ## Greene's branch builds its own starting values; a numeric start_val used
+  ## to be accepted and silently ignored.
+  if (identical(model_name, "greene") && is.numeric(start_val)) {
+    stop("selsfm(model_name = \"greene\"): starting values cannot be supplied; ",
+      "`start_val` takes only TRUE or FALSE here (TRUE names $start_v). A ",
+      "numeric `start_val` is used by model_name = \"kts\".",
+      call. = FALSE
+    )
+  }
+
   ## Kumbhakar, Tsionas and Sipilainen (2009) is a different model, not a
   ## variant of Greene's, so it gets its own likelihood rather than a branch
   ## inside this one. See R/selsfm_kts.R.
