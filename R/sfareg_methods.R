@@ -451,6 +451,9 @@ nobs.sfareg <- function(object, ...) {
     f <- tryCatch(eval(e, env), error = function(err) NULL)
     if (inherits(f, "formula")) vars <- c(vars, all.vars(f))
   }
+  ## A `.` stands for every column of the data, each of which the fit needed
+  ## complete (data_proc() expands it before its complete-case rule).
+  if ("." %in% vars) vars <- c(vars, names(dat))
   vars <- intersect(unique(vars), names(dat))
   if (!length(vars)) {
     return(dat)
@@ -620,10 +623,14 @@ nobs.sfareg <- function(object, ...) {
     ## Factor levels and the constants behind poly(), scale() and the like come
     ## from the estimation sample. Rebuilt from `newdata` they would differ, and
     ## each row would be predicted from the wrong columns.
+    ## The terms come from the estimation sample too: a `.` expanded against
+    ## `newdata` takes in any extra column it has, the reference frame below
+    ## then fails, and the fallback dropped the estimation levels.
     ref <- tryCatch(
       {
         d0 <- .sfa_complete_rows(object, .sfa_data(object))
-        stats::model.frame(tt, data = d0)
+        stats::model.frame(stats::delete.response(stats::terms(f1, data = d0)),
+          data = d0)
       },
       error = function(e) NULL
     )
