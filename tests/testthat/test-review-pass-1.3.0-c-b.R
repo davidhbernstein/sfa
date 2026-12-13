@@ -188,3 +188,11 @@ test_that("SSCRE fits time dummies on a balanced panel (B14)", {
   expect_equal(coef(cre)[c("x1", "x2")], coef(fe)[c("x1", "x2")], tolerance = 1e-6)
   expect_identical(cre$mundlak_terms, c(".mean_x1", ".mean_x2"))
 })
+
+test_that("TFE_WMLE refuses a unit observed once, by name (B15)", {
+  d <- .rpc_b()
+  d$name <- as.numeric(as.character(d$name)); d$year <- as.numeric(as.character(d$year))
+  d1 <- d[!(d$name == 3 & d$year > 1), ]
+  expect_error(psfm(y_tfe ~ x1_w + x2_w, model_name = "TFE_WMLE", data = d1,
+    individual = "name"), "unit 3 has only one usable observation")
+})

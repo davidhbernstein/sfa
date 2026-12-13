@@ -1595,6 +1595,15 @@ psfm <- function(formula,
     upper <- Start.Tfe$upper
     Y <- Start.Tfe$Y
 
+    ## The within transformation leaves nothing of a firm observed once.
+    if (any(t < 2L)) {
+      stop("psfm(model_name = \"TFE_WMLE\"): unit ", indiv[which(t < 2L)[1L]],
+        " has only one usable observation, so the within transformation leaves ",
+        "nothing of it. Drop units observed once, or use model_name = \"TFE\".",
+        call. = FALSE
+      )
+    }
+
     ## GH nodes for the rank-one CDF shortcut below don't depend on x --
     ## computed once per model fit rather than once per likelihood eval.
     gh_tfe <- .gauss_hermite_nodes(64L)
