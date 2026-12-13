@@ -479,6 +479,7 @@ sfm <- function(formula,
       results$s_spec <- .blk(Zs, off + seq_len(ncol(Zs)))
     }
     if (isTRUE(keep_objective)) results$objective <- HF$objective
+    if (!is.null(.wts)) results$weights <- .wts
     return(.sfa_keep_data(results, data_supplied))
   }
 
@@ -1989,6 +1990,9 @@ sfm <- function(formula,
     if (isTRUE(keep_objective) && exists("like.fn", inherits = FALSE)) {
       results$objective <- like.fn
     }
+    ## The weights the objective multiplied in, so vcov(type = "bhhh") can
+    ## form sum(w s s') from the weighted scores estfun() returns.
+    if (!is.null(.wts)) results$weights <- .wts
 
     ## Appended here rather than threaded through each per-model list,
     ## which are built positionally and renamed separately.
