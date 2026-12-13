@@ -60,6 +60,14 @@ back to a diagonal matrix built from the reported standard errors
 fit that stores no Hessian. With neither it returns a matrix of \code{NA}s
 with a warning. The other three types are described below.
 
+For \code{\link{sfm}}'s robust divergence estimators (\code{robust =
+"mlqe"}, \code{"psi"} or \code{"mdpd"}) the default type returns instead
+the sandwich covariance the fit stored (\code{object$vcov_robust}), the one
+its reported standard errors come from, since the inverse Hessian of a
+divergence is not its covariance; \code{confint()} uses it too. A robust fit
+with no stored sandwich gets a diagonal matrix built from the reported
+standard errors, with a warning.
+
 The default path reports no standard error the fit itself withheld. Where the
 fit reports \code{NA} for a parameter's standard error (a boundary corner,
 an entry \code{$se_at_bound} or \code{$se_unresolved} records as

@@ -1344,7 +1344,9 @@ sfm <- function(formula,
     }
 
     ## Robust divergence estimation (MLqE/Psi/MDPD): the naive Hessian-inverse
-    ## SE above assumes the information-matrix equality.
+    ## SE above assumes the information-matrix equality. The sandwich
+    ## covariance is kept so vcov() agrees with the reported SEs.
+    vcov_robust <- NULL
     if (model_name == "NHN" && robust != "mle") {
       c_x <- switch(robust,
         mlqe = c_mlqe,
@@ -1365,8 +1367,11 @@ sfm <- function(formula,
           power_integral_fn = function(p) .nhn_power_integral(sigma_v_p, sigma_u_p, p)
         )
       }
-      st_err <- if (optHessian == TRUE && !is.null(opt$hessian)) {
-        .sandwich_se_nhn(opt$par, opt$hessian, per_obs_fn)
+      if (optHessian == TRUE && !is.null(opt$hessian)) {
+        vcov_robust <- .sandwich_se_nhn(opt$par, opt$hessian, per_obs_fn)
+      }
+      st_err <- if (!is.null(vcov_robust)) {
+        .sfa_se_from_var(diag(vcov_robust))
       } else {
         rep(NA, length(opt$par))
       }
@@ -1876,6 +1881,7 @@ sfm <- function(formula,
     ## Rows actually used, which is not the row count of the supplied `data`
     ## once data_proc2() has dropped incomplete cases; nobs() feeds BIC().
     results$nobs <- length(as.numeric(Y))
+    if (!is.null(vcov_robust)) results$vcov_robust <- vcov_robust
 
     ## Optionally retain the objective, so sfa_diagnostics() can profile the
     ## likelihood and difference it for a gradient after the fact.

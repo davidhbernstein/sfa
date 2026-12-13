@@ -223,6 +223,26 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
     return(V)
   }
 
+  ## A robust divergence fit reports sandwich standard errors; the inverse
+  ## Hessian of the divergence is not its covariance.
+  if (!is.null(object$robust) && !identical(object$robust, "mle")) {
+    V <- object$vcov_robust
+    if (!is.null(V) && identical(dim(V), c(p, p))) {
+      dimnames(V) <- list(nm, nm)
+      return(.sfa_mask_vcov(V, object, p, nm, "vcov()"))
+    }
+    warning("vcov(): this robust fit (robust = ", dQuote(object$robust, FALSE),
+      ") stores no sandwich covariance; returning a diagonal matrix built from ",
+      "the reported standard errors.",
+      call. = FALSE
+    )
+    se <- object$std.errors
+    if (is.null(se) || length(se) != p) se <- rep(NA_real_, p)
+    V <- diag(as.numeric(se)^2, nrow = p)
+    dimnames(V) <- list(nm, nm)
+    return(V)
+  }
+
   if (!is.null(object$opt) && !is.null(object$opt$hessian)) {
     V <- .sfa_solve_equilibrated(object$opt$hessian)
     if (!is.null(V)) {
