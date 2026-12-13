@@ -317,17 +317,26 @@
   b0[!is.finite(b0)] <- 0
   r <- as.numeric(ols$residuals)
   s2 <- stats::var(r)
+  ## The scales' floor and start are relative to the residual scale. Fixed at
+  ## 1e-3 they depended on the units of y: with y in thousands, a fit whose
+  ## sigma_v and sigma_u are both below 1e-3 ended on that floor, at a
+  ## log-likelihood far below the same fit in the original units.
+  sc <- sqrt(s2)
+  if (!is.finite(sc) || sc <= 0) sc <- 1
   start_v <- if (isTRUE(is.numeric(start_val)) && length(start_val) == length(b0) + 3L) {
     as.numeric(start_val)
   } else {
-    c(sqrt(max(0.5 * s2, 1e-3)), sqrt(max(0.5 * s2, 1e-3)), 0.3, b0)
+    c(sqrt(max(0.5 * s2, 1e-3 * s2)), sqrt(max(0.5 * s2, 1e-3 * s2)), 0.3, b0)
   }
 
   Start.Time <- start.time()
   np <- length(start_v)
-  lower <- c(1e-3, 1e-3, -1 / (BigT - 1) + 0.02, rep(-Inf, np - 3))
+  lower <- c(1e-3 * sc, 1e-3 * sc, -1 / (BigT - 1) + 0.02, rep(-Inf, np - 3))
   upper <- c(Inf, Inf, 0.95, rep(Inf, np - 3))
 
+  ## optim() steps in units of parscale: the scales and the intercept move
+  ## on the scale of y.
+  .ps <- c(sc, sc, 1, ifelse(xn == "(Intercept)", sc, 1))
   ## Three stages, not one.
   .nll <- function(p) {
     .pl_mvtn_nll(p,
@@ -337,7 +346,7 @@
   o0 <- stats::optim(
     par = start_v, fn = .nll, method = Method,
     lower = lower, upper = upper, hessian = FALSE,
-    control = list(maxit = maxit.optim, trace = if (isTRUE(verbose)) 1 else 0)
+    control = list(maxit = maxit.optim, trace = if (isTRUE(verbose)) 1 else 0, parscale = .ps)
   )
   polished <- tryCatch(
     {
@@ -352,7 +361,7 @@
   opt <- stats::optim(
     par = polished, fn = .nll, method = Method,
     lower = lower, upper = upper, hessian = isTRUE(optHessian),
-    control = list(maxit = maxit.optim, trace = if (isTRUE(verbose)) 1 else 0)
+    control = list(maxit = maxit.optim, trace = if (isTRUE(verbose)) 1 else 0, parscale = .ps)
   )
   ## Never return a worse point than the first stage found.
   if (!is.finite(opt$value) || opt$value > o0$value) {

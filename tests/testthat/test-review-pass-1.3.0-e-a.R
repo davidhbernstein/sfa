@@ -174,3 +174,72 @@ test_that("psfm() says when it ignores start_val", {
     expect_true(any(grepl("`start_val` is ignored", r$warnings, fixed = TRUE)))
   }
 })
+
+## Units: dividing y (and x) by k leaves the fit the same up to the units, and
+## shifts the log-likelihood by n log(k). These fits used to stop at absolute
+## floors or starts tuned to y of order one.
+.rpe_a_units <- function() {
+  as.data.frame(data_gen_p(t = 5, N = 60, rand = 3, sig_u = .5, sig_v = .2,
+    sig_r = .3, sig_h = .3, cons = 1, beta1 = .5, beta2 = .3, mu = .2, rho_mvtn = .5))
+}
+
+test_that("psfm('TRE_Z')'s variance intercept starts on the scale of y", {
+  d <- sfa:::.z_var_start(c("(Intercept)", "z"), 0.5, 0.2)
+  expect_equal(d, c(log(0.25), 0.1))
+  expect_equal(sfa:::.z_var_start("z", 0.5, 0.2), 0.1)
+  ## A starting sd near zero falls back to the composed sd.
+  expect_equal(sfa:::.z_var_start("(Intercept)", 0, 0.2), log(0.04))
+
+  skip_on_cran()
+  k <- 20
+  d <- .rpe_a_units()
+  d$ys <- d$y_tre / k; d$x1s <- d$x1 / k; d$x2s <- d$x2 / k
+  f1 <- suppressWarnings(psfm(y_tre ~ x1 + x2 | z_gtre, "TRE_Z", data = d,
+    individual = "name", time = "year", trace = 0))
+  f2 <- suppressWarnings(psfm(ys ~ x1s + x2s | z_gtre, "TRE_Z", data = d,
+    individual = "name", time = "year", trace = 0))
+  ## Before the fix the scaled fit ended about 73 log-likelihood points lower.
+  expect_lt(abs(as.numeric(logLik(f2)) - nrow(d) * log(k) - as.numeric(logLik(f1))), 1)
+})
+
+test_that("psfm('FD') can hold an optimum whose variances are below 1e-6", {
+  skip_on_cran()
+  k <- 1000
+  d <- .rpe_a_units()
+  d$ys <- d$y_fd / k; d$xs <- d$x_fd / k
+  f1 <- suppressWarnings(psfm(y_fd ~ x_fd | z_fd, "FD", data = d,
+    individual = "name", time = "year", trace = 0))
+  sc <- c(k^2, k^2, k, 1, 1)
+  ## Started at the same optimum in thousands, the fit stays there; it used
+  ## to be pushed up to the floor 1e-6 on both variances.
+  f2 <- suppressWarnings(psfm(ys ~ xs | z_fd, "FD", data = d,
+    individual = "name", time = "year", trace = 0, start_val = f1$out[, 1] / sc))
+  n_d <- nrow(d) - length(unique(d$name))
+  expect_equal(as.numeric(logLik(f2)) - n_d * log(k), as.numeric(logLik(f1)), tolerance = 1e-3)
+  expect_equal(f2$out[1:3, 1] * sc[1:3], f1$out[1:3, 1], tolerance = 1e-2)
+})
+
+test_that("psfm('PL80_MVTN') gives the same fit with y in thousands", {
+  skip_on_cran()
+  k <- 1000
+  d <- .rpe_a_units()
+  d$ys <- d$y_pl_mvtn / k; d$x1s <- d$x1 / k; d$x2s <- d$x2 / k
+  f1 <- psfm(y_pl_mvtn ~ x1 + x2, "PL80_MVTN", data = d, individual = "name", time = "year")
+  f2 <- psfm(ys ~ x1s + x2s, "PL80_MVTN", data = d, individual = "name", time = "year")
+  expect_equal(as.numeric(logLik(f2)) - nrow(d) * log(k), as.numeric(logLik(f1)), tolerance = 1e-3)
+  expect_equal(unname(f2$out[, 1] * c(k, k, 1, k, 1, 1)), unname(f1$out[, 1]), tolerance = 1e-3)
+})
+
+test_that("psfm('GTRE_FML') gives the same fit with y in thousands", {
+  skip_on_cran()
+  k <- 1000
+  d <- .rpe_a_units()
+  d$ys <- d$y_gtre / k; d$x1s <- d$x1 / k; d$x2s <- d$x2 / k
+  f1 <- suppressWarnings(psfm(y_gtre ~ x1 + x2, "GTRE_FML", data = d,
+    individual = "name", time = "year", trace = 0))
+  f2 <- suppressWarnings(psfm(ys ~ x1s + x2s, "GTRE_FML", data = d,
+    individual = "name", time = "year", trace = 0))
+  ## Before the fix: an intercept of 131 for 0.71, and 327 points lower.
+  expect_equal(as.numeric(logLik(f2)) - nrow(d) * log(k), as.numeric(logLik(f1)), tolerance = 1e-3)
+  expect_equal(unname(f2$out[c(1, 4, 5, 7), 1] * k), unname(f1$out[c(1, 4, 5, 7), 1]), tolerance = 1e-2)
+})

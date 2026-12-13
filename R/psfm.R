@@ -971,9 +971,11 @@ psfm <- function(formula,
     return(results)
   }
   if (model_name == "GTRE_Z") {
-    ## Default starting values for variance equations
-    delta <- rep(0.1, length(z_vars))
-    delta_p <- rep(0.1, length(zp_vars))
+    ## Default starting values for variance equations; the intercepts start
+    ## at the log variance of the starting fit, so the start follows the
+    ## units of y (a fixed 0.1 left fits in small units out of reach).
+    delta <- .z_var_start(z_vars, sigma_u, sigma_v)
+    delta_p <- .z_var_start(zp_vars, sigma_h, sigma_r)
 
     ## Starting vector
     if (isTRUE(is.numeric(start_val))) {
@@ -1257,7 +1259,7 @@ psfm <- function(formula,
     return(results)
   }
   if (model_name == "TRE_Z") {
-    delta <- rep(0.1, length(z_vars))
+    delta <- .z_var_start(z_vars, sigma_u, sigma_v)
 
     if (isTRUE(is.numeric(start_val))) {
       start_v <- start_val
@@ -1433,10 +1435,15 @@ psfm <- function(formula,
       start_cands <- list(start_val)
     } else {
       b0_re <- if (is.na(beta_0)) mean(data[, y_var]) else unname(beta_0)
+      ## The floor on the starting scales, 0.05, shrinks with the starting
+      ## fit's overall sd when that is below 1, so data in small units of y
+      ## do not start every scale far above its estimate.
+      .fml_ref <- sqrt(sum(c(sigma_r, sigma_v, sigma_h, sigma_u)^2, na.rm = TRUE))
+      .fml_fl <- 0.05 * if (is.finite(.fml_ref) && .fml_ref > 0) min(1, .fml_ref) else 1
       cand_re <- unname(c(
         if (has_int) b0_re, beta_hat[seq_len(Kx)],
-        max(sigma_r, 0.05), max(sigma_v, 0.05),
-        max(sigma_h, 0.05), max(sigma_u, 0.05)
+        max(sigma_r, .fml_fl), max(sigma_v, .fml_fl),
+        max(sigma_h, .fml_fl), max(sigma_u, .fml_fl)
       ))
 
       cand_ts <- tryCatch(
@@ -1445,10 +1452,10 @@ psfm <- function(formula,
           b0 <- if (is.na(ts$beta_0)) mean(data[, y_var]) else unname(ts$beta_0)
           unname(c(
             if (has_int) b0, beta_hat[seq_len(Kx)],
-            sqrt(max(ts$sigmaSq_hr * (1 - ts$gamma_hr), 2.5e-3)),
-            sqrt(max(ts$sigmaSq_uv * (1 - ts$gamma_uv), 2.5e-3)),
-            sqrt(max(ts$sigmaSq_hr * ts$gamma_hr, 2.5e-3)),
-            sqrt(max(ts$sigmaSq_uv * ts$gamma_uv, 2.5e-3))
+            sqrt(max(ts$sigmaSq_hr * (1 - ts$gamma_hr), .fml_fl^2)),
+            sqrt(max(ts$sigmaSq_uv * (1 - ts$gamma_uv), .fml_fl^2)),
+            sqrt(max(ts$sigmaSq_hr * ts$gamma_hr, .fml_fl^2)),
+            sqrt(max(ts$sigmaSq_uv * ts$gamma_uv, .fml_fl^2))
           ))
         },
         error = function(e) NULL
@@ -2030,7 +2037,10 @@ psfm <- function(formula,
 
       sigmaSq_u <- sigma_u^2
       sigmaSq_v <- sigma_v^2
-      mu <- 0.1
+      ## mu starts at 0.1, scaled down with the residual sd when that is
+      ## below 1 (mu is in the units of y).
+      .fd_e2 <- mean(as.numeric(epsilon_hat)^2)
+      mu <- 0.1 * if (is.finite(.fd_e2) && .fd_e2 > 0) min(1, sqrt(.fd_e2)) else 1
       delta <- rep(0.1, length(z_vars))
       .sv2_block <- if (is.null(vhet)) {
         sigmaSq_v
@@ -2186,10 +2196,14 @@ psfm <- function(formula,
       return(sum(fn1_apply))
     }
 
-    ## Lower bounds.
+    ## Lower bounds. The variance floor is 1e-6, scaled down with the
+    ## variance of the differenced y when that is below 1, so that a fit in
+    ## small units of y is not held at the floor.
+    .fd_r2 <- stats::var(unlist(Y_diff, use.names = FALSE))
+    .fd_floor <- 0.000001 * if (is.finite(.fd_r2) && .fd_r2 > 0) min(1, .fd_r2) else 1
     .fd_lower <- function(free) {
-      c(0.000001,
-        if (is.null(vhet)) 0.000001 else rep(free, n_zv_vars),
+      c(.fd_floor,
+        if (is.null(vhet)) .fd_floor else rep(free, n_zv_vars),
         rep(-Inf, n_x_vars + 1), rep(-Inf, length(z_vars)))
     }
     .fd_lower_ps <- function(differ) {
@@ -2783,4 +2797,19 @@ psfm <- function(formula,
     )
   }
   invisible(NULL)
+}
+
+## Start for a log-variance equation (TRE_Z, GTRE_Z): 0.1 on every
+## coefficient as before, except the intercept, which starts at the log of the
+## starting fit's variance, so the start scales with y. A starting sd that is
+## missing or near zero falls back to the composed sd with `other`.
+.z_var_start <- function(vars, s, other) {
+  d <- rep(0.1, length(vars))
+  j <- match("(Intercept)", as.character(vars), nomatch = 0L)
+  if (j == 0L) return(d)
+  ref <- sqrt(sum(c(s, other)^2, na.rm = TRUE))
+  if (!is.finite(ref) || ref <= 0) return(d)
+  if (!is.finite(s) || s < 0.05 * ref) s <- ref
+  d[j] <- log(s^2)
+  d
 }
