@@ -89,3 +89,13 @@ test_that("zsfm() takes a start_val with vhet, in the order of out", {
   expect_error(zsfm(y ~ x, "ZISF", data = d, start_val = c(1, 2)),
     "must be 5 finite numbers")
 })
+
+test_that("ttsfm() and lcsfm() refuse a start_val of the wrong length with a message", {
+  d <- rp_m_data(8, n = 100)
+  expect_error(ttsfm(y ~ x, "TTNE", data = d, start_val = c(1, 2)),
+    "must be 5 finite numbers")
+  expect_error(lcsfm(y ~ x, "LCM", data = d, start_val = c(1, 2)),
+    "must be 9 finite numbers")
+  expect_error(lcsfm(y ~ x, "LCM_CN", data = d, start_val = c(1, 2)),
+    "must be 6 finite numbers")
+})

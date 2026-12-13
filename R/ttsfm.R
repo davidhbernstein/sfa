@@ -335,6 +335,16 @@ ttsfm <- function(formula,
   }
 
   if (isTRUE(is.numeric(start_val))) {
+    ## Checked here: a wrong length used to surface as R's "length of
+    ## 'dimnames' [2] not equal to array extent" from the label matrix below.
+    .n_par <- n_x_vars + ncol(Zv) + length(z_vars) + length(zp_vars)
+    if (length(start_val) != .n_par || any(!is.finite(start_val))) {
+      stop("ttsfm(): `start_val` must be ", .n_par, " finite numbers in the ",
+        "optimizer's order (frontier, log sigma_v or the Zv. block, the sigma_u ",
+        "block, the sigma_w block); it has length ", length(start_val), ".",
+        call. = FALSE
+      )
+    }
     start_v <- start_val
   } else {
     start_v <- if (is.na(beta_0_st)) {
