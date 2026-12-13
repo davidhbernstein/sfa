@@ -598,11 +598,6 @@
     }
   }
 
-  ## Already indexed: the names are checked above, the data left alone.
-  if (is_indexed) {
-    return(data)
-  }
-
   ## Sort numerically where the column is numeric, so that period 10 follows
   ## period 9 rather than period 1.
   .norm_index <- function(v) {
@@ -618,6 +613,41 @@
       return(factor(v, levels = u[order(as.numeric(u))]))
     }
     factor(v)
+  }
+
+  ## Already indexed: the names are checked above and the data kept, but put
+  ## in panel order. A pdata.frame subset by a permutation keeps that
+  ## permutation, and "FD" and "TFE_WMLE" place their per-row scores by each
+  ## unit's position among the stacked units, which needs every unit's rows
+  ## contiguous. The index's own factors give plm's order; a column that is
+  ## not part of the index is ordered as for a plain data frame.
+  if (is_indexed) {
+    .pidx <- attr(data, "index")
+    .key <- function(col, pos) {
+      if (length(.pidx) >= pos && identical(names(.pidx)[pos], col)) {
+        as.integer(.pidx[[pos]])
+      } else {
+        as.integer(.norm_index(as.vector(data[[col]])))
+      }
+    }
+    .ki <- .key(individual, 1L)
+    .kt <- if (has_time) {
+      .key(time, 2L)
+    } else if (length(.pidx) >= 2L) {
+      as.integer(.pidx[[2L]])
+    } else {
+      seq_len(nrow(data))
+    }
+    ord <- order(.ki, .kt)
+    if (!identical(ord, seq_len(nrow(data)))) {
+      data <- data[ord, , drop = FALSE]
+      message("psfm(): the rows were sorted by `", individual, "`",
+        if (has_time) paste0(" and `", time, "`") else "",
+        ". Efficiency scores and residuals follow the rows of $data on the fit, ",
+        "not the order of the data supplied."
+      )
+    }
+    return(data)
   }
 
   data[[individual]] <- .norm_index(data[[individual]])
