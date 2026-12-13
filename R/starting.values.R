@@ -1,4 +1,5 @@
-start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_x_vars, start_val, n_z_vars, z_vars, n_class = 1) {
+start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_x_vars, start_val, n_z_vars, z_vars, n_class = 1,
+                     inefdec_n = 1) {
   plm_lm <- lm(formula_x, data_orig)
   beta_hat <- if (isTRUE(intercept == 0)) {
     plm_lm$coefficients[x_vars_vec]
@@ -10,6 +11,18 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
     NA
   } else {
     plm_lm$coefficients[c(1)]
+  }
+  ## The moment starts below assume a production frontier, where u lowers y.
+  ## For a cost frontier (inefdec_n = -1) they are computed on the mirrored
+  ## problem, inefdec_n * y, and the frontier part is mirrored back.
+  e_p <- inefdec_n * epsilon_hat
+  b0_p <- inefdec_n * beta_0_st
+  bh_p <- inefdec_n * beta_hat
+  .unflip <- function(v) {
+    nf <- length(beta_hat) + !is.na(beta_0_st)
+    i <- length(v) - nf + seq_len(nf)
+    v[i] <- inefdec_n * v[i]
+    v
   }
   sigma_u <- 0.1
   sigma_v <- 0.1
@@ -52,7 +65,7 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
     if (is.null(mm) || is.null(yy)) {
       NULL
     } else {
-      cf <- tryCatch(.cols_fit(yy, mm, "NHN", intercept_col = NA), error = function(e) NULL)
+      cf <- tryCatch(.cols_fit(inefdec_n * yy, mm, "NHN", intercept_col = NA), error = function(e) NULL)
       if (is.null(cf) || isTRUE(cf$wrong_skew) ||
         !is.finite(cf$sigma_u) || !is.finite(cf$sigma_v) ||
         cf$sigma_u <= 0 || cf$sigma_v <= 0) {
@@ -72,7 +85,7 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
     if (is.null(mm) || is.null(yy)) {
       NULL
     } else {
-      cf <- tryCatch(.cols_fit(yy, mm, "NE", intercept_col = NA), error = function(e) NULL)
+      cf <- tryCatch(.cols_fit(inefdec_n * yy, mm, "NE", intercept_col = NA), error = function(e) NULL)
       if (is.null(cf) || isTRUE(cf$wrong_skew) || !is.finite(cf$sigma_u) || cf$sigma_u <= 0) {
         NULL
       } else {
@@ -88,7 +101,7 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
       unname(c(.tsl_start$sigma_v, .tsl_start$sigma_u, 1, beta_hat))
     } else {
       unname(c(.tsl_start$sigma_v, .tsl_start$sigma_u, 1,
-               beta_0_st + .tsl_start$eu, beta_hat))
+               beta_0_st + inefdec_n * .tsl_start$eu, beta_hat))
     }
   } else if (is.na(beta_0_st)) {
     unname(c(sigma_v, sigma_u, 1, beta_hat))
@@ -102,7 +115,7 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
       unname(c(.moment_start$sigma_v, .moment_start$sigma_u, 0.5, beta_hat))
     } else {
       unname(c(.moment_start$sigma_v, .moment_start$sigma_u, 0.5,
-               beta_0_st + .moment_start$eu, beta_hat))
+               beta_0_st + inefdec_n * .moment_start$eu, beta_hat))
     }
   } else if (is.na(beta_0_st)) {
     unname(c(sigma_v, sigma_u, 0.5, beta_hat))
@@ -113,7 +126,7 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
   ## above; see R/ne_start.R.  Falls back to the flat start only if the
   ## residuals are degenerate.
   start_v_ne <- tryCatch(
-    .ne_start(epsilon_hat, beta_0_st, beta_hat, rule = "bc"),
+    .unflip(.ne_start(e_p, b0_p, bh_p, rule = "bc")),
     error = function(e) {
       if (is.na(beta_0_st)) {
         unname(c(sigma_v, sigma_u, beta_hat))
@@ -128,9 +141,9 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
     unname(c(lambda, sigma, beta_0, beta_hat))
   }
   ## NR is started from the Rayleigh moment equations, not the flat 0.1.
-  .nr_mom <- .nr_start(epsilon_hat, beta_0_st, beta_hat)
+  .nr_mom <- .nr_start(e_p, b0_p, bh_p)
   start_v_nr <- if (!is.null(.nr_mom)) {
-    .nr_mom
+    .unflip(.nr_mom)
   } else if (is.na(beta_0_st)) {
     unname(c(sigma_v, sigma_u, beta_hat))
   } else {

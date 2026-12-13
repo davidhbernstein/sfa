@@ -285,7 +285,8 @@ sfm <- function(formula,
   } else {
     model_name
   }
-  Start_Cs <- start_cs(formula_x, data_orig, x_vars_vec, intercept, start_model, n_x_vars, start_val, n_z_vars, z_vars)
+  Start_Cs <- start_cs(formula_x, data_orig, x_vars_vec, intercept, start_model, n_x_vars, start_val, n_z_vars, z_vars,
+    inefdec_n = inefdec_n)
 
   beta_0 <- Start_Cs$beta_0
   beta_0_st <- Start_Cs$beta_0_st
@@ -1123,7 +1124,7 @@ sfm <- function(formula,
           z <- start_v
           z[1:3] <- c(sqrt(w / (1 - w)), sqrt(.k2), 0)
           if (!is.na(beta_0_st)) {
-            z[4] <- unname(beta_0_st) + sqrt(w * .k2) * sqrt(2 / pi)
+            z[4] <- unname(beta_0_st) + inefdec_n * sqrt(w * .k2) * sqrt(2 / pi)
           }
           z
         }
@@ -1146,11 +1147,19 @@ sfm <- function(formula,
       }
     }
     if (model_name %in% c("NG", "NNAK", "NW") && isFALSE(is.numeric(start_val))) {
+      ## The builders assume a production frontier: give them the mirrored
+      ## problem for a cost frontier and mirror the frontier part back.
       .cand <- switch(model_name,
-        NG = .ng_start_candidates(epsilon_hat, beta_0_st, beta_hat),
-        NNAK = .nnak_start_candidates(epsilon_hat, beta_0_st, beta_hat),
-        NW = .nw_start_candidates(epsilon_hat, beta_0_st, beta_hat)
+        NG = .ng_start_candidates(inefdec_n * epsilon_hat, inefdec_n * beta_0_st, inefdec_n * beta_hat),
+        NNAK = .nnak_start_candidates(inefdec_n * epsilon_hat, inefdec_n * beta_0_st, inefdec_n * beta_hat),
+        NW = .nw_start_candidates(inefdec_n * epsilon_hat, inefdec_n * beta_0_st, inefdec_n * beta_hat)
       )
+      .nf <- length(beta_hat) + !is.na(beta_0_st)
+      .cand <- structure(lapply(.cand, function(z) {
+        i <- length(z) - .nf + seq_len(.nf)
+        z[i] <- inefdec_n * z[i]
+        z
+      }), n_main = attr(.cand, "n_main"))
       ## NNAK's variance-share candidates are ranked apart from the rest.
       .n_main <- attr(.cand, "n_main")
       .n_main <- if (is.null(.n_main)) length(.cand) else .n_main
@@ -1166,7 +1175,7 @@ sfm <- function(formula,
         .ne_fits <- lapply(c(0.1, 0.3, 0.5, 0.7), function(w) {
           z <- start_v
           z[1:3] <- c(sqrt((1 - w) * .k2), sqrt(w * .k2), 1)
-          if (!is.na(beta_0_st)) z[4] <- unname(beta_0_st) + z[2]
+          if (!is.na(beta_0_st)) z[4] <- unname(beta_0_st) + inefdec_n * z[2]
           z <- pmax(z, lower_bob + 1e-10)
           tryCatch(
             suppressWarnings(stats::optim(z[-3],
@@ -1287,6 +1296,47 @@ sfm <- function(formula,
             method = Method, optHessian = TRUE, verbose = verbose
           )
           if (is.finite(.or$opt$value) && (!is.finite(opt$value) || .or$opt$value < opt$value)) {
+            opt <- .or$opt
+            start_v <- .or$start_v
+            start_feval <- .or$start_feval
+          }
+        }
+      }
+    }
+
+    ## NR: the single moment start can land in the basin of the sigma_v -> 0
+    ## corner while a higher interior maximum exists, so try a few splits of
+    ## the residual variance between v and u, as NTN's seeds do, and keep the
+    ## best fit before the corner is weighed against it.
+    if (model_name == "NR" && robust == "mle" && optHessian == TRUE &&
+      isFALSE(is.numeric(start_val)) && is.finite(opt$value)) {
+      .k2 <- mean((epsilon_hat - mean(epsilon_hat))^2)
+      .nr_fits <- lapply(c(0.1, 0.3, 0.5, 0.7, 0.9), function(w) {
+        su <- sqrt((1 - w) * .k2 / (1 - pi / 4))
+        z <- c(sqrt(w * .k2), su,
+          if (!is.na(beta_0_st)) unname(beta_0_st) + inefdec_n * su * sqrt(pi) / 2,
+          unname(beta_hat))
+        if (length(z) != length(opt$par) || any(!is.finite(z))) return(NULL)
+        z <- pmax(z, lower_bob + 1e-10)
+        tryCatch(
+          suppressWarnings(stats::optim(z, like.fn,
+            method = "L-BFGS-B", lower = lower_bob + 1e-10,
+            control = list(maxit = 500)
+          )),
+          error = function(e) NULL
+        )
+      })
+      .nr_fits <- Filter(function(o) !is.null(o) && is.finite(o$value), .nr_fits)
+      if (length(.nr_fits)) {
+        .nb <- .nr_fits[[which.min(vapply(.nr_fits, function(o) o$value, numeric(1)))]]
+        if (.nb$value < opt$value - 1e-6) {
+          .lr <- lower.start(.nb$par, model_name, differ = 0.5)
+          .or <- opt.optim(
+            fn = like.fn, start_v = .nb$par, lower.optim = .lr$lower1,
+            upper.optim = .lr$upper1_open, maxit.optim = maxit.optim, opt.TF = optHessian,
+            method = Method, optHessian = TRUE, verbose = verbose
+          )
+          if (is.finite(.or$opt$value) && .or$opt$value < opt$value) {
             opt <- .or$opt
             start_v <- .or$start_v
             start_feval <- .or$start_feval
