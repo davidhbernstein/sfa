@@ -43,3 +43,25 @@ test_that("SSFE efficiency is reported per observation (B2)", {
   expect_equal(s$u_hat, unname(u_i[as.character(s$data$name)]))
   expect_equal(efficiency(s), exp(-s$u_hat))
 })
+
+test_that("mundlak = ~ . averages the frontier's transformed columns (B4)", {
+  d <- .rpc_b(N = 40)
+  d$ex1 <- exp(d$x1)
+  a <- suppressWarnings(psfm(y_tre ~ log(ex1) + x2, model_name = "SSRE", data = d,
+    individual = "name", mundlak = ~ .))
+  d$m_lx1 <- ave(log(d$ex1), d$name)
+  d$m_x2 <- ave(d$x2, d$name)
+  b <- suppressWarnings(psfm(y_tre ~ log(ex1) + x2 + m_lx1 + m_x2, model_name = "SSRE",
+    data = d, individual = "name"))
+  expect_equal(unname(a$out[, "par"]), unname(b$out[, "par"]), tolerance = 1e-8)
+  expect_true(all(c("mbar_log.ex1.", "mbar_x2") %in% rownames(a$out)))
+})
+
+test_that("mundlak gives a factor regressor the means of its dummy columns (B4)", {
+  d <- data.frame(id = rep(1:6, each = 4), g = factor(rep(c("a", "b", "c", "a"), 6)),
+    x = rnorm(24))
+  d$g[c(2, 7)] <- "c"
+  out <- .apply_mundlak(y ~ x + g, d, id = d$id, mundlak = ~ .)
+  expect_identical(out$added, c("mbar_x", "mbar_gb", "mbar_gc"))
+  expect_equal(out$data$mbar_gc, ave(as.numeric(d$g == "c"), d$id))
+})
