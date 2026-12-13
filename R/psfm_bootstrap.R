@@ -207,26 +207,51 @@ psfm_bootstrap <- function(psfm_object,
     "TFE_WMLE" = 2, ## sig
     "FD" = c(1, 2) ## sig_u2, sig_v2
   )
-  degenerate_scale_floor <- 1e-6 ## well above .Machine$double.eps (~2.2e-16),
-  ## far below any plausible fitted scale
+  ## A scale is degenerate when it is below this share of the model's total
+  ## scale. Judged relative, not against an absolute floor, so the test does
+  ## not depend on the units of y or on whether $out reports lambda or gamma
+  ## (gamma = lambda^2 / (1 + lambda^2) lets an optimizer run much closer to
+  ## the same boundary).
+  degenerate_scale_ratio <- 1e-3
+  ## The reference for the models with no single total scale in $out (TRE_Z
+  ## and GTRE_Z, whose sigma_u varies with z, and FD with `vhet`).
+  y_scale <- suppressWarnings(tryCatch(stats::sd(as.numeric(data[[y_name]])),
+    error = function(e) NA_real_))
+  if (!is.finite(y_scale) || y_scale <= 0) y_scale <- 1
 
   ## A refit on a degenerate boundary, or NULL. Where $out holds (lambda,
   ## sigma) the total sigma never nears zero when ONE component collapses, so
   ## both components are tested; TFE's lambda cap is its sigma_v -> 0 boundary.
   degenerate_reason <- function(p) {
-    fl <- degenerate_scale_floor
+    rl <- degenerate_scale_ratio
     if (lam_sig) {
       l <- p[1]; s <- p[2]
       lam <- if (gamma_row) sqrt(l / (1 - l)) else l
       su <- lam * s / sqrt(1 + lam^2); sv <- su / lam
-      if (!is.finite(su) || !is.finite(sv) || su < fl || sv < fl) {
-        return(paste0("sigma_u or sigma_v < ", fl))
+      if (!is.finite(su) || !is.finite(sv) || su < rl * s || sv < rl * s) {
+        return(paste0("sigma_u or sigma_v below ", rl, " of sigma"))
       }
       if (lam >= lam_cap * (1 - 1e-6)) return(paste0("lambda at its cap of ", lam_cap))
       return(NULL)
     }
-    if (any(p[scale_row] < fl)) {
-      return(paste0(paste(names(p)[scale_row], collapse = "/"), " < ", fl))
+    if (identical(model_name, "GTRE_FML")) {
+      ## The transient scales and the persistent inefficiency scale, each
+      ## against sigma = sqrt(sigu^2 + sigv^2), as GTRE's lambda/sigma are.
+      sc <- abs(p[scale_row])
+      ref <- sqrt(p[["sigu"]]^2 + p[["sigv"]]^2)
+      lab <- "sigma"
+    } else if (identical(model_name, "FD")) {
+      ## sig_u2 and sig_v2 are variances.
+      sc <- sqrt(pmax(p[scale_row], 0))
+      ref <- if (length(scale_row) == 2L) sqrt(sum(pmax(p[scale_row], 0))) else y_scale
+      lab <- if (length(scale_row) == 2L) "the total scale" else "sd(y)"
+    } else {
+      sc <- p[scale_row]
+      ref <- y_scale
+      lab <- "sd(y)"
+    }
+    if (!is.finite(ref) || any(!is.finite(sc)) || any(sc < rl * ref)) {
+      return(paste0(paste(names(p)[scale_row], collapse = "/"), " below ", rl, " of ", lab))
     }
     NULL
   }
@@ -308,7 +333,7 @@ psfm_bootstrap <- function(psfm_object,
       sigv_hat <- out[Kx + 2L, 1]
       sig_h_hat <- out[Kx + 3L, 1]
       sig_u_hat <- out[Kx + 4L, 1]
-      scale_row <- Kx + 2L ## sigv, the transient noise scale
+      scale_row <- Kx + c(2L, 4L, 3L) ## sigv, sigu, sigh
 
       ## Identical warning to the GTRE arm, and it matters more here: this is
       ## the estimator psfm(model_name = "GTRE") reaches by default.
@@ -379,8 +404,10 @@ psfm_bootstrap <- function(psfm_object,
           rep(h_i, times = timez)
         },
         "parametric" = {
-          first_idx <- match(uniq_ids, ids)
-          sigma_h_i <- sqrt(exp(as.vector(data_h[first_idx, , drop = FALSE] %*% beta_h_hat)))
+          ## One scale per firm, the mean over its rows of sqrt(exp(z'delta)),
+          ## as GTRE_Z's likelihood has it (not the firm's first row).
+          sh_row <- sqrt(exp(as.vector(data_h %*% beta_h_hat)))
+          sigma_h_i <- as.vector(tapply(sh_row, factor(ids, levels = uniq_ids), mean))
           h_i <- abs(rnorm(n_id, 0, sigma_h_i))
           rep(h_i, times = timez)
         }
@@ -581,7 +608,9 @@ psfm_bootstrap <- function(psfm_object,
 
     ## MOD$opt is the raw object from whichever optimizer stage psfm()'s own
     ## internal fallback logic ended up using (see e.g.
-    obj_val <- if (!is.null(MOD$opt$value)) MOD$opt$value else MOD$opt$fval
+    ## Its value is the minimised NEGATIVE log-likelihood; the "loglik" column
+    ## holds the log-likelihood itself, as logLik() reports it.
+    obj_val <- -(if (!is.null(MOD$opt$value)) MOD$opt$value else MOD$opt$fval)
 
     list(
       sim      = b,
@@ -604,7 +633,7 @@ psfm_bootstrap <- function(psfm_object,
     cl,
     varlist = c(
       "data", "form", "model_name", "out", "simulate_dgp",
-      "H_available", "U_field", "scale_row", "degenerate_scale_floor", "PSopt_use",
+      "H_available", "U_field", "scale_row", "degenerate_scale_ratio", "y_scale", "PSopt_use",
       "timez", "uniq_ids", "ids", "n_id", "n_obs", "n_h",
       "y_name", "individual", "maxit.psoptim", "seed_offset", "seed_stride",
       "maxit.bobyqa", "maxit.optim", "inefdec", "rand.gtre", "rand.psoptim",

@@ -4,7 +4,7 @@
 test_that("the torch arguments are validated before any work", {
   d <- data_gen_p(t = 4, N = 20, rand = 3, sig_u = 1, sig_v = 0.3, sig_r = 0.2,
                   sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5)
-  pd <- plm::pdata.frame(d, index = c("name", "year"))
+  pd <- plm::pdata.frame(as.data.frame(d), index = c("name", "year"))
   ## Not one of the two stacked simulated likelihoods.
   expect_error(
     suppressWarnings(psfm(y_gtre ~ x1 + x2, "GTRE_Z", pd, individual = "name",
@@ -63,7 +63,7 @@ test_that("per-firm log-likelihoods agree across backends, both orientations", {
   d <- data_gen_p(t = 6, N = 40, rand = 7, sig_u = 1, sig_v = 0.3, sig_r = 0.2,
                   sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5)
   fit_obj <- function(m, prod, ...) {
-    pd <- plm::pdata.frame(d, index = c("name", "year"))
+    pd <- plm::pdata.frame(as.data.frame(d), index = c("name", "year"))
     if (!prod) { pd$y_gtre <- -pd$y_gtre; pd$y_tre <- -pd$y_tre }
     f <- if (m == "GTRE") y_gtre ~ x1 + x2 else y_tre ~ x1 + x2
     a <- list(f, m, pd, individual = "name", halton_num = 30, rand.gtre = 7L,
@@ -93,7 +93,7 @@ test_that("a full double-precision torch fit reproduces the default fit", {
   skip_on_cran()
   d <- data_gen_p(t = 5, N = 50, rand = 11, sig_u = 1, sig_v = 0.3, sig_r = 0.2,
                   sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5)
-  pd <- plm::pdata.frame(d, index = c("name", "year"))
+  pd <- plm::pdata.frame(as.data.frame(d), index = c("name", "year"))
   ## Same RNG state for both, so psoptim's swarm is the same in each.
   set.seed(42)
   a <- suppressWarnings(psfm(y_tre ~ x1 + x2, "TRE", pd, individual = "name",
@@ -116,7 +116,7 @@ test_that("a float32 fit reports its log-likelihood and Hessian in double", {
   ## either optimizer lands.
   d <- data_gen_p(t = 5, N = 40, rand = 5, sig_u = 1, sig_v = 0.3, sig_r = 0.2,
                   sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5)
-  pd <- plm::pdata.frame(d, index = c("name", "year"))
+  pd <- plm::pdata.frame(as.data.frame(d), index = c("name", "year"))
   args <- list(y_tre ~ x1 + x2, "TRE", pd, individual = "name",
                halton_num = 20, rand.gtre = 3L, keep_objective = TRUE,
                maxit.bobyqa = 60, maxit.optim = 20, integration = "simulate")
@@ -139,7 +139,7 @@ test_that("chunked torch evaluation equals one block, GTRE and TRE", {
   ## cells at R = 20 gives 3-row blocks, which cut through firms (t = 4).
   d <- data_gen_p(t = 4, N = 25, rand = 9, sig_u = 1, sig_v = 0.3, sig_r = 0.2,
                   sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5)
-  pd <- plm::pdata.frame(d, index = c("name", "year"))
+  pd <- plm::pdata.frame(as.data.frame(d), index = c("name", "year"))
   on.exit(options(sfa.torch_chunk_cells = NULL), add = TRUE)
   for (m in c("GTRE", "TRE")) {
     f <- if (m == "GTRE") y_gtre ~ x1 + x2 else y_tre ~ x1 + x2
@@ -164,7 +164,7 @@ test_that("chunked torch evaluation equals one block, GTRE and TRE", {
 test_that("torch on TRE needs integration = 'simulate', since TRE defaults to exact", {
   d <- data_gen_p(t = 4, N = 20, rand = 3, sig_u = 1, sig_v = 0.3, sig_r = 0.2,
                   sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5)
-  pd <- plm::pdata.frame(d, index = c("name", "year"))
+  pd <- plm::pdata.frame(as.data.frame(d), index = c("name", "year"))
   ## Checked before torch is looked for, so this runs without it installed.
   expect_error(suppressWarnings(psfm(y_tre ~ x1 + x2, "TRE", pd, individual = "name",
                                      sim_backend = "torch")),

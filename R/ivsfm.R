@@ -106,11 +106,31 @@ ivsfm <- function(formula,
   inst_v <- all.vars(instruments)
   q_v <- if (is.null(uhet)) character(0) else all.vars(uhet)
 
-  bad <- setdiff(endog_v, c(colnames(X), q_v))
+  ## Q: environmental variables, giving sigma_u,i = sigma_u * exp(q_i'delta).
+  ## Without them this is the 2016 model; with them, the 2017 one.
+  Q <- if (length(q_v)) {
+    .rhs_design(uhet, dsub)
+  } else {
+    NULL
+  }
+
+  ## P: the endogenous block. Both papers put the endogenous regressors of the
+  ## frontier AND of the variance function into one vector p = (x2, q2), which
+  ## is exactly why one likelihood serves both. It is built from the
+  ## `endogenous` formula's own design, so a transformed regressor such as
+  ## log(x2) is matched to the frontier column of the same name.
+  P <- .rhs_design(endogenous, dsub)
+  m <- ncol(P)
+  if (m == 0L) {
+    stop("ivsfm(): `endogenous` names no regressor.", call. = FALSE)
+  }
+  bad <- setdiff(colnames(P), c(colnames(X), colnames(Q)))
   if (length(bad)) {
-    stop("ivsfm(): endogenous variable(s) ", paste(bad, collapse = ", "),
-      " appear in neither the frontier nor `uhet`. An endogenous variable must ",
-      "be a regressor somewhere in the model.",
+    stop("ivsfm(): endogenous regressor(s) ", paste(bad, collapse = ", "),
+      " appear in neither the frontier nor `uhet`. An endogenous regressor must ",
+      "be a regressor somewhere in the model, written in `endogenous` exactly ",
+      "as it is in the frontier or `uhet`, e.g. ~log(x2) for a frontier term ",
+      "log(x2).",
       call. = FALSE
     )
   }
@@ -120,24 +140,35 @@ ivsfm <- function(formula,
       call. = FALSE
     )
   }
-
-  ## P: the endogenous block. Both papers put the endogenous regressors of the
-  ## frontier AND of the variance function into one vector p = (x2, q2), which
-  ## is exactly why one likelihood serves both.
-  P <- as.matrix(dsub[, endog_v, drop = FALSE])
-  m <- ncol(P)
-
-  ## Q: environmental variables, giving sigma_u,i = sigma_u * exp(q_i'delta).
-  ## Without them this is the 2016 model; with them, the 2017 one.
-  Q <- if (length(q_v)) {
-    .rhs_design(uhet, dsub)
-  } else {
-    NULL
+  ## A frontier term built from an endogenous variable, such as I(x2^2) or
+  ## x1:x2 beside endogenous = ~x2, is endogenous too. Left out of
+  ## `endogenous` it would be used as its own instrument.
+  tl <- attr(stats::terms(mf), "term.labels")
+  tv <- lapply(tl, function(l) {
+    tryCatch(all.vars(str2lang(l)), error = function(e) character(0))
+  })
+  x_term <- attr(X, "assign")
+  hid <- vapply(seq_along(x_term), function(j) {
+    x_term[j] > 0L && any(tv[[x_term[j]]] %in% endog_v)
+  }, logical(1))
+  hid <- colnames(X)[hid & !(colnames(X) %in% colnames(P))]
+  if (length(hid)) {
+    stop("ivsfm(): frontier term(s) ", paste(hid, collapse = ", "),
+      " use the endogenous variable(s) ",
+      paste(intersect(endog_v, unlist(tv[x_term[match(hid, colnames(X))]])),
+        collapse = ", "
+      ),
+      " but are not listed in `endogenous`, so they would be treated as ",
+      "exogenous and used as their own instruments. List them in `endogenous` ",
+      "too (with enough excluded instruments), or remove them from the frontier.",
+      call. = FALSE
+    )
   }
+
   n_q <- if (is.null(Q)) 0L else ncol(Q)
 
   ## Z: instruments = the INCLUDED exogenous regressors plus the EXCLUDED ones.
-  X_exog <- X[, setdiff(colnames(X), endog_v), drop = FALSE]
+  X_exog <- X[, setdiff(colnames(X), colnames(P)), drop = FALSE]
   ## Before R 4.4, reformulate(character(0)) is an error of its own, which
   ## pre-empted the order-condition message below for `instruments = ~1`.
   W <- if (length(inst_v)) {
@@ -230,6 +261,8 @@ ivsfm <- function(formula,
       "coefficients", "std.errors", "t.values", "call"
     )
     results$inefdec <- isTRUE(inefdec)
+    ## Rows of `data` the fit used, for fitted() / residuals() / predict().
+    results$used_rows <- used_rows
     ## E[exp(-u) | e], which efficiency(type = "bc") reads before the
     ## exp(-jlms) `efficiency` slot (A102).
     results$exp_u_hat <- .te_battese_coelli(mus, sst)
@@ -291,7 +324,10 @@ ivsfm <- function(formula,
     s_i <- sqrt(su_i^2 + sc^2)
     lam_i <- su_i / sc
 
-    eps <- S * as.numeric(y - X %*% beta) - mu_c
+    ## mu_c is E[v | xi], so it comes off y - x'beta before the sign flip;
+    ## subtracting it after would make rho the correlation of -v for a cost
+    ## frontier.
+    eps <- S * (as.numeric(y - X %*% beta) - mu_c)
     z1 <- pmin(pmax(-lam_i * eps / s_i, cz$CLIP_Z1_LOWER), cz$CLIP_Z1_UPPER)
 
     ll1 <- log(2) - log(s_i) - cz$LOG_SQRT_2PI - 0.5 * (eps / s_i)^2 +
@@ -394,7 +430,7 @@ ivsfm <- function(formula,
   rep_names <- c(
     colnames(X), "sigma_u", "sigma_v",
     if (n_q) paste0("delta_", colnames(Q)) else NULL,
-    paste0("rho_", endog_v)
+    paste0("rho_", colnames(P))
   )
 
   out <- matrix(NA_real_, 3L, length(par))
@@ -426,7 +462,7 @@ ivsfm <- function(formula,
   sc <- sv * sqrt(max(1 - sum(rho^2), cz$MIN_POSITIVE))
   su_i <- if (n_q) su * exp(as.numeric(Q %*% th[i_d])) else rep(su, n)
   s_i <- sqrt(su_i^2 + sc^2)
-  eps_t <- S * as.numeric(y - X %*% th[i_b]) - mu_c
+  eps_t <- S * (as.numeric(y - X %*% th[i_b]) - mu_c)
 
   mus <- -eps_t * su_i^2 / s_i^2
   sst <- su_i * sc / s_i
@@ -435,7 +471,7 @@ ivsfm <- function(formula,
 
   ## vcov_rho travels with the fit so endogeneity_test() can form the JOINT
   ## Wald statistic; the diagonal alone would only give one-at-a-time t-ratios.
-  dimnames(V_rho) <- list(paste0("rho_", endog_v), paste0("rho_", endog_v))
+  dimnames(V_rho) <- list(paste0("rho_", colnames(P)), paste0("rho_", colnames(P)))
 
   results <- list(
     t(out), c(opt), End.Time, start_v, model_name, formula, endogenous,
@@ -451,6 +487,7 @@ ivsfm <- function(formula,
     "coefficients", "std.errors", "t.values", "call"
   )
   results$inefdec <- isTRUE(inefdec)
+  results$used_rows <- used_rows
   ## E[exp(-u) | e] for efficiency(type = "bc"); `efficiency` is exp(-jlms) (A102).
   results$exp_u_hat <- .te_battese_coelli(mus, sst)
   ## Appended, not rebuilt: re-listing a long value vector against a long name

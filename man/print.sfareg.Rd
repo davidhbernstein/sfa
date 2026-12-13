@@ -7,8 +7,8 @@
 \item{x}{An object of class \code{"sfareg"}, as returned by \code{\link{sfm}}, \code{\link{psfm}}, \code{\link{zsfm}} or \code{\link{ttsfm}}.}
 \item{\dots}{Additional arguments passed to other methods}
 }
-\details{Prints the model name, the estimated coefficients with their standard errors and t-values (the \code{out} matrix), and the log-likelihood where the estimator has one. For a fuller display, including the frontier and variance-parameter blocks, use \code{\link{summary.sfareg}}.}
-\value{No return value, called for side effects}
+\details{Prints the model name, the formula, the time the fit took, the \code{out} matrix of estimates with their standard errors and t-values, and the value of the objective at the optimum, labelled as a log likelihood only where it is one (a robust fit's divergence, a penalised log likelihood and TTNLS's residual sum of squares are named as such). Notes follow where they apply: the optimizer's convergence code, a variance scale on the zero boundary, and parameters that have no standard error. \code{\link{summary.sfareg}} prints the same display, without the model name line.}
+\value{Invisibly returns \code{x}, having printed it as a side effect.}
 \author{David H. Bernstein}
 \seealso{\code{\link{summary.sfareg}}, \code{\link{sfareg-methods}}}
 \examples{

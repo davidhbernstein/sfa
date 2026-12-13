@@ -391,8 +391,11 @@ nobs.npsfareg <- function(object, ...) object$nobs
 ## Observed y against the fitted frontier, and the efficiency scores (the
 ## composed residuals where the fit stores none).
 plot.npsfareg <- function(x, ...) {
-  yv <- all.vars(x$formula)[1L]
-  y <- if (!is.null(x$data) && yv %in% names(x$data)) x$data[[yv]] else x$frontier + x$residuals
+  ## The response as the fit used it: residuals are y - frontier, so this is
+  ## log(q) for log(q) ~ x and has one entry per row kept. A column of
+  ## x$data would be the untransformed q, and the full-length one.
+  yv <- paste(deparse(x$formula[[2L]]), collapse = " ")
+  y <- x$frontier + x$residuals
   op <- graphics::par(mfrow = c(1L, 2L)); on.exit(graphics::par(op), add = TRUE)
   graphics::plot(x$frontier, y, xlab = "fitted frontier", ylab = yv,
     main = paste0("npsfm(method = \"", x$method, "\")"), ...)

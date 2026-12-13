@@ -266,7 +266,8 @@
 ## start_panel() machinery.
 .psfm_pl_mvtn <- function(data, y_var, x_vars_vec, individual, inefdec_n,
                           maxit.optim, Method, optHessian, start_val,
-                          verbose, call, formula, keep_objective = FALSE) {
+                          verbose, call, formula, keep_objective = FALSE,
+                          data_x = NULL) {
   id_chr <- as.character(data[, individual])
   indiv <- unique(id_chr)
   gid <- match(id_chr, indiv)
@@ -287,16 +288,23 @@
     )
   }
 
-  ## "(Intercept)" is a NAME in x_vars_vec, not a column of `data` -- the same
-  ## thing the GTRE_FML branch works around by setdiff()-ing it out.
-  xn <- x_vars_vec
-  xcols <- setdiff(xn, "(Intercept)")
-  Xall <- as.matrix(as.data.frame(data)[, xcols, drop = FALSE])
-  if ("(Intercept)" %in% xn) {
-    Xall <- cbind(`(Intercept)` = 1, Xall)
-    xn <- c("(Intercept)", xcols)
+  ## The frontier's design matrix as data_proc() built it, so log(x1), I(),
+  ## factors and the like enter as the frontier uses them; the columns of
+  ## `data` hold only the raw variables.
+  if (!is.null(data_x)) {
+    xn <- x_vars_vec
+    Xall <- as.matrix(data_x[, xn, drop = FALSE])
   } else {
-    xn <- xcols
+    ## "(Intercept)" is a NAME in x_vars_vec, not a column of `data`.
+    xn <- x_vars_vec
+    xcols <- setdiff(xn, "(Intercept)")
+    Xall <- as.matrix(as.data.frame(data)[, xcols, drop = FALSE])
+    if ("(Intercept)" %in% xn) {
+      Xall <- cbind(`(Intercept)` = 1, Xall)
+      xn <- c("(Intercept)", xcols)
+    } else {
+      xn <- xcols
+    }
   }
   Yall <- as.numeric(as.data.frame(data)[, y_var])
   Y_list <- split(Yall, gid)

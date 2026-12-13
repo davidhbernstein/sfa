@@ -109,6 +109,16 @@ sfm <- function(formula,
   ## The scaling property is a CONSTRAINED heteroskedastic model, so it rides
   ## the same fitter rather than duplicating the likelihood.
   het_on <- !is.null(vhet) || !is.null(uhet) || !is.null(muhet) || !is.null(scaling)
+  ## The heteroskedastic fitter has its own parameter layout, which no fitted
+  ## model's names map onto; `start_val` is taken there by position.
+  if (het_on && !is.null(start_from)) {
+    stop("sfm(): `start_from` cannot be combined with `vhet`, `uhet`, `muhet` ",
+      "or `scaling`. Their variance blocks are on a log scale and match no ",
+      "parameter of another fit by name. Supply `start_val` instead, in the ",
+      "order of the fit's coefficients.",
+      call. = FALSE
+    )
+  }
   if (!is.null(scaling)) {
     if (!inherits(scaling, "formula")) {
       stop("sfm(): `scaling` must be a one-sided formula, e.g. ~ z1 + z2.",
@@ -285,7 +295,8 @@ sfm <- function(formula,
   } else {
     model_name
   }
-  Start_Cs <- start_cs(formula_x, data_orig, x_vars_vec, intercept, start_model, n_x_vars, start_val, n_z_vars, z_vars)
+  Start_Cs <- start_cs(formula_x, data_orig, x_vars_vec, intercept, start_model, n_x_vars, start_val, n_z_vars, z_vars,
+    inefdec_n = inefdec_n)
 
   beta_0 <- Start_Cs$beta_0
   beta_0_st <- Start_Cs$beta_0_st
@@ -336,8 +347,20 @@ sfm <- function(formula,
       )
     }
     n_sh <- ncol(Zsh)
-    i_sh <- length(start_v) + seq_len(n_sh)
-    start_v <- c(start_v, rep(0, n_sh))
+    i_sh <- ncol(out) + seq_len(n_sh)
+    if (isTRUE(is.numeric(start_val))) {
+      ## A supplied start covers the shape block too.
+      if (length(start_val) != ncol(out) + n_sh) {
+        stop("sfm(): `start_val` has length ", length(start_val), ", but this ",
+          "fit has ", ncol(out) + n_sh, " parameters: ",
+          paste(c(colnames(out), paste0("shape.", colnames(Zsh))), collapse = ", "),
+          ".",
+          call. = FALSE
+        )
+      }
+    } else {
+      start_v <- c(start_v, rep(0, n_sh))
+    }
     lower_bob <- c(lower_bob, rep(-Inf, n_sh))
     out <- cbind(out, matrix(0, nrow = nrow(out), ncol = n_sh))
     colnames(out)[i_sh] <- paste0("shape.", colnames(Zsh))
@@ -411,7 +434,8 @@ sfm <- function(formula,
       Zu = Zu, Zv = Zv, Zmu = Zmu, inefdec_n = inefdec_n,
       z_sigma = .z_sigma, z_link = z_link, x_names = x_vars_vec,
       maxit.nlminb = maxit.nlminb, maxit.optim = maxit.optim,
-      optHessian = optHessian, verbose = verbose, Zs = Zs, wts = .wts
+      optHessian = optHessian, verbose = verbose, Zs = Zs, wts = .wts,
+      start_val = if (isTRUE(is.numeric(start_val))) start_val else NULL
     )
 
     results <- list(
@@ -507,6 +531,26 @@ sfm <- function(formula,
         "; read this as no evidence of inefficiency in these data rather ",
         "than as an estimate of zero. This is the Type I failure of Olson, ",
         "Schmidt and Waldman (1980) and is common in small samples.",
+        call. = FALSE
+      )
+    } else if (isTRUE(CF$ng_k4_bad)) {
+      warning("sfm(model_name = \"NG\", estimator = \"cols\"): the excess ",
+        "fourth moment of the OLS residuals (m4 - 3 m2^2 = ",
+        signif(CF$moments[["m4"]] - 3 * CF$moments[["m2"]]^2, 3), ") is not ",
+        "positive, which no gamma inefficiency can produce, so the moment ",
+        "equations have no admissible solution. sigma_u is reported as 0 and ",
+        "the shape mu as NA; read this as no estimate, not as an estimate of ",
+        "zero inefficiency. Inspect $moments_inadmissible.",
+        call. = FALSE
+      )
+    } else if (isTRUE(CF$type_ii)) {
+      warning("sfm(estimator = \"cols\"): the variance of u implied by the ",
+        "third moment exceeds the variance of the OLS residuals (m2 = ",
+        signif(CF$moments[["m2"]], 3), "), so sigma_v^2 would be negative. ",
+        "This is the Type II failure of Olson, Schmidt and Waldman (1980): ",
+        "the moment equations have no admissible solution, and sigv is ",
+        "reported at its lower bound (", signif(CF$sigma_v, 3), ") rather ",
+        "than estimated. Inspect $moments_inadmissible.",
         call. = FALSE
       )
     }
@@ -614,6 +658,8 @@ sfm <- function(formula,
       "exp_u_hat", "wrong_skew", "residual_moments", "cols_boot_draws",
       "estimator", "coefficients", "std.errors", "t.values", "call"
     )
+    results$moments_inadmissible <- isTRUE(CF$wrong_skew) ||
+      isTRUE(CF$ng_k4_bad) || isTRUE(CF$type_ii)
     results$inefdec <- isTRUE(inefdec)
     results$nobs <- length(Yc)
     if (CF$sigma_v > 0) results$u_posterior <- u_post
@@ -1123,7 +1169,7 @@ sfm <- function(formula,
           z <- start_v
           z[1:3] <- c(sqrt(w / (1 - w)), sqrt(.k2), 0)
           if (!is.na(beta_0_st)) {
-            z[4] <- unname(beta_0_st) + sqrt(w * .k2) * sqrt(2 / pi)
+            z[4] <- unname(beta_0_st) + inefdec_n * sqrt(w * .k2) * sqrt(2 / pi)
           }
           z
         }
@@ -1146,11 +1192,19 @@ sfm <- function(formula,
       }
     }
     if (model_name %in% c("NG", "NNAK", "NW") && isFALSE(is.numeric(start_val))) {
+      ## The builders assume a production frontier: give them the mirrored
+      ## problem for a cost frontier and mirror the frontier part back.
       .cand <- switch(model_name,
-        NG = .ng_start_candidates(epsilon_hat, beta_0_st, beta_hat),
-        NNAK = .nnak_start_candidates(epsilon_hat, beta_0_st, beta_hat),
-        NW = .nw_start_candidates(epsilon_hat, beta_0_st, beta_hat)
+        NG = .ng_start_candidates(inefdec_n * epsilon_hat, inefdec_n * beta_0_st, inefdec_n * beta_hat),
+        NNAK = .nnak_start_candidates(inefdec_n * epsilon_hat, inefdec_n * beta_0_st, inefdec_n * beta_hat),
+        NW = .nw_start_candidates(inefdec_n * epsilon_hat, inefdec_n * beta_0_st, inefdec_n * beta_hat)
       )
+      .nf <- length(beta_hat) + !is.na(beta_0_st)
+      .cand <- structure(lapply(.cand, function(z) {
+        i <- length(z) - .nf + seq_len(.nf)
+        z[i] <- inefdec_n * z[i]
+        z
+      }), n_main = attr(.cand, "n_main"))
       ## NNAK's variance-share candidates are ranked apart from the rest.
       .n_main <- attr(.cand, "n_main")
       .n_main <- if (is.null(.n_main)) length(.cand) else .n_main
@@ -1166,7 +1220,7 @@ sfm <- function(formula,
         .ne_fits <- lapply(c(0.1, 0.3, 0.5, 0.7), function(w) {
           z <- start_v
           z[1:3] <- c(sqrt((1 - w) * .k2), sqrt(w * .k2), 1)
-          if (!is.na(beta_0_st)) z[4] <- unname(beta_0_st) + z[2]
+          if (!is.na(beta_0_st)) z[4] <- unname(beta_0_st) + inefdec_n * z[2]
           z <- pmax(z, lower_bob + 1e-10)
           tryCatch(
             suppressWarnings(stats::optim(z[-3],
@@ -1295,6 +1349,47 @@ sfm <- function(formula,
       }
     }
 
+    ## NR: the single moment start can land in the basin of the sigma_v -> 0
+    ## corner while a higher interior maximum exists, so try a few splits of
+    ## the residual variance between v and u, as NTN's seeds do, and keep the
+    ## best fit before the corner is weighed against it.
+    if (model_name == "NR" && robust == "mle" && optHessian == TRUE &&
+      isFALSE(is.numeric(start_val)) && is.finite(opt$value)) {
+      .k2 <- mean((epsilon_hat - mean(epsilon_hat))^2)
+      .nr_fits <- lapply(c(0.1, 0.3, 0.5, 0.7, 0.9), function(w) {
+        su <- sqrt((1 - w) * .k2 / (1 - pi / 4))
+        z <- c(sqrt(w * .k2), su,
+          if (!is.na(beta_0_st)) unname(beta_0_st) + inefdec_n * su * sqrt(pi) / 2,
+          unname(beta_hat))
+        if (length(z) != length(opt$par) || any(!is.finite(z))) return(NULL)
+        z <- pmax(z, lower_bob + 1e-10)
+        tryCatch(
+          suppressWarnings(stats::optim(z, like.fn,
+            method = "L-BFGS-B", lower = lower_bob + 1e-10,
+            control = list(maxit = 500)
+          )),
+          error = function(e) NULL
+        )
+      })
+      .nr_fits <- Filter(function(o) !is.null(o) && is.finite(o$value), .nr_fits)
+      if (length(.nr_fits)) {
+        .nb <- .nr_fits[[which.min(vapply(.nr_fits, function(o) o$value, numeric(1)))]]
+        if (.nb$value < opt$value - 1e-6) {
+          .lr <- lower.start(.nb$par, model_name, differ = 0.5)
+          .or <- opt.optim(
+            fn = like.fn, start_v = .nb$par, lower.optim = .lr$lower1,
+            upper.optim = .lr$upper1_open, maxit.optim = maxit.optim, opt.TF = optHessian,
+            method = Method, optHessian = TRUE, verbose = verbose
+          )
+          if (is.finite(.or$opt$value) && .or$opt$value < opt$value) {
+            opt <- .or$opt
+            start_v <- .or$start_v
+            start_feval <- .or$start_feval
+          }
+        }
+      }
+    }
+
     ## NR's supremum is often the sigma_v -> 0 corner while the fit stops
     ## inside.
     .corner_adopted <- FALSE
@@ -1344,7 +1439,9 @@ sfm <- function(formula,
     }
 
     ## Robust divergence estimation (MLqE/Psi/MDPD): the naive Hessian-inverse
-    ## SE above assumes the information-matrix equality.
+    ## SE above assumes the information-matrix equality. The sandwich
+    ## covariance is kept so vcov() agrees with the reported SEs.
+    vcov_robust <- NULL
     if (model_name == "NHN" && robust != "mle") {
       c_x <- switch(robust,
         mlqe = c_mlqe,
@@ -1365,8 +1462,11 @@ sfm <- function(formula,
           power_integral_fn = function(p) .nhn_power_integral(sigma_v_p, sigma_u_p, p)
         )
       }
-      st_err <- if (optHessian == TRUE && !is.null(opt$hessian)) {
-        .sandwich_se_nhn(opt$par, opt$hessian, per_obs_fn)
+      if (optHessian == TRUE && !is.null(opt$hessian)) {
+        vcov_robust <- .sandwich_se_nhn(opt$par, opt$hessian, per_obs_fn)
+      }
+      st_err <- if (!is.null(vcov_robust)) {
+        .sfa_se_from_var(diag(vcov_robust))
       } else {
         rep(NA, length(opt$par))
       }
@@ -1876,6 +1976,13 @@ sfm <- function(formula,
     ## Rows actually used, which is not the row count of the supplied `data`
     ## once data_proc2() has dropped incomplete cases; nobs() feeds BIC().
     results$nobs <- length(as.numeric(Y))
+    if (!is.null(vcov_robust)) results$vcov_robust <- vcov_robust
+
+    ## The shape block's design, so meanefficiency() can rebuild each
+    ## observation's shape.
+    if (length(i_sh)) {
+      results$shape_spec <- list(Z = Zsh, delta = stats::setNames(opt$par[i_sh], colnames(Zsh)))
+    }
 
     ## Optionally retain the objective, so sfa_diagnostics() can profile the
     ## likelihood and difference it for a gradient after the fact.
@@ -1998,6 +2105,8 @@ sfm <- function(formula,
     if (model_name %in% c("NHN_Z", "NE_Z") && isTRUE(n_z_vars > 0)) {
       Zm <- tryCatch(as.matrix(data.frame(subset(data, select = z_vars))),
                      error = function(e) NULL)
+      ## data.frame() mangles names such as I(k^2); keep the formula's.
+      if (!is.null(Zm) && ncol(Zm) == length(z_vars)) colnames(Zm) <- z_vars
       dl <- tryCatch(opt$par[(n_x_vars + 2):length(opt$par)], error = function(e) NULL)
       if (!is.null(Zm) && !is.null(dl) && ncol(Zm) == length(dl)) {
         names(dl) <- colnames(Zm)

@@ -15,7 +15,9 @@
       (m %in% c("TRE", "TRE_Z") && !identical(object$integration, "quadrature"))) {
       "rand.gtre"
     },
-    selsfm = "seed",
+    ## Greene's model simulates; Kumbhakar, Tsionas and Sipilainen's ("KTS")
+    ## integrates by quadrature, so its `seed` changes nothing.
+    selsfm = if (identical(m, "SEL")) "seed",
     NULL
   )
 }
@@ -39,7 +41,7 @@ simulation_se <- function(object, K = 10, seeds = NULL, quiet = FALSE,
       "\" is not estimated by simulation, so it has no simulation variance. ",
       "This diagnostic applies to sfm(\"NLN\"/\"NW\") with ",
       "integration = \"simulate\", psfm(\"GTRE\"/\"GTRE_Z\"), psfm(\"TRE\"/\"TRE_Z\") ",
-      "with integration = \"simulate\", and selsfm().",
+      "with integration = \"simulate\", and selsfm(model_name = \"greene\").",
       call. = FALSE
     )
   }

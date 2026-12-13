@@ -103,7 +103,7 @@
 .sfm_het_fit <- function(family, Y, X, Zu, Zv, Zmu, inefdec_n, z_sigma, z_link,
                          x_names, maxit.nlminb = 500, maxit.optim = 1000,
                          optHessian = TRUE, verbose = FALSE, Zs = NULL,
-                         wts = NULL) {
+                         wts = NULL, start_val = NULL) {
   n <- length(as.numeric(Y))
   X <- as.matrix(X)
   n_b <- ncol(X)
@@ -197,6 +197,17 @@
     if (n_s > 0L) paste0("scale.", colnames(Zs)) else NULL
   )
   names(start_v) <- nms
+  ## A supplied start replaces the moment start, in the same order.
+  if (!is.null(start_val)) {
+    if (length(start_val) != length(nms) || any(!is.finite(start_val))) {
+      stop("sfm(): `start_val` must be ", length(nms), " finite numbers for ",
+        "this heteroskedastic fit, in the order ", paste(nms, collapse = ", "),
+        "; it has length ", length(start_val), ".",
+        call. = FALSE
+      )
+    }
+    start_v <- stats::setNames(as.numeric(start_val), nms)
+  }
 
   Start.Time <- start.time()
   fit1 <- tryCatch(

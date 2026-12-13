@@ -7,7 +7,7 @@ cw_test(x, model_name = NULL, tau = 1, type = c("cosine", "sine"),
         data = NULL, n_nodes = 256L)
 }
 \arguments{
-\item{x}{An \code{"sfareg"} fit, or a numeric vector of regression residuals: ordinary least squares residuals are enough.}
+\item{x}{An \code{"sfareg"} fit, or a numeric vector of regression residuals: ordinary least squares residuals are enough. A vector is read in production orientation (\eqn{v - u}); for a cost frontier pass the negated residuals. A cost fit (\code{inefdec = FALSE}) is turned round automatically.}
 \item{model_name}{The distributional pair under the null. Required when
 \code{x} is a numeric vector; taken from the fit otherwise. One of
 \code{"NHN"}, \code{"NE"}, \code{"NR"}, \code{"NGE"}. \code{"NU"} is refused: a uniform inefficiency is symmetric, so the second and third moments the estimator matches cannot identify it.}
