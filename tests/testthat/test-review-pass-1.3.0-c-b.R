@@ -175,3 +175,16 @@ test_that("PL80_MVTN takes transformed and factor regressors from the design mat
   expect_true(all(c("gb", "gc") %in% rownames(f$out)))
   expect_true(is.finite(as.numeric(logLik(f))))
 })
+
+test_that("SSCRE fits time dummies on a balanced panel (B14)", {
+  d <- .rpc_b()
+  d$yr <- as.numeric(as.character(d$year))
+  cre <- psfm(y_ssfe ~ x1 + x2 + factor(yr), model_name = "SSCRE", data = d,
+    individual = "name")
+  fe <- psfm(y_ssfe ~ x1 + x2 + factor(yr), model_name = "SSFE", data = d,
+    individual = "name")
+  ## Mundlak's equivalence still holds; the dummies' means (1/T for every
+  ## firm) are left out rather than made collinear with the intercept.
+  expect_equal(coef(cre)[c("x1", "x2")], coef(fe)[c("x1", "x2")], tolerance = 1e-6)
+  expect_identical(cre$mundlak_terms, c(".mean_x1", ".mean_x2"))
+})
