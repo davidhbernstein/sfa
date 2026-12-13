@@ -142,7 +142,7 @@ calibrate_c <- function(sigma_v, sigma_u,
     best <- g[fin][which.min(abs(v[fin]))]
     warning("calibrate_c(): the influence ratio never reaches the target of ",
       target, " in [", range[1], ", ", range[2], "]; returning the closest ",
-      "approach (ratio ", format(min(abs(v[fin])) + target, digits = 4), ").",
+      "approach (ratio ", format(v[fin][which.min(abs(v[fin]))] + target, digits = 4), ").",
       call. = FALSE)
     return(structure(best, roots = numeric(0)))
   }

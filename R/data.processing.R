@@ -26,7 +26,7 @@
 data_proc2 <- function(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var,
                        x_vars_vec, halton_num, individual, N, model_name, rand.gtre,
                        sim_ctrl = list(), fancy_vars_zp = NULL, data_zp = NULL) {
-  data <- data[rownames(data_x), ]
+  data <- data[rownames(data_x), , drop = FALSE]
 
   if (isTRUE(length(fancy_vars) > 0)) {
     data_inter <- cbind(data, data_x[, fancy_vars])
@@ -70,6 +70,15 @@ data_proc2 <- function(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var,
   return(result)
 }
 
+## `y ~ .` written out against `data`, so the dot cannot pick up columns added
+## later (a transformed response). Keeps the formula's environment.
+.expand_dot <- function(formula, data) {
+  if ("." %in% all.vars(formula)) {
+    formula <- stats::formula(stats::terms(formula, data = data))
+  }
+  formula
+}
+
 ## Inital Data cleaning and Processing
 data_proc <- function(formula, data, model_name, individual = NULL, inefdec) {
   if (model_name == "GTRE_Z") {
@@ -102,6 +111,11 @@ data_proc <- function(formula, data, model_name, individual = NULL, inefdec) {
     form_parts <- list("~", y_var, rep(NA_character_, parsed_f$n_parts))
   }
 
+  ## Expand a `.` against the data as supplied, before a transformed response
+  ## is added as a column: expanded after, `log(y) ~ .` would put log(y) on its
+  ## own right-hand side.
+  data_in <- data
+  formula_x <- .expand_dot(formula_x, data_in)
   data <- .add_response_column(formula_x, data, y_var)
 
   ## Keep the rows complete in EVERY segment, the response included, before any
@@ -131,7 +145,7 @@ data_proc <- function(formula, data, model_name, individual = NULL, inefdec) {
       formula0 <- .format_formula(formula) ## redefine formula for GTRE_Z
       formula <- formula0
       parsed_f <- .parse_pipe_formula(formula)
-      formula_x <- parsed_f$formula_x
+      formula_x <- .expand_dot(parsed_f$formula_x, data_in)
       y_var <- parsed_f$y_var
       formula_z <- parsed_f$formula_z
       data_z <- data_conform(formula = formula_z, data = data)
@@ -326,6 +340,7 @@ summary.sfareg <- function(object, ...) {
 print.sfareg <- function(x, ...) {
   # Perform specific summary calculations and formatting
   cat("--- SFA Regression Model Summary ---\n")
+  if (length(x$model_name)) cat("Model:", x$model_name[1L], "\n")
   cat("Formula:", deparse(x$formula), "\n")
   cat("Total time:", x$total_time, "\n")
   cat("Model Output:\n")
@@ -337,6 +352,7 @@ print.sfareg <- function(x, ...) {
   .sfa_report_eta(x)
   .sfa_report_convergence(x)
   .sfa_report_boundary(x)
+  invisible(x)
 }
 
 ## BC92's decay parameter is in a row called "time"; say so under the table.

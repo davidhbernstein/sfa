@@ -109,6 +109,8 @@ cw_test <- function(x, model_name = NULL, tau = 1,
   if (inherits(x, "sfareg")) {
     if (is.null(model_name)) model_name <- x$model_name
     e <- .sfa_eps_hat(x, data, parent.frame())
+    ## .sfa_eps_hat() returns y - x'b; the moments below are for v - u.
+    if (!.sfa_inefdec(x)) e <- -e
   } else {
     if (!is.numeric(x)) {
       stop("`x` must be an \"sfareg\" fit or a numeric residual vector.", call. = FALSE)

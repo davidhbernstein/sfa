@@ -97,7 +97,14 @@
   simType = list(pkg = "sfaR", f = function(v, fun, has) .sfa_rename("sim_type", fun, has)),
   prime = list(pkg = "sfaR", f = function(v, fun, has) .sfa_rename("sim_prime", fun, has)),
   burn = list(pkg = "sfaR", f = function(v, fun, has) .sfa_rename("sim_burn", fun, has)),
-  seed = list(pkg = "sfaR", f = function(v, fun, has) .sfa_rename("sim_seed", fun, has)),
+  seed = list(pkg = "sfaR", f = function(v, fun, has) {
+    ## psfm() seeds its simulation draws through rand.gtre.
+    if (!has("sim_seed") && has("rand.gtre")) {
+      "In sfa write rand.gtre =, the seed of the simulation draws."
+    } else {
+      .sfa_rename("sim_seed", fun, has)
+    }
+  }),
   lcmClasses = list(pkg = "sfaR", f = function(v, fun, has) .sfa_rename("n_class", fun, has, "lcsfm")),
   thet = list(pkg = "sfaR", f = function(v, fun, has) .sfa_rename("classhet", fun, has, "lcsfm")),
   subset = list(pkg = NA, f = function(v, fun, has) {

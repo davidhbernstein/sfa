@@ -30,6 +30,9 @@
 ## p-value under the Gourieroux, Holly and Monfort (1982) chi-bar-square mixture;
 ## `q` restrictions sit on the boundary (1 for NHN, 2 for NTN).
 .chi_bar_p <- function(stat, q) {
+  if (is.na(stat)) {
+    return(NA_real_)
+  }
   if (!is.finite(stat) || stat <= 0) {
     return(1)
   }
@@ -59,13 +62,38 @@ inefficiency_test <- function(object,
     )
   }
   q <- if (identical(mn, "NTN")) 2L else 1L
+  lr_tests <- intersect(test, c("lr_1sided", "lr"))
+  if (length(lr_tests) && !is.null(object$robust) && !identical(object$robust, "mle")) {
+    stop("inefficiency_test(): the likelihood-ratio tests need the fit's log ",
+      "likelihood, and a robust divergence fit (robust = ",
+      dQuote(object$robust, FALSE), ") has none. Use test = \"wald\" or ",
+      "\"m3t\", or refit with robust = \"mle\".",
+      call. = FALSE
+    )
+  }
+  ## The restricted model is fitted from the stored OLS residuals, which are
+  ## unweighted, as is the third moment; against a weighted log likelihood
+  ## the LR statistic would compare two different objectives.
+  uw_tests <- intersect(test, c("lr_1sided", "lr", "m3t"))
+  if (length(uw_tests) && !is.null(object$call$weights)) {
+    stop("inefficiency_test(): ", paste(uw_tests, collapse = ", "), " ",
+      if (length(uw_tests) > 1L) "are" else "is", " not available for a ",
+      "weighted fit: the restricted (OLS) model it compares against is ",
+      "unweighted. Use test = \"wald\", or refit without weights.",
+      call. = FALSE
+    )
+  }
 
   e <- object$ols_residuals
   if (is.null(e)) {
     stop("inefficiency_test(): this fit did not store its OLS residuals.", call. = FALSE)
   }
   n <- length(e)
-  ll1 <- tryCatch(as.numeric(stats::logLik(object)), error = function(err) NA_real_)
+  ll1 <- if (!is.null(object$robust) && !identical(object$robust, "mle")) {
+    NA_real_
+  } else {
+    tryCatch(as.numeric(stats::logLik(object)), error = function(err) NA_real_)
+  }
   ll0 <- .coelli_ll0(e)
   LR <- 2 * (ll1 - ll0)
 

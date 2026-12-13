@@ -60,6 +60,13 @@ For \code{model_name = "NTN"} the null restricts both \eqn{\gamma} and
 The \code{"m3t"} statistic is the same one \code{\link{skewness_test}}
 reports as \code{test = "coelli"}; it is repeated here so the four tests can
 be compared in a single table by naming all four in \code{test}.
+
+The likelihood-ratio tests need a log likelihood, so they are refused for
+\code{sfm}'s robust divergence estimators (\code{robust = "mlqe"},
+\code{"psi"} or \code{"mdpd"}), and a statistic that cannot be computed
+gets an \code{NA} p-value rather than a non-rejection. The restricted model
+and the third moment are computed from the fit's unweighted OLS residuals,
+so for a fit with \code{weights} only \code{test = "wald"} is available.
 }
 \references{
 Coelli, T. (1995). Estimators and hypothesis tests for a stochastic frontier

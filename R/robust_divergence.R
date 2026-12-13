@@ -63,26 +63,19 @@
   sum(vec)
 }
 
-## Sandwich standard errors for the NHN robust M-estimators.
+## Sandwich covariance for the NHN robust M-estimators, or NULL where it cannot
+## be formed. The standard errors are .sfa_se_from_var(diag(V)).
 .sandwich_se_nhn <- function(par_hat, hessian, per_obs_fn) {
-  k <- length(par_hat)
-  na_result <- rep(NA_real_, k)
-
   A_inv <- tryCatch(solve(hessian), error = function(e) NULL)
   if (is.null(A_inv)) {
-    return(na_result)
+    return(NULL)
   }
 
   G <- tryCatch(numDeriv::jacobian(per_obs_fn, par_hat), error = function(e) NULL)
   if (is.null(G) || !all(is.finite(G))) {
-    return(na_result)
+    return(NULL)
   }
 
   B <- t(G) %*% G
-  V <- tryCatch(A_inv %*% B %*% A_inv, error = function(e) NULL)
-  if (is.null(V)) {
-    return(na_result)
-  }
-
-  .sfa_se_from_var(diag(V))
+  tryCatch(A_inv %*% B %*% A_inv, error = function(e) NULL)
 }
