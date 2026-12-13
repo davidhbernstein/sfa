@@ -63,6 +63,18 @@ psfm <- function(formula,
   call <- match.call()
   model_name <- .match_model_name(model_name, eval(formals()$model_name))
 
+  ## A pdata.frame supplies the panel index the arguments leave out: without
+  ## this a gapped panel's periods were taken as 1, 2, ... within each unit.
+  if (!missing(data) && inherits(data, "pdata.frame")) {
+    .pidx <- names(attr(data, "index"))
+    if (missing(individual) && length(.pidx) >= 1L && .pidx[1L] %in% names(data)) {
+      individual <- .pidx[1L]
+    }
+    if (is.null(time) && length(.pidx) >= 2L && .pidx[2L] %in% names(data)) {
+      time <- .pidx[2L]
+    }
+  }
+
   ## HETEROSKEDASTIC NOISE, for "FD" only.
   if (!is.null(vhet)) {
     if (!inherits(vhet, "formula")) {
@@ -2360,6 +2372,10 @@ psfm <- function(formula,
       tv <- data[[time]]
       if (is.factor(tv)) as.numeric(as.character(tv)) else as.numeric(tv)
     }
+    ## Periods counted from 1 at the panel's first, so K1990's logistic path
+    ## means the same for calendar years as for t = 1..T. BC92 and
+    ## K1990modified use only differences of t and are unchanged by this.
+    time_var <- time_var - min(time_var) + 1
     Tref_pl <- max(time_var)
 
     X_pl <- model.matrix(formula_x, data = data)

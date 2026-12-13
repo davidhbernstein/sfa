@@ -65,3 +65,31 @@ test_that("mundlak gives a factor regressor the means of its dummy columns (B4)"
   expect_identical(out$added, c("mbar_x", "mbar_gb", "mbar_gc"))
   expect_equal(out$data$mbar_gc, ave(as.numeric(d$g == "c"), d$id))
 })
+
+test_that("a pdata.frame's own index is used when `time` is left NULL (B5)", {
+  pd <- data_gen_p(t = 6, N = 40, rand = 7, sig_u = 1, sig_v = 0.3, sig_r = 0.2,
+    sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5)
+  d <- as.data.frame(pd)
+  d$name <- as.numeric(as.character(d$name)); d$year <- as.numeric(as.character(d$year))
+  drop <- which(d$name <= 10 & d$year == 2)   # a gap for a quarter of the firms
+  a <- psfm(y_bc92 ~ x1 + x2, model_name = "BC92", data = d[-drop, ],
+    individual = "name", time = "year")
+  b <- psfm(y_bc92 ~ x1 + x2, model_name = "BC92", data = pd[-drop, ],
+    individual = "name")
+  expect_equal(b$out, a$out)
+  ## The pdata.frame supplies `individual` too, as ?psfm says.
+  c <- psfm(y_bc92 ~ x1 + x2, model_name = "BC92", data = pd[-drop, ])
+  expect_equal(c$out, a$out)
+})
+
+test_that("K1990 gives the same fit for calendar years as for 1..T (B6)", {
+  d <- .rpc_b(t = 6, N = 40)
+  d$name <- as.numeric(as.character(d$name)); d$year <- as.numeric(as.character(d$year))
+  d$cal <- d$year + 2000
+  for (m in c("K1990", "BC92", "K1990modified")) {
+    a <- psfm(y_bc92 ~ x1 + x2, model_name = m, data = d, individual = "name", time = "year")
+    b <- psfm(y_bc92 ~ x1 + x2, model_name = m, data = d, individual = "name", time = "cal")
+    expect_equal(b$out, a$out, tolerance = 1e-6, info = m)
+    expect_equal(b$exp_u_hat, a$exp_u_hat, tolerance = 1e-6, info = m)
+  }
+})
