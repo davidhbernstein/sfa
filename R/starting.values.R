@@ -11,8 +11,10 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
   } else {
     plm_lm$coefficients[c(1)]
   }
-  sigma_u <- 0.1
-  sigma_v <- 0.1
+  ## The flat starts are measured in the response's units, 1 for ordinary data.
+  uy <- .unit_of(stats::sd(epsilon_hat))
+  sigma_u <- 0.1 * uy
+  sigma_v <- 0.1 * uy
   mu <- 0.1
   beta_0 <- beta_0_st
   lambda <- sigma_u / sigma_v
@@ -20,9 +22,9 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
   gam <- 1
 
   start_v_ntn <- if (is.na(beta_0_st)) {
-    unname(c(lambda, sigma, mu, beta_hat))
+    unname(c(lambda, sigma, mu * uy, beta_hat))
   } else {
-    unname(c(lambda, sigma, mu, beta_0, beta_hat))
+    unname(c(lambda, sigma, mu * uy, beta_0, beta_hat))
   }
   ## THT's third parameter is the degrees of freedom of the skew-t.
   .exkurt <- mean((epsilon_hat - mean(epsilon_hat))^4) / stats::var(epsilon_hat)^2 - 3
@@ -208,7 +210,7 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
       )
       b_j[!is.finite(b_j)] <- plm_lm$coefficients[!is.finite(b_j)]
       s_j <- stats::sd(e_lc[ok])
-      if (!is.finite(s_j) || s_j <= 0) s_j <- max(stats::sd(e_lc), 1e-3)
+      if (!is.finite(s_j) || s_j <= 0) s_j <- max(stats::sd(e_lc), 1e-3 * min(uy, 1))
       c(s_j / sqrt(1 + .lam0^2), s_j * .lam0 / sqrt(1 + .lam0^2), unname(b_j))
     })
     ## Class J is the reference, so only J-1 blocks of logit coefficients are
@@ -275,9 +277,9 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
   ## older models use.
   if (model_name %in% c("NLN", "NW")) {
     s_eps <- stats::sd(epsilon_hat)
-    sv_st <- max(0.5 * s_eps, 1e-3)
-    su_st <- max(s_eps, 1e-3)
-    th_st <- if (model_name == "NLN") log(max(s_eps, 1e-3)) else 1
+    sv_st <- max(0.5 * s_eps, 1e-3 * min(uy, 1))
+    su_st <- max(s_eps, 1e-3 * min(uy, 1))
+    th_st <- if (model_name == "NLN") log(max(s_eps, 1e-3 * min(uy, 1))) else 1
     start_v <- if (is.na(beta_0_st)) {
       unname(c(sv_st, su_st, th_st, beta_hat))
     } else {
@@ -297,8 +299,8 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
   ## NGB2 (Makiela and Mazur 2022).
   if (model_name == "NGB2") {
     s_eps <- stats::sd(epsilon_hat)
-    sv_st <- max(0.5 * s_eps, 1e-3)
-    su_st <- max(s_eps, 1e-3)
+    sv_st <- max(0.5 * s_eps, 1e-3 * min(uy, 1))
+    su_st <- max(s_eps, 1e-3 * min(uy, 1))
     start_v <- if (is.na(beta_0_st)) {
       unname(c(sv_st, su_st, 30, 2, 1, beta_hat))
     } else {
@@ -311,8 +313,8 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
   }
   if (model_name %in% c("NU", "NGE")) {
     s_eps <- stats::sd(epsilon_hat)
-    sv_st <- max(0.5 * s_eps, 1e-3)
-    su_st <- max(if (model_name == "NU") 2 * s_eps else s_eps, 1e-3)
+    sv_st <- max(0.5 * s_eps, 1e-3 * min(uy, 1))
+    su_st <- max(if (model_name == "NU") 2 * s_eps else s_eps, 1e-3 * min(uy, 1))
     start_v <- if (is.na(beta_0_st)) {
       unname(c(sv_st, su_st, beta_hat))
     } else {
@@ -339,8 +341,8 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
     ## Residual-scaled starts, not the flat 0.1 the older models use: both
     ## scales are measured in the units of y.
     s_eps <- stats::sd(epsilon_hat)
-    sv_st <- max(0.5 * s_eps, 1e-3)
-    su_st <- max(s_eps, 1e-3)
+    sv_st <- max(0.5 * s_eps, 1e-3 * min(uy, 1))
+    su_st <- max(s_eps, 1e-3 * min(uy, 1))
     start_v_thn <- if (is.na(beta_0_st)) {
       unname(c(sv_st, su_st, a_start, beta_hat))
     } else {
@@ -384,23 +386,53 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
     start_v <- start_val
   }
 
+  units <- .start_cs_units(colnames(out), model_name, plm_lm, uy,
+    if (isTRUE(n_z_vars > 0)) z_vars, data_orig)
   rownames(out) <- c("par", "st_err", "t-val")
 
   results <- list(
     plm_lm, beta_hat, epsilon_hat, beta_0_st, sigma_u, sigma_v, mu,
     beta_0, lambda, sigma, start_v_ntn, start_v_ng, start_v_nnak,
     start_v_t, start_v_ne, start_v_nr, start_v_nhn, start_v_tsl, start_v, out,
-    lower_bob
+    lower_bob, units
   )
 
   names(results) <- c(
     "plm_lm", "beta_hat", "epsilon_hat", "beta_0_st", "sigma_u", "sigma_v", "mu",
     "beta_0", "lambda", "sigma", "start_v_ntn", "start_v_ng", "start_v_nnak",
     "start_v_t", "start_v_ne", "start_v_nr", "start_v_nhn", "start_v_tsl", "start_v", "out",
-    "lower_bob"
+    "lower_bob", "units"
   )
 
   return(results)
+}
+
+## One unit per entry of start_cs()'s parameter vector (see .with_units()):
+## scales in the response's, frontier coefficients by regressor, the rest 1.
+.start_cs_units <- function(nms, model_name, plm_lm, uy, z_vars, data) {
+  u <- rep(1, length(nms))
+  scale_nm <- c("sigma_v", "sigv", "sigu", "sigma", "theta", if (model_name == "NTN") "mu")
+  base <- sub("_class[0-9]+$", "", nms)
+  X <- stats::model.matrix(plm_lm)
+  k <- ncol(X)
+  ub <- .unit_beta(X, uy)
+  ## The frontier block(s), found by position: a regressor may be called "mu".
+  hit <- which(vapply(seq_len(max(length(nms) - k + 1L, 0L)), function(i)
+    identical(base[i:(i + k - 1L)], colnames(X)), logical(1)))
+  in_b <- integer(0)
+  for (i in hit) {
+    u[i:(i + k - 1L)] <- ub
+    in_b <- c(in_b, i:(i + k - 1L))
+  }
+  sc <- setdiff(which(base %in% scale_nm), in_b)
+  u[sc] <- uy
+  ## Variance-determinant, mixing and class slopes: 1 / unit(z).
+  z_of <- sub("^(Zu\\.|Zgamma\\.|logit_)", "", base)
+  for (j in setdiff(seq_along(nms), c(in_b, sc))) {
+    z <- if (z_of[j] %in% z_vars) data[[z_of[j]]]
+    if (is.numeric(z)) u[j] <- .unit_z(z[is.finite(z)])
+  }
+  u
 }
 
 ## Models whose starting values come from the random-effects plm() fit below.
@@ -529,7 +561,8 @@ start_panel <- function(formula_x, data, model_name, start_val, intercept, x_var
   return(results)
 }
 
-start.tfe <- function(formula_x, data, model_name, start_val, intercept, x_vars_vec, gamma, individual, N, y_var, n_x_vars) {
+start.tfe <- function(formula_x, data, model_name, start_val, intercept, x_vars_vec, gamma, individual, N, y_var, n_x_vars,
+                      inefdec = TRUE) {
   ## `index = individual` is REQUIRED here and must not be dropped. The
   ## muffling below is narrow and conditional; see notes/code_history/.
   plm_tfe <- .quiet_time_index(
@@ -542,7 +575,7 @@ start.tfe <- function(formula_x, data, model_name, start_val, intercept, x_vars_
     beta_hat <- plm_tfe$coefficients[c(x_vars_vec)]
     epsilon_hat <- plm_tfe$residuals
     beta_se <- as.data.frame(summary(plm_tfe)[1])$coefficients.Std..Error[-c(1)]
-    sfa_eps <- pcs_c(Y = as.numeric(epsilon_hat))[[1]]$par
+    sfa_eps <- pcs_c(Y = as.numeric(epsilon_hat), inefdec = inefdec)[[1]]$par
     exp_u <- sfa_eps[3]
     sigma_v <- sqrt(sfa_eps[2]^2 / (1 + sfa_eps[1]^2))
     sigma_u <- sigma_v * sfa_eps[1]

@@ -776,10 +776,11 @@ sfm <- function(formula,
       if (model_name == "NE_Z") {
         sigma_u_fun <- .z_sigma(data_z_vars %*% z_z_vec)
         sigv <- x[1]
-        l1 <- log(1 / sigma_u_fun)
-        l2 <- pnorm(-(eps / sigv) - (sigv / sigma_u_fun), log.p = TRUE)
-        l3 <- (eps / sigma_u_fun) + (sigv^2 / (2 * sigma_u_fun^2))
-        like <- l1 + l2 + l3
+        if (!is.finite(sigv) || sigv <= 0) {
+          return(if (isTRUE(per_obs)) rep(-1e12 / length(eps), length(eps)) else 1e12)
+        }
+        like <- -log(as.numeric(sigma_u_fun)) +
+          .log_exp_phi(as.numeric(eps), sigv, as.numeric(1 / sigma_u_fun))
       }
 
       if (model_name == "NHN") {
@@ -818,7 +819,7 @@ sfm <- function(formula,
           return(1e12)
         }
         ## In logs: the floored CDF difference rounded to 0 above the frontier (A29).
-        like <- .log_pnorm_diff(eps / sigv, (eps + theta) / sigv) - log(theta)
+        like <- .log_pnorm_diff(eps / sigv, (eps + theta) / sigv, theta / sigv) - log(theta)
       }
 
       if (model_name == "NGE") {
@@ -1024,6 +1025,7 @@ sfm <- function(formula,
       return(-sum(like[is.finite(like)]))
     }
 
+    like.fn <- .with_units(like.fn, c(Start_Cs$units, if (length(i_sh)) .unit_z(Zsh)))
     Start.Time <- start.time()
 
     ## NHN_Z/NE_Z: an uncentred z leaves a ridge between the delta intercept
@@ -1071,7 +1073,7 @@ sfm <- function(formula,
       .thn_try <- function(sv) {
         sv <- pmax(sv, lower_bob + 1e-8)
         o <- tryCatch(suppressWarnings(
-          stats::optim(sv, like.fn,
+          .optim_u(sv, like.fn,
             method = "L-BFGS-B", lower = lower_bob,
             control = list(maxit = 300)
           )
@@ -1113,6 +1115,11 @@ sfm <- function(formula,
     ## its likelihood has a mode at small shape that its single moment start
     ## (the half-normal point, m = 0.5) does not reach.
     ng_starts <- NULL
+    ## The objective with its third parameter fixed, units carried along.
+    .drop3 <- function(v) {
+      u3 <- .units(like.fn, length(start_v))
+      .with_units(function(p) like.fn(append(p, v, after = 2L)), u3[-3])
+    }
     .ne_ref <- NULL
     ## NTN nests NHN at mu = 0, which is INTERIOR here.
     .nhn_ref <- NULL
@@ -1131,8 +1138,8 @@ sfm <- function(formula,
       .nhn_fits <- lapply(.seeds, function(z) {
         z <- pmax(z, lower_bob + 1e-10)
         tryCatch(
-          suppressWarnings(stats::optim(z[-3],
-            function(p) like.fn(append(p, 0, after = 2L)),
+          suppressWarnings(.optim_u(z[-3],
+            .drop3(0),
             method = "L-BFGS-B", lower = lower_bob[-3] + 1e-10,
             control = list(maxit = 500)
           )),
@@ -1169,8 +1176,8 @@ sfm <- function(formula,
           if (!is.na(beta_0_st)) z[4] <- unname(beta_0_st) + z[2]
           z <- pmax(z, lower_bob + 1e-10)
           tryCatch(
-            suppressWarnings(stats::optim(z[-3],
-              function(p) like.fn(append(p, 1, after = 2L)),
+            suppressWarnings(.optim_u(z[-3],
+              .drop3(1),
               method = "L-BFGS-B", lower = lower_bob[-3] + 1e-10,
               control = list(maxit = 500)
             )),
@@ -1205,7 +1212,7 @@ sfm <- function(formula,
         .fits <- Filter(Negate(is.null), lapply(.ord, function(i) {
           tryCatch(
             suppressWarnings(
-              stats::optim(pmin(.cand[[i]], .up_ms), like.fn,
+              .optim_u(pmin(.cand[[i]], .up_ms), like.fn,
                 method = "L-BFGS-B",
                 lower = lower_bob, upper = .up_ms, control = list(maxit = 200)
               )
@@ -1325,6 +1332,34 @@ sfm <- function(formula,
       stationarity <- .sp$info
     }
 
+    ## sigma_v collapsed: the pipeline stops where it first meets the corner.
+    ## Walk sigma_v down from the interior instead and keep the better point.
+    if (robust == "mle" && isFALSE(is.numeric(start_val)) && is.finite(opt$value) &&
+      !.corner_adopted) {
+      .sc <- .sv_corner_search(like.fn, opt, model_name,
+        as.matrix(data_i_vars), as.numeric(Y), inefdec_n, lower_bob,
+        if (model_name %in% c("NHN_Z", "NE_Z")) function(p)
+          stats::median(.z_sigma(.Zz %*% p[n_x_vars + 1 + seq_len(n_z_vars)])))
+      if (!is.null(.sc)) {
+        ## Not re-run through optim(): its box floors sigma_v at 1e-7, above
+        ## the walk's point. At the corner sigma_v has no standard error anyway.
+        opt$par <- .sc$par
+        opt$value <- .sc$value
+        opt$convergence <- 0L
+        opt$message <- "sigma_v -> 0 corner, reached by a walk in sigma_v"
+        if (isTRUE(optHessian)) {
+          opt$hessian <- tryCatch(.hess_u(opt$par, like.fn), error = function(e) NULL)
+          if (is.null(opt$hessian) || !all(is.finite(opt$hessian))) {
+            opt$hessian <- matrix(NA_real_, length(opt$par), length(opt$par))
+          } else {
+            .sp2 <- .stationarity_polish(like.fn, opt, lower_bob)
+            opt <- .sp2$opt
+            stationarity <- .sp2$info
+          }
+        }
+      }
+    }
+
     ## A Hessian that cannot be inverted. A coordinate within optim()'s
     ## differencing step of its bound was differenced across the domain
     ## penalty: no SE for it, the rest conditional on it (A56).
@@ -1333,10 +1368,12 @@ sfm <- function(formula,
       st_err <- if (isTRUE(as.numeric(sum(colMeans(opt$hessian))) == 0)) {
         rep(NA, length(opt$par))
       } else {
-        .se_bound <- .hessian_stencil_at_bound(opt$par, lower_bob)
+        .se_bound <- .hessian_stencil_at_bound(opt$par, lower_bob,
+          units = .units(like.fn, length(opt$par)))
         .free <- which(!.se_bound)
         se <- rep(NA_real_, length(opt$par))
-        vc <- tryCatch(suppressWarnings(solve(opt$hessian[.free, .free, drop = FALSE])),
+        vc <- tryCatch(suppressWarnings(.solve_hessian(opt$hessian[.free, .free, drop = FALSE],
+          .units(like.fn, length(opt$par))[.free])),
           error = function(e) NULL)
         if (!is.null(vc)) se[.free] <- suppressWarnings(.sfa_se_from_var(diag(vc)))
         se

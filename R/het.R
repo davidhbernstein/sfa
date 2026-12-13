@@ -198,9 +198,14 @@
   )
   names(start_v) <- nms
 
+  uy <- .unit_of(stats::sd(e0))
+  units <- c(.unit_beta(X, uy), .unit_z(Zv), .unit_z(Zu),
+    if (n_m > 0L) uy * .unit_z(Zmu), if (n_s > 0L) .unit_z(Zs))
+  nll <- .with_units(nll, units)
+
   Start.Time <- start.time()
   fit1 <- tryCatch(
-    suppressWarnings(stats::nlminb(start_v, nll,
+    suppressWarnings(.nlminb_u(start_v, nll, units = .units(nll, length(start_v)),
       control = list(iter.max = maxit.nlminb, trace = if (verbose) 10L else 0L)
     )),
     error = function(e) NULL
@@ -211,7 +216,7 @@
   }
 
   opt <- tryCatch(
-    suppressWarnings(stats::optim(start_v, nll,
+    suppressWarnings(.optim_u(start_v, nll,
       method = "BFGS", hessian = isTRUE(optHessian),
       control = list(maxit = maxit.optim, trace = if (verbose) 1L else 0L)
     )),
@@ -230,7 +235,7 @@
 
   st_err <- rep(NA_real_, length(opt$par))
   if (isTRUE(optHessian) && !is.null(opt$hessian)) {
-    vc <- tryCatch(suppressWarnings(solve(opt$hessian)), error = function(e) NULL)
+    vc <- tryCatch(suppressWarnings(.solve_hessian(opt$hessian)), error = function(e) NULL)
     if (!is.null(vc)) st_err <- suppressWarnings(.sfa_se_from_var(diag(vc)))
   }
 

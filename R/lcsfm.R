@@ -165,6 +165,7 @@ lcsfm <- function(formula,
       -(sum(like[is.finite(like)]) + .cn_penalty(x))
     }
 
+    like.fn <- .with_units(like.fn, Start_Cs$units)
     Start.Time <- start.time()
     Opt.Bobyqa <- opt.bobyqa(
       fn = like.fn, start_v = start_v, lower.bobyqa = lower_bob,
@@ -210,7 +211,7 @@ lcsfm <- function(formula,
     } else {
       ## Those tests catch a missing or all-zero Hessian only; a singular but
       ## non-zero one made solve() error and discard a finished fit (A65).
-      tryCatch(suppressWarnings(sqrt(diag(solve(opt$hessian)))),
+      tryCatch(suppressWarnings(sqrt(diag(.solve_hessian(opt$hessian)))),
         error = function(e) rep(NA_real_, length(start_v))
       )
     }
@@ -352,6 +353,7 @@ lcsfm <- function(formula,
       -(sum(like[is.finite(like)]) + .lcm_penalty(x))
     }
 
+    like.fn <- .with_units(like.fn, Start_Cs$units)
     Start.Time <- start.time()
 
     ## The three-stage pipeline from one start, as a function so the boundary
@@ -379,8 +381,9 @@ lcsfm <- function(formula,
         upper.optim = Lower.Start$upper1_open, maxit.optim = maxit.optim,
         opt.TF = optHessian, method = Method, optHessian = TRUE, verbose = verbose
       )
-      list(start_v = Opt.Optim$start_v, bob1 = Opt.Bobyqa$bob1,
-           opt00 = Opt.Psoptim$opt00, opt = Opt.Optim$opt)
+      opt <- .polish_fit(like.fn, Opt.Optim$opt, lower_bob, optHessian)
+      list(start_v = if (isTRUE(optHessian)) opt$par else Opt.Optim$start_v,
+           bob1 = Opt.Bobyqa$bob1, opt00 = Opt.Psoptim$opt00, opt = opt)
     }
     start0 <- start_v
     .fit <- .run_pipe(start_v)
@@ -435,7 +438,7 @@ lcsfm <- function(formula,
       st_err <- if (isTRUE(as.numeric(sum(colMeans(opt$hessian))) == 0)) {
         rep(NA, length(opt$par))
       } else {
-        tryCatch(suppressWarnings(sqrt(diag(solve(opt$hessian)))),
+        tryCatch(suppressWarnings(sqrt(diag(.solve_hessian(opt$hessian)))),
           error = function(e) rep(NA_real_, length(opt$par))
         )
       }

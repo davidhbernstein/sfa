@@ -185,8 +185,10 @@ ivsfm <- function(formula,
   k3 <- sqrt(2 / pi) * (1 - 4 / pi)
   wrong_skew <- !(S * m3 < 0)
   su0 <- if (!wrong_skew) (S * m3 / k3)^(1 / 3) else 0.5 * stats::sd(e_2sls)
-  su0 <- if (is.finite(su0)) max(su0, 1e-3) else max(0.5 * stats::sd(e_2sls), 1e-3)
-  sv0 <- sqrt(max(m2 - (1 - 2 / pi) * su0^2, 1e-6))
+  uy <- .unit_of(stats::sd(e_2sls))
+  .fl <- 1e-3 * min(uy, 1)
+  su0 <- if (is.finite(su0)) max(su0, .fl) else max(0.5 * stats::sd(e_2sls), .fl)
+  sv0 <- sqrt(max(m2 - (1 - 2 / pi) * su0^2, .fl^2))
 
   has_int <- attr(stats::terms(mf), "intercept") == 1L
 
@@ -249,15 +251,16 @@ ivsfm <- function(formula,
   i_pi <- if (full) (n_base + 1L):(n_base + L * m) else integer(0)
   i_ch <- if (full) (n_base + L * m + 1L):(n_base + L * m + m * (m + 1L) / 2L) else integer(0)
 
+  up <- .unit_of(sqrt(diag(as.matrix(Sxx_ols))))   # units of the endogenous regressors
   .chol_from <- function(v) {
     A <- matrix(0, m, m)
     A[lower.tri(A, diag = TRUE)] <- v
-    diag(A) <- exp(pmin(diag(A), 12))
+    diag(A) <- exp(pmin(diag(A), 12 + log(max(up, 1))))
     A
   }
-  Lc_ols <- t(chol(Sxx_ols + diag(1e-8, m)))
+  Lc_ols <- t(chol(Sxx_ols + diag(1e-8 * pmin(up, 1)^2, m)))
   ch0 <- Lc_ols
-  diag(ch0) <- log(pmax(diag(ch0), 1e-6))
+  diag(ch0) <- log(pmax(diag(ch0), 1e-6 * pmin(up, 1)))
   ch0 <- ch0[lower.tri(ch0, diag = TRUE)]
 
   ## `per_obs = TRUE` returns per-observation log-likelihoods (estfun, BHHH).
@@ -269,8 +272,8 @@ ivsfm <- function(formula,
     }
     if (!all(is.finite(th))) return(.bail())
     beta <- th[i_b]
-    su <- exp(pmin(th[i_su], 12))
-    sv <- exp(pmin(th[i_sv], 12))
+    su <- exp(pmin(th[i_su], 12 + log(uy)))
+    sv <- exp(pmin(th[i_sv], 12 + log(uy)))
     tt <- th[i_t]
     r <- tt / sqrt(1 + sum(tt^2))
 
@@ -305,19 +308,25 @@ ivsfm <- function(formula,
     -sum(tot)
   }
 
-  like.fn <- function(th, per_obs = FALSE) like.core(th, full, per_obs)
+  .base_units <- c(.unit_beta(X, uy), 1, 1, if (n_q) .unit_z(Q), rep(1, m))
+  .chol_units <- matrix(up, m, m)
+  diag(.chol_units) <- 1
+  .full_units <- c(.base_units, if (full) c(as.numeric(vapply(up, function(v)
+    .unit_beta(Z, v), numeric(L))), .chol_units[lower.tri(.chol_units, diag = TRUE)]))
+  like.fn <- .with_units(function(th, per_obs = FALSE) like.core(th, full, per_obs),
+    .full_units)
 
   start_v <- c(b_2sls, log(su0), log(sv0), rep(0, n_q), rep(0, m))
   if (has_int) start_v[1L] <- start_v[1L] + S * su0 * sqrt(2 / pi)
 
   ## IVLIML is seeded from the IVCF solution rather than from t = 0.
   if (full) {
-    like.cf <- function(th) like.core(th, FALSE)
+    like.cf <- .with_units(function(th) like.core(th, FALSE), .base_units)
     span0 <- pmax(10 * abs(start_v), 10)
     lo0 <- start_v - span0
     up0 <- start_v + span0
-    lo0[c(i_su, i_sv)] <- log(1e-6)
-    up0[c(i_su, i_sv)] <- log(1e4)
+    lo0[c(i_su, i_sv)] <- log(1e-6 * uy)
+    up0[c(i_su, i_sv)] <- log(1e4 * uy)
     cf <- tryCatch({
       b <- opt.bobyqa(fn = like.cf, start_v = start_v, lower.bobyqa = lo0,
         upper.bobyqa = up0, maxit.bobyqa = maxit.bobyqa, bob.TF = TRUE,
@@ -352,8 +361,8 @@ ivsfm <- function(formula,
   span <- pmax(10 * abs(start_v), 10)
   lower1 <- start_v - span
   upper1 <- start_v + span
-  lower1[c(i_su, i_sv)] <- log(1e-6)
-  upper1[c(i_su, i_sv)] <- log(1e4)
+  lower1[c(i_su, i_sv)] <- log(1e-6 * uy)
+  upper1[c(i_su, i_sv)] <- log(1e4 * uy)
 
   Opt <- .sfa_box_optimize(like.fn, start_v, lower1, upper1,
     maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
@@ -374,7 +383,7 @@ ivsfm <- function(formula,
   rho <- tt / ss
 
   V <- if (optHessian == TRUE) {
-    suppressWarnings(tryCatch(solve(opt$hessian), error = function(e) NULL))
+    suppressWarnings(tryCatch(.solve_hessian(opt$hessian), error = function(e) NULL))
   } else {
     NULL
   }
