@@ -26,7 +26,20 @@ gof_test <- function(object, data = NULL, test = c("ks", "chisq"),
   }
   test <- match.arg(test, several.ok = TRUE)
   null <- match.arg(null)
+  env <- parent.frame()
   mn <- object$model_name
+  ## Variance determinants make the composed error differ by observation, and
+  ## the CDF below is the homoskedastic one: refuse rather than fail somewhere
+  ## inside it on a missing "lambda".
+  if (!is.null(object$het) || !is.null(object$z_spec) || !is.null(object$v_spec) ||
+    !is.null(object$mu_spec) || !is.null(object$s_spec)) {
+    stop("gof_test(): implemented for homoskedastic fits only. This fit models ",
+      "its variances or the mean of u with determinants (uhet, vhet, muhet, ",
+      "scaling or a _Z model), so its composed error has a different ",
+      "distribution for every observation.",
+      call. = FALSE
+    )
+  }
   par <- object$out[, "par"]
   inefdec <- .sfa_inefdec(object)
   if (is.null(data)) data <- object[["data", exact = TRUE]]
@@ -107,14 +120,18 @@ gof_test <- function(object, data = NULL, test = c("ks", "chisq"),
   ix <- .frontier_index(colnames(X), names(par))
   fitted_part <- as.numeric(X[, names(ix), drop = FALSE] %*% par[ix])
   sgn <- if (inefdec) 1 else -1
+  ## The rest of the fit's own call -- estimator, robust divergence and its
+  ## tuning, weights, ... -- so that each replication is estimated the way the
+  ## fit was. Evaluated once, here, where the objects it names are visible.
+  extra <- .gof_refit_args(object, env)
 
   boot <- matrix(NA_real_, B, length(stat), dimnames = list(NULL, names(stat)))
   for (b in seq_len(B)) {
     db <- data
     db[[yname]] <- fitted_part + sgn * .composed_rgen(n, mn, par)
-    fb <- tryCatch(suppressWarnings(sfm(boot_formula,
+    fb <- tryCatch(suppressWarnings(do.call(sfm, c(list(boot_formula,
       model_name = mn, data = db, inefdec = inefdec
-    )), error = function(e) NULL)
+    ), extra))), error = function(e) NULL)
     if (is.null(fb)) next
     eb <- tryCatch(.sfa_eps_hat(fb, db), error = function(e) NULL)
     if (is.null(eb)) next
@@ -139,6 +156,42 @@ gof_test <- function(object, data = NULL, test = c("ks", "chisq"),
   )
   attr(out, "boot") <- boot
   rownames(out) <- NULL
+  out
+}
+
+## The fit's call arguments other than the ones gof_test() sets itself,
+## evaluated in the caller's frame.
+.gof_refit_args <- function(object, env) {
+  cl <- object$call
+  if (!is.call(cl)) {
+    return(list())
+  }
+  a <- as.list(cl)[-1L]
+  if (is.null(names(a))) {
+    return(list())
+  }
+  ## cols_boot would run a bootstrap inside every replication, for standard
+  ## errors this test never reads.
+  a <- a[!names(a) %in% c("", "formula", "data", "model_name", "inefdec",
+    "verbose", "keep_objective", "cols_boot", "rand.cols")]
+  ## These define the estimator; the rest only steer the optimizer.
+  defining <- c("estimator", "robust", "c_mlqe", "eta", "alpha", "weights",
+    "wscale", "integration", "Nsim", "sim_type", "antithetics", "sim_burn",
+    "sim_scrambling", "sim_prime", "sim_seed", "upper")
+  out <- list()
+  for (nm in names(a)) {
+    v <- tryCatch(eval(a[[nm]], env), error = function(e) e)
+    if (inherits(v, "error") && !nm %in% defining) next
+    if (inherits(v, "error")) {
+      stop("gof_test(): could not evaluate the fit's `", nm, "` argument (",
+        conditionMessage(v), "). Each bootstrap replication refits the model ",
+        "with the fit's own arguments, so call gof_test() where the objects ",
+        "named in the fit's call are visible.",
+        call. = FALSE
+      )
+    }
+    out[nm] <- list(v)
+  }
   out
 }
 
