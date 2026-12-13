@@ -32,6 +32,13 @@ tt_boundary_report <- function(object, data = NULL,
   p0 <- object$out[, "par"]
   nm <- names(p0)
   i_v <- match("sigma_v", nm)
+  if (is.na(i_v) && any(startsWith(nm, "Zv."))) {
+    stop("tt_boundary_report() is for a single noise scale sigma_v; this fit ",
+      "parameterizes it through `vhet` (the Zv. rows), so there is no one ",
+      "sigma_v to restart.",
+      call. = FALSE
+    )
+  }
   if (is.na(i_v)) {
     stop("This fit does not report a `sigma_v` row. Fits made before 1.3.0 ",
       "labelled it `sigv` and carried it on the LOG scale; refit under the ",

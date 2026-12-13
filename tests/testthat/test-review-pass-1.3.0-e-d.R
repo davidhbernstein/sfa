@@ -76,3 +76,13 @@ test_that("npsfm(FLW, dist = 'gamma') refuses wrong-skew residuals", {
   expect_equal(f$mean.correction, 0)
   expect_equal(f$frontier, f$conditional.mean)
 })
+
+test_that("tt_boundary_report() names `vhet` when it refuses a vhet fit", {
+  skip_on_cran()
+  d <- data_gen_cs(N = 300, rand = 5, sig_u = 0.5, sig_v = 0.2, cons = 1,
+    beta1 = 0.5, beta2 = 0.3, a = 5, mu = 0.1, sig_w = 0.3)
+  f <- suppressWarnings(ttsfm(y_ttne ~ x1 + x2, data = d, model_name = "TTNE",
+    vhet = ~z))
+  ## Used to blame a pre-1.3.0 fit and ask for a refit, which cannot help.
+  expect_error(tt_boundary_report(f, data = d), "vhet")
+})
