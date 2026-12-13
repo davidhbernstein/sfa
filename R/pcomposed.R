@@ -3,6 +3,7 @@
 ## The composed density, which is closed form.
 dcomposed <- function(x, sigma_u, sigma_v, inefdec = TRUE, log = FALSE) {
   .check_scales(sigma_u, sigma_v, "dcomposed")
+  if (!is.numeric(x)) stop("`x` must be numeric.", call. = FALSE)
   s <- sqrt(sigma_u^2 + sigma_v^2)
   lam <- sigma_u / sigma_v
   e <- if (isTRUE(inefdec)) -x else x
