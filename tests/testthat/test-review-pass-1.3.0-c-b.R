@@ -132,3 +132,11 @@ test_that("GTRE_FML respects a frontier without an intercept (B10)", {
   expect_equal(as.numeric(logLik(gc)), as.numeric(logLik(g)), tolerance = 1e-6)
   expect_equal(unname(gc$out[1:2, 1]), unname(-g$out[1:2, 1]), tolerance = 1e-4)
 })
+
+test_that("gamma = TRUE warns for the models that do not use it (B11)", {
+  d <- .rpc_b()
+  expect_warning(psfm(y_ssfe ~ x1 + x2, model_name = "SSFE", data = d,
+    individual = "name", gamma = TRUE), "only applies to model_name \"TFE\"")
+  expect_no_warning(psfm(y_ssfe ~ x1 + x2, model_name = "SSFE", data = d,
+    individual = "name"))
+})

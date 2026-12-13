@@ -178,6 +178,15 @@ psfm <- function(formula,
     )
   }
 
+  ## `gamma` reparameterizes only the TFE likelihoods; elsewhere it was
+  ## silently dropped.
+  if (isTRUE(gamma) && !model_name %in% c("TFE", "TFE_WMLE")) {
+    warning("`gamma = TRUE` only applies to model_name \"TFE\" and \"TFE_WMLE\"; ",
+      "ignored for \"", model_name, "\", which reports its own parameterization.",
+      call. = FALSE
+    )
+  }
+
   ## How TRE/TRE_Z integrate the firm effect.
   integration_supplied <- !missing(integration)
   integration <- match.arg(integration)
