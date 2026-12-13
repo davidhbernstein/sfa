@@ -413,17 +413,33 @@ nobs.sfareg <- function(object, ...) {
   c(envs, list(globalenv()))
 }
 
+## Arguments of the entry points that hold a formula whose variables must be
+## complete for a row to be used.
+.SFA_ROW_ARGS <- c("uhet", "vhet", "muhet", "scaling", "shapehet", "hhet",
+  "ghet", "whet", "classhet", "endogenous", "instruments")
+
 ## The rows a fit actually used: complete cases across every pipe segment at
-## once, response included, the rule data_proc2() applies (gap A44).
+## once, response included, the rule data_proc2() applies (gap A44), and
+## across the determinant formulas given as arguments.
 .sfa_complete_rows <- function(object, dat) {
   ## selsfm() estimates its frontier on the selected rows alone.
   if (!is.null(object$used_rows) && nrow(dat) >= max(object$used_rows)) {
     return(dat[object$used_rows, , drop = FALSE])
   }
   vars <- tryCatch(
-    intersect(all.vars(stats::formula(Formula::Formula(object$formula))), names(dat)),
+    all.vars(stats::formula(Formula::Formula(object$formula))),
     error = function(e) character()
   )
+  ## The determinant and instrument formulas given as arguments drop rows too.
+  env <- if (inherits(object$formula, "formula")) environment(object$formula) else NULL
+  if (!is.environment(env)) env <- globalenv()
+  for (a in .SFA_ROW_ARGS) {
+    e <- if (is.call(object$call)) object$call[[a]] else NULL
+    if (is.null(e)) next
+    f <- tryCatch(eval(e, env), error = function(err) NULL)
+    if (inherits(f, "formula")) vars <- c(vars, all.vars(f))
+  }
+  vars <- intersect(unique(vars), names(dat))
   if (!length(vars)) {
     return(dat)
   }
