@@ -427,6 +427,33 @@ psfm <- function(formula,
       y_var <- ".sfa_y"
     }
 
+    ## The fixed-effects estimators remove everything constant within a unit,
+    ## so a regressor that never varies within one has no coefficient. It
+    ## used to surface as "subscript out of bounds" ("SSFE"), a dimnames error
+    ## ("TFE", "TFE_WMLE"), or a number with every standard error lost ("FD").
+    if (model_name %in% c("SSFE", "TFE", "TFE_WMLE", "FD")) {
+      .xv <- setdiff(x_vars_vec, "(Intercept)")
+      .idv <- as.character(data[rownames(data_x), individual])
+      .multi <- .idv %in% names(which(table(.idv) > 1L))
+      if (length(.xv) && any(.multi)) {
+        .inv <- .xv[vapply(.xv, function(v) {
+          xv <- as.numeric(data_x[.multi, v])
+          all(tapply(xv, .idv[.multi], function(z) {
+            diff(range(z)) <= 1e-12 * max(1, abs(z))
+          }))
+        }, logical(1))]
+        if (length(.inv)) {
+          stop("psfm(model_name = \"", model_name, "\"): regressor(s) ",
+            paste(sQuote(.inv, FALSE), collapse = ", "), " do not vary within ",
+            "any unit, so the fixed effects absorb them and their coefficients ",
+            "are not identified. Drop them, or use a model that treats the ",
+            "firm effect as random (\"TRE\", \"SSRE\").",
+            call. = FALSE
+          )
+        }
+      }
+    }
+
     ## Pitt and Lee (1981) Model III -- the multivariate truncated normal
     ## likelihood from their Appendix 2.
     if (identical(model_name, "PL80_MVTN")) {
