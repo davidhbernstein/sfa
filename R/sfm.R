@@ -1927,6 +1927,12 @@ sfm <- function(formula,
     ## once data_proc2() has dropped incomplete cases; nobs() feeds BIC().
     results$nobs <- length(as.numeric(Y))
 
+    ## The shape block's design, so meanefficiency() can rebuild each
+    ## observation's shape.
+    if (length(i_sh)) {
+      results$shape_spec <- list(Z = Zsh, delta = stats::setNames(opt$par[i_sh], colnames(Zsh)))
+    }
+
     ## Optionally retain the objective, so sfa_diagnostics() can profile the
     ## likelihood and difference it for a gradient after the fact.
     if (isTRUE(keep_objective) && exists("like.fn", inherits = FALSE)) {

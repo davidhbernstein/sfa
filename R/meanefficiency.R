@@ -41,12 +41,16 @@
            })
     },
     NR = {
+      ## sfm()'s sigu is not the Rayleigh scale: the likelihood's
+      ## sigma^2 = 2 sigv^2 + sigu^2 puts the scale at b = sigu / sqrt(2),
+      ## so E[u] = sigu sqrt(pi) / 2.
       su <- g("sigu")
+      b <- su / sqrt(2)
       list(dist = "Rayleigh", par = c(sigma_u = su),
-           pdf = function(u) (u / su^2) * exp(-u^2 / (2 * su^2)),
-           qf  = function(pr) su * sqrt(-2 * log(1 - pr)),
-           ## 1 - su * Phi(-su) / phi(su), taken in logs through .log_nr_g().
-           closed = function() exp(.log_nr_g(su) - stats::dnorm(su, log = TRUE)))
+           pdf = function(u) (u / b^2) * exp(-u^2 / (2 * b^2)),
+           qf  = function(pr) b * sqrt(-2 * log(1 - pr)),
+           ## 1 - b * Phi(-b) / phi(b), taken in logs through .log_nr_g().
+           closed = function() exp(.log_nr_g(b) - stats::dnorm(b, log = TRUE)))
     },
     NG = {
       sh <- g("mu"); sc <- g("sigu")   # sfm reports mu as SHAPE, sigu as SCALE
@@ -118,6 +122,18 @@ meanefficiency <- function(object,
   ## is a mixture over observations, so average the per-observation closed forms.
   obs <- .u_obs_spec(object)
   if (!is.null(obs)) return(.meaneff_mixture(object, obs, p))
+  ## `shapehet`: the shape of u varies over observations.
+  if (isTRUE(object$model_name %in% c("NG", "NNAK")) &&
+    any(startsWith(names(object$out[, "par"]), "shape."))) {
+    if (identical(object$model_name, "NG") && !is.null(object$shape_spec)) {
+      return(.meaneff_ng_shapehet(object, p))
+    }
+    stop("meanefficiency(): not implemented for model_name \"",
+      object$model_name, "\" with `shapehet`, where each observation has its ",
+      "own shape of u. It is implemented for \"NG\" with `shapehet` only.",
+      call. = FALSE
+    )
+  }
   spec <- .u_spec(object)
   if (is.null(spec)) {
     stop("meanefficiency(): no distribution of u is implemented for ",
@@ -191,6 +207,44 @@ meanefficiency <- function(object,
   mu <- if (is.null(object$mu_spec)) 0 else as.numeric(as.matrix(object$mu_spec$Z) %*% object$mu_spec$delta)
   n <- length(su)
   list(family = fam, su = su * h, mu = rep_len(mu * h, n))
+}
+
+## NG with `shapehet`: u_i ~ Gamma(shape mu_i, scale sigu), mu_i = mu exp(z_i'd),
+## clipped as the likelihood clips it. E[exp(-u_i); u_i <= q] is
+## (1 + sigu)^(-mu_i) times a gamma CDF at scale sigu / (1 + sigu).
+.meaneff_ng_shapehet <- function(object, p) {
+  par <- object$out[, "par"]
+  sc <- unname(par[["sigu"]])
+  cl <- .SFA_CONSTANTS$EXP_CLIP_UPPER / 4
+  sh <- unname(par[["mu"]]) * exp(pmin(pmax(as.numeric(
+    as.matrix(object$shape_spec$Z) %*% object$shape_spec$delta), -cl), cl))
+  if (!is.finite(sc) || sc <= 0 || !all(is.finite(sh)) || any(sh <= 0)) {
+    stop("meanefficiency(): the fitted per-observation parameters of u are not ",
+      "all finite and positive, so its mean efficiency is undefined.", call. = FALSE)
+  }
+  part <- function(q) {
+    if (is.infinite(q)) return((1 + sc)^(-sh))
+    (1 + sc)^(-sh) * stats::pgamma(q, shape = sh, scale = sc / (1 + sc))
+  }
+  cdf <- function(q) mean(stats::pgamma(q, shape = sh, scale = sc))
+  te <- mean(part(Inf))
+  supra <- vapply(p, function(pr) {
+    if (pr >= 1) return(te)
+    hi <- 1
+    while (cdf(hi) < pr && hi < 1e8) hi <- hi * 2
+    q <- stats::uniroot(function(x) cdf(x) - pr, c(0, hi), tol = 1e-12)$root
+    mean(part(q)) / pr
+  }, numeric(1))
+  list(
+    model = object$model_name,
+    distribution = paste0("gamma, observation-specific shape (sample mixture of ",
+      length(sh), ")"),
+    parameters = c(scale = sc, shape_mean = mean(sh), shape_min = min(sh),
+      shape_max = max(sh)),
+    mean_efficiency = te,
+    method = "closed form, averaged over observations",
+    supra = data.frame(p = p, mean_efficiency = supra)
+  )
 }
 
 ## Mean efficiency, and supra-percentile means.
