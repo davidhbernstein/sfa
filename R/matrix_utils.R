@@ -1137,15 +1137,22 @@
     parts <- c(parts, "1")
   }
 
-  # Return as a formula
-  return(as.formula(paste(parts, collapse = " | ")))
+  # Return as a formula, in the caller's formula environment so variables local
+  # to the calling function still resolve
+  return(as.formula(paste(parts, collapse = " | "), env = environment(input_val)))
 }
 
 
 ## No model here has an offset slot: the design matrices are built by name, so an
 ## offset() term would be dropped without a word.
+## Only a call to offset() counts: a data column named `offset` is a regressor.
 .reject_offset <- function(formula, fn) {
-  if (inherits(formula, "formula") && "offset" %in% all.names(formula)) {
+  has_offset_call <- function(e) {
+    is.call(e) && (identical(e[[1L]], as.name("offset")) ||
+      identical(e[[1L]], quote(stats::offset)) ||
+      any(vapply(as.list(e), has_offset_call, logical(1))))
+  }
+  if (inherits(formula, "formula") && has_offset_call(formula)) {
     stop(fn, "(): offset() terms are not supported. Subtract the offset from ",
       "the response instead, e.g. I(y - z) ~ x.",
       call. = FALSE
