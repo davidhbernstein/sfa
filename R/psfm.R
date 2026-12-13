@@ -1341,6 +1341,10 @@ psfm <- function(formula,
     Y_vec <- inefdec_n * as.numeric(data[, y_var])
     X_s <- inefdec_n * Xmat
     Kx <- ncol(Xmat)
+    ## A frontier without an intercept ("- 1") has no intercept parameter: the
+    ## likelihood is evaluated with it fixed at zero.
+    has_int <- !isTRUE(intercept == 0)
+    nb <- Kx + has_int
 
     ## Starting values. Two candidates are built and the better one is chosen
     ## by the likelihood itself, below, once like.fml exists.
@@ -1349,7 +1353,7 @@ psfm <- function(formula,
     } else {
       b0_re <- if (is.na(beta_0)) mean(data[, y_var]) else unname(beta_0)
       cand_re <- unname(c(
-        b0_re, beta_hat[seq_len(Kx)],
+        if (has_int) b0_re, beta_hat[seq_len(Kx)],
         max(sigma_r, 0.05), max(sigma_v, 0.05),
         max(sigma_h, 0.05), max(sigma_u, 0.05)
       ))
@@ -1359,7 +1363,7 @@ psfm <- function(formula,
           ts <- .gtre_two_step(epsilon_hat, alpha_hat, beta_0_st, inefdec_n)
           b0 <- if (is.na(ts$beta_0)) mean(data[, y_var]) else unname(ts$beta_0)
           unname(c(
-            b0, beta_hat[seq_len(Kx)],
+            if (has_int) b0, beta_hat[seq_len(Kx)],
             sqrt(max(ts$sigmaSq_hr * (1 - ts$gamma_hr), 2.5e-3)),
             sqrt(max(ts$sigmaSq_uv * (1 - ts$gamma_uv), 2.5e-3)),
             sqrt(max(ts$sigmaSq_hr * ts$gamma_hr, 2.5e-3)),
@@ -1384,7 +1388,7 @@ psfm <- function(formula,
     out <- matrix(0, nrow = 3, ncol = length(start_v))
     rownames(out) <- c("par", "st_err", "t-val")
     colnames(out) <- c(
-      "(Intercept)", setdiff(x_vars_vec, "(Intercept)"),
+      if (has_int) "(Intercept)", setdiff(x_vars_vec, "(Intercept)"),
       "sigr", "sigv", "sigh", "sigu"
     )
 
@@ -1395,6 +1399,7 @@ psfm <- function(formula,
     ## likelihood's residual is inefdec_n * (y - b0 - X b), so a cost fit
     ## reports the cost frontier's intercept, not its negative (A107).
     like.fml <- function(x, per_obs = FALSE) {
+      if (!has_int) x <- c(0, x)
       x[1] <- inefdec_n * x[1]
       .csn_gtre_loglik(x,
         Y = Y_vec, X = X_s, gid = gid,
@@ -1428,12 +1433,12 @@ psfm <- function(formula,
       .eff_idx_fml <- (length(start_v) - 3L):length(start_v)
       start_v <- .phased_start(
         fn = like.fml, start_v = start_v, idx = .eff_idx_fml,
-        int_idx = 1L, lower = .SFA_CONSTANTS$MIN_POSITIVE,
+        int_idx = if (has_int) 1L, lower = .SFA_CONSTANTS$MIN_POSITIVE,
         grid = c(0.5, 0.75, 1.5, 2), verbose = verbose
       )
     }
 
-    lower_f <- c(rep(-Inf, 1 + Kx), rep(.SFA_CONSTANTS$MIN_POSITIVE, 4))
+    lower_f <- c(rep(-Inf, nb), rep(.SFA_CONSTANTS$MIN_POSITIVE, 4))
     upper_f <- rep(Inf, length(start_v))
     start_v <- pmin(pmax(start_v, lower_f), upper_f)
 
@@ -1458,7 +1463,7 @@ psfm <- function(formula,
     Opt.Psoptim <- opt.psoptim(
       fn = like.fml, start_v,
       lower.psoptim = c(
-        start_v[seq_len(1 + Kx)] - differ,
+        start_v[seq_len(nb)] - differ,
         rep(.SFA_CONSTANTS$MIN_POSITIVE, 4)
       ),
       upper.psoptim = start_v + differ, rand.psoptim = rand.psoptim,
@@ -1516,7 +1521,8 @@ psfm <- function(formula,
     sig_h <- opt$par[np - 1]
     sig_u <- opt$par[np]
     ## Already production-oriented: Y_vec and X_s carry inefdec_n (A107).
-    eps <- as.numeric(Y_vec - inefdec_n * opt$par[1] - X_s %*% opt$par[2:(1 + Kx)])
+    b0_hat <- if (has_int) opt$par[1] else 0
+    eps <- as.numeric(Y_vec - inefdec_n * b0_hat - X_s %*% opt$par[has_int + seq_len(Kx)])
     ## Both efficiencies from the closed-skew-normal posterior (Colombi et al.
     ## 2014).
     e_i <- split(eps, gid)

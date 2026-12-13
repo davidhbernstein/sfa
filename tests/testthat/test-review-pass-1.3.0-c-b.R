@@ -115,3 +115,20 @@ test_that("psfm_bootstrap(): loglik is the log-likelihood, and gamma = TRUE filt
   expect_true(all(bp[["FALSE"]][ok, "loglik"] < 0))
   expect_equal(bp[["FALSE"]][ok, "loglik"], bp[["TRUE"]][ok, "loglik"], tolerance = 1e-4)
 })
+
+test_that("GTRE_FML respects a frontier without an intercept (B10)", {
+  skip_on_cran()
+  d <- .rpc_b()
+  d$y0 <- d$y_gtre - 0.5   # the generator's intercept removed
+  g <- suppressWarnings(psfm(y0 ~ x1 + x2 - 1, model_name = "GTRE", estimator = "fiml",
+    data = d, individual = "name", keep_objective = TRUE))
+  expect_identical(rownames(g$out), c("x1", "x2", "sigr", "sigv", "sigh", "sigu"))
+  expect_equal(-g$objective(g$opt$par), as.numeric(logLik(g)))
+  expect_equal(unname(fitted(g)), unname(as.numeric(as.matrix(d[, c("x1", "x2")]) %*% g$out[1:2, 1])))
+  ## The cost mirror still holds without the intercept.
+  d$ny <- -d$y0
+  gc <- suppressWarnings(psfm(ny ~ x1 + x2 - 1, model_name = "GTRE", estimator = "fiml",
+    data = d, individual = "name", inefdec = FALSE))
+  expect_equal(as.numeric(logLik(gc)), as.numeric(logLik(g)), tolerance = 1e-6)
+  expect_equal(unname(gc$out[1:2, 1]), unname(-g$out[1:2, 1]), tolerance = 1e-4)
+})
