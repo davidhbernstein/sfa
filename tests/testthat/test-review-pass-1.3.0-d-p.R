@@ -128,3 +128,14 @@ test_that("data_gen_p matches its documented BC92 path and variance scales", {
   expect_equal(mean(d$h_z[first]^2 / exp(0.25 + 0.21 * d$zp_gtre[first])), 1,
     tolerance = 0.06)
 })
+
+test_that("GTRE's balance check counts a row with a missing period as dropped", {
+  P <- .dp_panel()
+  df <- P$df
+  df$year[7] <- NA
+  ## Caught by the up-front check, which offers "sml", rather than by the
+  ## FIML branch after the row has been dropped.
+  expect_error(suppressWarnings(psfm(y_gtre ~ x1 + x2, model_name = "GTRE",
+    estimator = "fiml", data = df, individual = "name", time = "year")),
+  "estimator = \"fiml\" requires a balanced panel")
+})

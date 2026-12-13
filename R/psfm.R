@@ -140,7 +140,7 @@ psfm <- function(formula,
       ## rows, so a panel balanced on paper can reach the FIML branch unbalanced.
       t_i <- tryCatch(
         {
-          .fv <- intersect(c(all.vars(formula), individual), names(data))
+          .fv <- intersect(c(all.vars(formula), individual, time), names(data))
           .ok <- stats::complete.cases(as.data.frame(data)[, .fv, drop = FALSE])
           as.numeric(table(as.character(data[[individual]][.ok])))
         },
