@@ -50,3 +50,33 @@ test_that("residuals() on a `y ~ .` fit drops the rows the fit dropped", {
   expect_equal(r, residuals(f_exp), tolerance = 1e-6)
   expect_length(predict(f_dot, type = "response"), n - 2L)
 })
+
+test_that("COLS, ACOLS and CMLE shift a cell-means frontier by E[u]", {
+  skip_on_cran()
+  ## `y ~ 0 + f + x1` spans the same frontier as `y ~ f + x1`; the moment
+  ## estimators used to move only an "(Intercept)" column up by E[u], so the
+  ## cell-means fit stayed at the OLS line (and CMLE started from there).
+  set.seed(1)
+  n <- 600
+  d <- data.frame(x1 = rnorm(n), f = factor(sample(c("a", "b", "c"), n, TRUE)))
+  u <- abs(rnorm(n, 0, 0.7))
+  v <- rnorm(n, 0, 0.3)
+  d$y <- 1 + 0.5 * d$x1 + 0.4 * (d$f == "b") + v - u
+  d$yc <- 1 + 0.5 * d$x1 + 0.4 * (d$f == "b") + v + u
+  for (est in c("cols", "acols", "cmle")) {
+    for (cost in c(FALSE, TRUE)) {
+      fy <- if (cost) "yc" else "y"
+      a <- suppressWarnings(sfm(stats::as.formula(paste(fy, "~ f + x1")),
+        data = d, model_name = "NHN", estimator = est, inefdec = !cost))
+      b <- suppressWarnings(sfm(stats::as.formula(paste(fy, "~ 0 + f + x1")),
+        data = d, model_name = "NHN", estimator = est, inefdec = !cost))
+      tol <- if (est == "cmle") 1e-4 else 1e-8
+      expect_equal(unname(fitted(b)), unname(fitted(a)), tolerance = tol,
+        info = paste(est, cost))
+      expect_equal(b$exp_u_hat, a$exp_u_hat, tolerance = tol,
+        info = paste(est, cost))
+      expect_equal(coef(b)[["sigu"]], coef(a)[["sigu"]], tolerance = tol,
+        info = paste(est, cost))
+    }
+  }
+})
