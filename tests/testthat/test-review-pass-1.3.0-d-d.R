@@ -41,3 +41,46 @@ test_that("vcov(type = 'bhhh') on a frequency-weighted sfm() fit matches the rep
     expect_equal(a$weights, as.numeric(w))
   }
 })
+
+test_that(".gauss_legendre_01() is exact for polynomials and cheap at the node counts tHN asks for", {
+  skip_on_cran()
+  gl <- sfa:::.gauss_legendre_01
+  ## Golub-Welsch reference for a small rule.
+  n <- 40L
+  i <- seq_len(n - 1L)
+  J <- matrix(0, n, n)
+  J[cbind(i, i + 1L)] <- J[cbind(i + 1L, i)] <- i / sqrt(4 * i^2 - 1)
+  eg <- eigen(J, symmetric = TRUE)
+  ord <- order(eg$values)
+  a <- gl(n)
+  expect_equal(a$nodes, (eg$values[ord] + 1) / 2, tolerance = 1e-12)
+  expect_equal(a$weights, eg$vectors[1L, ord]^2, tolerance = 1e-9)
+  ## An n-point rule integrates x^k on (0, 1) exactly for k <= 2n - 1.
+  for (m in c(5L, 96L, 1024L)) {
+    r <- gl(m)
+    expect_true(all(diff(r$nodes) > 0))
+    expect_true(all(r$nodes > 0 & r$nodes < 1 & r$weights > 0))
+    for (k in intersect(c(0L, 1L, 7L, 30L), 0:(2L * m - 1L))) {
+      expect_equal(sum(r$weights * r$nodes^k), 1 / (k + 1), tolerance = 1e-12)
+    }
+  }
+  ## .thn_m_for() asks for up to 4096 nodes. The O(n^3) eigen() build took
+  ## about 80 s at that size, and a tHN fit that wandered to large lambda
+  ## built dozens of such rules (the influence_sfa() example ran 12 minutes).
+  t4096 <- system.time(r <- gl(4096L))[["elapsed"]]
+  expect_lt(t4096, 30)
+  expect_equal(sum(r$weights), 1, tolerance = 1e-12)
+})
+
+test_that("a tHN fit on contaminated data (influence_sfa() example) returns", {
+  skip_on_cran()
+  set.seed(3)
+  n <- 120
+  x <- runif(n, 1, 10)
+  d <- data.frame(y = 1 + 0.5 * log(x) + rnorm(n, 0, 0.3) - abs(rnorm(n, 0, 0.6)),
+                  x = log(x))
+  d$y[1] <- d$y[1] - 5
+  b <- sfm(y ~ x, data = d, model_name = "tHN", keep_objective = TRUE)
+  expect_true(all(is.finite(coef(b))))
+  expect_true(is.finite(influence_sfa(b)$sensitivity_std))
+})
