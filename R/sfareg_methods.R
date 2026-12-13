@@ -95,6 +95,12 @@ coef.sfareg <- function(object, ...) {
   V
 }
 
+## estfun()'s error, as a sentence to follow "the score matrix is unavailable".
+.sfa_estfun_reason <- function(err) {
+  m <- sub("^estfun\\(\\): ", "", conditionMessage(err))
+  paste0(toupper(substr(m, 1L, 1L)), substring(m, 2L))
+}
+
 vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "clustered"),
                         cluster = NULL, ...) {
   type <- match.arg(type)
@@ -103,10 +109,12 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
 
   ## BHHH: inverse outer product of the scores; needs no Hessian.
   if (identical(type, "bhhh")) {
-    G <- tryCatch(estfun.sfareg(object), error = function(e) NULL)
-    if (is.null(G)) {
+    ## estfun()'s own reason, not a blanket "refit with keep_objective =
+    ## TRUE": a robust or moment fit has no scores whatever it keeps.
+    G <- tryCatch(estfun.sfareg(object), error = function(e) e)
+    if (inherits(G, "error")) {
       stop("vcov(type = \"bhhh\"): the score matrix is unavailable for this ",
-        "fit. Refit with keep_objective = TRUE.",
+        "fit. ", .sfa_estfun_reason(G),
         call. = FALSE
       )
     }
@@ -138,10 +146,10 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
   ## sandwich package.
   if (type %in% c("sandwich", "clustered")) {
     what <- sprintf("vcov(type = \"%s\")", type)
-    G <- tryCatch(estfun.sfareg(object), error = function(e) NULL)
-    if (is.null(G)) {
-      stop(what, ": the score matrix is unavailable for this fit. Refit with ",
-        "keep_objective = TRUE.",
+    G <- tryCatch(estfun.sfareg(object), error = function(e) e)
+    if (inherits(G, "error")) {
+      stop(what, ": the score matrix is unavailable for this fit. ",
+        .sfa_estfun_reason(G),
         call. = FALSE
       )
     }

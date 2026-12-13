@@ -133,6 +133,17 @@ estfun.sfareg <- function(x, ...) {
       call. = FALSE
     )
   }
+  ## keep_objective has no effect on the moment estimators, so the advice
+  ## below would only send the user round in a circle.
+  if (is.character(x$estimator) && length(x$estimator) == 1L &&
+    x$estimator %in% c("cols", "acols", "cmle")) {
+    stop("estfun(): a fit by sfm(estimator = ", dQuote(x$estimator, FALSE), ") keeps ",
+      "no likelihood, with or without keep_objective = TRUE, so a score ",
+      "matrix is not available for it. Use cols_boot for \"cols\"/\"acols\" ",
+      "standard errors, or refit by maximum likelihood.",
+      call. = FALSE
+    )
+  }
   if (is.null(x$objective)) {
     stop("estfun(): this fit does not retain its likelihood, so the score ",
       "matrix cannot be built. Refit with keep_objective = TRUE. That works ",

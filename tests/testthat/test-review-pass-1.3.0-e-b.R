@@ -80,3 +80,26 @@ test_that("COLS, ACOLS and CMLE shift a cell-means frontier by E[u]", {
     }
   }
 })
+
+test_that("score-based vcov() types give the real reason a fit has no scores", {
+  skip_on_cran()
+  ## vcov() swallowed estfun()'s error and always advised refitting with
+  ## keep_objective = TRUE, which changes nothing for a robust or a moment fit.
+  set.seed(2)
+  n <- 300
+  x1 <- rnorm(n)
+  d <- data.frame(x1 = x1,
+    y = 1 + 0.5 * x1 + rnorm(n, 0, 0.3) - abs(rnorm(n, 0, 0.6)))
+  fr <- suppressWarnings(sfm(y ~ x1, data = d, model_name = "NHN",
+    robust = "mlqe", keep_objective = TRUE))
+  for (tp in c("bhhh", "sandwich")) {
+    expect_error(vcov(fr, type = tp), "do not maximise a log-likelihood")
+  }
+  fc <- suppressWarnings(sfm(y ~ x1, data = d, model_name = "NHN",
+    estimator = "cmle", keep_objective = TRUE))
+  expect_error(vcov(fc, type = "bhhh"), "keeps no likelihood")
+  expect_error(sfa:::estfun.sfareg(fc), "keeps no likelihood")
+  ## The ordinary case keeps its advice.
+  fm <- sfm(y ~ x1, data = d, model_name = "NHN")
+  expect_error(vcov(fm, type = "bhhh"), "keep_objective = TRUE")
+})
