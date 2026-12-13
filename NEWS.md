@@ -264,6 +264,17 @@ wrong result came without an error or a warning.
   score. They are now repeated on each of the firm's rows, as `"SSRE"` already
   did. `$alpha_hat` stays one value per firm.
 
+* **`psfm("FD")` and `psfm("TFE_WMLE")` scores follow the rows of `$data` when
+  the data are a `plm::pdata.frame` whose rows are not in panel order**, such
+  as one subset by `d[sample(nrow(d)), ]`. A `pdata.frame` was used as given,
+  while these two models place `exp_u_hat` and `u_hat` by each unit's position
+  among the stacked units, so the scores were attached to other firms' rows
+  (correlation with the true efficiency fell from 0.89 to 0.25 for `"FD"` in one
+  example), with no warning. `psfm()` now sorts such a `pdata.frame` by its
+  index, as it already sorted a plain data frame, and says so. Estimates were
+  not affected; sorted `pdata.frame`s, including every one built by
+  `pdata.frame()` itself, are unchanged.
+
 ### Cost frontiers
 
 * **`psfm()`'s random-effects cost fits now mirror the production fits
@@ -337,6 +348,14 @@ wrong result came without an error or a warning.
   `jlms` and `endogeneity_test()`'s statistics move only within optimizer
   tolerance. Production
   fits are unchanged.
+
+* **`psfm(model_name = "TFE")` cost frontiers start from the right
+  orientation.** The start fitted lambda to the raw within residuals, which a
+  cost frontier skews the other way, so lambda started near 0 and the fit
+  could stay there (in one simulated panel, log-likelihood -272.2 against
+  -244.5 for the mirrored production fit). The residuals are now taken in the
+  production orientation first, as the moment starts for `sfm()` already are,
+  and the cost fit mirrors the production fit.
 
 ### Every formula-based entry point
 
@@ -574,6 +593,28 @@ wrong result came without an error or a warning.
   estimated an intercept, so a frontier written without one was fitted with
   one. The intercept is now held at zero and has no row in `$out`.
 
+* **`"KSS"` standard errors were too small whenever a regressor moves with the
+  firm effects.** They used the period-centred regressors as they stand, but
+  the iteration converges to the estimator that projects them off the
+  estimated basis and loadings. They now follow Bai (2009, Theorem 3). On a
+  design with `x` correlated with the effects, 95% intervals covered 75% of
+  the time before and 94% after; with `x` unrelated to the effects they barely
+  move.
+
+* **`mundlak` averages over the rows the fit uses.** A row dropped for a missing
+  value elsewhere in the formula still entered its firm's mean, so on such data
+  the `mbar_` columns were not the means of the sample being fitted (off by up
+  to 0.7 in one example). Data without missing values are unchanged.
+
+* **A period column whose labels are not numbers works in `"BC92"`, `"K1990"`,
+  `"K1990modified"`, `"CSS"` and `"LS"`.** `time = "per"` with labels such as
+  `"p1"`, `"2001Q1"` or dates was read with `as.numeric()`, which gave `NA`:
+  `"BC92"` and `"K1990"` returned their starting values (decay parameter 0, the
+  intercept off by 0.67 in one example) without an error, and `"CSS"` and `"LS"`
+  stopped with "NA/NaN/Inf in foreign function call". Such periods are now
+  numbered 1, 2, ... in the order the panel index sorts them. Numeric periods,
+  and factors or strings of numbers such as `"2001"`, are unchanged.
+
 ### Other entry points
 
 * **`ivsfm(model_name = "IVLIML")`, the default estimator, could converge to
@@ -691,6 +732,14 @@ wrong result came without an error or a warning.
   median-based measure all had the wrong sign. For `sfm("NHN")` and `sfm("NE")`
   they now describe the cost fit's own composed error; a cost `copsfm()` fit is
   refused rather than decomposed wrongly.
+
+* **`gof_test()`'s bootstrap refitted every replication by plain maximum
+  likelihood**, whatever the fit was. A fit with `weights`, a `robust`
+  divergence or a moment `estimator` was tested against the null
+  distribution of a different estimator. Each replication now refits with
+  the fit's own `estimator`, `robust` and its tuning, and `weights`,
+  evaluated once from the fit's call; a `weights` object that cannot be found
+  is an error rather than an unweighted bootstrap.
 
 ## New features
 
@@ -1090,6 +1139,19 @@ wrong result came without an error or a warning.
 * **A data column named `offset` is accepted as a regressor.** Only a call to
   `offset()` is refused now.
 
+* **`copsfm()` uses a numeric `start_val`.** `?copsfm` said `start_val` works
+  as in `sfm()`, but a numeric vector was ignored without a word and the fit
+  started from its own moment values. It is now used, in the order of the rows
+  of `out` and on their scale (`sigma_u`, `sigma_v` or `delta_v`, and
+  `alpha_v` as positive numbers); a vector of the wrong length, or a
+  non-positive scale, is an error.
+
+* **`npsfm(method = "SVKZ")` and `"SZ"` use a supplied `bw`.** `?npsfm` says
+  that `bw` skips cross-validation, but SVKZ, and the SVKZ prior fit `"SZ"`
+  builds when `prior.fit` is `NULL`, ignored it and cross-validated all three
+  local-linear regressions anyway, so `bw = 0.05` and `bw = 5` gave the same
+  frontier. The bandwidths are now used for all three regressions.
+
 ### Standard errors and covariances
 
 * **A negative variance estimate was reported as a standard error of 0**,
@@ -1160,6 +1222,14 @@ wrong result came without an error or a warning.
 
 * **`TIC()` refuses a fit whose Hessian is not positive definite.**
   `sfma(weights = "tic")` gives such a fit no weight, and `vuong()` refuses it.
+
+* **`vcov(type = "bhhh")` understated standard errors for a weighted `sfm()`
+  fit.** The outer product of scores was taken over the weighted scores, so it
+  summed `w^2 s s'` instead of `w s s'`. With frequency weights the BHHH
+  standard error of `lambda` was 0.381 against 0.575 for the same data with
+  rows replicated. Weighted fits now store `$weights` (after `wscale`), and
+  `vcov(type = "bhhh")` uses them; frequency weights now give the same BHHH
+  errors as replicated rows.
 
 ### Efficiency prediction
 
@@ -1371,6 +1441,84 @@ wrong result came without an error or a warning.
   rebuilt from the numbers, so `"001"` became `"1"`, matched nothing, and every
   id was `NA`. The strings are now kept, ordered by value.
 
+* **`npsfm(method = "PSZ")`, `"MY"` and `"SZ"` refuse a factor covariate with
+  a message.** Their local-linear expansions and the DEA step need numeric
+  covariates; a factor reached the arithmetic as a character matrix and failed
+  with R's bare "non-numeric argument to binary operator". `"FLW"` and
+  `"SVKZ"`, whose kernel regressions take mixed data, are unchanged.
+
+* **`zsfm()` with `vhet` stopped on a supplied `start_val`.** The vector, in
+  the order of the rows of `out` as `?zsfm` asks, was spliced again as though
+  it were the homoskedastic start, so it grew by the width of the `Zv.` block
+  and the fit stopped with "length of 'dimnames' [2] not equal to array
+  extent". It is now used as given. A `start_val` of the wrong length is
+  refused with a message naming the expected order, with or without `vhet`;
+  `ttsfm()` and `lcsfm()` now do the same, where a wrong length used to stop
+  with R's "length of 'dimnames' [2] not equal to array extent" or
+  "length(lower) == n is not TRUE".
+
+* **`gof_test()` works on `sfm(model_name = "NHN", estimator = "cols")`** (and
+  `"acols"`, `"cmle"`). The bootstrap drew from `lambda`/`sigma`, which these
+  fits do not report, and stopped with "subscript out of bounds". A fit with
+  `uhet`, `vhet`, `muhet` or `scaling` is now refused with a message saying
+  why, instead of failing on a missing `"lambda"`.
+
+* **`uhet_test()` refuses a weighted fit.** Its first-step correction takes
+  the outer product of the scores as the information matrix, which does not
+  hold for a weighted likelihood: constant weights with `wscale = FALSE` left
+  every estimate unchanged and still moved the corrected statistic. Robust
+  divergence fits and moment estimators, which have no maximum-likelihood
+  score, are refused by name; they used to be told to refit with
+  `keep_objective = TRUE`, or that they had variance determinants.
+
+* **`cw_test()` refuses a fit with `uhet`, `vhet`, `muhet` or `scaling`.** It
+  tested the pooled residuals against the homoskedastic model, so the model
+  actually fitted was reported as unable to reproduce its own residuals.
+
+* **`vuong()` refuses a robust divergence fit**, as `TIC()` already did. It
+  compared the likelihood at the robust estimates, which are not maximum
+  likelihood, and so leaned toward the other model. It also refuses a pair in
+  which only one fit has `weights`: that fit's contributions are weighted,
+  and constant weights of 2 with `wscale = FALSE` turned z = 0.49 into
+  z = -37. Two fits naming different `weights` get a warning.
+
+* **`psfm()` drops a row whose `individual`, or `time` when given, is
+  missing, with a warning.** Such a row became a unit of its own in `"PL80"` and
+  `"BC92"`, with `NA` efficiency scores, entered `"CSS"` silently, and stopped
+  the other models with messages from `plm` or `optim()`. The `"GTRE"` balance
+  check behind `estimator = "fiml"` now counts such rows as dropped too.
+
+* **The fixed-effects models name a regressor that never varies within a
+  unit.** `"SSFE"` stopped with "subscript out of bounds", `"TFE"` and
+  `"TFE_WMLE"` with a `dimnames` error, and `"FD"` returned a coefficient for it
+  with every standard error lost. The effects absorb such a regressor, so
+  `psfm()` now stops and names it.
+
+* **`texreg::extract()` refused an `esfm()` fit**, with "Neither texreg nor
+  broom supports models of class esfm". `esfm()` returns class
+  `c("esfm", "sfareg")`, and S4 dispatch does not walk an S3 class vector it
+  was never registered for. `screenreg()`, `texreg()` and `htmlreg()` now
+  accept it.
+
+* **A `sfm(model_name = "tHN")` fit could run for many minutes.** The
+  Gauss-Legendre rule behind its density was built by an `eigen()` call that
+  is cubic in the node count, and `tHN` asks for up to 4096 nodes when
+  `sigma_u / sigma_v` is large, a different count for each band of that ratio.
+  A fit that moved to large ratios, as on data with an outlier, spent its time
+  building rules: the `influence_sfa()` example took 12 minutes. The rule is
+  now built by Newton iteration, and that example runs in seconds. Every
+  quadrature in the package that uses this rule (`selsfm()`, `copsfm()`,
+  `composed_cdf()`, `pcomposed()`, `skewness_decomp()`) gets the same nodes to
+  rounding, with weights accurate to rounding at large node counts as well. Because
+  those weights sum to 1 only to rounding, `pcomposed()` now caps its
+  probability at 1, where the far upper tail could return `1 + 4e-16`.
+
+* **`uhet_test(fit, ~ z, data)` works when the fit dropped a row for a missing
+  value.** `z` was read on every row of `data`, so the test stopped with
+  "`z` has 300 rows but the fit has 299". It is now read on the rows the
+  frontier formula kept, and a `z` vector as long as `data` is subset the same
+  way.
+
 ### Messages and reporting
 
 * **A formula with a pipe segment the model cannot use now says what to write.**
@@ -1453,6 +1601,14 @@ wrong result came without an error or a warning.
   `target + |ratio - target|`, which is wrong whenever the ratio stays below
   the target.
 
+* **`print()` on a `lcsfm_homogeneity()` result no longer calls a zero
+  statistic an optimizer failure.** Under homogeneity the J-class fit collapses
+  onto the one-class fit, and the statistic is zero up to rounding (-5e-10 on
+  a typical sample). Any negative value printed a warning that the fit had
+  landed below the one-class fit and should be refitted. The warning now needs
+  a shortfall beyond optimizer tolerance (1e-6 of the log-likelihood). The
+  statistic and the p-value are unchanged.
+
 ## Dependencies
 
 * `pracma`, `MASS` and `tmvtnorm` are no longer used. `tmvtnorm` is replaced by
@@ -1521,6 +1677,32 @@ wrong result came without an error or a warning.
   errors without `cols_boot`.** The `cols_boot` argument and the standard
   errors section said every COLS scale carried `NA` without the bootstrap,
   which was true only of the other models.
+
+* `?data_gen_p` gave the Battese-Coelli path as `u_i exp(-eta (T - t))`, the
+  opposite sign of what the generator draws and `psfm("BC92")` estimates; it is
+  `u_i exp(-eta (t - T))`, so `eta > 0` means inefficiency falls over time. It
+  also gave `exp(0.33 + 0.61 z)` and `exp(0.25 + 0.21 zp)` as the standard
+  deviations behind `u_gtre` and `h_z`; they are the variances, the scale on
+  which `"TRE_Z"` and `"GTRE_Z"` report their determinants. `y_tfe` and `c_tfe`
+  have no constant.
+
+* `vignette("intro_to_psfm")` read numbers off a fit that no longer matched
+  its output (the `GTRE` example's `lambda`, `sigma_r` and its t-value, the
+  order of the two slope t-values, `sigma_h` and mean `H`). They are now
+  computed from the fit. The model table and text said that `TRE` and
+  `TRE_Z` are fitted by simulated ML; their default is quadrature. The
+  bootstrap note said refits use the default Halton count; they reuse the
+  fit's own settings. The tip `vcovCL(fit, cluster = d$firm)` failed on a
+  `psfm()` fit, whose scores are per firm; it now says so and points to
+  `vcov(fit, type = "clustered")`.
+
+* `?psfm` lists which models use `halton_num`: `"GTRE"` with
+  `estimator = "sml"`, `"GTRE_Z"`, and `"TRE"`/`"TRE_Z"` only with
+  `integration = "simulate"`.
+
+* `?sfareg-methods` says how BHHH treats weights, and `?sfm` documents the
+  new `weights` component. The `?sfa` example passes `estimator = "fiml"` to
+  its `GTRE` fit, so it runs without the default-change warning.
 
 # sfa 1.2.0
 
