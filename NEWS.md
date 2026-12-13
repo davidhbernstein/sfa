@@ -747,6 +747,67 @@ wrong result came without an error or a warning.
 
 ## Bug fixes
 
+* **`efficiency(type = "jlms")`, `efficiency(type = "mode")` and
+  `efficiency_ci()` work on moment-based fits.** `sfm("NHN")` and `sfm("NE")`
+  with `estimator = "cols"`, `"mols"`, `"acols"` or `"cmle"` reported a
+  Battese-Coelli score but refused the other predictors, and `efficiency_ci()`
+  said these models had no truncated-normal posterior. The fit now stores that
+  posterior at its moment estimates. The Battese-Coelli scores are unchanged to
+  the last bit.
+
+* **`efficiency()` and `plot()` accept an `npsfm()` fit.** `efficiency()`
+  returns the stored score (`type = "bc"`) or `exp(-u_hat)` (`"jlms"`), and
+  `plot()` draws observed against fitted output beside a histogram of the
+  scores. `"mode"` and `newdata` are refused with a message.
+
+* **`efficiency(newdata = )` no longer ignores a different sample.** Given a
+  `newdata` with other rows than the fit's, it returned the in-sample scores
+  under the default `logDepVar = TRUE`. It now stops and says that efficiency
+  is scored for the estimation sample only, as `predict(type = "efficiency")`
+  already did.
+
+* **`psfm("FD")` warns when inefficiency is not identified.** In Wang and Ho's
+  model u_i enters as h_it u_i, so when no scaling variable varies within a firm
+  (no scaling segment, `| 1`, or only firm-constant determinants)
+  first-differencing removes it. Such a fit used to return `sig_u2` and `mu` at
+  their starting values, without standard errors and with NA efficiency scores,
+  and said nothing.
+
+* **`psfm_bootstrap(write_back = TRUE)` returns a consistent object.** Its
+  `$model` had the bootstrap standard errors in `$out` but the Hessian ones in
+  `$std.errors`, `$t.values` and `vcov()`, so `confint()` ignored the bootstrap.
+  All now follow it; the covariance of the draws is `$boot_vcov` on the model
+  and `$vcov` on the result. `psfm_bootstrap()` also supports `psfm("FD")` with
+  `vhet` (it was refused with a misleading layout error), passes the fit's `time`
+  to every refit, and validates `BOOT` and an explicit `inefdec`.
+
+* **`psfm("TRE_Z")`, `"TFE_WMLE"` and `"FD"` no longer drop a failed firm from
+  the likelihood.** A firm whose log-likelihood contribution was NaN or infinite
+  was left out of the sum rather than penalised, so a parameter region where
+  firms fail scored better than it should -- the defect fixed for `sfm()`,
+  `lcsfm()` and `zsfm()` in 1.3.0's finite-penalty change. Such a contribution
+  now adds the same finite penalty. With it, those three models also adopt the
+  rule `sfm()` uses at a bound: a parameter within the Hessian's differencing
+  step of its lower bound has no standard error, the others are conditional on
+  it, `$se_at_bound` names it and a warning says so. Without that rule the
+  penalty would have handed such a parameter a spurious standard error. On the
+  convergence designs for all four entries, estimates and standard errors are
+  unchanged to the last bit.
+
+* **`psfm("FD")` no longer floods the console with "NaNs produced"** when
+  `sig_u2` sits on its lower bound. The numerical Hessian steps across the bound
+  there; the fit's own warning that the coordinate has no standard error is the
+  one that remains. Estimates are unchanged.
+
+* **Clearer messages from `logLik()` and `TIC()`.** On a COLS, CMLE, robust or
+  `esfm()` fit they blamed `psfm()`'s moment estimators. They now name the
+  estimator that made the fit, and `TIC()` no longer also emits `logLik()`'s
+  warning.
+
+* **`sfm("THT")`'s stationarity warning reads correctly when the Newton
+  decrement cannot be evaluated** after the final polish. It used to print `NA`
+  as the size of the gain.
+
 * **`meanefficiency()` works for fits whose inefficiency depends on
   covariates.** It listed `NHN_Z` and `NE_Z` as supported but failed on every
   such fit, and on `NHN`/`NE`/`NTN` fits with `uhet`, `vhet`, `muhet` or

@@ -215,6 +215,14 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
     return(matrix(NA_real_, p, p, dimnames = list(nm, nm)))
   }
 
+  ## A psfm_bootstrap(write_back = TRUE) copy: its standard errors are the
+  ## bootstrap's, so its covariance must be too.
+  if (!is.null(object$boot_vcov) && identical(dim(object$boot_vcov), c(p, p))) {
+    V <- object$boot_vcov
+    dimnames(V) <- list(nm, nm)
+    return(V)
+  }
+
   if (!is.null(object$opt) && !is.null(object$opt$hessian)) {
     V <- .sfa_solve_equilibrated(object$opt$hessian)
     if (!is.null(V)) {
@@ -261,6 +269,22 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
   if (p < 1L) length(object$coefficients) else as.integer(p)
 }
 
+## Why a fit carries no likelihood, named for the estimator that made it.
+.sfa_not_ml_reason <- function(object) {
+  est <- object$estimator
+  mn <- object$model_name
+  if (!is.null(est) && est %in% c("cols", "acols")) {
+    return(paste0("sfm(estimator = \"", est, "\") estimates by the method ",
+      "of moments, not maximum likelihood"))
+  }
+  if (!is.null(mn) && mn %in% c("GTRE_SEQ1", "GTRE_SEQ2", "SSFE")) {
+    return(paste0("psfm(\"", mn, "\") is a ",
+      if (mn == "SSFE") "fixed-effects (LSDV)" else "moment-based",
+      " estimator, not maximum likelihood"))
+  }
+  "this fit stores no optimizer output"
+}
+
 logLik.sfareg <- function(object, ...) {
   ## The robust divergence estimators minimise an MLq / psi / density-power
   ## objective.
@@ -279,7 +303,8 @@ logLik.sfareg <- function(object, ...) {
     return(val)
   }
   if (is.null(object$opt) || is.null(object$opt$value)) {
-    warning("This fit has no stored optimizer output (e.g. psfm()'s GTRE_SEQ1/GTRE_SEQ2 are moment-based, not maximum likelihood), so logLik() is not defined for it.", call. = FALSE)
+    warning("logLik(): ", .sfa_not_ml_reason(object), ", so logLik() is not ",
+      "defined for it.", call. = FALSE)
     ## Return a properly classed logLik carrying NA rather than a bare
     ## NA_real_.
     val <- NA_real_

@@ -388,6 +388,23 @@ residuals.npsfareg <- function(object, ...) object$residuals
 
 nobs.npsfareg <- function(object, ...) object$nobs
 
+## Observed y against the fitted frontier, and the efficiency scores (the
+## composed residuals where the fit stores none).
+plot.npsfareg <- function(x, ...) {
+  yv <- all.vars(x$formula)[1L]
+  y <- if (!is.null(x$data) && yv %in% names(x$data)) x$data[[yv]] else x$frontier + x$residuals
+  op <- graphics::par(mfrow = c(1L, 2L)); on.exit(graphics::par(op), add = TRUE)
+  graphics::plot(x$frontier, y, xlab = "fitted frontier", ylab = yv,
+    main = paste0("npsfm(method = \"", x$method, "\")"), ...)
+  graphics::abline(0, 1, lty = 2)
+  if (!is.null(x$exp_u_hat)) {
+    graphics::hist(x$exp_u_hat, xlab = "E[exp(-u) | e]", main = "Efficiency scores")
+  } else {
+    graphics::hist(x$residuals, xlab = "y - frontier", main = "Composed residuals")
+  }
+  invisible(x)
+}
+
 
 ## Kernel weights, for the local-likelihood estimators below.
 .npsfm_lapply <- function(X, FUN, cores) {

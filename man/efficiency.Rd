@@ -11,7 +11,7 @@ efficiency(object, type = c("bc", "jlms", "mode"), logDepVar = TRUE,
            newdata = NULL, component = c("transient", "persistent"))
 }
 \arguments{
-\item{object}{An \code{"sfareg"} fit.}
+\item{object}{An \code{"sfareg"} fit, or an \code{"npsfareg"} fit from \code{\link{npsfm}}. For the latter, \code{type = "bc"} and \code{"jlms"} return its stored \code{exp_u_hat} and \code{exp(-u_hat)}, which exist where it was fitted with \code{eff = TRUE} and \code{dist = "hn"} or \code{"exp"}; \code{type = "mode"} and \code{newdata} are not available. New in 1.3.0.}
 \item{type}{Which predictor of \eqn{u_i} to use. \code{"bc"} (the default) is
   Battese--Coelli, \eqn{E[\exp(-u_i) \mid \varepsilon_i]}; \code{"jlms"} is
   Jondrow \emph{et al.}, \eqn{\exp(-E[u_i \mid \varepsilon_i])}; \code{"mode"}
@@ -22,7 +22,8 @@ efficiency(object, type = c("bc", "jlms", "mode"), logDepVar = TRUE,
   \eqn{f(x_i) / (f(x_i) + u_i)} for a cost frontier (\code{inefdec = FALSE}).}
 \item{newdata}{Data to rebuild the fitted frontier from, needed only when
   \code{logDepVar = FALSE}. Supply it when the data used for the fit can no
-  longer be recovered from the stored call.}
+  longer be recovered from the stored call. It must hold one row per
+  observation of the fit: efficiency is scored for the estimation sample only.}
 \item{component}{Which efficiency, for the four-component panel models that
   report two. \code{"transient"} (the default) is \eqn{E[\exp(-u_{it}) \mid
   \cdot]}, one value per observation; \code{"persistent"} is

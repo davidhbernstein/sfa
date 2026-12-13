@@ -1209,8 +1209,9 @@ psfm <- function(formula,
 
       fn1_apply[which(fn1_apply == Inf)] <- (.SFA_CONSTANTS$MAX_VALUE)^.1
       fn1_apply[which(fn1_apply == -Inf)] <- -(.SFA_CONSTANTS$MAX_VALUE)^.1
+      fn1_apply[!is.finite(fn1_apply)] <- .SFA_CONSTANTS$NONFINITE_PENALTY / length(fn1_apply)
 
-      return(sum(fn1_apply[is.finite(fn1_apply)]))
+      return(sum(fn1_apply))
     }
 
     ## integration = "quadrature": the exact likelihood, sigma_u per row.
@@ -1255,7 +1256,8 @@ psfm <- function(formula,
     start_v <- Opt$start_v
     End.Time <- end.time(Start.Time)
 
-    .ft <- .psfm_fill_out(out, opt, optHessian, model_name, unusable = .hessian_unusable(opt$hessian))
+    .ft <- .psfm_fill_out(out, opt, optHessian, model_name, unusable = .hessian_unusable(opt$hessian),
+      lower = c(rep(.SFA_CONSTANTS$MIN_POSITIVE, 2), rep(-Inf, length(opt$par) - 2L)))
     out <- .ft$out
     .sm <- .ft$sm
 
@@ -1291,6 +1293,7 @@ psfm <- function(formula,
     ## Appended, not rebuilt: re-listing a long value vector against a
     ## long name vector to add one field is how a misalignment gets in.
     if (!is.null(.sm)) results$se_unresolved <- .sm
+    if (!is.null(.ft$se_at_bound)) results$se_at_bound <- .ft$se_at_bound
     ## The variance-determinant block.
     results$z_spec <- .psfm_z_spec(data, z_vars, out["par", ], "halfnormal",
                                    anchor = 3L + n_x_vars)
@@ -1595,7 +1598,8 @@ psfm <- function(formula,
         ll_i[!is.finite(ll_i)] <- -sqrt(.SFA_CONSTANTS$MAX_VALUE / length(ll_i))
         return(unname(ll_i))
       }
-      return(sum(fn1_apply[is.finite(fn1_apply)]))
+      fn1_apply[!is.finite(fn1_apply)] <- .SFA_CONSTANTS$NONFINITE_PENALTY / length(fn1_apply)
+      return(sum(fn1_apply))
     }
 
     Start.Time <- start.time()
@@ -1679,7 +1683,8 @@ psfm <- function(formula,
     exp_u_hat <- .te_battese_coelli(-eps_hat * sig_u^2 / sig^2, sig_star)
 
     .ft <- .psfm_fill_out(out, opt, optHessian, model_name,
-      unusable = .hessian_unusable(opt$hessian))
+      unusable = .hessian_unusable(opt$hessian),
+      lower = c(rep(.SFA_CONSTANTS$MIN_POSITIVE, 2), rep(-Inf, length(opt$par) - 2L)))
     out <- .ft$out
     .sm <- .ft$sm
     results <- list(t(out), c(opt), End.Time, start_v, r_hat_m, exp_u_hat, model_name, formula, data, .out_row(out, "par"), .out_row(out, "st_err"), .out_row(out, "t-val"), call)
@@ -1689,6 +1694,7 @@ psfm <- function(formula,
     ## Appended, not rebuilt: re-listing a long value vector against a
     ## long name vector to add one field is how a misalignment gets in.
     if (!is.null(.sm)) results$se_unresolved <- .sm
+    if (!is.null(.ft$se_at_bound)) results$se_at_bound <- .ft$se_at_bound
     if (isTRUE(keep_objective)) {
       results$objective <- like.tfe
       results$n_units <- N
@@ -1978,6 +1984,20 @@ psfm <- function(formula,
       }
     }
 
+    ## u_i enters as h_it u_i; with h constant within every firm, differencing
+    ## removes it and sig_u2, mu are not identified.
+    .fd_h_varies <- n_z_vars > 0L && any(vapply(data_z_vars, function(zz) {
+      any(vapply(zz, function(col) length(unique(col)) > 1L, logical(1)))
+    }, logical(1)))
+    if (!.fd_h_varies) {
+      warning("psfm(model_name = \"FD\"): no scaling variable varies within ",
+        "a firm, so h_it is constant and first-differencing removes the ",
+        "inefficiency term. sig_u2 and mu are not identified (they are ",
+        "reported at or near their starting values) and the efficiency ",
+        "scores are not meaningful. Give the scaling function a ",
+        "time-varying determinant, as y ~ x | z or scaling = ~ z.",
+        call. = FALSE)
+    }
     .fd_T_first <- vapply(split(seq_len(N), t), `[`, 1L, 1L)
     like.fd <- function(x, per_obs = FALSE) {
       ## Width of the sigma_v block; 1 unless `vhet` was given. The layout is
@@ -2041,7 +2061,8 @@ psfm <- function(formula,
         return(-prod_vec_n)
       }
 
-      fn1_apply <- unlist(lapply(1:N, fn1))
+      ## Off the domain (the Hessian steps there at a bound) sqrt() yields NaN.
+      fn1_apply <- suppressWarnings(unlist(lapply(1:N, fn1)))
 
       if (isTRUE(per_obs)) {
         ## fn1() returns the NEGATIVE contribution; flip it back, one per firm.
@@ -2049,7 +2070,8 @@ psfm <- function(formula,
         ll_i[!is.finite(ll_i)] <- -sqrt(.SFA_CONSTANTS$MAX_VALUE / length(ll_i))
         return(unname(ll_i))
       }
-      return(sum(fn1_apply[is.finite(fn1_apply)]))
+      fn1_apply[!is.finite(fn1_apply)] <- .SFA_CONSTANTS$NONFINITE_PENALTY / length(fn1_apply)
+      return(sum(fn1_apply))
     }
 
     ## Lower bounds.
@@ -2165,7 +2187,8 @@ psfm <- function(formula,
     }
 
     .ft <- .psfm_fill_out(out, opt, optHessian, model_name,
-      unusable = .hessian_unusable(opt$hessian), inverse = qr.solve)
+      unusable = .hessian_unusable(opt$hessian), inverse = qr.solve,
+      lower = .fd_lower(-Inf))
     out <- .ft$out
     .sm <- .ft$sm
     results <- list(t(out), c(opt), End.Time, start_v, model_name, formula, u_hat, h_hat, exp_u_hat, data, .out_row(out, "par"), .out_row(out, "st_err"), .out_row(out, "t-val"), call)
@@ -2182,6 +2205,7 @@ psfm <- function(formula,
     ## Appended, not rebuilt: re-listing a long value vector against a
     ## long name vector to add one field is how a misalignment gets in.
     if (!is.null(.sm)) results$se_unresolved <- .sm
+    if (!is.null(.ft$se_at_bound)) results$se_at_bound <- .ft$se_at_bound
     if (isTRUE(keep_objective)) {
       results$objective <- like.fd
       results$n_units <- N

@@ -570,18 +570,12 @@ sfm <- function(formula,
     ## Efficiency at the COLS parameters, using the same predictor the ML path
     ## uses FOR THAT DISTRIBUTION.
     eps_c <- CF$residuals
+    u_post <- .cols_u_posterior(model_name, eps_c, CF$sigma_u, CF$sigma_v)
     if (CF$sigma_u > 0) {
-      s2u <- CF$sigma_u^2
       s2v <- CF$sigma_v^2
       exp_u_hat <- switch(model_name,
-        "NHN" = .te_battese_coelli(
-          mu_star = -eps_c * s2u / (s2u + s2v),
-          sigma_star = CF$sigma_u * CF$sigma_v / sqrt(s2u + s2v)
-        ),
-        "NE" = .te_battese_coelli(
-          mu_star = -eps_c - s2v / CF$sigma_u,
-          sigma_star = rep_len(CF$sigma_v, length(eps_c))
-        ),
+        "NHN" = ,
+        "NE" = .te_battese_coelli(u_post$mu_star, u_post$sigma_star),
         "NG" = {
           ## The same parabolic-cylinder form the ML branch uses, at the moment
           ## estimates.
@@ -622,6 +616,7 @@ sfm <- function(formula,
     )
     results$inefdec <- isTRUE(inefdec)
     results$nobs <- length(Yc)
+    if (CF$sigma_v > 0) results$u_posterior <- u_post
     return(.sfa_keep_data(results, data_supplied))
   }
 
@@ -665,19 +660,11 @@ sfm <- function(formula,
 
     ## Already production-oriented: the engine fits Yc = inefdec_n * Y (A107).
     eps_c <- MF$residuals
-    exp_u_hat <- if (MF$sigma_u > 0 && MF$sigma_v > 0) {
-      s2u <- MF$sigma_u^2
-      s2v <- MF$sigma_v^2
-      switch(model_name,
-        "NHN" = .te_battese_coelli(
-          mu_star = -eps_c * s2u / (s2u + s2v),
-          sigma_star = MF$sigma_u * MF$sigma_v / sqrt(s2u + s2v)
-        ),
-        "NE" = .te_battese_coelli(
-          mu_star = -eps_c - s2v / MF$sigma_u,
-          sigma_star = rep_len(MF$sigma_v, length(eps_c))
-        )
-      )
+    u_post <- if (MF$sigma_v > 0) {
+      .cols_u_posterior(model_name, eps_c, MF$sigma_u, MF$sigma_v)
+    }
+    exp_u_hat <- if (!is.null(u_post)) {
+      .te_battese_coelli(u_post$mu_star, u_post$sigma_star)
     } else {
       rep(NA_real_, length(eps_c))
     }
@@ -696,6 +683,7 @@ sfm <- function(formula,
     )
     results$inefdec <- isTRUE(inefdec)
     results$nobs <- length(Yc)
+    results$u_posterior <- u_post
     return(.sfa_keep_data(results, data_supplied))
   }
 
@@ -1952,7 +1940,10 @@ sfm <- function(formula,
       .now <- if (isTRUE(.st$polished)) .st$decrement_after else .st$decrement
       ## A NEGATIVE decrement is not a gain: it says the reduced Hessian is
       ## indefinite, which is a stronger statement and gets its own wording.
-      .dtxt <- if (is.finite(.now) && .now < 0) {
+      .dtxt <- if (!is.finite(.now)) {
+        paste0("the Newton decrement could not be evaluated at the polished ",
+          "point (it was ", signif(abs(.st$decrement), 3), " before the polish)")
+      } else if (.now < 0) {
         paste0("the Hessian over the coordinates clear of a bound is not ",
           "positive definite there (Newton decrement ", signif(.now, 3),
           "), so the point is a saddle rather than a maximum")
