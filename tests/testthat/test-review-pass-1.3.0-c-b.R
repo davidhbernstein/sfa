@@ -61,6 +61,11 @@ test_that("mundlak gives a factor regressor the means of its dummy columns (B4)"
   d <- data.frame(id = rep(1:6, each = 4), g = factor(rep(c("a", "b", "c", "a"), 6)),
     x = rnorm(24))
   d$g[c(2, 7)] <- "c"
+  ## Review pass e-a: with only rows 2 and 7 changed, mbar_gb + mbar_gc is 0.5
+  ## for every firm, collinear with the intercept, and .apply_mundlak() now
+  ## leaves such a mean out. Row 6 makes the two means vary independently, so
+  ## the test still checks what it was written for.
+  d$g[6] <- "a"
   out <- .apply_mundlak(y ~ x + g, d, id = d$id, mundlak = ~ .)
   expect_identical(out$added, c("mbar_x", "mbar_gb", "mbar_gc"))
   expect_equal(out$data$mbar_gc, ave(as.numeric(d$g == "c"), d$id))
