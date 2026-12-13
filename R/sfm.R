@@ -533,6 +533,26 @@ sfm <- function(formula,
         "Schmidt and Waldman (1980) and is common in small samples.",
         call. = FALSE
       )
+    } else if (isTRUE(CF$ng_k4_bad)) {
+      warning("sfm(model_name = \"NG\", estimator = \"cols\"): the excess ",
+        "fourth moment of the OLS residuals (m4 - 3 m2^2 = ",
+        signif(CF$moments[["m4"]] - 3 * CF$moments[["m2"]]^2, 3), ") is not ",
+        "positive, which no gamma inefficiency can produce, so the moment ",
+        "equations have no admissible solution. sigma_u is reported as 0 and ",
+        "the shape mu as NA; read this as no estimate, not as an estimate of ",
+        "zero inefficiency. Inspect $moments_inadmissible.",
+        call. = FALSE
+      )
+    } else if (isTRUE(CF$type_ii)) {
+      warning("sfm(estimator = \"cols\"): the variance of u implied by the ",
+        "third moment exceeds the variance of the OLS residuals (m2 = ",
+        signif(CF$moments[["m2"]], 3), "), so sigma_v^2 would be negative. ",
+        "This is the Type II failure of Olson, Schmidt and Waldman (1980): ",
+        "the moment equations have no admissible solution, and sigv is ",
+        "reported at its lower bound (", signif(CF$sigma_v, 3), ") rather ",
+        "than estimated. Inspect $moments_inadmissible.",
+        call. = FALSE
+      )
     }
 
     ## The moment path fits on Yc = inefdec_n * Y.
@@ -638,6 +658,8 @@ sfm <- function(formula,
       "exp_u_hat", "wrong_skew", "residual_moments", "cols_boot_draws",
       "estimator", "coefficients", "std.errors", "t.values", "call"
     )
+    results$moments_inadmissible <- isTRUE(CF$wrong_skew) ||
+      isTRUE(CF$ng_k4_bad) || isTRUE(CF$type_ii)
     results$inefdec <- isTRUE(inefdec)
     results$nobs <- length(Yc)
     if (CF$sigma_v > 0) results$u_posterior <- u_post
