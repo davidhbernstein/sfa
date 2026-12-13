@@ -247,7 +247,9 @@ composed_cdf <- function(object, q = NULL, data = NULL, ...) {
   g <- function(nm) unname(par[[nm]])
   ## u first, then the noise, because two models make the noise depend on it.
   u <- switch(model_name,
-    "NHN" = abs(stats::rnorm(n, 0, .lam_sig_to_u(g("lambda"), g("sigma")))),
+    ## estimator = "cols"/"acols"/"cmle" report the scales themselves.
+    "NHN" = abs(stats::rnorm(n, 0, if ("sigu" %in% names(par)) g("sigu") else
+      .lam_sig_to_u(g("lambda"), g("sigma")))),
     "NTN" = {
       su <- .lam_sig_to_u(g("lambda"), g("sigma"))
       mu <- g("mu")
