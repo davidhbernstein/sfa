@@ -116,3 +116,35 @@ test_that("psfm('KSS') refuses a kss_L or kss_L_max it cannot use", {
   f <- kss(kss_L = 2)
   expect_identical(f$kss$L, 2L)
 })
+
+test_that("psfm('CSS') counts a short firm's own parameters in df.residual", {
+  d <- .rpe_a_panel(t = 6, N = 30, rand = 2)
+  d$t <- as.numeric(as.character(d$year))
+  d$id <- factor(d$name)
+  d <- d[!(as.integer(d$id) <= 8 & d$t > 2), ] # 8 firms observed twice
+  f <- suppressWarnings(psfm(y_tre ~ x1 + x2, "CSS", data = d,
+    individual = "name", time = "year"))
+  ## The same estimator as least squares on firm-specific quadratics.
+  l <- stats::lm(y_tre ~ x1 + x2 + id + id:t + id:I(t^2) - 1, data = d)
+  expect_identical(as.integer(f$df.residual), as.integer(stats::df.residual(l)))
+  expect_equal(unname(f$out[, 1]), unname(stats::coef(l)[c("x1", "x2")]), tolerance = 1e-8)
+  expect_equal(unname(f$out[, 2]),
+    unname(summary(l)$coefficients[c("x1", "x2"), 2]), tolerance = 1e-8)
+})
+
+test_that("psfm('TFE_WMLE')'s r_hat_m is named by unit", {
+  skip_on_cran()
+  d <- .rpe_a_panel(t = 5, N = 30, rand = 11)
+  d$cid <- paste0("f", d$name)
+  f <- suppressMessages(suppressWarnings(psfm(y_tfe ~ x1_w + x2_w, "TFE_WMLE",
+    data = d, individual = "cid", trace = 0)))
+  expect_setequal(names(f$r_hat_m), unique(d$cid))
+  ## Each name labels its own unit's effect: the unit's residual mean plus
+  ## E[u].
+  b <- f$out[c("x1_w", "x2_w"), 1]
+  su <- f$out["lambda", 1] * f$out["sig", 1] / sqrt(1 + f$out["lambda", 1]^2)
+  r <- d$y_tfe - b[1] * d$x1_w - b[2] * d$x2_w
+  expect_equal(f$r_hat_m[names(f$r_hat_m)],
+    tapply(r, d$cid, mean)[names(f$r_hat_m)] + sqrt(2 / pi) * su,
+    tolerance = 1e-8, ignore_attr = TRUE)
+})

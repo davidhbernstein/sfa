@@ -370,7 +370,7 @@ An object of class \code{"sfareg"} containing components that vary by model. All
 \item{out}{A matrix with parameter estimates, standard errors, and t-values.}
 \item{opt}{A list containing the optimization results from the final optimization procedure (not returned for GTRE_SEQ1 and GTRE_SEQ2).}
 \item{total_time}{The total computation time for model estimation.}
-\item{start_v}{The starting values used in the optimization (not returned for GTRE_SEQ1 and GTRE_SEQ2).}
+\item{start_v}{The starting values used in the optimization (not returned for GTRE_SEQ1, GTRE_SEQ2, PL80, BC92, K1990, K1990modified, or the estimators that are not maximum likelihood; see \sQuote{Note}).}
 \item{model_name}{The name of the panel stochastic frontier model estimated.}
 \item{formula}{The formula used in the model specification.}
 \item{coefficients}{A vector of estimated parameters.}
@@ -419,7 +419,7 @@ An object of class \code{"sfareg"} containing components that vary by model. All
 \item{u_hat}{Predicted inefficiency, \eqn{E[u|\epsilon]} (Jondrow et al., 1982).}
 
 \bold{For FD model:}
-\item{u_hat}{Predicted technical efficiency in levels.}
+\item{u_hat}{Predicted inefficiency, \eqn{E[u_{it} \mid e_i] = h_{it} E[u_i^* \mid e_i]}{E[u_it | e_i] = h_it E[u_i* | e_i]}, one value per observation.}
 \item{h_hat}{Estimated z heterogeneity function values.}
 \item{exp_u_hat}{Predicted technical efficiency, \eqn{E[\exp(-u_{it}) \mid e_i]} (Battese and Coelli 1988) under the posterior of \eqn{u_i^*}, which is not \code{exp(-u_hat)}.}
 
@@ -438,7 +438,7 @@ An object of class \code{"sfareg"} containing components that vary by model. All
 \item{alpha_hat}{The fitted firm effect for every observation, \eqn{\alpha_{it}}; time-varying, unlike \code{SSFE}'s one value per firm.}
 \item{u_hat, exp_u_hat}{Inefficiency and efficiency per observation, measured against the best firm in the same period.}
 \item{frontier_alpha}{The best firm effect in each period, i.e. the benchmark \code{u_hat} is measured from.}
-\item{sigma_v, residuals, df.residual}{The residual standard deviation, the residuals net of the firm effect, and the residual degrees of freedom (\eqn{NT - K - 3N} for \code{CSS}, \eqn{NT - K - (N + T - 1)} for \code{LS}).}
+\item{sigma_v, residuals, df.residual}{The residual standard deviation, the residuals net of the firm effect, and the residual degrees of freedom (\eqn{NT - K - 3N} for \code{CSS}, where a firm with fewer than three periods counts its number of periods instead of 3; \eqn{NT - K - (N + T - 1)} for \code{LS}).}
 \item{theta}{\code{CSS} only. An \eqn{N \times 3} matrix of the firm-specific quadratic coefficients.}
 \item{delta, alpha_i, ls_iterations, ls_converged}{\code{LS} only. The common temporal pattern (with \code{delta[1] == 1}), the firm-specific scales, and the state of the alternating least-squares iteration.}
 

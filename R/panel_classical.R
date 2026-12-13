@@ -70,10 +70,12 @@
   Wl <- lapply(idx, function(ii) cbind(1, setup$t[ii], setup$t[ii]^2))
   My <- numeric(n)
   MX <- matrix(0, n, K)
+  rk <- integer(length(idx))
   for (k in seq_along(idx)) {
     ii <- idx[[k]]
     W <- Wl[[k]]
     Q <- qr(W)
+    rk[k] <- Q$rank
     My[ii] <- qr.resid(Q, y[ii])
     MX[ii, ] <- qr.resid(Q, X[ii, , drop = FALSE])
   }
@@ -95,8 +97,11 @@
   fit <- stats::lm.fit(MX, My)
   beta <- fit$coefficients
   names(beta) <- colnames(X)
-  ## 3 parameters per firm, plus K.
-  df <- n - K - 3L * length(idx)
+  ## K, plus the rank of each firm's (1, t, t^2): 3 from four periods on, but
+  ## T_i for a shorter firm, whose rows its own quadratic fits exactly.
+  ## Counting 3 for every firm left df too small and the standard errors
+  ## too large whenever a firm had fewer than three periods.
+  df <- n - K - sum(rk)
   s2 <- sum(fit$residuals^2) / max(df, 1L)
   XtX <- crossprod(MX)
   vc <- tryCatch(s2 * solve(XtX), error = function(e) NULL)

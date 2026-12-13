@@ -1751,6 +1751,8 @@ psfm <- function(formula,
     }
 
     r_hat_m <- Y_mean - rowSums(t(beta * t(X_mean))) + inefdec_n * sqrt(2 / pi) * sig_u
+    ## Named by unit, as ?psfm says and as "TFE"'s are.
+    names(r_hat_m) <- as.character(indiv)
     r_hat_m_exp <- rep(0, sum(t))
     t_cum <- c(cumsum(t))
 
