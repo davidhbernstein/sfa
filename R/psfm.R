@@ -1344,7 +1344,7 @@ psfm <- function(formula,
 
       cand_ts <- tryCatch(
         {
-          ts <- .gtre_two_step(epsilon_hat, alpha_hat, beta_0_st)
+          ts <- .gtre_two_step(epsilon_hat, alpha_hat, beta_0_st, inefdec_n)
           b0 <- if (is.na(ts$beta_0)) mean(data[, y_var]) else unname(ts$beta_0)
           unname(c(
             b0, beta_hat[seq_len(Kx)],
@@ -2316,10 +2316,13 @@ psfm <- function(formula,
     ## Firm-specific inefficiency from the fixed effects (Schmidt &
     ## Sickles, 1984): distance from the best-performing firm.
     if (isTRUE(inefdec)) {
-      u_hat <- max(alpha_hat) - alpha_hat
+      u_i <- max(alpha_hat) - alpha_hat
     } else {
-      u_hat <- alpha_hat - min(alpha_hat)
+      u_i <- alpha_hat - min(alpha_hat)
     }
+    ## One value per firm, expanded to one per observation as SSRE does, so
+    ## efficiency() and predict() line up with the rows of the data.
+    u_hat <- unname(u_i[match(as.character(data[[individual]]), names(u_i))])
     exp_u_hat <- exp(-u_hat)
 
     End.Time <- end.time(Start.Time)
@@ -2557,7 +2560,7 @@ psfm <- function(formula,
     ## Sequential Method following 1995 paper: invert the second and third
     ## moments of alpha_hat and epsilon_hat. The moment inversion lives in .gtre_two_step() so GTRE_FML can seed
     ## its FIML search from the same decomposition.
-    .ts <- .gtre_two_step(epsilon_hat, alpha_hat, beta_0_st)
+    .ts <- .gtre_two_step(epsilon_hat, alpha_hat, beta_0_st, inefdec_n)
     gamma_uv <- .ts$gamma_uv
     gamma_hr <- .ts$gamma_hr
     sigmaSq_uv <- .ts$sigmaSq_uv
@@ -2566,7 +2569,8 @@ psfm <- function(formula,
 
     ## Delta-method SEs for the moment inversion (see .gtre_two_step_se).
     .se5 <- .gtre_two_step_se(
-      epsilon_hat, alpha_hat,
+      ## in the production orientation, as .gtre_two_step() takes them
+      inefdec_n * as.numeric(epsilon_hat), inefdec_n * as.numeric(alpha_hat),
       ## lengths of the two series, not nrow(data)/N: the starting-value
       ## design can drop incomplete rows, and n enters the moment variances.
       n_eps = length(as.numeric(epsilon_hat)), n_alp = length(as.numeric(alpha_hat)),

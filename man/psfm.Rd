@@ -426,8 +426,8 @@ An object of class \code{"sfareg"} containing components that vary by model. All
 
 \bold{For SSFE model:}
 \item{alpha_hat}{The estimated firm-specific fixed effects (named by individual).}
-\item{u_hat}{Estimated technical inefficiency for each firm, as its distance from the best-performing firm's fixed effect.}
-\item{exp_u_hat}{Predicted technical efficiency, \code{exp(-u_hat)}.}
+\item{u_hat}{Estimated technical inefficiency, as the firm's distance from the best-performing firm's fixed effect. One value per firm, repeated on each of that firm's observations (from 1.3.0; earlier versions returned one value per firm), so it lines up with the rows of the data as \code{efficiency()} and \code{predict()} expect.}
+\item{exp_u_hat}{Predicted technical efficiency, \code{exp(-u_hat)}, per observation.}
 
 \bold{For the GTRE model:}
 \item{sigh_at_bound, sigr_at_bound}{\code{TRUE} when that persistent scale has collapsed to the zero boundary, judged relative to \code{sigma}. Often the correct maximum likelihood estimate rather than a failure; see \sQuote{Details}. It is therefore reported rather than suppressed, and \code{psfm} warns naming the other persistent scale, since the two must be read together.}
