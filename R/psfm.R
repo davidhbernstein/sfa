@@ -417,6 +417,16 @@ psfm <- function(formula,
       zp_zp_vec <- DR1$zp_zp_vec
     }
 
+    ## A transformed response (I(y/100), or I(-y) for a cost frontier) is
+    ## carried as a syntactic column for the internal fits: plm() and the
+    ## per-firm code cannot take a call on the left. `formula` keeps the
+    ## user's label for display and for fitted()/residuals().
+    if (!is.name(formula_x[[2L]])) {
+      data[[".sfa_y"]] <- as.numeric(data[[y_var]])
+      formula_x[[2L]] <- as.name(".sfa_y")
+      y_var <- ".sfa_y"
+    }
+
     ## Pitt and Lee (1981) Model III -- the multivariate truncated normal
     ## likelihood from their Appendix 2.
     if (identical(model_name, "PL80_MVTN")) {
