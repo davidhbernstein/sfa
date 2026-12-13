@@ -233,7 +233,15 @@ ttsfm <- function(formula,
 
   ## Complete cases over `vhet` BEFORE data_proc(), so its row bookkeeping
   ## and the Zv design cannot fall out of step -- same ordering as sfm().
-  if (!is.null(vhet)) data <- .het_prefilter(data, list(vhet))
+  ## Record which rows of `data` survive, since fitted() / residuals() /
+  ## predict() would otherwise look only at the formula's variables.
+  used_rows <- NULL
+  if (!is.null(vhet)) {
+    .d0 <- as.data.frame(data)
+    .vs <- intersect(unique(c(all.vars(formula), all.vars(vhet))), names(.d0))
+    used_rows <- which(stats::complete.cases(.d0[, .vs, drop = FALSE]))
+    data <- .het_prefilter(data, list(vhet))
+  }
 
   DR1 <- data_proc(formula, data, model_name, individual = NULL, inefdec)
 
@@ -309,19 +317,21 @@ ttsfm <- function(formula,
   n_zv_vars <- ncol(Zv)
 
   ## sigma_v from its block, for both likelihoods and both metric functions.
+  ## On the log-SD scale with or without `vhet`, whatever `z_link` says: the
+  ## block replaces the log(sigma_v) slot, and z_link governs only sigma_u and
+  ## sigma_w.
   .tt_sigv <- function(d, clip = FALSE) {
     eta <- as.numeric(Zv %*% d)
     if (isTRUE(clip)) eta <- pmin(eta, .SFA_CONSTANTS$EXP_CLIP_UPPER)
-    if (is.null(vhet)) exp(eta) else .z_sigma(eta)
+    exp(eta)
   }
 
   ## Starting vector and labels depend on Zv, so they are built here.
   sigma_v_block <- if (is.null(vhet)) {
     sigma_v
   } else {
-    ## A given `vhet` puts the block on `z_link`'s scale, like `uhet` and
-    ## `whet`.
-    .het_block_start(Zv, exp(sigma_v), z_link)
+    ## A given `vhet` keeps the slot's log-SD scale, not `z_link`'s.
+    .het_block_start(Zv, exp(sigma_v), "sd")
   }
 
   if (isTRUE(is.numeric(start_val))) {
@@ -373,6 +383,7 @@ ttsfm <- function(formula,
     ## Provenance for a heteroskedastic-noise fit, and the fitted vector itself.
     if (!is.null(vhet)) {
       results$vhet <- vhet
+      if (length(used_rows) == results$nobs) results$used_rows <- used_rows
       results$sigma_v <- as.numeric(
         .tt_sigv(opt$par[n_x_vars + seq_len(n_zv_vars)],
                  clip = identical(model_name, "TTHN"))
