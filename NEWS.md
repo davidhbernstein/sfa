@@ -1777,8 +1777,13 @@ A feature release. In brief:
   rejects about half as often as it should; the Wald test rejects three to four
   times too often and does not improve with n. Under the alternative the
   one-sided LR test has the better power of the two valid tests at every sample
-  size, which is Coelli's recommendation. `NTN` fits get the two-restriction
-  mixture `0.25/0.5/0.25` over `chi2(0,1,2)`.
+  size, which is Coelli's recommendation. `NTN` fits get the mixture
+  `0.5 chi2(1) + 0.5 chi2(2)` (5% critical value 5.138, Kodde and Palm 1986):
+  only gamma sits on the boundary, as mu may take either sign. Because mu is
+  not identified when gamma = 0, no fixed mixture is exact, and in simulation
+  the `NTN` test rejects a true null about 11% of the time at the 5% level;
+  `?inefficiency_test` suggests testing the `NHN` fit for a test of the right
+  size.
 
 * **`sfm(estimator = "cols")` now reports Coelli's analytic standard errors.**
   It previously returned `NA` for `sigv` and `sigu` unless a bootstrap was

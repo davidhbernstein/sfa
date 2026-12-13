@@ -54,8 +54,15 @@ recommendation. \bold{The Wald column's apparently high power is not
 comparable, because its size is wrong.}
 
 For \code{model_name = "NTN"} the null restricts both \eqn{\gamma} and
-\eqn{\mu}, and the mixture becomes
-\eqn{\tfrac14\chi^2(0) + \tfrac12\chi^2(1) + \tfrac14\chi^2(2)}.
+\eqn{\mu}. Only \eqn{\gamma} sits on the boundary (\eqn{\mu} may take
+either sign), so the mixture is
+\eqn{\tfrac12\chi^2(1) + \tfrac12\chi^2(2)}, whose 5\% critical value is
+5.138 (Kodde and Palm 1986, Table 1). Because
+\eqn{\mu} is not identified when \eqn{\gamma = 0}, no fixed mixture is
+exact: in simulation (\eqn{n} from 200 to 2000) the test rejects a true null
+about 11\% of the time at the 5\% level. For a test of the right size, test
+the half-normal fit (\code{model_name = "NHN"}) instead, or bootstrap the LR
+statistic under the OLS fit.
 
 The \code{"m3t"} statistic is the same one \code{\link{skewness_test}}
 reports as \code{test = "coelli"}; it is repeated here so the four tests can
@@ -76,6 +83,15 @@ function: A Monte Carlo analysis. \emph{Journal of Productivity Analysis}
 Gourieroux, C., Holly, A. and Monfort, A. (1982). Likelihood ratio test,
 Wald test, and Kuhn-Tucker test in linear models with inequality constraints
 on the regression parameters. \emph{Econometrica} \bold{50}, 63--80.
+
+Kodde, D. A. and Palm, F. C. (1986). Wald criteria for jointly testing
+equality and inequality restrictions. \emph{Econometrica} \bold{54},
+1243--1248.
+
+Self, S. G. and Liang, K.-Y. (1987). Asymptotic properties of maximum
+likelihood estimators and likelihood ratio tests under nonstandard
+conditions. \emph{Journal of the American Statistical Association}
+\bold{82}, 605--610.
 }
 \seealso{\code{\link{skewness_test}}, \code{\link{spec_test}}, \code{\link{sfm}}}
 \examples{

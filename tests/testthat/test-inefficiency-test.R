@@ -15,11 +15,15 @@ test_that("the chi-bar-square mixture is the documented one", {
   cv <- qchisq(2 * 0.05, df = 1, lower.tail = FALSE)
   expect_equal(cv, 2.705543, tolerance = 1e-5)
   expect_equal(.chi_bar_p(cv, 1L), 0.05, tolerance = 1e-8)
-  ## Two restrictions: 0.25/0.5/0.25 over chi2(0,1,2).
+  ## Two restrictions (NTN), one of them on the boundary: 0.5/0.5 over
+  ## chi2(1,2). (Before 1.3.0 this test pinned the 0.25/0.5/0.25 mixture,
+  ## which wrongly put mu on a boundary; see ?inefficiency_test.) The 5%
+  ## critical value is Kodde and Palm's 5.138.
   expect_equal(
     .chi_bar_p(3.0, 2L),
-    0.5 * pchisq(3, 1, lower.tail = FALSE) + 0.25 * pchisq(3, 2, lower.tail = FALSE)
+    0.5 * pchisq(3, 1, lower.tail = FALSE) + 0.5 * pchisq(3, 2, lower.tail = FALSE)
   )
+  expect_equal(.chi_bar_p(5.138, 2L), 0.05, tolerance = 1e-3)
   expect_equal(.chi_bar_p(0, 1L), 1)
   expect_equal(.chi_bar_p(-1, 1L), 1)
 })
