@@ -196,3 +196,16 @@ test_that("TFE_WMLE refuses a unit observed once, by name (B15)", {
   expect_error(psfm(y_tfe ~ x1_w + x2_w, model_name = "TFE_WMLE", data = d1,
     individual = "name"), "unit 3 has only one usable observation")
 })
+
+test_that("zero-padded and other character ids index the panel (C4)", {
+  d <- .rpc_b()
+  ref <- psfm(y_ssfe ~ x1 + x2, model_name = "SSFE", data = d, individual = "name")
+  nm <- as.numeric(as.character(d$name))
+  d$name <- sprintf("%03d", nm)
+  a <- psfm(y_ssfe ~ x1 + x2, model_name = "SSFE", data = d, individual = "name")
+  expect_equal(unname(a$out), unname(ref$out))
+  expect_identical(levels(a$data$name)[1:3], c("001", "002", "003"))
+  d$name <- paste0("firm", nm)
+  b <- psfm(y_ssfe ~ x1 + x2, model_name = "SSFE", data = d, individual = "name")
+  expect_equal(unname(b$out), unname(ref$out))
+})

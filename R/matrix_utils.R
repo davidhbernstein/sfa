@@ -612,7 +612,10 @@
     }
     num <- suppressWarnings(as.numeric(v))
     if (!anyNA(num)) {
-      return(factor(v, levels = as.character(sort(unique(num)))))
+      ## Levels are the strings themselves, ordered by their value: rebuilt
+      ## from the numbers, "001" became "1" and matched nothing.
+      u <- unique(v)
+      return(factor(v, levels = u[order(as.numeric(u))]))
     }
     factor(v)
   }
