@@ -24,3 +24,16 @@ test_that("scaling: a factor's dummies are switched as a group in marginal_effec
   expect_equal(me[["DeltaE_u.fb"]], Eu(z1, 1, 0) - Eu(z1, 0, 0), tolerance = 1e-8)
   expect_equal(me[["DeltaE_u.fc"]], Eu(z1, 0, 1) - Eu(z1, 0, 0), tolerance = 1e-8)
 })
+
+test_that("residual-based tests say why a fit has no OLS residuals, and inefficiency_test() refuses determinants", {
+  skip_on_cran()
+  set.seed(1)
+  d <- data.frame(x = runif(200), z = rnorm(200))
+  d$y <- 1 + d$x + rnorm(200, 0, 0.3) - abs(rnorm(200, 0, 0.5))
+  fc <- suppressWarnings(sfm(y ~ x, model_name = "NHN", data = d, estimator = "cols"))
+  expect_error(skewness_test(fc), "estimator = \"cols\"")
+  expect_error(spec_test(fc), "estimator = \"cols\"")
+  fh <- suppressWarnings(sfm(y ~ x, model_name = "NHN", data = d, vhet = ~ z))
+  expect_error(skewness_test(fh), "vhet, uhet, muhet or scaling")
+  expect_error(inefficiency_test(fh), "restricted model is not the OLS fit")
+})

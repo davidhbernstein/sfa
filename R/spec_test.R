@@ -100,8 +100,9 @@ spec_test <- function(object,
     e <- object$epsilon_hat
     if (is.null(e)) e <- object$ols_residuals
     if (is.null(e)) {
-      stop("spec_test(): this fit does not retain its OLS residuals. Pass the ",
-        "residuals directly, or use a fit from sfm().",
+      stop("spec_test(): this fit does not retain its OLS residuals",
+        .no_ols_residuals_why(object), " Pass the OLS residuals directly as ",
+        "a numeric vector.",
         call. = FALSE
       )
     }

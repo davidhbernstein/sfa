@@ -43,6 +43,23 @@
   list(stat = delta * asinh(Y / alpha), n = n, m3 = M$m3, b1 = b1)
 }
 
+## Why an "sfareg" fit carries no `ols_residuals`, for the error messages of
+## the tests that read them. Refitting under the current version does not help
+## for the paths that never store them.
+.no_ols_residuals_why <- function(object) {
+  est <- object$estimator
+  if (!is.null(object$het)) {
+    "; sfm() does not store them for a fit with vhet, uhet, muhet or scaling."
+  } else if (!is.null(est) && !identical(est, "mle")) {
+    paste0("; sfm() does not store them for estimator = \"", est, "\".")
+  } else if (identical(object$call[[1L]], as.name("sfm")) ||
+    identical(deparse(object$call[[1L]]), "sfa::sfm")) {
+    "; sfm() stores them from version 1.2.0, so refit."
+  } else {
+    "; they are stored by sfm() and esfm() only."
+  }
+}
+
 ## skewness_test(object, test, alternative)
 skewness_test <- function(object,
                           test = c("agostino", "coelli"),
@@ -57,9 +74,9 @@ skewness_test <- function(object,
   if (inherits(object, "sfareg")) {
     e <- object$ols_residuals
     if (is.null(e)) {
-      stop("skewness_test(): this fit does not carry its OLS residuals. ",
-        "They are stored by sfm() from version 1.2.0; refit, or pass the ",
-        "residuals directly as a numeric vector.",
+      stop("skewness_test(): this fit does not carry its OLS residuals",
+        .no_ols_residuals_why(object), " Pass the OLS residuals directly as ",
+        "a numeric vector.",
         call. = FALSE
       )
     }

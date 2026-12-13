@@ -74,6 +74,8 @@ The likelihood-ratio tests need a log likelihood, so they are refused for
 gets an \code{NA} p-value rather than a non-rejection. The restricted model
 and the third moment are computed from the fit's unweighted OLS residuals,
 so for a fit with \code{weights} only \code{test = "wald"} is available.
+A fit with \code{vhet}, \code{uhet}, \code{muhet} or \code{scaling} is
+refused: its restricted model is not the homoskedastic OLS fit.
 }
 \references{
 Coelli, T. (1995). Estimators and hypothesis tests for a stochastic frontier
