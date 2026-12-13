@@ -2077,6 +2077,8 @@ sfm <- function(formula,
     if (model_name %in% c("NHN_Z", "NE_Z") && isTRUE(n_z_vars > 0)) {
       Zm <- tryCatch(as.matrix(data.frame(subset(data, select = z_vars))),
                      error = function(e) NULL)
+      ## data.frame() mangles names such as I(k^2); keep the formula's.
+      if (!is.null(Zm) && ncol(Zm) == length(z_vars)) colnames(Zm) <- z_vars
       dl <- tryCatch(opt$par[(n_x_vars + 2):length(opt$par)], error = function(e) NULL)
       if (!is.null(Zm) && !is.null(dl) && ncol(Zm) == length(dl)) {
         names(dl) <- colnames(Zm)
