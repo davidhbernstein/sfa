@@ -93,3 +93,25 @@ test_that("K1990 gives the same fit for calendar years as for 1..T (B6)", {
     expect_equal(b$exp_u_hat, a$exp_u_hat, tolerance = 1e-6, info = m)
   }
 })
+
+test_that("psfm_bootstrap(): loglik is the log-likelihood, and gamma = TRUE filters as FALSE does (B7, B8)", {
+  skip_on_cran()
+  d <- .rpc_b(t = 4, N = 25)
+  d$name <- as.numeric(as.character(d$name)); d$year <- as.numeric(as.character(d$year))
+  bp <- list()
+  for (g in c(FALSE, TRUE)) {
+    f <- suppressWarnings(psfm(y_tfe ~ x1_w + x2_w, model_name = "TFE_WMLE", data = d,
+      individual = "name", gamma = g))
+    b <- suppressWarnings(psfm_bootstrap(f, numCores = 1, BOOT = 4, individual = "name"))
+    bp[[as.character(g)]] <- b$boot_par
+  }
+  ## The same draws are degenerate (sigma_u collapsed) whichever way $out
+  ## reports the split; before, the lambda fit kept them and the gamma fit
+  ## dropped them.
+  expect_identical(is.na(bp[["FALSE"]][, "sig"]), is.na(bp[["TRUE"]][, "sig"]))
+  ok <- !is.na(bp[["FALSE"]][, "sig"])
+  expect_true(any(ok))
+  ## A log-likelihood, as logLik() reports it, not its negative.
+  expect_true(all(bp[["FALSE"]][ok, "loglik"] < 0))
+  expect_equal(bp[["FALSE"]][ok, "loglik"], bp[["TRUE"]][ok, "loglik"], tolerance = 1e-4)
+})

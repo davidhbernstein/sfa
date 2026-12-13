@@ -59,7 +59,10 @@ psfm_bootstrap(psfm_object,
         standard deviation; used automatically for bare \code{"GTRE"} (which
         has no \code{h}-covariates at all, only a single fitted
         \code{sigh}).}
-      \item{\code{"parametric"}}{\code{h_i ~ abs(N(0, exp(data_h \%*\% h_vec)))},
+      \item{\code{"parametric"}}{\code{h_i ~ abs(N(0, sigma_h_i))}, where
+        \code{sigma_h_i} is the firm's mean over its rows of
+        \code{sqrt(exp(data_h \%*\% h_vec))}, as in \code{"GTRE_Z"}'s
+        likelihood (until 1.3.0 the firm's first row was used),
         using the third right-hand-side part of the model formula as the
         \code{h}-covariates; used automatically for \code{"GTRE_Z"}.}
       \item{\code{"auto"}}{(Default) Resolves per \code{model_name}:
@@ -193,14 +196,23 @@ even refitting the SAME real data across different \code{psoptim} seeds), a
 problem that disappeared entirely once that stage was skipped (matching
 \code{psfm()}'s own default of \code{PSopt = FALSE}). As a defense-in-depth
 safety net across every family, any replication whose refit still lands on a
-degenerate variance-boundary mode (a scale parameter pinned near its
-numerical floor: the same well-understood boundary-mode phenomenon
+degenerate variance-boundary mode (a scale parameter pinned near zero, below
+\eqn{10^{-3}} of the model's total scale: the same well-understood boundary-mode phenomenon
 documented for \code{ttsfm()}'s \code{TTNE}/\code{TTHN} models) is treated
 as a per-replication FAILURE rather than silently corrupting the bootstrap
 standard error with a meaningless draw. Where \code{$out} reports
 \code{(lambda, sigma)} (\code{"GTRE"}, \code{"TRE"}, \code{"TFE"},
-\code{"TFE_WMLE"}), \eqn{\sigma_u} and \eqn{\sigma_v} are each tested, since the
-total \eqn{\sigma} stays away from zero when one of them collapses. For
+\code{"TFE_WMLE"}), \eqn{\sigma_u} and \eqn{\sigma_v} are each tested against
+\eqn{\sigma}, since the total stays away from zero when one of them collapses;
+the test is the same whether the fit reports \eqn{\lambda} or, with
+\code{gamma = TRUE}, \eqn{\gamma}. For \code{"GTRE_FML"} \code{sigv}, \code{sigu}
+and \code{sigh} are each tested against \eqn{\sqrt{\sigma_u^2 + \sigma_v^2}}, for
+\code{"FD"} \eqn{\sigma_u} and \eqn{\sigma_v} against their total, and for
+\code{"TRE_Z"} and \code{"GTRE_Z"}, whose \eqn{\sigma_u} varies with \eqn{z},
+\code{sigv} against the standard deviation of the response. (Until 1.3.0 the
+test was an absolute floor of \eqn{10^{-6}}, which depended on the units of the
+response and on the parameterization, and for \code{"GTRE_FML"} checked
+\code{sigv} only.) For
 \code{"TFE"}, \eqn{\lambda} at \code{tfe_lambda_max} is that boundary
 (\eqn{\sigma_v \to 0}, where Greene's likelihood always has its supremum), and
 counts as a failure too. When most replications fail, as \code{"TFE"} does on
@@ -234,7 +246,8 @@ worker.
 A list with components:
   \item{boot_par}{A \code{BOOT} x (\code{nrow(psfm_object$out)} + 2) matrix of
     bootstrapped parameter draws, with the final two columns \code{"loglik"}
-    and \code{"hours"}. Rows corresponding to failed replications are
+    (the refit's log-likelihood, as \code{logLik()} reports it; until 1.3.0 this
+    column held the negative log-likelihood) and \code{"hours"}. Rows corresponding to failed replications are
     \code{NA}.}
   \item{boot_eff}{A \code{BOOT} x \code{nrow(psfm_object$data)} matrix of
     bootstrapped per-observation efficiency-score draws (\code{$U} for the
