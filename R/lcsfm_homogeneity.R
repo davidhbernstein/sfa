@@ -234,7 +234,11 @@ print.sfa_mlrt <- function(x, ...) {
     ))
   }
   cat("\n")
-  if (x$statistic < 0) {
+  ## Optimizer tolerance, not failure: under homogeneity the J-class fit
+  ## collapses onto the one-class fit and the statistic is 0 up to rounding
+  ## (-5e-10 is typical), which used to print the warning below.
+  .ll_scale <- max(1, abs(x$logLik_1))
+  if (x$statistic < -1e-6 * .ll_scale) {
     cat("  WARNING: the statistic is negative, so the ", x$n_class,
       "-class fit landed\n  below the one-class fit. That is an optimizer ",
       "failure, not evidence\n  for homogeneity. Refit before reading the ",
