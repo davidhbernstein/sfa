@@ -598,6 +598,26 @@
     }
   }
 
+  ## A row with no unit, or no period when `time` is given, belongs to no
+  ## panel cell. Kept, it became a unit of its own in some models (with NA
+  ## scores) and stopped others with plm's or optim()'s message.
+  .na_key <- is.na(as.vector(data[[individual]]))
+  if (has_time) .na_key <- .na_key | is.na(as.vector(data[[time]]))
+  if (all(.na_key)) {
+    stop("every row of `data` has a missing `individual`",
+      if (has_time) " or `time`" else "", " value.",
+      call. = FALSE
+    )
+  }
+  if (any(.na_key)) {
+    warning("psfm(): dropped ", sum(.na_key), " row(s) with a missing `",
+      individual, "`", if (has_time) paste0(" or `", time, "`") else "",
+      " value.",
+      call. = FALSE
+    )
+    data <- data[!.na_key, , drop = FALSE]
+  }
+
   ## Sort numerically where the column is numeric, so that period 10 follows
   ## period 9 rather than period 1.
   .norm_index <- function(v) {
