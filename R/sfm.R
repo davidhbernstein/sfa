@@ -410,7 +410,14 @@ sfm <- function(formula,
     Zs <- NULL
     if (!is.null(scaling)) {
       Zs <- .het_design(scaling, data, "scaling")
-      Zs <- Zs[, setdiff(colnames(Zs), "(Intercept)"), drop = FALSE]
+      ## Subsetting drops "assign" and "contrasts", which marginal_effects()
+      ## needs to switch a factor's dummies as a group; carry them over.
+      .keep_s <- colnames(Zs) != "(Intercept)"
+      .asg_s <- attr(Zs, "assign")
+      .ctr_s <- attr(Zs, "contrasts")
+      Zs <- Zs[, .keep_s, drop = FALSE]
+      if (!is.null(.asg_s)) attr(Zs, "assign") <- .asg_s[.keep_s]
+      if (!is.null(.ctr_s)) attr(Zs, "contrasts") <- .ctr_s
       if (!ncol(Zs)) {
         stop("sfm(): `scaling` must contain at least one covariate besides ",
           "an intercept; h(z) with only an intercept is a constant and is ",
