@@ -70,3 +70,22 @@ test_that("print.sfa_mlrt() does not call a rounding-level negative statistic an
   h$statistic[] <- -2
   expect_true(any(grepl("optimizer failure", capture.output(print(h)))))
 })
+
+test_that("zsfm() takes a start_val with vhet, in the order of out", {
+  skip_on_cran()
+  set.seed(2)
+  n <- 500
+  x <- rnorm(n)
+  z <- rnorm(n)
+  eff <- rbinom(n, 1, 0.4)
+  d <- data.frame(y = 1 + 0.5 * x + rnorm(n, 0, 0.3) - abs(rnorm(n, 0, 0.8)) * (1 - eff),
+    x = x, z = z)
+  f <- suppressWarnings(zsfm(y ~ x, "ZISF", data = d, vhet = ~z))
+  ## Spliced a second time, this stopped with a dimnames error.
+  g <- suppressWarnings(zsfm(y ~ x, "ZISF", data = d, vhet = ~z,
+    start_val = unname(f$out[, "par"])))
+  expect_identical(colnames(g$out), colnames(f$out))
+  expect_equal(as.numeric(logLik(g)), as.numeric(logLik(f)), tolerance = 1e-6)
+  expect_error(zsfm(y ~ x, "ZISF", data = d, start_val = c(1, 2)),
+    "must be 5 finite numbers")
+})
