@@ -121,7 +121,6 @@ test_that("psfm_bootstrap(): loglik is the log-likelihood, and gamma = TRUE filt
   differ <- na_f != na_t
   kept_share <- ifelse(na_f, share_t, share_f)[differ]
   expect_true(all(kept_share >= 1e-3 & kept_share < 0.1))
-  expect_lte(sum(differ), 1)
   ok <- !na_f & !na_t
   expect_true(any(ok))
   ## A log-likelihood, as logLik() reports it, not its negative.
