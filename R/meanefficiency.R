@@ -120,10 +120,20 @@ meanefficiency <- function(object,
   if (!is.null(obs)) return(.meaneff_mixture(object, obs, p))
   spec <- .u_spec(object)
   if (is.null(spec)) {
+    ## Point to the sample average where the fit has firm-level scores.
+    te <- tryCatch(suppressMessages(efficiency(object)), error = function(e) NULL)
+    alt <- if (is.numeric(te) && any(is.finite(te))) {
+      paste0(" For this fit, mean(efficiency(fit)) gives the sample average ",
+        "of the firm-level efficiency scores instead.",
+        if (!is.null(object$H)) paste0(" Those are the transient scores; ",
+          "efficiency(fit, component = \"persistent\") gives the persistent ones.")
+      )
+    } else ""
     stop("meanefficiency(): no distribution of u is implemented for ",
       "model_name \"",
       if (is.null(object$model_name)) "unknown" else object$model_name,
       "\". Supported: NHN, NHN_Z, NE, NE_Z, NTN, NR, NG, NU, NGE, NLN, NW, NGB2, NNAK.",
+      alt,
       call. = FALSE
     )
   }

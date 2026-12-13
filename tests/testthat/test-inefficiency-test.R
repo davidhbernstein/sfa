@@ -60,6 +60,21 @@ test_that("inefficiency_test() refuses models Coelli's mixture is not stated for
   skip_on_cran()
   f <- sfm(y_pcs_e ~ x1 + x2, model_name = "NE", data = .ct_data(200, 3))
   expect_error(inefficiency_test(f), "half-normal")
+  ## ... and names what to use instead.
+  expect_error(inefficiency_test(f), "skewness_test(fit)", fixed = TRUE)
+  expect_error(inefficiency_test(f), "model_name = \"NHN\"", fixed = TRUE)
+})
+
+test_that("inefficiency_test() refuses vhet/uhet/muhet fits and says why", {
+  skip_on_cran()
+  d <- .ct_data(300, 11)
+  f_mu <- suppressWarnings(sfm(y_pcs ~ x1 + x2, model_name = "NTN", muhet = ~ z, data = d))
+  expect_error(inefficiency_test(f_mu), "this fit has muhet")
+  expect_error(inefficiency_test(f_mu), "not identified under H0")
+  expect_no_error(skewness_test(sfm(y_pcs ~ x1 + x2, model_name = "NTN", data = d)))
+  f_v <- suppressWarnings(sfm(y_pcs ~ x1 + x2, model_name = "NHN", vhet = ~ z, data = d))
+  expect_error(inefficiency_test(f_v), "this fit has vhet. ")
+  expect_error(inefficiency_test(f_v), "under H0 is not OLS")
 })
 
 test_that("Coelli's A13 inversion is the package's own moment inversion", {

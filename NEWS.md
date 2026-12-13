@@ -1081,6 +1081,15 @@ wrong result came without an error or a warning.
   `sfm(y ~ x | z)` with the default `"NHN"` only counted pipe separators. It now
   names `"NHN_Z"` and, for determinants of the mean, `"NTN"` with `muhet = ~ z`;
   `"NE"`, `"NTN"`, `"ZISF"`, `"LCM"`, `"TRE"` and `"GTRE"` get the same treatment.
+* **`meanefficiency()` and `inefficiency_test()` refusals now name what to use
+  instead.** `meanefficiency()` on a model with no implemented distribution of
+  u (`TRE`, `LCM`, `selsfm()` and `ivsfm()` fits, among others) points to
+  `mean(efficiency(fit))` when the fit has firm-level scores.
+  `inefficiency_test()` on a model other than `"NHN"` or `"NTN"` points to
+  `skewness_test()` and to refitting with `"NHN"` or `"NTN"`. On an `"NHN"` or
+  `"NTN"` fit with `vhet`, `uhet` or `muhet` it said only that the fit had not
+  stored its OLS residuals; it now says the test is not stated for those
+  models, and why.
 
 * **`psfm("TRE_Z")` could print a bare "NaNs produced".** When the optimizer
   probed `sigv` at its lower bound, a curvature term that is negative by

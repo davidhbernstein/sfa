@@ -7,7 +7,11 @@ inefficiency_test(object, test = "lr_1sided",
 }
 \arguments{
 \item{object}{An \code{"sfareg"} fit from \code{\link{sfm}}, with
-\code{model_name = "NHN"} or \code{"NTN"}.}
+\code{model_name = "NHN"} or \code{"NTN"}, fitted without \code{vhet},
+\code{uhet}, \code{muhet} or \code{scaling}: with \code{vhet} the model under
+the null is not OLS, and the coefficients on inefficiency's determinants are not
+identified under it. For other fits, \code{\link{skewness_test}} tests for
+inefficiency from the OLS residuals.}
 \item{test}{Which statistics to compute: any subset of \code{"lr_1sided"},
 \code{"lr"}, \code{"wald"} and \code{"m3t"}. The default is the one-sided LR
 test alone, which is Coelli's recommendation; the naive LR and Wald tests are
