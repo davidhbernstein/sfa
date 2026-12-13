@@ -2403,8 +2403,7 @@ psfm <- function(formula,
       ave(seq_len(nrow(data)), data[[individual]], FUN = seq_along)
     } else {
       ## data[[time]] can come back as a factor/pseries here.
-      tv <- data[[time]]
-      if (is.factor(tv)) as.numeric(as.character(tv)) else as.numeric(tv)
+      .panel_time_numeric(data[[time]])
     }
     ## Periods counted from 1 at the panel's first, so K1990's logistic path
     ## means the same for calendar years as for t = 1..T. BC92 and

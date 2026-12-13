@@ -1,5 +1,18 @@
 ## Two classical time-varying fixed-effects frontier estimators.
 
+## A period column as numbers. Numeric labels (2001, "2001", a factor of
+## years) keep their values; any other label ("2001Q1", "p3") is numbered by
+## its position among the sorted periods, as the panel index orders them.
+## as.numeric() of such a label was NA, which crashed "CSS" and "LS" and left
+## "BC92" and "K1990" at their starting values.
+.panel_time_numeric <- function(z) {
+  if (is.numeric(z) && !is.factor(z)) return(as.numeric(z))
+  num <- suppressWarnings(as.numeric(as.character(z)))
+  if (!anyNA(num[!is.na(z)])) return(num)
+  if (!is.factor(z)) z <- factor(z)
+  as.numeric(as.integer(z))
+}
+
 ## Shared setup: the response, the regressors with any intercept removed, and
 ## a firm/period index. The intercept goes because both estimators absorb it
 ## into the firm effect, exactly as psfm()'s SSFE does.
@@ -19,8 +32,7 @@
   tv <- if (is.null(time)) {
     stats::ave(seq_len(nrow(data)), id, FUN = seq_along)
   } else {
-    z <- data[[time]]
-    if (is.factor(z)) as.numeric(as.character(z)) else as.numeric(z)
+    .panel_time_numeric(data[[time]])
   }
   list(X = X, y = y, id = id, t = tv, idx = split(seq_len(nrow(data)), id, drop = TRUE))
 }
