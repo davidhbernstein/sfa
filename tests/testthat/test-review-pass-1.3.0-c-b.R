@@ -162,3 +162,16 @@ test_that("an I() response fits as the same column made by hand (B12)", {
     expect_identical(deparse(a$formula[[2]]), deparse(k[[2]][[2]]), info = k[[1]])
   }
 })
+
+test_that("PL80_MVTN takes transformed and factor regressors from the design matrix (B13)", {
+  d <- .rpc_b()
+  d$ex1 <- exp(d$x1)
+  a <- psfm(y_pl_mvtn ~ x1 + x2, model_name = "PL80_MVTN", data = d, individual = "name")
+  b <- psfm(y_pl_mvtn ~ log(ex1) + x2, model_name = "PL80_MVTN", data = d, individual = "name")
+  expect_equal(unname(b$out), unname(a$out), tolerance = 1e-8)
+  expect_identical(rownames(b$out)[5], "log(ex1)")
+  d$g <- factor(rep(c("a", "b", "c"), length.out = nrow(d)))
+  f <- psfm(y_pl_mvtn ~ x1 + x2 + g, model_name = "PL80_MVTN", data = d, individual = "name")
+  expect_true(all(c("gb", "gc") %in% rownames(f$out)))
+  expect_true(is.finite(as.numeric(logLik(f))))
+})

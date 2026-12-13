@@ -435,7 +435,7 @@ psfm <- function(formula,
         individual = individual, inefdec_n = inefdec_n,
         maxit.optim = maxit.optim, Method = Method, optHessian = optHessian,
         start_val = start_val, verbose = verbose, call = call,
-        formula = formula, keep_objective = keep_objective
+        formula = formula, keep_objective = keep_objective, data_x = data_x
       ))
     }
 
