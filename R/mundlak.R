@@ -121,8 +121,8 @@
   X <- X[, colnames(X) != "(Intercept)", drop = FALSE]
   ## Averaged over the estimation sample: a row that the fit drops for a
   ## missing value elsewhere in the formula used to enter its firm's mean.
-  aug <- .mundlak_augment(data, id, colnames(X), X = X,
-    rows = .mundlak_sample(formula, data))
+  rows <- .mundlak_sample(formula, data)
+  aug <- .mundlak_augment(data, id, colnames(X), X = X, rows = rows)
   if (!length(aug$added)) {
     stop("`mundlak`: none of the named variables vary within firm, so their ",
       "group means are the variables themselves and would be exactly ",
@@ -131,15 +131,81 @@
       call. = FALSE
     )
   }
+  ## A mean that is the same for every firm (a period dummy on a balanced
+  ## panel, a regressor already demeaned within firm) is collinear with the
+  ## intercept, and one that is a combination of the frontier's columns and
+  ## the means already kept adds nothing to the design. Kept, either made the
+  ## likelihood flat in a direction: "TRE" stopped in plm's starting step or
+  ## reported standard errors in the thousands, and "SSRE" failed in plm.
+  ## Dropping it leaves the model's column space as it was.
+  coll <- .mundlak_collinear(formula, data, aug, rows, X)
+  if (length(coll)) {
+    aug$data[coll] <- NULL
+    aug$added <- setdiff(aug$added, coll)
+  }
+  if (!length(aug$added)) {
+    stop("`mundlak`: every within-firm mean is collinear with the frontier's ",
+      "own columns (for example a mean that is the same for every firm), so ",
+      "the Mundlak terms add nothing to the model.",
+      call. = FALSE
+    )
+  }
   if (length(aug$dropped) && isTRUE(verbose)) {
     message("mundlak: no mean added for ", paste(aug$dropped, collapse = ", "),
       " (constant within firm, or not numeric)."
+    )
+  }
+  if (length(coll) && isTRUE(verbose)) {
+    message("mundlak: no mean added for ", paste(coll, collapse = ", "),
+      " (collinear with the intercept, the frontier's regressors, or the ",
+      "other means)."
     )
   }
   list(
     formula = .add_to_frontier(formula, aug$added),
     data = aug$data,
     added = aug$added,
-    dropped = aug$dropped
+    dropped = c(aug$dropped, coll)
   )
+}
+
+## The `mbar_` columns of `aug` that are linear combinations of an intercept,
+## the frontier's columns and the means before them, over the rows the fit
+## keeps. A mean is kept when what the earlier columns leave of it is not
+## negligible against the spread of the regressor it averages (`X`): judged
+## against its own length, as qr()'s tolerance is, a mean that is zero up to
+## rounding (a regressor demeaned within firm) would pass as independent.
+.mundlak_collinear <- function(formula, data, aug, rows, X) {
+  s <- paste(deparse(formula), collapse = " ")
+  rhs1 <- strsplit(sub("^[^~]*~", "", s), "|", fixed = TRUE)[[1L]][1L]
+  tf <- stats::terms(stats::as.formula(paste("~", rhs1), env = environment(formula)))
+  attr(tf, "intercept") <- 1L
+  Xf <- tryCatch(
+    stats::model.matrix(tf, stats::model.frame(tf, as.data.frame(data),
+      na.action = stats::na.pass)),
+    error = function(e) NULL
+  )
+  if (is.null(Xf) || nrow(Xf) != nrow(data)) {
+    return(character(0))
+  }
+  M <- as.matrix(as.data.frame(aug$data)[, aug$added, drop = FALSE])
+  ok <- stats::complete.cases(Xf) & stats::complete.cases(M)
+  if (!is.null(rows)) ok <- ok & rows
+  if (!any(ok)) {
+    return(character(0))
+  }
+  src <- stats::setNames(colnames(X), paste0("mbar_", make.names(colnames(X))))
+  base <- Xf[ok, , drop = FALSE]
+  coll <- character(0)
+  for (nm in aug$added) {
+    x <- as.numeric(X[ok, src[[nm]]])
+    sc <- sqrt(sum((x - mean(x))^2))
+    r <- qr.resid(qr(base), M[ok, nm])
+    if (is.finite(sc) && sc > 0 && sqrt(sum(r^2)) > 1e-7 * sc) {
+      base <- cbind(base, M[ok, nm])
+    } else {
+      coll <- c(coll, nm)
+    }
+  }
+  coll
 }

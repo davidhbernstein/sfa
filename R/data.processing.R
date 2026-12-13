@@ -79,6 +79,30 @@ data_proc2 <- function(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var,
   formula
 }
 
+## psfm()'s `y ~ .`: the panel index columns name the unit and the period, so
+## they are not regressors. Expanded against `data` less `exclude`, in the
+## frontier segment only; the variance segments are carried over as written.
+.expand_dot_panel <- function(formula, data, exclude) {
+  FF <- Formula::Formula(formula)
+  fx <- stats::formula(FF, lhs = 1, rhs = 1)
+  if (!"." %in% all.vars(fx[[3L]])) {
+    return(formula)
+  }
+  dd <- as.data.frame(data)
+  dd <- dd[, setdiff(names(dd), exclude), drop = FALSE]
+  fx <- .expand_dot(fx, dd)
+  .dp <- function(e) paste(deparse(e, width.cutoff = 500L), collapse = " ")
+  nrhs <- length(FF)[2L]
+  segs <- if (nrhs > 1L) {
+    vapply(seq.int(2L, nrhs), function(k) {
+      .dp(stats::formula(FF, lhs = 0, rhs = k)[[2L]])
+    }, character(1))
+  }
+  out <- stats::as.formula(paste(c(.dp(fx), segs), collapse = " | "))
+  environment(out) <- environment(formula)
+  out
+}
+
 ## Inital Data cleaning and Processing
 data_proc <- function(formula, data, model_name, individual = NULL, inefdec) {
   if (model_name == "GTRE_Z") {

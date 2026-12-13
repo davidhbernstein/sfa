@@ -286,6 +286,14 @@ psfm <- function(formula,
   ## plm::pdata.frame.
   data <- .as_panel_data(data, individual, time)
 
+  ## `y ~ .` means the other columns, not the panel index: written out against
+  ## the data as given, the unit and period columns entered the frontier as
+  ## regressors (a factor id is one dummy per firm), and every model failed.
+  ## Without `time`, plm's index adds a period column called "time" of its
+  ## own, which the dot picked up too.
+  formula <- .expand_dot_panel(formula, data,
+    exclude = unique(c(individual, time, names(attr(data, "index")))))
+
   ## Mundlak adjustment terms (L10).
   if (!is.null(mundlak)) {
     if (model_name %in% c("TFE", "TFE_WMLE", "FD", "SSFE")) {
@@ -472,6 +480,8 @@ psfm <- function(formula,
       Start.Time <- start.time()
       data <- data[rownames(data_x), , drop = FALSE]
       su <- .classical_panel_setup(formula_x, data, individual, time, y_var, model_name)
+      .kss_check_L(kss_L, kss_L_max, nlevels(droplevels(as.factor(su$id))),
+        length(unique(su$t)))
       KS <- .fit_kss(su$y, su$X, su$id, su$t, kss_L, kss_smooth, kss_L_max)
       SC <- .classical_panel_scores(KS$alpha_it, su$t, inefdec)
       End.Time <- end.time(Start.Time)
@@ -513,7 +523,8 @@ psfm <- function(formula,
     if (model_name %in% c("SSRE", "SSCRE")) {
       Start.Time <- start.time()
       data <- data[rownames(data_x), , drop = FALSE]
-      RE <- .fit_ss_re(formula_x, data, individual, model_name, inefdec)
+      RE <- .fit_ss_re(formula_x, data, individual, model_name, inefdec,
+        mundlak_added = if (!is.null(mundlak)) .mund$added else character(0))
       End.Time <- end.time(Start.Time)
 
       out <- matrix(0, nrow = 3, ncol = length(RE$beta))
@@ -2711,4 +2722,39 @@ psfm <- function(formula,
       "Valid choices are: \"TRE_Z\", \"GTRE_Z\", \"TRE\", \"GTRE\", \"GTRE_FML\", \"TFE\", \"TFE_WMLE\", \"FD\", \"GTRE_SEQ1\", \"GTRE_SEQ2\", \"SSFE\", \"PL80\", \"BC92\", \"K1990\", \"K1990modified\", \"CSS\", \"LS\", \"SSRE\", \"SSCRE\", \"KSS\"."
     ), call. = FALSE)
   }
+}
+
+## psfm(model_name = "KSS")'s `kss_L` and `kss_L_max`, checked before the fit.
+## A value that is not a whole number, or 0, was coerced or clamped without a
+## word (kss_L = 2.5 fitted L = 2, kss_L = 0 fitted L = 1, a kss_L above the
+## cap fitted the cap), and kss_L = "x" stopped with a subscript error.
+.kss_check_L <- function(kss_L, kss_L_max, n, Tn) {
+  whole <- function(v) {
+    is.numeric(v) && length(v) == 1L && is.finite(v) && v == round(v) && v >= 1
+  }
+  if (!whole(kss_L_max)) {
+    stop("psfm(model_name = \"KSS\"): kss_L_max must be a single whole number ",
+      "of at least 1.",
+      call. = FALSE
+    )
+  }
+  if (identical(kss_L, "auto")) {
+    return(invisible(NULL))
+  }
+  if (!whole(kss_L)) {
+    stop("psfm(model_name = \"KSS\"): kss_L must be \"auto\" or a single whole ",
+      "number of at least 1.",
+      call. = FALSE
+    )
+  }
+  cap <- min(as.integer(kss_L_max), Tn - 1L, n - 1L)
+  if (kss_L > cap) {
+    stop("psfm(model_name = \"KSS\"): kss_L = ", kss_L, " exceeds the largest ",
+      "dimension allowed here, min(kss_L_max, T - 1, n - 1) = min(",
+      kss_L_max, ", ", Tn - 1L, ", ", n - 1L, ") = ", cap, ".",
+      if (kss_L <= min(Tn - 1L, n - 1L)) " Raise kss_L_max to allow it.",
+      call. = FALSE
+    )
+  }
+  invisible(NULL)
 }
