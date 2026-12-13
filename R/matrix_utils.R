@@ -252,16 +252,34 @@
   if (!is.null(hit)) {
     return(hit)
   }
-  i <- seq_len(n - 1L)
-  J <- matrix(0, n, n)
-  off <- i / sqrt(4 * i^2 - 1)
-  J[cbind(i, i + 1L)] <- off
-  J[cbind(i + 1L, i)] <- off
-  eg <- eigen(J, symmetric = TRUE)
-  ord <- order(eg$values)
+  ## Newton's method on P_n from the Tricomi starting points, O(n^2), with
+  ## weights 2 / ((1 - x^2) P_n'(x)^2). The Golub-Welsch eigen() this replaces
+  ## is O(n^3): .thn_m_for() asks for up to 4096 nodes, one size per lambda
+  ## band, and a tHN fit that wandered to large lambda spent minutes in
+  ## eigen() (about 80 s for n = 4096 alone).
+  .legendre <- function(x) {
+    p0 <- rep(1, length(x))
+    p1 <- x
+    for (j in 2:n) {
+      p2 <- ((2 * j - 1) * x * p1 - (j - 1) * p0) / j
+      p0 <- p1
+      p1 <- p2
+    }
+    list(p = p1, dp = n * (x * p1 - p0) / (x * x - 1))
+  }
+  x <- cos(pi * (seq_len(n) - 0.25) / (n + 0.5))
+  for (it in seq_len(100L)) {
+    L <- .legendre(x)
+    dx <- L$p / L$dp
+    x <- x - dx
+    if (max(abs(dx)) < 1e-15) break
+  }
+  dp <- .legendre(x)$dp
+  w <- 2 / ((1 - x * x) * dp * dp)
+  ord <- order(x)
   out <- list(
-    nodes = (eg$values[ord] + 1) / 2,
-    weights = eg$vectors[1L, ord]^2
+    nodes = (x[ord] + 1) / 2,
+    weights = w[ord] / 2
   )
   assign(key, out, envir = .GL_CACHE)
   out

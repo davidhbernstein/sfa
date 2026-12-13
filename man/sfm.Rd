@@ -400,6 +400,7 @@ An object of class \code{"sfareg"} containing the following components:
 \item{het}{Only present when \code{vhet}, \code{uhet} or \code{muhet} was given: the family fitted, the link used, the sizes of the four parameter blocks, the formulas as supplied, and (for \code{"NTN"}) the fitted per-observation \eqn{\mu}.}
 \item{sigma_u, sigma_v}{Only present for a heteroskedastic fit: the fitted per-observation scales.}
 \item{v_spec, mu_spec}{Only present for a heteroskedastic fit: the noise and pre-truncation-mean blocks, in the same shape as \code{z_spec}.}
+\item{weights}{Only present when \code{weights} was given: the weights the log-likelihood contributions were multiplied by, after \code{wscale}.}
 \item{robust}{Only present for \code{model_name = "NHN"}: the \code{robust} argument used to fit this model (\code{"mle"}, \code{"mlqe"}, \code{"psi"}, or \code{"mdpd"}).}
 \item{robust_c}{Only present for \code{model_name = "NHN"}: the power parameter (\code{c_mlqe}/\code{eta}/\code{alpha}, whichever applies) used, or \code{NA} when \code{robust = "mle"}.}
 }

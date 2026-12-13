@@ -1,5 +1,9 @@
 ## "sfareg" is an S3 class, and texreg's extract() is an S4 generic.
 methods::setOldClass("sfareg")
+## esfm() returns c("esfm", "sfareg"). S4 dispatch does not walk an S3 class
+## vector it was never told about, so without this texreg::extract() fell
+## through to texreg's default and refused an esfm() fit.
+methods::setOldClass(c("esfm", "sfareg"))
 
 .onAttach <- function(libname, pkgname) {
   packageStartupMessage(

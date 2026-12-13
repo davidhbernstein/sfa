@@ -25,6 +25,7 @@ data_trial <- data_gen_p(t=10,N=100,  rand = 100,
 
 psfm(formula    = y_gtre ~ x1 + x2,    
      model_name = "GTRE", 
+     estimator  = "fiml",
      data       = data_trial,
      individual = "name",
      PSopt      = FALSE)

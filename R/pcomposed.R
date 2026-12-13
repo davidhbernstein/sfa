@@ -91,6 +91,9 @@ pcomposed <- function(q, sigma_u, sigma_v, inefdec = TRUE,
     lg <- stats::pnorm(sgn * (qi + s * uu) / sigma_v, log.p = TRUE)
     .logsumexp(lw + lg)
   }, numeric(1))
+  ## The weights sum to 1 only to rounding, so far in the tail the rule can
+  ## return a probability a few ulps above 1. A probability is at most 1.
+  out <- pmin(out, 0)
   if (isTRUE(log.p)) out else exp(out)
 }
 
