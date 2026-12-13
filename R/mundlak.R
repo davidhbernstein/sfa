@@ -26,12 +26,15 @@
   out
 }
 
-## Group means of `vars` within `id`, appended to `data` under a prefix.
-.mundlak_augment <- function(data, id, vars, prefix = "mbar_") {
+## Group means of `vars` within `id`, appended to `data` under a prefix. With
+## `X` (a design matrix, one row per row of `data`) the means are of its
+## columns, so log(x1) or a factor's dummies are averaged as the frontier
+## uses them, not the raw variables; `vars` is then colnames(X).
+.mundlak_augment <- function(data, id, vars, prefix = "mbar_", X = NULL) {
   keep <- character(0)
   dropped <- character(0)
   for (v in vars) {
-    x <- data[[v]]
+    x <- if (is.null(X)) data[[v]] else X[, v]
     if (is.null(x) || !is.numeric(x)) {
       dropped <- c(dropped, v)
       next
@@ -41,7 +44,7 @@
       dropped <- c(dropped, v)
       next
     }
-    nm <- paste0(prefix, v)
+    nm <- paste0(prefix, make.names(v))
     data[[nm]] <- m
     keep <- c(keep, nm)
   }
@@ -62,7 +65,8 @@
   }
   fv <- .frontier_vars(formula)
   rhs <- paste(deparse(mundlak[[length(mundlak)]]), collapse = " ")
-  vars <- if (identical(trimws(rhs), ".")) fv else all.vars(mundlak)
+  all_frontier <- identical(trimws(rhs), ".")
+  vars <- if (all_frontier) fv else all.vars(mundlak)
 
   unknown <- setdiff(vars, names(data))
   if (length(unknown)) {
@@ -81,7 +85,19 @@
     )
   }
 
-  aug <- .mundlak_augment(data, id, vars)
+  ## Average the columns of the design matrix the terms build (the frontier's
+  ## own for ~ .), so a transformed or factor regressor gets the mean of what
+  ## enters the frontier, as SSCRE does. The intercept carries no mean.
+  if (all_frontier) {
+    s <- paste(deparse(formula), collapse = " ")
+    rhs <- strsplit(sub("^[^~]*~", "", s), "|", fixed = TRUE)[[1L]][1L]
+  }
+  tt <- stats::terms(stats::as.formula(paste("~", rhs), env = environment(formula)))
+  attr(tt, "intercept") <- 1L
+  mf <- stats::model.frame(tt, as.data.frame(data), na.action = stats::na.pass)
+  X <- stats::model.matrix(tt, mf)
+  X <- X[, colnames(X) != "(Intercept)", drop = FALSE]
+  aug <- .mundlak_augment(data, id, colnames(X), X = X)
   if (!length(aug$added)) {
     stop("`mundlak`: none of the named variables vary within firm, so their ",
       "group means are the variables themselves and would be exactly ",

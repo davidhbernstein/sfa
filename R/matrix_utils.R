@@ -612,7 +612,10 @@
     }
     num <- suppressWarnings(as.numeric(v))
     if (!anyNA(num)) {
-      return(factor(v, levels = as.character(sort(unique(num)))))
+      ## Levels are the strings themselves, ordered by their value: rebuilt
+      ## from the numbers, "001" became "1" and matched nothing.
+      u <- unique(v)
+      return(factor(v, levels = u[order(as.numeric(u))]))
     }
     factor(v)
   }
@@ -1966,9 +1969,12 @@
 
 
 ## Helper: the GTRE two-step (moment) decomposition
-.gtre_two_step <- function(epsilon_hat, alpha_hat, beta_0_st) {
+.gtre_two_step <- function(epsilon_hat, alpha_hat, beta_0_st, inefdec_n = 1) {
   ## pi - 4 < 0, so k < 0 and k*m3 >= 0 given the min(0, .) truncation below;
   ## the fractional powers stay real.
+  ## The moments are taken in the production orientation: a cost frontier's
+  ## residuals (inefdec_n = -1) are flipped first, so their inefficiency shows
+  ## as negative skew, and the intercept shift is flipped back.
   k <- sqrt(pi / 2) * (pi / (pi - 4))
   lvl <- function(z) {
     z <- as.numeric(z)
@@ -1980,12 +1986,12 @@
       shift = sqrt(2 / pi) * (k * m3)^(1 / 3)
     )
   }
-  e <- lvl(epsilon_hat)
-  a <- lvl(alpha_hat)
+  e <- lvl(inefdec_n * as.numeric(epsilon_hat))
+  a <- lvl(inefdec_n * as.numeric(alpha_hat))
   list(
     gamma_uv = e$gamma, sigmaSq_uv = e$sigmaSq,
     gamma_hr = a$gamma, sigmaSq_hr = a$sigmaSq,
-    beta_0 = beta_0_st + e$shift + a$shift
+    beta_0 = beta_0_st + inefdec_n * (e$shift + a$shift)
   )
 }
 

@@ -286,6 +286,12 @@
     mund <- paste0(".mean_", make.names(colnames(Xm)))
     gm <- apply(Xm, 2, function(z) as.numeric(stats::ave(z, id, FUN = mean)))
     gm <- matrix(gm, nrow = nrow(X), dimnames = list(NULL, mund))
+    ## A mean that is the same for every firm (a time dummy on a balanced
+    ## panel: 1/T everywhere) is collinear with the intercept and carries no
+    ## between-firm information, so it is left out.
+    across <- apply(gm, 2, function(z) diff(range(z)) > 1e-10 * max(1, abs(z)))
+    gm <- gm[, across, drop = FALSE]
+    mund <- mund[across]
     data <- cbind(data, as.data.frame(gm))
     form <- stats::update(stats::formula(formula_x),
       stats::reformulate(c(".", mund))
