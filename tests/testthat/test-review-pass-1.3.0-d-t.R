@@ -99,3 +99,18 @@ test_that("KSS standard errors use the regressors projected off basis and loadin
   ## Larger than the unprojected value it replaced, here by a wide margin.
   expect_gt(unname(fk$se), 1.3 * sqrt(fk$sigma2 / sum(xc^2)))
 })
+
+test_that("vuong() refuses robust fits and a weighted/unweighted pair", {
+  skip_on_cran()
+  d <- .rpdt_cs(500, 5)
+  f1 <- sfm(y ~ x1, model_name = "NHN", data = d, keep_objective = TRUE)
+  f2 <- sfm(y ~ x1, model_name = "NE", data = d, keep_objective = TRUE)
+  fr <- sfm(y ~ x1, model_name = "NHN", data = d, keep_objective = TRUE,
+    robust = "mdpd")
+  expect_error(vuong(fr, f2), "robust divergence")
+  ## Constant weights of 2 doubled every contribution of one fit only.
+  fw <- sfm(y ~ x1, model_name = "NHN", data = d, keep_objective = TRUE,
+    weights = rep(2, nrow(d)), wscale = FALSE)
+  expect_error(vuong(fw, f2), "only one of the two fits has `weights`")
+  expect_true(is.finite(vuong(f1, f2)$statistic))
+})
