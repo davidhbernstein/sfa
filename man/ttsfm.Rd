@@ -110,7 +110,7 @@ Where \eqn{\sigma_u} or \eqn{\sigma_w} carries determinants there is no single s
 \bold{A t-value on a scale parameter is not a conventional test.} The null it corresponds to sits on the boundary of the parameter space, where the usual normal reference distribution does not apply. The column is reported for consistency with the rest of the package; read it as a rough magnitude, not as a p-value.}
 \item{opt}{A list containing the optimization results from the final optimization procedure.}
 \item{total_time}{The total computation time for model estimation.}
-\item{start_v}{The starting values used in the optimization.}
+\item{start_v}{The parameter vector at the end of the optimization, which for most models equals the first column of \code{out}. The name is historical: it is not the vector the optimization started from.}
 \item{model_name}{\code{"TTNE"}, \code{"TTHN"} or \code{"TTNLS"}.}
 \item{formula}{The formula used in the model specification.}
 \item{coefficients}{A vector of estimated parameters.}

@@ -883,7 +883,7 @@ psfm <- function(formula,
 
     out <- matrix(0, nrow = 3, ncol = length(start_v))
     rownames(out) <- c("par", "st_err", "t-val")
-    colnames(out) <- if (model_name == "GTRE") {
+    .out_cols(out) <- if (model_name == "GTRE") {
       c("lambda", "sigma", "sigr", "sigh", colnames(data_x))
     } else {
       c("lambda", "sigma", "sigr", colnames(data_x))
@@ -991,7 +991,7 @@ psfm <- function(formula,
     ## Output label matrix
     out <- matrix(0, nrow = 3, ncol = length(start_v))
     rownames(out) <- c("par", "st_err", "t-val")
-    colnames(out) <- c("sigv", "sigr", colnames(data[, x_vars_vec, drop = FALSE]), z_vars, zp_vars)
+    .out_cols(out) <- c("sigv", "sigr", colnames(data[, x_vars_vec, drop = FALSE]), z_vars, zp_vars)
 
     ## Draws and firm-level lists
     FD <- .re_firm_data(data, individual, N, y_var, halton_num, rand.gtre, sim_ctrl,
@@ -1274,7 +1274,7 @@ psfm <- function(formula,
 
     out <- matrix(0, nrow = 3, ncol = length(start_v))
     rownames(out) <- c("par", "st_err", "t-val")
-    colnames(out) <- c("sigv", "sigr", colnames(data_x), z_vars)
+    .out_cols(out) <- c("sigv", "sigr", colnames(data_x), z_vars)
 
     FD <- .re_firm_data(data, individual, N, y_var, halton_num, rand.gtre, sim_ctrl,
       blocks = list(x = x_vars_vec, z = z_vars))
@@ -1475,7 +1475,7 @@ psfm <- function(formula,
 
     out <- matrix(0, nrow = 3, ncol = length(start_v))
     rownames(out) <- c("par", "st_err", "t-val")
-    colnames(out) <- c(
+    .out_cols(out) <- c(
       if (has_int) "(Intercept)", setdiff(x_vars_vec, "(Intercept)"),
       "sigr", "sigv", "sigh", "sigu"
     )
@@ -2055,7 +2055,7 @@ psfm <- function(formula,
 
     out <- matrix(0, nrow = 3, ncol = length(start_v))
     rownames(out) <- c("par", "st_err", "t-val")
-    colnames(out) <- c("sig_u2",
+    .out_cols(out) <- c("sig_u2",
       if (is.null(vhet)) "sig_v2" else paste0("Zv.", colnames(Zv)),
       "mu", x_vars_vec, z_vars)
 
@@ -2399,7 +2399,7 @@ psfm <- function(formula,
     start_v <- unname(c(gamma_uv, sigmaSq_uv, gamma_hr, sigmaSq_hr, beta_hat))
     out <- matrix(0, nrow = 3, ncol = length(start_v))
     rownames(out) <- c("par", "st_err", "t-val")
-    colnames(out) <- if (isTRUE(intercept == 0)) {
+    .out_cols(out) <- if (isTRUE(intercept == 0)) {
       c("gamma_uv", "sigmaSq_uv", "gamma_hr", "sigmaSq_hr", colnames(data_x))
     } else {
       c("gamma_uv", "sigmaSq_uv", "gamma_hr", "sigmaSq_hr", colnames(data_x)[-c(1)])
@@ -2622,7 +2622,7 @@ psfm <- function(formula,
     }
     out <- matrix(0, nrow = 3, ncol = length(par_names))
     rownames(out) <- c("par", "st_err", "t-val")
-    colnames(out) <- par_names
+    .out_cols(out) <- par_names
     out[1, ] <- reparam(par_hat)
 
     ## Built here rather than inside the st_err branch below, because vcov()
@@ -2719,7 +2719,7 @@ psfm <- function(formula,
     End.Time <- end.time(Start.Time)
     out <- matrix(0, nrow = 3, ncol = length(start_v))
     rownames(out) <- c("par", "st_err", "t-val")
-    colnames(out) <- if (isTRUE(intercept == 0)) {
+    .out_cols(out) <- if (isTRUE(intercept == 0)) {
       c("gamma_uv", "sigmaSq_uv", "gamma_hr", "sigmaSq_hr", colnames(data_x))
     } else {
       c("gamma_uv", "sigmaSq_uv", "gamma_hr", "sigmaSq_hr", colnames(data_x))
@@ -2812,4 +2812,29 @@ psfm <- function(formula,
   if (!is.finite(s) || s < 0.05 * ref) s <- ref
   d[j] <- log(s^2)
   d
+}
+
+## Name the columns of a fit's `out` table. A numeric `start_val` of the wrong
+## length reaches here with a table as wide as the vector it was given, and
+## used to stop with "length of 'dimnames' [2] not equal to array extent".
+`.out_cols<-` <- function(x, value) {
+  if (ncol(x) != length(value)) {
+    pf <- parent.frame()
+    sv <- get0("start_val", envir = pf, inherits = FALSE)
+    mn <- get0("model_name", envir = pf, inherits = FALSE)
+    if (is.numeric(sv) && length(sv) != length(value)) {
+      stop("psfm(model_name = \"", mn, "\"): `start_val` has length ",
+        length(sv), ", but this model has ", length(value), " parameters: ",
+        paste(value, collapse = ", "), ". Give one value per parameter, in ",
+        "that order.",
+        call. = FALSE
+      )
+    }
+    stop("psfm(model_name = \"", mn, "\"): internal error, ", ncol(x),
+      " estimates for ", length(value), " parameter names.",
+      call. = FALSE
+    )
+  }
+  colnames(x) <- value
+  x
 }

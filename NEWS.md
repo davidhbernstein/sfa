@@ -77,6 +77,15 @@ results**.
   are unchanged; code that indexed `fit$post.prob[, 1]` must drop the `, 1`.
   `lcsfm()`'s `post.prob` is still a matrix, one column per class.
 
+* **Some invalid arguments are now refused instead of silently
+  reinterpreted:**
+  - `selsfm(model_name = "greene")` and `ivsfm()` refuse a numeric
+    `start_val`. Neither accepts starting values, and both used to ignore the
+    vector without a word. `TRUE` still names `$start_v`.
+  - `ivsfm()` refuses a `uhet` term built from an endogenous variable but not
+    listed in `endogenous`, such as `I(q2^2)` beside `endogenous = ~ q2`, as it
+    already did for such a frontier term.
+
 ## Changes that alter results
 
 * **`psfm_bootstrap()` refits each replication as the model that was fitted,
@@ -192,6 +201,13 @@ wrong result came without an error or a warning.
   `discrete` argument also gives a named ordinal the change per unit across its
   range, and switches a factor's dummies as a group. `discrete = NULL` restores
   the earlier all-derivative output.
+
+* **`marginal_effects()` switches a `scaling` factor's dummies as a group.**
+  `sfm(scaling = ~ f)` dropped the factor information from its design when it
+  removed the intercept, so for an observation in level `c` the level-`b`
+  effect was computed with both dummies switched on, a combination no
+  observation can have. Each level is now compared with the reference level,
+  as the documentation already said and as `uhet` and `muhet` designs did.
 
 ### Panel efficiency scores
 
@@ -390,6 +406,16 @@ wrong result came without an error or a warning.
   with only base R's length warning. `gof_test()` and the `texreg` method use
   the same row rule and are fixed with them.
 
+* **`predict(newdata = )` and `residuals()` handle a `y ~ .` frontier.**
+  `predict()` expanded the `.` against `newdata`, so an extra column there
+  (an id, say) made the reference frame fail and the fallback dropped the
+  estimation factor levels: a row at level `"b"` got no `fb` effect, without
+  a warning. `residuals()` and `fitted()` checked completeness only on the
+  variables named in the formula, so with a `.` frontier and a missing
+  regressor they recycled the response against the shorter fitted vector,
+  with only a base-R length warning. Both now take the terms and the complete
+  rows from the estimation data, as the fit did.
+
 ### `sfm()`
 
 * **`"NW"` often stopped at the least-squares point**, with `sigu` near 0,
@@ -478,6 +504,19 @@ wrong result came without an error or a warning.
   `$vcov_robust` and `vcov()` returns it. A robust fit saved by an earlier
   version falls back, with a warning, to a diagonal matrix of the reported
   standard errors.
+
+* **`estimator = "cols"`, `"acols"` and `"cmle"` move a cell-means frontier up
+  by E[u].** The moment estimators corrected only a column named
+  `(Intercept)` (or a constant column), so with `y ~ 0 + f + x`, whose factor
+  dummies span the constant without any of them being constant, the frontier
+  stayed at the OLS line: fitted values and efficiency scores differed from
+  the equivalent `y ~ f + x` fit (by up to 0.5 in fitted values and 0.2 in
+  technical efficiency in a 600-observation example), and CMLE, which starts
+  from ACOLS, could settle at a near-zero `sigu`. The correction now goes
+  through whatever combination of coefficients represents the constant, so
+  both parameterisations give the same frontier. The standard errors of the
+  shifted coefficients are reported as `NA`, as the intercept's already were
+  without a delta-method correction.
 
 ### `psfm()`
 
@@ -629,6 +668,36 @@ wrong result came without an error or a warning.
   numbered 1, 2, ... in the order the panel index sorts them. Numeric periods,
   and factors or strings of numbers such as `"2001"`, are unchanged.
 
+* **`"CSS"` standard errors were too large when a firm has fewer than three
+  periods.** Such a firm's own quadratic in time fits its rows exactly with
+  as many parameters as it has periods, but the residual degrees of freedom
+  subtracted 3 for every firm. With 8 of 30 firms observed twice, `df.residual`
+  was 56 instead of 64 and every standard error 7% too large. Each firm now
+  counts the rank of its own `(1, t, t^2)`, which reproduces least squares on
+  firm-specific quadratics exactly. Panels where every firm has three or more
+  periods are unchanged.
+
+* **`psfm()` fits that depend less on the units of `y`.** With `y` and the
+  regressors divided by 1000 (data in thousands), several fits ended far from
+  the same model's fit in the original units:
+  - `"PL80_MVTN"` stopped both scales on a floor of 1e-3, 230 log-likelihood
+    points short; the floor and start now follow the residual sd, and the
+    optimizer steps on that scale, so the fit is the same up to the units.
+  - `"GTRE_FML"` started every scale at 0.05 or more and returned an
+    intercept of 131 for 0.71; that floor now shrinks with the starting fit's
+    sd, and the fit matches.
+  - `"TRE_Z"` and `"GTRE_Z"` started the variance equations' intercepts at
+    0.1 whatever the units, and with `y / 20` ended 73 and 194 points lower;
+    they now start at the log of the starting fit's variances.
+  - `"FD"` held both variances at 1e-6 or above, so a model whose variances
+    are smaller could not be fitted even from its own optimum; the floor now
+    shrinks with the variance of the differenced `y`, and `mu` starts on the
+    scale of the residuals. `"FD"`'s likelihood is often flat in `sig_u2` and
+    `mu`, and from its default start a fit in small units can still end
+    elsewhere.
+  With `y` of order one, as in logs, the new starts can move a fit only by
+  the optimizer's tolerance.
+
 ### Other entry points
 
 * **`ivsfm(model_name = "IVLIML")`, the default estimator, could converge to
@@ -754,6 +823,28 @@ wrong result came without an error or a warning.
   the fit's own `estimator`, `robust` and its tuning, and `weights`,
   evaluated once from the fit's call; a `weights` object that cannot be found
   is an error rather than an unweighted bootstrap.
+
+* **`ivsfm()` with `uhet` left the exogenous environmental variables out of
+  the reduced form.** APS (2017) project the endogenous block on every
+  exogenous variable of the system; `ivsfm()` used only the frontier's
+  exogenous regressors and the excluded instruments. Wherever an exogenous
+  `uhet` variable moves the endogenous regressor, the reduced-form error
+  absorbed its effect and `delta`, `sigma_u` and `rho` were biased: at
+  n = 5000, a true `delta` of 0.5 was estimated at 0.71 and `rho` of 0.6 at
+  0.53. Fits whose `uhet` variables were all endogenous, or were also listed
+  in `instruments`, are unchanged.
+
+* **`pcomposed()`, `pcomposed_model()` and `composed_cdf()` are accurate when
+  the noise is much narrower than the inefficiency.** The quadrature put its
+  nodes on the scale of `u`, so when `sigma_v` was small against it (lambda
+  well above 1, common in fitted models) the noise CDF stepped from 0 to 1
+  between two nodes. At lambda = 30 the probability below `q = -3` was off by
+  5%, at lambda = 10 the one below `q = -8` by 80%, and the upper tail was
+  just as wrong. The integral is now split into panels at the step and at
+  multiples of `sigma_v` around it; relative accuracy is near 1e-12 up to
+  lambda = 100 for every supported model. `gof_test()`'s probability
+  integral transform uses the same code. Fits with lambda below 1 use the
+  same nodes as before.
 
 ## New features
 
@@ -1166,6 +1257,19 @@ wrong result came without an error or a warning.
   local-linear regressions anyway, so `bw = 0.05` and `bw = 5` gave the same
   frontier. The bandwidths are now used for all three regressions.
 
+* **`inefficiency_test()` refuses a fit with `vhet`, `uhet`, `muhet` or
+  `scaling`.** Under those determinants the model without inefficiency is a
+  heteroskedastic normal regression, not the homoskedastic OLS fit the
+  likelihood-ratio test compares against. Such fits used to stop with "this fit
+  did not store its OLS residuals", which only held because they do not store
+  them.
+
+* **`skewness_test()`, `spec_test()` and `inefficiency_test()` say why a fit
+  has no OLS residuals.** A fit with variance or mean determinants, or one made
+  with `estimator = "cols"` or `"cmle"`, was told to refit under a newer
+  version, which cannot help: `sfm()` does not store them on those paths. The
+  message now names the reason and says to pass the residuals as a vector.
+
 ### Standard errors and covariances
 
 * **A negative variance estimate was reported as a standard error of 0**,
@@ -1533,6 +1637,74 @@ wrong result came without an error or a warning.
   frontier formula kept, and a `z` vector as long as `data` is subset the same
   way.
 
+* **`psfm(y ~ .)` no longer takes the panel index as regressors.** The `.`
+  was written out against the data as given, so the `individual` and `time`
+  columns entered the frontier (a factor id as one dummy per firm), and with
+  no `time` argument the period column that the panel index adds was taken
+  too: `"SSRE"`, `"SSFE"`, `"PL80"` and `"TRE"` stopped with errors from plm
+  or the optimizer. The `.` now means every other column; `$formula` records
+  the expanded frontier.
+
+* **`psfm(mundlak = )` leaves out a firm mean that is collinear with the
+  frontier.** A mean that is the same for every firm (period dummies on a
+  balanced panel, or a regressor already demeaned within firm), or one that is
+  a combination of the frontier's columns and the other means, was added
+  anyway: `"SSRE"` and `"TRE"` stopped with "non-conformable arguments", and
+  where `"TRE"` did fit, the means' standard errors were in the thousands.
+  Such a mean is now dropped, which leaves the model's column space as it was;
+  `verbose = TRUE` names it.
+
+* **`psfm("SSRE", mundlak = )` fits an unbalanced panel.** plm's Swamy-Arora
+  step is singular once the means are added, and the error blamed the
+  "between-firm design". As `"SSCRE"` already does, the components now come
+  from the Wallace-Hussain step, checked against Swamy-Arora's for the model
+  without the means; with `mundlak = ~ .` the fit equals `"SSCRE"`'s. A subset
+  of the regressors, whose components cannot be matched that way, is refused
+  with a message that points to `"SSCRE"`.
+
+* **`psfm("KSS")` checks `kss_L` and `kss_L_max`.** `kss_L = 0` fitted one
+  factor, `kss_L = 2.5` fitted two, a `kss_L` above
+  `min(kss_L_max, T - 1, n - 1)` fitted that cap, all without a word, and
+  `kss_L = "x"` stopped with a subscript error. Each is now an error saying
+  what is allowed. `?psfm` said an explicit `kss_L` is not capped by
+  `kss_L_max`; it is, and now says so.
+
+* **`psfm()` warns when it ignores `start_val`.** `"GTRE_SEQ1"`, `"GTRE_SEQ2"`,
+  `"SSFE"`, `"SSRE"`, `"SSCRE"`, `"CSS"`, `"LS"`, `"KSS"`, `"PL80"`, `"BC92"`,
+  `"K1990"` and `"K1990modified"` never read it, and the first two stopped with
+  an unrelated error ("NAs are not allowed in subscripted assignments")
+  because a numeric `start_val` also skipped their first-stage regression.
+  `"PL80_MVTN"` warns when `start_val` has the wrong length, which it used to
+  ignore silently.
+
+* `sfm()` refuses a `start_val` of the wrong length with a message that names
+  the parameters, as `?sfm` already promised. It used to fail inside the
+  likelihood with "missing value where TRUE/FALSE needed" or "number of items
+  to replace is not a multiple of replacement length".
+
+* **`fitted()`, `residuals()` and `predict()` work on `lcsfm(model_name =
+  "LCM_CN")`.** Its classes share one frontier, but the methods refused it as
+  "a latent class fit has one frontier per class", and so did
+  `efficiency(logDepVar = FALSE)`. `"LCM"` and `"LCM_Z"` are still refused.
+
+* **`selsfm(model_name = "kts")` checks the length of a numeric `start_val`.**
+  A wrong length stopped inside `bobyqa()` with "length(lower) == n is not
+  TRUE"; it now names the 2k + m + 5 values expected.
+
+* **`npsfm(method = "FLW", dist = "gamma")` no longer returns a negative
+  `sigma.u` when the residuals have the wrong skew.** With a non-negative
+  third residual moment (or a negative excess fourth moment) the moment
+  inversion gave a negative gamma rate, a negative `sigma.u` and a negative
+  `mean.correction`, which shifted the "frontier" below the conditional mean,
+  all without a warning. It now warns and returns `theta` and `sigma.u` as
+  `NA` with no mean correction, as `dist = "exp"` already did.
+
+* **A `psfm()` `start_val` of the wrong length is named as such.** Every
+  likelihood model (`"TRE"`, `"TRE_Z"`, `"GTRE_Z"`, `"GTRE_FML"`, `"TFE"`,
+  `"TFE_WMLE"`, `"FD"`) ran and then stopped with "length of 'dimnames' [2]
+  not equal to array extent". The error now gives the length expected and the
+  parameters in order.
+
 ### Messages and reporting
 
 * **A formula with a pipe segment the model cannot use now says what to write.**
@@ -1622,6 +1794,29 @@ wrong result came without an error or a warning.
   landed below the one-class fit and should be refitted. The warning now needs
   a shortfall beyond optimizer tolerance (1e-6 of the log-likelihood). The
   statistic and the p-value are unchanged.
+
+* **`psfm("TFE_WMLE")`'s `r_hat_m` is named by unit**, as `?psfm` says and as
+  `"TFE"`'s already was.
+
+* `vcov(type = "bhhh")`, `"sandwich"` and `"clustered"` give the real reason a
+  fit has no score matrix. They swallowed `estfun()`'s error and always advised
+  refitting with `keep_objective = TRUE`, which changes nothing for a
+  `robust = "mlqe"`, `"psi"` or `"mdpd"` fit or for `estimator = "cols"`,
+  `"acols"` or `"cmle"`. `estfun()` itself now says so for the moment
+  estimators too.
+
+* `tt_boundary_report()` on a `ttsfm(vhet = )` fit now says that the noise
+  scale is parameterized by `vhet`. It used to say the fit predated 1.3.0 and
+  should be refitted, which could not help.
+
+* `dcomposed()` with a non-numeric `x` stops with "`x` must be numeric", as
+  `pcomposed()` does, rather than R's "invalid argument to unary operator".
+
+* **`sfm()`'s refusal of `start_from` with `vhet`, `uhet`, `muhet` or
+  `scaling` says what would have matched.** It said the variance blocks match
+  nothing by name, which read as if nothing matched; the frontier would, and
+  the message now says to put an earlier fit's frontier at the front of
+  `start_val`.
 
 ## Dependencies
 
@@ -1717,6 +1912,28 @@ wrong result came without an error or a warning.
 * `?sfareg-methods` says how BHHH treats weights, and `?sfm` documents the
   new `weights` component. The `?sfa` example passes `estimator = "fiml"` to
   its `GTRE` fit, so it runs without the default-change warning.
+
+* `?psfm`: `"FD"`'s `u_hat` is the predicted inefficiency
+  E[u_it | e_i], not "technical efficiency in levels"; `start_v` is also absent
+  for `"PL80"`, `"BC92"`, `"K1990"` and `"K1990modified"`.
+
+* `?data_gen_p`: the realized within-firm correlation of `u_mvtn` at
+  `rho_mvtn = 0.5`, `t = 4` is about 0.25, not 0.29 (checked against
+  rejection sampling from the truncated normal).
+
+* `?data_gen_cs` now documents the `u_tsl` and `y_pcs_tsl` columns.
+
+* `?efficiency` said `type = "mode"` equals 1 where the posterior MEAN of u is
+  negative, which never happens. It is 1 where `mu_star`, the location of the
+  normal that the posterior truncates at zero, is negative.
+
+* **`$start_v` is described as what it is.** `?sfm`, `?psfm`, `?ttsfm` and
+  `?zsfm` called it the starting values; it is the parameter vector at the end
+  of the optimization, for most models the first column of `$out`.
+
+* **`?predict.sfareg` no longer says `type = "response"` estimates E[y | x].**
+  It is each observation's frontier less its own E[u | e], not
+  `x'b - E[u]`.
 
 # sfa 1.2.0
 

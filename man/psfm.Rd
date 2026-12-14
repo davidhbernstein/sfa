@@ -370,7 +370,7 @@ An object of class \code{"sfareg"} containing components that vary by model. All
 \item{out}{A matrix with parameter estimates, standard errors, and t-values.}
 \item{opt}{A list containing the optimization results from the final optimization procedure (not returned for GTRE_SEQ1 and GTRE_SEQ2).}
 \item{total_time}{The total computation time for model estimation.}
-\item{start_v}{The starting values used in the optimization (not returned for GTRE_SEQ1, GTRE_SEQ2, PL80, BC92, K1990, K1990modified, or the estimators that are not maximum likelihood; see \sQuote{Note}).}
+\item{start_v}{The parameter vector at the end of the optimization; the name is historical, as it is not the vector the optimization started from (not returned for GTRE_SEQ1, GTRE_SEQ2, PL80, BC92, K1990, K1990modified, or the estimators that are not maximum likelihood; see \sQuote{Note}).}
 \item{model_name}{The name of the panel stochastic frontier model estimated.}
 \item{formula}{The formula used in the model specification.}
 \item{coefficients}{A vector of estimated parameters.}

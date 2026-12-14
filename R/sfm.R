@@ -113,9 +113,11 @@ sfm <- function(formula,
   ## model's names map onto; `start_val` is taken there by position.
   if (het_on && !is.null(start_from)) {
     stop("sfm(): `start_from` cannot be combined with `vhet`, `uhet`, `muhet` ",
-      "or `scaling`. Their variance blocks are on a log scale and match no ",
-      "parameter of another fit by name. Supply `start_val` instead, in the ",
-      "order of the fit's coefficients.",
+      "or `scaling`. Only the frontier coefficients could be matched by ",
+      "name; the variance blocks are on a log scale and have no counterpart ",
+      "in a homoskedastic fit. Supply `start_val` instead, in the order of ",
+      "the fit's coefficients (frontier first, so the frontier of an earlier ",
+      "fit can go there).",
       call. = FALSE
     )
   }

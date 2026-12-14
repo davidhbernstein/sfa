@@ -13,7 +13,7 @@
 \arguments{
 \item{object}{An object of class \code{"sfareg"}.}
 \item{newdata}{Optional data frame containing the frontier regressors at which to predict. If omitted, the data the model was fitted to is used.}
-\item{type}{\code{"frontier"} (default) returns the deterministic frontier \eqn{x'\beta}. \code{"response"} shifts it by the predicted inefficiency \eqn{E[u \mid \varepsilon]} (Jondrow et al. 1982), the same \eqn{u} that \code{\link{efficiency}(type = "jlms")} reports, giving an estimate of \eqn{E[y \mid x]} rather than of the frontier itself, with the sign following the production/cost convention the model was fitted under. \code{"efficiency"} returns the predicted technical efficiency \eqn{E[\exp(-u) \mid \varepsilon]}.}
+\item{type}{\code{"frontier"} (default) returns the deterministic frontier \eqn{x'\beta}. \code{"response"} shifts it by the predicted inefficiency \eqn{E[u \mid \varepsilon]} (Jondrow et al. 1982), the same \eqn{u} that \code{\link{efficiency}(type = "jlms")} reports, with the sign following the production/cost convention the model was fitted under. That is each observation's frontier less its own predicted inefficiency, \eqn{x'\beta - E[u \mid \varepsilon]} for a production frontier; it is not \eqn{E[y \mid x] = x'\beta - E[u]}, which uses the unconditional mean of \eqn{u}. \code{"efficiency"} returns the predicted technical efficiency \eqn{E[\exp(-u) \mid \varepsilon]}.}
 \item{...}{Ignored.}
 }
 \details{Only the first part of a pipe formula (\code{y ~ x | z | zp}) describes the frontier; later parts parameterize variances and take no part in prediction.
