@@ -480,6 +480,7 @@ sfm <- function(formula,
     }
     if (isTRUE(keep_objective)) results$objective <- HF$objective
     if (!is.null(.wts)) results$weights <- .wts
+    results$ols_residuals <- .sfm_ols_residuals(Y, data_i_vars, inefdec_n)
     return(.sfa_keep_data(results, data_supplied))
   }
 
@@ -664,6 +665,7 @@ sfm <- function(formula,
     results$inefdec <- isTRUE(inefdec)
     results$nobs <- length(Yc)
     if (CF$sigma_v > 0) results$u_posterior <- u_post
+    results$ols_residuals <- .sfm_ols_residuals(Y, data_i_vars, inefdec_n)
     return(.sfa_keep_data(results, data_supplied))
   }
 
@@ -731,6 +733,7 @@ sfm <- function(formula,
     results$inefdec <- isTRUE(inefdec)
     results$nobs <- length(Yc)
     results$u_posterior <- u_post
+    results$ols_residuals <- .sfm_ols_residuals(Y, data_i_vars, inefdec_n)
     return(.sfa_keep_data(results, data_supplied))
   }
 
@@ -2130,4 +2133,16 @@ sfm <- function(formula,
       "Valid choices are: \"NHN\", \"NHN_Z\", \"NE\", \"NE_Z\", \"NR\", \"THT\", \"NTN\", \"NG\", \"NNAK\", \"NU\", \"NGE\", \"NLN\", \"NW\", \"tHN\", \"TSL\"."
     ), call. = FALSE)
   }
+}
+
+## OLS residuals of the frontier regression, production-oriented (multiplied
+## by inefdec_n), as the maximum likelihood path stores them. The
+## heteroskedastic, COLS and CMLE paths return early and used to leave them
+## out, so skewness_test() told the user to refit with a version that already
+## had them.
+.sfm_ols_residuals <- function(Y, X, inefdec_n) {
+  tryCatch(
+    as.numeric(inefdec_n * stats::lm.fit(as.matrix(X), as.numeric(Y))$residuals),
+    error = function(e) NULL
+  )
 }

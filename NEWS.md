@@ -887,6 +887,12 @@ wrong result came without an error or a warning.
   `summary()` show it. This covers `ttsfm()`, `zsfm()`, `lcsfm()`, `copsfm()`,
   `ivsfm()`, `selsfm()` and `psfm()`.
 
+* **`skewness_test(test = "robust")`** is the Bai and Ng (2005) third-moment
+  test. It estimates the variance of the third moment from the residuals and
+  the fit's regressors, so it keeps its size when the noise has fat tails or
+  changing variance, where `"agostino"` and `"coelli"` find skewness that is
+  not there.
+
 * **`tt_boundary_report()`** refits a two-tier model from several starting
   values of `sigma_v` and reports which solution has the highest likelihood.
   It compares likelihoods; it is not a test.
@@ -1338,6 +1344,16 @@ wrong result came without an error or a warning.
 
 ### Errors and failures
 
+* **`skewness_test()` now works on every `sfm()` fit.** Fits with `uhet`,
+  `vhet`, `muhet` or `scaling`, and `estimator = "cols"` or `"cmle"`, did not
+  store their OLS residuals, so the test refused them and said to refit.
+  `inefficiency_test()` on a COLS or CMLE fit now says it needs maximum
+  likelihood instead of reporting the missing residuals.
+* **`gof_test()`, `cw_test()` and `composed_cdf()` on a latent class fit now
+  say why they cannot run.** They stopped with "could not match every design
+  column ... missing (Intercept)". `uhet_test()` on an `"NHN_Z"` or `"NE_Z"`
+  fit now says the fit already models `sigma_u`, not that the half-normal is
+  not implemented.
 * **A `_Z` model given no determinants now says so.** `sfm("NHN_Z")`,
   `sfm("NE_Z")`, `zsfm("ZISF_Z")` and `lcsfm("LCM_Z")` with no `| z` segment
   stopped with R's bare "invalid 'times' argument". They now name the missing
