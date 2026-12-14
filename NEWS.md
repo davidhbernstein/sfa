@@ -882,6 +882,11 @@ wrong result came without an error or a warning.
   `summary()` show it. This covers `ttsfm()`, `zsfm()`, `lcsfm()`, `copsfm()`,
   `ivsfm()`, `selsfm()` and `psfm()`.
 
+* **`lr_test(fit0, fit1, boundary =)`** compares two nested fits. You say how
+  many restrictions put a parameter on the edge of its space: none gives
+  chi2(q), one the 50:50 chi-bar-square mixture, and more the Kodde and Palm
+  (1986) bounds, with an "inconclusive" zone between them.
+
 * **`tt_boundary_report()`** refits a two-tier model from several starting
   values of `sigma_v` and reports which solution has the highest likelihood.
   It compares likelihoods; it is not a test.
