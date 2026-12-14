@@ -35,5 +35,5 @@ test_that("residual-based tests say why a fit has no OLS residuals, and ineffici
   expect_error(spec_test(fc), "estimator = \"cols\"")
   fh <- suppressWarnings(sfm(y ~ x, model_name = "NHN", data = d, vhet = ~ z))
   expect_error(skewness_test(fh), "vhet, uhet, muhet or scaling")
-  expect_error(inefficiency_test(fh), "restricted model is not the OLS fit")
+  expect_error(inefficiency_test(fh), "model under H0 is not OLS")
 })
