@@ -638,7 +638,21 @@
 
   ## Sort numerically where the column is numeric, so that period 10 follows
   ## period 9 rather than period 1.
-  .norm_index <- function(v) {
+  .time_rank <- function(v) {
+    o <- tryCatch(.panel_time_numeric(v), error = function(e) NULL)
+    if (is.null(o) || anyNA(o[!is.na(v)])) NULL else o
+  }
+  .norm_index <- function(v, time_like = FALSE) {
+    ## A period column goes in time order, "t2" before "t10" and a factor's
+    ## deliberate levels kept, wherever .panel_time_numeric() can tell it.
+    if (time_like && !is.numeric(v)) {
+      o <- .time_rank(v)
+      if (!is.null(o)) {
+        cv <- as.character(v)
+        u <- unique(cv[!is.na(cv)])
+        return(factor(cv, levels = u[order(o[match(u, cv)])]))
+      }
+    }
     if (is.factor(v)) v <- as.character(v)
     if (is.numeric(v)) {
       return(factor(v, levels = sort(unique(v))))
@@ -670,7 +684,9 @@
     }
     .ki <- .key(individual, 1L)
     .kt <- if (has_time) {
-      .key(time, 2L)
+      .tcol <- if (length(.pidx) >= 2L && identical(names(.pidx)[2L], time)) .pidx[[2L]] else data[[time]]
+      .tr <- .time_rank(.tcol)
+      if (is.null(.tr)) .key(time, 2L) else .tr
     } else if (length(.pidx) >= 2L) {
       as.integer(.pidx[[2L]])
     } else {
@@ -689,7 +705,7 @@
   }
 
   data[[individual]] <- .norm_index(data[[individual]])
-  if (has_time) data[[time]] <- .norm_index(data[[time]])
+  if (has_time) data[[time]] <- .norm_index(data[[time]], time_like = TRUE)
 
   idx <- if (has_time) c(individual, time) else individual
   out <- tryCatch(plm::pdata.frame(data, index = idx),

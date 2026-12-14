@@ -69,6 +69,30 @@ test_that("non-numeric period labels are numbered by position", {
   expect_equal(sfa:::.panel_time_numeric(c("q2", "q1", "q3")), c(2, 1, 3))
 })
 
+test_that("period labels are numbered in time order, not alphabetically", {
+  tn <- sfa:::.panel_time_numeric
+  expect_equal(tn(c("t1", "t2", "t10", "t2")), c(1, 2, 3, 2))
+  expect_equal(tn(factor(c("t10", "t9", "t1"))), c(3, 2, 1))
+  expect_equal(tn(c("2002Q1", "2001Q4", "2001Q10")), c(3, 1, 2))
+  expect_equal(tn(factor(c("Feb", "Jan", "Mar"), levels = c("Jan", "Feb", "Mar"))),
+    c(2, 1, 3))
+  expect_equal(tn(factor(c("b", "a"), levels = c("b", "a"), ordered = TRUE)), c(1, 2))
+  d <- as.Date(c("2001-03-01", "2001-01-01"))
+  expect_equal(tn(d), as.numeric(d))
+  expect_error(tn(c("Jan", "Feb", "Mar")), "time order cannot be inferred")
+})
+
+test_that("CSS with t1..t12 labels matches the numeric fit", {
+  P <- .dp_panel(t = 12, N = 25)
+  df <- P$df
+  df$per <- paste0("t", df$year)
+  f_num <- psfm(y_bc92 ~ x1 + x2, model_name = "CSS", data = df,
+    individual = "name", time = "year")
+  f_lab <- psfm(y_bc92 ~ x1 + x2, model_name = "CSS", data = df,
+    individual = "name", time = "per")
+  expect_equal(f_lab$out[, "par"], f_num$out[, "par"], tolerance = 1e-10)
+})
+
 test_that("BC92 with non-numeric period labels matches the numeric fit", {
   skip_on_cran()
   P <- .dp_panel()
@@ -138,4 +162,23 @@ test_that("GTRE's balance check counts a row with a missing period as dropped", 
   expect_error(suppressWarnings(psfm(y_gtre ~ x1 + x2, model_name = "GTRE",
     estimator = "fiml", data = df, individual = "name", time = "year")),
   "estimator = \"fiml\" requires a balanced panel")
+})
+
+test_that("FD and BC92 with t1..t12 labels match the numeric fit", {
+  skip_on_cran()
+  P <- .dp_panel(t = 12, N = 25)
+  df <- P$df
+  df$per <- paste0("t", df$year)
+  fit <- function(f, m, tm, dat = df) suppressMessages(suppressWarnings(
+    psfm(f, model_name = m, data = dat, individual = "name", time = tm, PSopt = FALSE)))
+  for (m in c("FD", "BC92")) {
+    f <- if (m == "FD") y_fd ~ x_fd | z_fd else y_bc92 ~ x1 + x2
+    expect_equal(fit(f, m, "per")$out[, "par"], fit(f, m, "year")$out[, "par"],
+      tolerance = 1e-10, info = m)
+  }
+  pd <- plm::pdata.frame(df, index = c("name", "per"))
+  f_pd <- suppressMessages(suppressWarnings(
+    psfm(y_fd ~ x_fd | z_fd, model_name = "FD", data = pd, PSopt = FALSE)))
+  expect_equal(f_pd$out[, "par"], fit(y_fd ~ x_fd | z_fd, "FD", "year")$out[, "par"],
+    tolerance = 1e-10)
 })
