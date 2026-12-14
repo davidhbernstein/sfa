@@ -115,9 +115,26 @@
     m4star <- m4 - 3 * m2^2
     theta <- -3 * m3 / m4star
     p_hat <- -theta^3 * m3 / 2
-    sigma_v <- sqrt(max(m2 - p_hat / theta^2, 0))
-    sigma_u <- if (is.finite(p_hat) && p_hat > 0) sqrt(p_hat) / theta else NA_real_
-    mu <- p_hat / theta
+    if (!(m3 < 0) || !is.finite(theta) || theta <= 0 ||
+      !is.finite(p_hat) || p_hat <= 0) {
+      ## A gamma needs a negative third and a positive excess fourth moment.
+      ## With either sign wrong theta comes out negative, and the formulas
+      ## below returned a negative sigma_u and a negative E[u] that shifted
+      ## the frontier DOWN, without a word. Same treatment as "exp" above.
+      warning("FLW: the residual moments do not identify a gamma ",
+        "inefficiency term (third moment ", signif(m3, 3),
+        ", excess fourth moment ", signif(m4star, 3), "; a gamma needs ",
+        "the first negative and the second positive). Check the `cost` ",
+        "orientation.",
+        call. = FALSE
+      )
+      theta <- NA_real_
+      mu <- 0
+    } else {
+      sigma_v <- sqrt(max(m2 - p_hat / theta^2, 0))
+      sigma_u <- sqrt(p_hat) / theta
+      mu <- p_hat / theta
+    }
   } else if (dist == "unif") {
     ## u ~ U(0, b)
     bhat2 <- (3 * m2^2 - m4) * 120

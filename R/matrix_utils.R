@@ -1816,8 +1816,23 @@
 
   ## The only coefficient COLS corrects. OLS slopes are already consistent.
   b_cols <- b
+  shifted <- integer(0)
   if (!is.na(intercept_col) && intercept_col >= 1 && intercept_col <= length(b)) {
     b_cols[intercept_col] <- b[intercept_col] + pars$eu
+    shifted <- intercept_col
+  } else if (n > 0L && ncol(X) > 0L && all(!is.na(b)) && is.finite(pars$eu)) {
+    ## No intercept column, but the columns may still span a constant, as a
+    ## full set of factor dummies does (`y ~ 0 + f + x`). The frontier then
+    ## moves up by E[u] all the same, through the combination of coefficients
+    ## that represents the constant; without it a cell-means frontier stayed
+    ## at the OLS line.
+    c1 <- stats::lm.fit(X, rep(1, n))
+    if (max(abs(c1$residuals)) < 1e-8) {
+      cc <- c1$coefficients
+      cc[!is.finite(cc) | abs(cc) < 1e-10] <- 0
+      b_cols <- b + pars$eu * cc
+      shifted <- which(cc != 0)
+    }
   }
 
   ## Slope standard errors are the ordinary OLS ones and are valid as such.
@@ -1825,9 +1840,7 @@
   R <- qr.R(fit$qr)
   V <- tryCatch(chol2inv(R) * s2, error = function(err) matrix(NA_real_, k, k))
   se_b <- .sfa_se_from_var(diag(V))
-  if (!is.na(intercept_col) && intercept_col >= 1 && intercept_col <= length(se_b)) {
-    se_b[intercept_col] <- NA_real_
-  }
+  if (length(shifted)) se_b[shifted] <- NA_real_
 
   list(
     beta = b_cols, se_beta = se_b, sigma_v = pars$sigma_v,

@@ -93,10 +93,12 @@
   Wl <- lapply(idx, function(ii) cbind(1, setup$t[ii], setup$t[ii]^2))
   My <- numeric(n)
   MX <- matrix(0, n, K)
+  rk <- integer(length(idx))
   for (k in seq_along(idx)) {
     ii <- idx[[k]]
     W <- Wl[[k]]
     Q <- qr(W)
+    rk[k] <- Q$rank
     My[ii] <- qr.resid(Q, y[ii])
     MX[ii, ] <- qr.resid(Q, X[ii, , drop = FALSE])
   }
@@ -118,8 +120,11 @@
   fit <- stats::lm.fit(MX, My)
   beta <- fit$coefficients
   names(beta) <- colnames(X)
-  ## 3 parameters per firm, plus K.
-  df <- n - K - 3L * length(idx)
+  ## K, plus the rank of each firm's (1, t, t^2): 3 from four periods on, but
+  ## T_i for a shorter firm, whose rows its own quadratic fits exactly.
+  ## Counting 3 for every firm left df too small and the standard errors
+  ## too large whenever a firm had fewer than three periods.
+  df <- n - K - sum(rk)
   s2 <- sum(fit$residuals^2) / max(df, 1L)
   XtX <- crossprod(MX)
   vc <- tryCatch(s2 * solve(XtX), error = function(e) NULL)
@@ -296,8 +301,12 @@
 }
 
 ## Schmidt and Sickles (1984), the random-effects side.
-.fit_ss_re <- function(formula_x, data, individual, model_name, inefdec) {
+.fit_ss_re <- function(formula_x, data, individual, model_name, inefdec,
+                       mundlak_added = character(0)) {
   cre <- identical(model_name, "SSCRE")
+  ## psfm()'s `mundlak` means, already in formula_x. They make plm's
+  ## Swamy-Arora step singular on an unbalanced panel just as SSCRE's own do.
+  ext <- intersect(mundlak_added, attr(stats::terms(formula_x), "term.labels"))
   form <- formula_x
   mund <- character(0)
 
@@ -334,7 +343,15 @@
   }
 
   ## Muffle plm's warning about the time column the package itself created.
-  unbal <- cre && length(unique(as.integer(table(as.character(data[[individual]]))))) > 1L
+  unbal <- (cre || length(ext)) &&
+    length(unique(as.integer(table(as.character(data[[individual]]))))) > 1L
+  ## The model without any of the means, whose Swamy-Arora components these are.
+  formula_0 <- if (length(ext)) {
+    stats::update(stats::formula(formula_x),
+      stats::as.formula(paste(". ~ . -", paste(ext, collapse = " - "))))
+  } else {
+    formula_x
+  }
   fit <- tryCatch(
     .quiet_time_index(plm::plm(form, data,
       effect = "individual", model = "random", index = individual,
@@ -349,12 +366,21 @@
   )
   if (unbal) {
     e0 <- tryCatch(
-      .quiet_time_index(plm::ercomp(stats::formula(formula_x), data,
+      .quiet_time_index(plm::ercomp(stats::formula(formula_0), data,
         effect = "individual", index = individual
-      ), formula_x),
+      ), formula_0),
       error = function(e) NULL
     )
     if (is.null(e0) || !isTRUE(all.equal(plm::ercomp(fit)$sigma2, e0$sigma2, tolerance = 1e-8))) {
+      if (!cre) {
+        stop("psfm(model_name = \"SSRE\") with `mundlak`: on this unbalanced ",
+          "panel the variance components could not be matched to Swamy-Arora's ",
+          "for the model without the means (they match when every ",
+          "time-varying regressor has its mean, as in mundlak = ~ .), so the ",
+          "model is not fitted. Use model_name = \"SSCRE\", or mundlak = ~ .",
+          call. = FALSE
+        )
+      }
       stop("psfm(model_name = \"SSCRE\"): on this unbalanced panel the variance ",
         "components could not be matched to Swamy-Arora's for the model without ",
         "the Mundlak means, so SSCRE is not fitted. model_name = \"SSFE\" gives ",

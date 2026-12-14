@@ -610,7 +610,7 @@ start.tfe <- function(formula_x, data, model_name, start_val, intercept, x_vars_
 
   out <- matrix(0, nrow = 3, ncol = length(start_v))
   rownames(out) <- c("par", "st_err", "t-val")
-  colnames(out) <- c("lambda", "sig", c(names(plm_tfe$coefficients)))
+  .out_cols(out) <- c("lambda", "sig", c(names(plm_tfe$coefficients)))
   colnames(out)[1] <- if (gamma == TRUE) {
     "gamma"
   } else {

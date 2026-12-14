@@ -3,6 +3,7 @@
 ## The composed density, which is closed form.
 dcomposed <- function(x, sigma_u, sigma_v, inefdec = TRUE, log = FALSE) {
   .check_scales(sigma_u, sigma_v, "dcomposed")
+  if (!is.numeric(x)) stop("`x` must be numeric.", call. = FALSE)
   s <- sqrt(sigma_u^2 + sigma_v^2)
   lam <- sigma_u / sigma_v
   e <- if (isTRUE(inefdec)) -x else x
@@ -84,13 +85,18 @@ pcomposed <- function(q, sigma_u, sigma_v, inefdec = TRUE,
   ## log of weight * jacobian * half-normal density at each node.
   lw <- log(gl$weights) - 2 * log1p(-tt) +
     log(2) + stats::dnorm(zz, log = TRUE)
+  ## When sigma_v is small against sigma_u the noise CDF is a near-step these
+  ## nodes cannot resolve; .composed_lcdf() then switches to panels.
+  sp <- list(
+    ldens = function(u) log(2) + stats::dnorm(u, 0, sigma_u, log = TRUE),
+    scale = sigma_u, upper = Inf,
+    noise = list(type = "normal", sigma_v = sigma_v, df = NA_real_)
+  )
+  nd <- list(u = uu, lw = lw)
 
-  out <- vapply(q, function(qi) {
-    ## .logsumexp() drops non-finite terms, which would turn NA into 0.
-    if (is.na(qi)) return(as.numeric(qi))
-    lg <- stats::pnorm(sgn * (qi + s * uu) / sigma_v, log.p = TRUE)
-    .logsumexp(lw + lg)
-  }, numeric(1))
+  ## NA stays NA (.logsumexp() would turn it into 0); names are kept.
+  out <- .composed_lcdf(as.numeric(q), sp, s, sgn, n_nodes, nd, normalise = FALSE)
+  names(out) <- names(q)
   ## The weights sum to 1 only to rounding, so far in the tail the rule can
   ## return a probability a few ulps above 1. A probability is at most 1.
   out <- pmin(out, 0)

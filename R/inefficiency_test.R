@@ -102,6 +102,18 @@ inefficiency_test <- function(object,
       call. = FALSE
     )
   }
+  ## With determinants the model under H0 is a heteroskedastic normal
+  ## regression, not the homoskedastic OLS fit .coelli_ll0() is, and gamma has
+  ## no single value to test.
+  if (!is.null(object$het) || !is.null(object$z_spec) || !is.null(object$v_spec) ||
+    !is.null(object$mu_spec) || !is.null(object$s_spec)) {
+    stop("inefficiency_test(): implemented for the homoskedastic ", mn,
+      " model. This fit has variance or mean determinants (vhet, uhet, muhet ",
+      "or scaling), so the restricted model is not the OLS fit the test ",
+      "compares against; test the determinant coefficients instead.",
+      call. = FALSE
+    )
+  }
   ## COLS has no likelihood and CMLE maximises a constrained one, so neither
   ## the LR mixture nor the Wald statistic of Coelli (1995) applies.
   est <- object$estimator
@@ -139,7 +151,8 @@ inefficiency_test <- function(object,
 
   e <- object$ols_residuals
   if (is.null(e)) {
-    stop("inefficiency_test(): this fit did not store its OLS residuals.", call. = FALSE)
+    stop("inefficiency_test(): this fit did not store its OLS residuals",
+      .no_ols_residuals_why(object), call. = FALSE)
   }
   n <- length(e)
   ll1 <- if (!is.null(object$robust) && !identical(object$robust, "mle")) {

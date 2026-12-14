@@ -158,7 +158,17 @@
     log(max(0.6 * r0$s, .fl)), log(max(0.6 * r1$s, .fl)),
     log(max(0.8 * r0$s, .fl)), log(max(0.8 * r1$s, .fl)),
     pb$coefficients, 0)
-  if (isTRUE(is.numeric(start_val))) start_v <- start_val
+  if (isTRUE(is.numeric(start_val))) {
+    ## A wrong length used to stop inside bobyqa() with "length(lower) == n is
+    ## not TRUE".
+    if (length(start_val) != length(start_v) || any(!is.finite(start_val))) {
+      stop("selsfm(model_name = \"kts\"): `start_val` must be ",
+        length(start_v), " finite numbers (", 2L * k, " frontier ",
+        "coefficients, the four log scales, ", m, " choice coefficients and ",
+        "delta); it has length ", length(start_val), ".", call. = FALSE)
+    }
+    start_v <- as.numeric(start_val)
+  }
   start_v[!is.finite(start_v)] <- 0
 
   like.fn <- function(th, per_obs = FALSE) {

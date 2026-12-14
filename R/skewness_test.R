@@ -43,6 +43,23 @@
   list(stat = delta * asinh(Y / alpha), n = n, m3 = M$m3, b1 = b1)
 }
 
+## Why an "sfareg" fit carries no `ols_residuals`, for the error messages of
+## the tests that read them. Refitting under the current version does not help
+## for the paths that never store them.
+.no_ols_residuals_why <- function(object) {
+  est <- object$estimator
+  if (!is.null(object$het)) {
+    "; sfm() does not store them for a fit with vhet, uhet, muhet or scaling."
+  } else if (!is.null(est) && !identical(est, "mle")) {
+    paste0("; sfm() does not store them for estimator = \"", est, "\".")
+  } else if (identical(object$call[[1L]], as.name("sfm")) ||
+    identical(deparse(object$call[[1L]]), "sfa::sfm")) {
+    "; sfm() stores them from version 1.2.0, so refit."
+  } else {
+    "; they are stored by sfm() and esfm() only."
+  }
+}
+
 ## Robust test of zero third moment (Bai and Ng 2005). The asymptotic variance
 ## of m3 is estimated from the data rather than set to the normal-theory
 ## 6 m2^3: under normal noise the two agree, under heavier-tailed or

@@ -18,7 +18,7 @@ pcomposed(q, sigma_u, sigma_v, inefdec = TRUE, lower.tail = TRUE,
 \item{log, log.p}{Return the log of the density or probability. Use \code{log.p = TRUE} whenever the result may be extremely small.}
 \item{lower.tail}{If \code{TRUE} (the default) probabilities are \eqn{P(\varepsilon \le q)}, otherwise \eqn{P(\varepsilon > q)}. The upper tail is computed \bold{directly} rather than as \eqn{1 - F}; see \sQuote{Details}.}
 \item{method}{\code{"quadrature"} (the default) is deterministic Gauss-Legendre. \code{"simulate"} is the estimator of Amsler, Schmidt and Tsay (2019), kept for comparison.}
-\item{n_nodes}{Quadrature nodes, at least 16.}
+\item{n_nodes}{Quadrature nodes, at least 16. When the noise is much narrower than \eqn{u} (large \eqn{\lambda}), the range of \eqn{u} is cut into panels around the point where the noise distribution function steps from 0 to 1, each panel getting a quarter of \code{n_nodes}; see \sQuote{Details}.}
 \item{R, seed}{Draws and optional seed for \code{method = "simulate"}. The seed is restored afterwards, so the caller's random stream is untouched.}
 }
 \value{A numeric vector the length of \code{x} or \code{q}.}
@@ -32,6 +32,8 @@ with \eqn{s = +1} for a production frontier and \eqn{-1} for a cost frontier. Th
 \bold{The upper tail.} Requesting \code{lower.tail = FALSE} negates the argument of \eqn{\Phi} rather than forming \eqn{1 - F}. At \eqn{q = 30} with \eqn{\sigma_u = \sigma_v = 1} the complement is exactly 1 in double precision while the direct computation returns a finite log-probability below \eqn{-10^{2}}.
 
 \bold{Accuracy.} There is no closed form except at \eqn{\lambda = \sigma_u/\sigma_v} equal to 0 (the normal) or 1, where Amsler, Schmidt and Tsay show \eqn{P(Q) = \Phi(Q/(\sqrt{2}\sigma_u))^2} for the cost case. Against that standard the default quadrature is accurate to about \eqn{10^{-13}} relative at probabilities as small as \eqn{10^{-115}}. It is deliberately used everywhere rather than special-cased at \eqn{\lambda = 1}: the production form of that identity is a complement, which would reintroduce the saturation the function exists to avoid.
+
+When \eqn{\sigma_v} is small against \eqn{\sigma_u}, \eqn{\Phi((q + su)/\sigma_v)} is a near-step in \eqn{u} at \eqn{u = -sq} (or decays within a fraction of \eqn{\sigma_v} of \eqn{u = 0}), too narrow for nodes spread on the scale of \eqn{\sigma_u}. The integral is then taken over panels placed at that point and at multiples of \eqn{\sigma_v} around it, which keeps the relative accuracy near \eqn{10^{-12}} up to \eqn{\lambda = 100} and beyond.
 }
 \references{
 Amsler, C., Schmidt, P. and Tsay, W.-J. (2019). Evaluating the cdf of the distribution of the stochastic frontier composed error. \emph{Journal of Productivity Analysis}, 52(1), 29--35.

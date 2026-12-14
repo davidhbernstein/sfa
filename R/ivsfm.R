@@ -44,6 +44,14 @@ ivsfm <- function(formula,
       call. = FALSE
     )
   }
+  ## Starting values are built from 2SLS; a numeric start_val used to be
+  ## accepted and silently ignored.
+  if (is.numeric(start_val)) {
+    stop("ivsfm(): starting values cannot be supplied; `start_val` takes only ",
+      "TRUE or FALSE (TRUE names $start_v).",
+      call. = FALSE
+    )
+  }
   Start.Time <- Sys.time()
 
   for (nm in c("formula", "endogenous", "instruments")) {
@@ -165,10 +173,40 @@ ivsfm <- function(formula,
     )
   }
 
+  ## The same for a `uhet` term: I(q2^2) beside endogenous = ~q2 would
+  ## otherwise enter the reduced form below as an instrument.
+  if (!is.null(Q)) {
+    tq <- stats::terms(uhet, data = dsub)
+    attr(tq, "intercept") <- 1L # as .rhs_design() builds Q
+    tlq <- attr(tq, "term.labels")
+    tvq <- lapply(tlq, function(l) {
+      tryCatch(all.vars(str2lang(l)), error = function(e) character(0))
+    })
+    q_term <- attr(stats::model.matrix(stats::delete.response(tq), dsub), "assign")
+    q_term <- q_term[q_term > 0L]
+    hidq <- vapply(seq_along(q_term), function(j) {
+      any(tvq[[q_term[j]]] %in% endog_v)
+    }, logical(1))
+    hidq <- colnames(Q)[hidq & !(colnames(Q) %in% colnames(P))]
+    if (length(hidq)) {
+      stop("ivsfm(): `uhet` term(s) ", paste(hidq, collapse = ", "),
+        " use an endogenous variable but are not listed in `endogenous`, so ",
+        "they would be treated as exogenous and used as their own instruments. ",
+        "List them in `endogenous` too (with enough excluded instruments).",
+        call. = FALSE
+      )
+    }
+  }
+
   n_q <- if (is.null(Q)) 0L else ncol(Q)
 
   ## Z: instruments = the INCLUDED exogenous regressors plus the EXCLUDED ones.
   X_exog <- X[, setdiff(colnames(X), colnames(P)), drop = FALSE]
+  ## The exogenous environmental variables are included exogenous regressors
+  ## of the system too (APS 2017), so they belong in the reduced form. Left
+  ## out, xi absorbs their effect on p, mu_c = E[v | xi] is misstated, and
+  ## delta, sigma_u and rho are biased.
+  Q_exog <- if (is.null(Q)) NULL else Q[, setdiff(colnames(Q), colnames(P)), drop = FALSE]
   ## Before R 4.4, reformulate(character(0)) is an error of its own, which
   ## pre-empted the order-condition message below for `instruments = ~1`.
   W <- if (length(inst_v)) {
@@ -176,7 +214,7 @@ ivsfm <- function(formula,
   } else {
     matrix(0, nrow(dsub), 0L)
   }
-  Z <- cbind(X_exog, W)
+  Z <- cbind(X_exog, Q_exog, W)
   Z <- Z[, !duplicated(t(Z)), drop = FALSE]
   L <- ncol(Z)
   n <- length(y)
