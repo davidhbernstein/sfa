@@ -932,6 +932,11 @@ wrong result came without an error or a warning.
   `summary()` show it. This covers `ttsfm()`, `zsfm()`, `lcsfm()`, `copsfm()`,
   `ivsfm()`, `selsfm()` and `psfm()`.
 
+* **`lr_test(fit0, fit1, boundary =)`** compares two nested fits. You say how
+  many restrictions put a parameter on the edge of its space: none gives
+  chi2(q), one the 50:50 chi-bar-square mixture, and more the Kodde and Palm
+  (1986) bounds, with an "inconclusive" zone between them.
+
 * **`skewness_test(test = "robust")`** is the Bai and Ng (2005) third-moment
   test. It estimates the variance of the third moment from the residuals and
   the fit's regressors, so it keeps its size when the noise has fat tails or
