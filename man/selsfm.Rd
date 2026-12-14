@@ -216,7 +216,7 @@ y  <- 0.5 + 0.8 * x1 + v - abs(rnorm(n))
 y[d == 0] <- NA
 dat <- data.frame(y = y, x1 = x1, z1 = z1, d = d)
 
-fit <- selsfm(selection = d ~ z1, frontier = y ~ x1, data = dat, Nsim = 100)
+fit <- selsfm(selection = d ~ z1, frontier = y ~ x1, data = dat, Nsim = 200)
 fit$out
 }
 }

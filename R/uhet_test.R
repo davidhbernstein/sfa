@@ -35,6 +35,15 @@ uhet_test <- function(object, z, data = NULL) {
     stop("`object` must be an \"sfareg\" fit.", call. = FALSE)
   }
   mn <- object$model_name
+  ## The _Z models already let sigma_u depend on z; telling the user that the
+  ## half-normal is not implemented would be wrong.
+  if (mn %in% c("NHN_Z", "NE_Z")) {
+    stop("uhet_test(): this fit already models sigma_u with determinants (",
+      mn, "), so test them by their own coefficients in the fit. ",
+      "uhet_test() is for the homoskedastic ", sub("_Z$", "", mn), " model.",
+      call. = FALSE
+    )
+  }
   if (!mn %in% c("NHN", "NE")) {
     stop("uhet_test(): the correction is not distribution-free: it depends ",
       "on the assumed distribution of u through both the JLMS predictor and ",

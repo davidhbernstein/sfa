@@ -193,12 +193,13 @@ estfun.sfareg <- function(x, ...) {
   base <- ll_i(par)
   n <- length(base)
   eps <- .Machine$double.eps^(1 / 3)
+  u <- .units(x$objective, p)
   sc <- matrix(NA_real_, n, p, dimnames = list(NULL, nm))
   ## A bail penalty is a SENTINEL, not a likelihood value.
   pen_floor <- .SFA_CONSTANTS$MAX_VALUE^0.1 / max(n, 1L)
   n_bailed <- 0L
   for (j in seq_len(p)) {
-    h <- eps * max(abs(par[j]), 1)
+    h <- eps * max(abs(par[j]), if (is.null(u)) 1 else u[j])
     up <- dn <- par
     up[j] <- par[j] + h
     dn[j] <- par[j] - h

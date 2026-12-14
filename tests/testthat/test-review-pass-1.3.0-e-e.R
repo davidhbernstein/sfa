@@ -31,9 +31,11 @@ test_that("residual-based tests say why a fit has no OLS residuals, and ineffici
   d <- data.frame(x = runif(200), z = rnorm(200))
   d$y <- 1 + d$x + rnorm(200, 0, 0.3) - abs(rnorm(200, 0, 0.5))
   fc <- suppressWarnings(sfm(y ~ x, model_name = "NHN", data = d, estimator = "cols"))
-  expect_error(skewness_test(fc), "estimator = \"cols\"")
-  expect_error(spec_test(fc), "estimator = \"cols\"")
+  ## Every sfm() path now stores the OLS residuals, so the residual tests run
+  ## on these fits; inefficiency_test() still refuses them.
+  expect_s3_class(skewness_test(fc), "htest")
+  expect_error(inefficiency_test(fc), "estimator = \"cols\"")
   fh <- suppressWarnings(sfm(y ~ x, model_name = "NHN", data = d, vhet = ~ z))
-  expect_error(skewness_test(fh), "vhet, uhet, muhet or scaling")
+  expect_equal(fh$ols_residuals, fc$ols_residuals)
   expect_error(inefficiency_test(fh), "model under H0 is not OLS")
 })

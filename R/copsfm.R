@@ -544,7 +544,9 @@ copsfm <- function(formula,
   m2 <- mean(e0^2); m3 <- mean(e0^3)
   k3 <- .cop_u_k3(udist)
   su0 <- if (S * m3 < 0) (S * m3 / k3)^(1 / 3) else 0.5 * stats::sd(e0)
-  su0 <- if (is.finite(su0)) max(su0, 1e-3) else max(0.5 * stats::sd(e0), 1e-3)
+  uy <- .unit_of(stats::sd(e0))
+  .fl <- 1e-3 * min(uy, 1)
+  su0 <- if (is.finite(su0)) max(su0, .fl) else max(0.5 * stats::sd(e0), .fl)
   ## Var(eps) = Var(v) + Var(u), and for a generalized logistic at alpha = 1
   ## Var(v) is delta_v^2 pi^2/3 rather than delta_v^2.
   ## Not floored at 0.001 where dependence breaks the moment identity (A90).
@@ -562,8 +564,8 @@ copsfm <- function(formula,
   par_names <- c(colnames(X), "sigma_u",
     if (identical(vdist, "normal")) "sigma_v" else "delta_v")
   span <- pmax(10 * abs(b0), 10)
-  lower1 <- c(b0 - span, log(1e-6), log(1e-6))
-  upper1 <- c(b0 + span, log(1e4), log(1e4))
+  lower1 <- c(b0 - span, rep(log(1e-6 * uy), 2))
+  upper1 <- c(b0 + span, rep(log(1e4 * uy), 2))
   if (identical(vdist, "glogistic")) {
     i_av <- length(start_v) + 1L
     start_v <- c(start_v, 0)                    # alpha_v = 1, the symmetric case
@@ -613,7 +615,7 @@ copsfm <- function(formula,
     ## would collapse estfun()'s matrix to a single row.
     .bail <- function() if (isTRUE(per_obs)) rep(-.PEN / n, n) else .PEN
     if (!all(is.finite(th))) return(.bail())
-    su <- exp(pmin(th[i_su], 12)); sv <- exp(pmin(th[i_sv], 12))
+    su <- exp(pmin(th[i_su], 12 + log(uy))); sv <- exp(pmin(th[i_sv], 12 + log(uy)))
     ## CLAMPED, not rejected.
     av <- if (is.na(i_av)) 1 else {
       exp(min(max(th[i_av], log(.GL_ALPHA[1L])), log(.GL_ALPHA[2L])))
@@ -628,6 +630,8 @@ copsfm <- function(formula,
     -sum(ll)
   }
 
+  like.fn <- .with_units(like.fn,
+    c(.unit_beta(X, uy), rep(1, length(start_v) - k)))
   Opt.Bobyqa <- opt.bobyqa(fn = like.fn, start_v = start_v,
     lower.bobyqa = lower1, upper.bobyqa = upper1,
     maxit.bobyqa = maxit.bobyqa, bob.TF = TRUE, rhobeg = NA, rhoend = NA,
@@ -658,7 +662,7 @@ copsfm <- function(formula,
     st_err <- if (isTRUE(as.numeric(sum(colMeans(opt$hessian))) == 0)) {
       rep(NA, length(opt$par))
     } else {
-      tryCatch(suppressWarnings(sqrt(diag(solve(opt$hessian)))),
+      tryCatch(suppressWarnings(sqrt(diag(.solve_hessian(opt$hessian)))),
         error = function(e) rep(NA_real_, length(opt$par))
       )
     }

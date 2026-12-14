@@ -123,14 +123,12 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
     ## With frequency weights the latter understated every standard error
     ## against the same data with the rows replicated.
     w <- object$weights
-    V <- tryCatch(
-      if (is.numeric(w) && length(w) == nrow(G)) {
-        solve(crossprod(G, G * ifelse(w > 0, 1 / w, 0)))
-      } else {
-        solve(crossprod(G))
-      },
-      error = function(e) NULL
-    )
+    .opg <- if (is.numeric(w) && length(w) == nrow(G)) {
+      crossprod(G, G * ifelse(w > 0, 1 / w, 0))
+    } else {
+      crossprod(G)
+    }
+    V <- tryCatch(.solve_hessian(.opg, .units(object$objective, ncol(G))), error = function(e) NULL)
     if (is.null(V)) {
       stop("vcov(type = \"bhhh\"): the outer product of gradients is singular.",
         .sfa_dead_parameters(object, G),
@@ -155,7 +153,7 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
     }
     ## BHHH needs no Hessian but still inverts crossprod(G), which these flat
     ## fits often kill too. notes/code_history/sfareg_methods.md.
-    bhhh_ok <- !is.null(tryCatch(solve(crossprod(G)), error = function(e) NULL))
+    bhhh_ok <- !is.null(tryCatch(.solve_hessian(crossprod(G), .units(object$objective, ncol(G))), error = function(e) NULL))
     bhhh_hint <- if (bhhh_ok) {
       " type = \"bhhh\" needs no Hessian and is defined here."
     } else {
@@ -671,12 +669,10 @@ predict.sfareg <- function(object, newdata = NULL,
                            type = c("frontier", "response", "efficiency"), ...) {
   type <- match.arg(type)
   if (identical(type, "efficiency")) {
+    ## With newdata, the residual comes from newdata's own response and the
+    ## fit's predictor is evaluated on it at the fitted parameters.
     if (!is.null(newdata)) {
-      stop("type = \"efficiency\" is only available for the estimation sample: ",
-        "predicting efficiency requires the composed residual, which needs ",
-        "the response.",
-        call. = FALSE
-      )
+      return(.predict_eff_newdata(object, newdata))
     }
     ## The same chain efficiency(type = "bc") walks (A78), so the two
     ## generics cannot disagree about whether a fit has an efficiency: esfm()

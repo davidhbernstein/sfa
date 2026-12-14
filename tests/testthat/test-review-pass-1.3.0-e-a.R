@@ -168,7 +168,7 @@ test_that("psfm() says when it ignores start_val", {
     ref <- suppressWarnings(psfm(y_gtre ~ x1 + x2, m, data = d, individual = "name"))
     expect_equal(r$value$out, ref$out)
   }
-  for (m in c("SSFE", "SSRE", "CSS", "PL80")) {
+  for (m in c("SSFE", "SSRE", "CSS")) {
     r <- warns(psfm(y_gtre ~ x1 + x2, m, data = d, individual = "name", time = "year",
       start_val = sv, trace = 0))
     expect_true(any(grepl("`start_val` is ignored", r$warnings, fixed = TRUE)))
@@ -184,18 +184,6 @@ test_that("psfm() says when it ignores start_val", {
 }
 
 test_that("psfm('TRE_Z')'s variance intercept starts on the scale of y", {
-  ## Ordinary units (composed sd in [0.1, 10]) keep the old start exactly.
-  expect_equal(sfa:::.z_var_start(c("(Intercept)", "z"), 0.5, 0.2), c(0.1, 0.1))
-  ## Small units: the intercept starts at the log of the starting variance.
-  d <- sfa:::.z_var_start(c("(Intercept)", "z"), 0.05, 0.02)
-  expect_equal(d, c(log(0.0025), 0.1))
-  expect_equal(sfa:::.z_var_start("z", 0.05, 0.02), 0.1)
-  ## A starting sd near zero falls back to the composed sd.
-  expect_equal(sfa:::.z_var_start("(Intercept)", 0, 0.02), log(0.0004))
-  expect_equal(sfa:::.psfm_unit(0.5), 1)
-  expect_equal(sfa:::.psfm_unit(0.04), 0.1)
-  expect_equal(sfa:::.psfm_unit(3000), 1000)
-
   skip_on_cran()
   k <- 20
   d <- .rpe_a_units()

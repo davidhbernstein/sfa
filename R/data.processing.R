@@ -302,7 +302,8 @@ pcs_c <- function(Y, inefdec = TRUE, Method = formals(psfm)$Method) {
   lambda <- sigma_u / sigma_v
   sigma <- sqrt(sigma_u^2 + sigma_v^2)
 
-  start_v <- unname(c(lambda, sigma, beta_0))
+  uy <- .unit_of(stats::sd(Y))
+  start_v <- unname(c(lambda, sigma * uy, beta_0 * uy))
   inefdec_n <- if (isTRUE(inefdec)) {
     1
   } else {
@@ -316,10 +317,10 @@ pcs_c <- function(Y, inefdec = TRUE, Method = formals(psfm)$Method) {
       pmax(pnorm(-eps * x[1] / x[2]), eps * 0 + .Machine$double.eps)))
     return(-like[is.finite(like)])
   }
-  opt <- optim(
+  opt <- .optim_u(
     par = start_v,
-    fn = fn,
-    lower = c(rep(0.01, 2), -Inf),
+    fn = .with_units(fn, c(1, uy, uy)),
+    lower = c(0.01, 0.01 * uy, -Inf),
     control = list(maxit = 300, REPORT = 1, trace = 0, pgtol = 0),
     hessian = FALSE,
     method = Method

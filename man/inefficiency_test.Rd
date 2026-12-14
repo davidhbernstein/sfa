@@ -7,7 +7,8 @@ inefficiency_test(object, test = "lr_1sided",
 }
 \arguments{
 \item{object}{An \code{"sfareg"} fit from \code{\link{sfm}}, with
-\code{model_name = "NHN"} or \code{"NTN"}, fitted without \code{vhet},
+\code{model_name = "NHN"} or \code{"NTN"}, fitted by maximum likelihood
+(\code{estimator = "mle"}, the default) and without \code{vhet},
 \code{uhet}, \code{muhet} or \code{scaling}: with \code{vhet} the model under
 the null is not OLS, and the coefficients on inefficiency's determinants are not
 identified under it. For other fits, \code{\link{skewness_test}} tests for
@@ -99,7 +100,7 @@ likelihood estimators and likelihood ratio tests under nonstandard
 conditions. \emph{Journal of the American Statistical Association}
 \bold{82}, 605--610.
 }
-\seealso{\code{\link{skewness_test}}, \code{\link{spec_test}}, \code{\link{sfm}}}
+\seealso{\code{\link{skewness_test}}, \code{\link{spec_test}}, \code{\link{sfm}}, \code{\link{lr_test}} for other nested comparisons}
 \examples{
 d <- data_gen_cs(N = 300, rand = 7, sig_u = 1, sig_v = 0.5, cons = 0.5,
                  beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1)

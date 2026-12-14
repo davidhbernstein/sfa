@@ -97,3 +97,68 @@ test_that("it refuses what it cannot compute", {
   expect_error(skewness_test(rnorm(4), test = "agostino"), "not computable")
   expect_error(skewness_test(rep(1, 50)), "zero variance")
 })
+
+test_that("test = \"robust\" equals the normal-theory test under normal noise", {
+  ## The influence-function variance estimates 6 m2^3 when the noise is normal,
+  ## so on a large normal sample the two statistics are close.
+  set.seed(11)
+  e <- rnorm(20000)
+  a <- skewness_test(e, test = "coelli", alternative = "two.sided")
+  b <- skewness_test(e, test = "robust", alternative = "two.sided")
+  expect_equal(unname(b$statistic), unname(a$statistic), tolerance = 0.05)
+  expect_identical(b$m3, a$m3)
+  expect_match(b$method, "Bai and Ng")
+})
+
+test_that("test = \"robust\" matches a hand-coded sandwich", {
+  set.seed(12)
+  x <- rnorm(300)
+  y <- 1 + 0.5 * x + rnorm(300) * exp(0.4 * x)
+  e <- residuals(lm(y ~ x))
+  X <- cbind(1, x)
+  n <- length(e)
+  ## Mean only: psi = e^3 - m3 - 3 m2 e.
+  m2 <- mean(e^2); m3 <- mean(e^3)
+  psi <- e^3 - m3 - 3 * m2 * e
+  z0 <- sqrt(n) * m3 / sqrt(mean(psi^2))
+  expect_equal(unname(skewness_test(e, test = "robust")$statistic), z0,
+    tolerance = 1e-10)
+  ## With the regressors: h = x'(X'X/n)^{-1} E[e^2 x].
+  h <- as.numeric(X %*% solve(crossprod(X) / n, colMeans(e^2 * X)))
+  psi <- e^3 - m3 - 3 * h * e
+  z1 <- sqrt(n) * m3 / sqrt(mean(psi^2))
+  expect_equal(sfa:::.skew_robust(e, X)$stat, z1, tolerance = 1e-10)
+})
+
+test_that("test = \"robust\" on a fit uses the fit's regressors", {
+  skip_on_cran()
+  set.seed(13)
+  d <- data.frame(x1 = rnorm(250), x2 = rnorm(250))
+  d$y <- 1 + 0.5 * d$x1 - 0.3 * d$x2 + rnorm(250, 0, 0.4) * exp(0.4 * d$x1) -
+    abs(rnorm(250, 0, 0.5))
+  f <- suppressWarnings(sfm(y ~ x1 + x2, model_name = "NHN", data = d))
+  r <- skewness_test(f, test = "robust")
+  X <- cbind(1, d$x1, d$x2)
+  expect_equal(unname(r$statistic),
+    sfa:::.skew_robust(f$ols_residuals, X)$stat, tolerance = 1e-10)
+  expect_identical(r$wrong_skew, f$wrong_skew)
+})
+
+test_that("test = \"robust\" holds its size under heavy-tailed and heteroskedastic noise", {
+  skip_on_cran()
+  ## The normal-theory tests over-reject here (about 0.25 under Laplace noise
+  ## and 0.3 under heteroskedastic noise at n = 400, measured); the robust one
+  ## stays near 0.05. 600 replications keep the check under a few seconds; the
+  ## bound allows for that Monte Carlo error.
+  set.seed(14)
+  rej <- function(gen) {
+    mean(replicate(600, {
+      x <- rnorm(400)
+      y <- 1 + 0.5 * x + gen(x)
+      e <- residuals(lm(y ~ x))
+      c(sfa:::.skew_robust(e, cbind(1, x))$stat, sfa:::.skew_coelli(e)$stat)
+    })[1, ] < stats::qnorm(0.05))
+  }
+  expect_lt(rej(function(x) (rexp(400) - rexp(400)) / sqrt(2)), 0.08)
+  expect_lt(rej(function(x) rnorm(400) * exp(0.5 * x)), 0.08)
+})

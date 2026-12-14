@@ -58,7 +58,7 @@
   \item{REPORT, trace, pgtol}{Accepted but not used by \code{psfm()}: the optimizer's own tracing is controlled by \code{verbose}.}
   \item{individual}{Character. Name of the column in \code{data} identifying the individual unit (firm, region, ...). An error if \code{data} has no such column. May be omitted when \code{data} is a \code{plm::pdata.frame}, whose individual index is then used.}
   \item{halton_num}{Number of simulation draws per firm for the simulated-ML models (\code{"GTRE"} with \code{estimator = "sml"}, \code{"GTRE_Z"}, and \code{"TRE"} and \code{"TRE_Z"} with \code{integration = "simulate"}; under the default quadrature the last two use no draws). Despite the name, it counts draws of whichever sequence \code{sim_type} selects. \code{NULL} uses \eqn{\lceil\sqrt{n}\rceil + 100}.}
-  \item{start_val}{starting value (optional). \code{"GTRE_SEQ1"}, \code{"GTRE_SEQ2"}, \code{"SSFE"}, \code{"SSRE"}, \code{"SSCRE"}, \code{"CSS"}, \code{"LS"}, \code{"KSS"}, \code{"PL80"}, \code{"BC92"}, \code{"K1990"} and \code{"K1990modified"} do not use it and say so with a warning. Elsewhere it is used as given: for \code{"TRE"} and \code{"TRE_Z"}, a fit from a supplied start is not restarted when \code{sigr} ends at zero, as a default fit is.}
+  \item{start_val}{starting value (optional), in the optimizer's parameter order. \code{"GTRE_SEQ1"}, \code{"GTRE_SEQ2"}, \code{"SSFE"}, \code{"SSRE"}, \code{"SSCRE"}, \code{"CSS"}, \code{"LS"} and \code{"KSS"} do not use it and say so with a warning. Elsewhere it is used as given: for \code{"TRE"} and \code{"TRE_Z"}, a fit from a supplied start is not restarted when \code{sigr} ends at zero, as a default fit is. For \code{"PL80"}, \code{"BC92"}, \code{"K1990"} and \code{"K1990modified"} the order is \code{sigma_v}, \code{sigma_u}, the frontier coefficients, then the decay parameters.}
   \item{gamma}{Logical. Report the variance parameters in the \eqn{\gamma = \sigma_u^2/(\sigma_u^2 + \sigma_v^2)} parameterization instead of the default. Defaults to \code{FALSE}. Only \code{"TFE"} and \code{"TFE_WMLE"} use it; for any other \code{model_name}, \code{gamma = TRUE} is ignored with a warning (from 1.3.0; earlier versions ignored it silently). \code{"PL80"}, \code{"BC92"}, \code{"K1990"} and \code{"K1990modified"} always report \code{gamma}.}
   \item{PSopt}{use psoptim optimization routine (T or F)}
   \item{optHessian}{Logical. Finish with \code{optim()} and a numerically differentiated Hessian? Standard errors and t-values require \code{TRUE}, the default. With \code{FALSE} the final \code{optim} stage is not run at all, so the estimates reported are the preceding stage's and can differ from the default fit's wherever that stage had not already converged. \code{"PL80"}, \code{"BC92"}, \code{"K1990"} and \code{"K1990modified"} are the exception: their final stage runs either way, so \code{FALSE} costs only the Hessian.}
@@ -500,11 +500,13 @@ ssre_fit    <-  psfm(formula = y_tre ~ x1 + x2, model_name = "SSRE",
 sscre_fit   <-  psfm(formula = y_tre ~ x1 + x2, model_name = "SSCRE",
                      data = data_trial, individual = "name", time = "year")
 
-## Kneip, Sickles and Song (2012): the temporal basis and its dimension are
-## both estimated. Inspect what the criterion chose before trusting it.
+## Kneip, Sickles and Song (2012): the temporal basis is estimated. With
+## six periods the automatic choice of its dimension is capped at
+## floor(T/2) = 3 and warns when it reaches the cap, so L is fixed here; on a
+## longer panel leave kss_L = "auto" and inspect $kss$L.
 kss_fit     <-  psfm(formula = y_tre ~ x1 + x2, model_name = "KSS",
-                     data = data_trial, individual = "name", time = "year")
-kss_fit$kss$L                 # selected dimension
-kss_fit$kss$eigenvalues       # was the choice close?
+                     data = data_trial, individual = "name", time = "year",
+                     kss_L = 1L)
+kss_fit$kss$eigenvalues       # is one dimension enough?
 }
 }

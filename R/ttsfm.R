@@ -284,9 +284,10 @@ ttsfm <- function(formula,
 
 
   ## Default starting values for variance equations
-  delta <- rep(0.1, length(z_vars))
-  delta_p <- rep(0.1, length(zp_vars))
   plm_lm <- lm(formula_x, data_orig)
+  uy <- .unit_of(stats::sd(plm_lm$residuals))
+  ## log of the response's unit on each block's intercept, on that block's link.
+  .lu <- if (identical(z_link, "sd")) log(uy) else 2 * log(uy)
   beta_0_st <- if (isTRUE(intercept == 0)) {
     NA
   } else {
@@ -300,7 +301,7 @@ ttsfm <- function(formula,
   beta_0 <- beta_0_st
   ## The likelihood reads this slot as log(sigma_v) -- every branch below forms
   ## sigv as exp(p[nr + 1]).
-  sigma_v <- log(0.2)
+  sigma_v <- log(0.2 * uy)
 
   DR2 <- data_proc2(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var, x_vars_vec, halton_num = NA, individual = NA, N, model_name, rand.gtre = NULL,
     fancy_vars_zp = DR1$fancy_vars_zp, data_zp = DR1$data_zp)
@@ -311,6 +312,14 @@ ttsfm <- function(formula,
   data_i_vars <- DR2$data_i_vars
   data_z_vars <- as.matrix(data.frame(subset(data, select = z_vars)))
   data_zp_vars <- as.matrix(data.frame(subset(data, select = zp_vars)))
+
+  .delta0 <- function(Z) {
+    u <- .unit_z(Z)
+    const <- apply(Z, 2L, function(z) all(z == z[1L]))
+    0.1 * u + ifelse(const, .lu, 0)
+  }
+  delta <- .delta0(data_z_vars)
+  delta_p <- .delta0(data_zp_vars)
 
   ## The sigma_v design.
   Zv <- .het_design(vhet, data, "vhet", caller = "ttsfm")
@@ -353,6 +362,9 @@ ttsfm <- function(formula,
       unname(c(beta_0, beta_hat, sigma_v_block, delta, delta_p))
     }
   }
+
+  .tt_units <- c(.unit_beta(data_i_vars, uy), .unit_z(Zv), .unit_z(data_z_vars),
+    .unit_z(data_zp_vars))
 
   ## Output label matrix
   out <- matrix(0, nrow = 3, ncol = length(start_v))
@@ -423,18 +435,25 @@ ttsfm <- function(formula,
       sigw <- pmax(sigw, .SFA_CONSTANTS$MIN_POSITIVE)
 
       e <- Y - data_i_vars %*% p[1:nr]
+      denom <- sigu + sigw
+
       a <- (sigv^2) / (2 * sigw^2) - e / sigw
       b <- e / sigv - sigv / sigw
 
       alpha <- e / sigu + (sigv^2) / (2 * sigu^2)
       beta <- -e / sigv - sigv / sigu
 
-      denom <- sigu + sigw
-
       ## log(pnorm(beta) e^alpha + pnorm(b) e^a) by log-sum-exp: nothing to
-      ## clip and neither pnorm() can underflow (gap A32).
+      ## clip and neither pnorm() can underflow (gap A32). Where a tilt is
+      ## large its two terms cancel, so those entries go through .log_exp_phi().
       l1 <- pnorm(beta, log.p = TRUE) + alpha
       l2 <- pnorm(b, log.p = TRUE) + a
+      .b1 <- which(!is.finite(alpha) | abs(alpha) > 50)
+      .b2 <- which(!is.finite(a) | abs(a) > 50)
+      if (length(.b1)) l1[.b1] <- .log_exp_phi(as.numeric(e)[.b1], rep_len(sigv, length(e))[.b1],
+        rep_len(as.numeric(1 / sigu), length(e))[.b1])
+      if (length(.b2)) l2[.b2] <- .log_exp_phi(-as.numeric(e)[.b2], rep_len(sigv, length(e))[.b2],
+        rep_len(as.numeric(1 / sigw), length(e))[.b2])
       ll <- -log(denom) + pmax(l1, l2) + log1p(exp(-abs(l1 - l2)))
 
       ## NOTE: fn is passed to minimizers (bobyqa/psoptim/optim all minimize
@@ -444,6 +463,7 @@ ttsfm <- function(formula,
 
     Start.Time <- start.time()
 
+    fn <- .with_units(fn, .tt_units)
     Opt <- .tt_optimize(fn, start_v, formula, n_x_vars, n_z_vars, n_zp_vars, n_zv_vars,
       maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
       maxit.psoptim = maxit.psoptim, PSopt = PSopt, maxit.optim = maxit.optim,
@@ -618,6 +638,7 @@ ttsfm <- function(formula,
 
     Start.Time <- start.time()
 
+    fn <- .with_units(fn, .tt_units)
     Opt <- .tt_optimize(fn, start_v, formula, n_x_vars, n_z_vars, n_zp_vars, n_zv_vars,
       maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
       maxit.psoptim = maxit.psoptim, PSopt = PSopt, maxit.optim = maxit.optim,
@@ -783,6 +804,7 @@ ttsfm <- function(formula,
 
     Start.Time <- start.time()
 
+    fn <- .with_units(fn, .tt_units)
     Opt <- .tt_optimize(fn, start_v, formula, n_x_vars, n_z_vars, n_zp_vars, n_zv_vars,
       maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
       maxit.psoptim = maxit.psoptim, PSopt = PSopt, maxit.optim = maxit.optim,
