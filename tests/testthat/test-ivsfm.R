@@ -252,3 +252,93 @@ test_that("IVLIML does not walk into the rho = -10/sqrt(101) corner", {
     expect_gt(p[["rho_x2"]], 0)
   }
 })
+
+test_that("ivsfm() reports rho with the right sign for a cost frontier", {
+  d <- .rp3d_iv()
+  fp <- ivsfm(y ~ x1 + x2, ~x2, ~w1, data = d, model_name = "IVCF")
+  fc <- ivsfm(yc ~ x1 + x2, ~x2, ~w1, data = d, model_name = "IVCF", inefdec = FALSE)
+  ## corr(v, xi) = +0.7 in both; the cost fit used to report about -0.7.
+  expect_gt(fp$rho, 0.4)
+  expect_gt(fc$rho, 0.4)
+  ## The mirror: -y on the production data is a cost frontier with noise -v,
+  ## so rho flips and nothing else changes.
+  dm <- d; dm$y <- -d$y
+  fm <- ivsfm(y ~ x1 + x2, ~x2, ~w1, data = dm, model_name = "IVCF", inefdec = FALSE)
+  expect_equal(fm$rho, -fp$rho, tolerance = 1e-4)
+  expect_equal(fm$opt$value, fp$opt$value, tolerance = 1e-8)
+  expect_equal(fm$jlms, fp$jlms, tolerance = 1e-4)
+})
+
+test_that("ivsfm() stores the rows it used, so fitted() and residuals() align", {
+  d <- .rp3d_iv()
+  d$w1[c(5, 9)] <- NA
+  for (mn in c("IVCF", "C2SLS")) {
+    f <- ivsfm(y ~ x1 + x2, ~x2, ~w1, data = d, model_name = mn)
+    expect_identical(f$used_rows, setdiff(seq_len(nrow(d)), c(5L, 9L)))
+    b <- f$coefficients[c("(Intercept)", "x1", "x2")]
+    keep <- f$used_rows
+    expect_equal(fitted(f), as.numeric(cbind(1, d$x1, d$x2)[keep, ] %*% b), info = mn)
+    expect_length(residuals(f), f$nobs)
+    expect_length(predict(f), f$nobs)
+  }
+})
+
+test_that("ivsfm() accepts a transformed endogenous regressor", {
+  d <- .rp3d_iv()
+  d$ex2 <- exp(d$x2)
+  f0 <- ivsfm(y ~ x1 + x2, ~x2, ~w1, data = d, model_name = "IVCF")
+  f1 <- ivsfm(y ~ x1 + log(ex2), ~log(ex2), ~w1, data = d, model_name = "IVCF")
+  expect_equal(unname(f1$coefficients), unname(f0$coefficients), tolerance = 1e-4)
+  expect_true("rho_log(ex2)" %in% names(f1$coefficients))
+  expect_identical(rownames(f1$vcov_rho), "rho_log(ex2)")
+  ## Declared untransformed, it does not match the frontier term.
+  expect_error(ivsfm(y ~ x1 + log(ex2), ~ex2, ~w1, data = d, model_name = "IVCF"),
+    "appear in neither the frontier")
+})
+
+test_that("ivsfm() refuses a frontier term that hides an endogenous variable", {
+  d <- .rp3d_iv()
+  ## I(x2^2) used to be kept as an exogenous regressor and instrument.
+  expect_error(ivsfm(y ~ x1 + x2 + I(x2^2), ~x2, ~w1, data = d, model_name = "IVCF"),
+    "I\\(x2\\^2\\)")
+  expect_error(ivsfm(y ~ x1 * x2, ~x2, ~w1, data = d, model_name = "IVCF"),
+    "x1:x2")
+  ## Listed as endogenous, with enough instruments, it fits.
+  f <- ivsfm(y ~ x1 + x2 + I(x2^2), ~x2 + I(x2^2), ~w1 + I(w1^2), data = d,
+    model_name = "IVCF")
+  expect_true(all(c("rho_x2", "rho_I(x2^2)") %in% names(f$coefficients)))
+})
+
+test_that("ivsfm(): an exogenous uhet variable is an instrument in the reduced form", {
+  skip_on_cran()
+  ## APS (2017): the reduced form of the endogenous block is on ALL exogenous
+  ## variables of the system. An exogenous environmental variable was left out
+  ## of it, so xi absorbed its effect on x2 and delta, sigma_u and rho were
+  ## biased (delta 0.71 against a true 0.5 at n = 5000).
+  set.seed(8)
+  n <- 1500
+  x1 <- rnorm(n); w <- rnorm(n); q1 <- rnorm(n)
+  xi <- rnorm(n)
+  v <- 0.3 * (0.6 * xi + 0.8 * rnorm(n))
+  x2 <- 0.5 * w + 1.0 * q1 + 0.3 * x1 + xi
+  u <- abs(rnorm(n)) * 0.5 * exp(0.5 * q1)
+  d <- data.frame(y = 1 + 0.5 * x1 + 0.7 * x2 + v - u, x1, x2, w, q1)
+
+  f <- ivsfm(y ~ x1 + x2, ~x2, ~w, data = d, uhet = ~q1, model_name = "IVCF")
+  ## Listing q1 among the instruments as well changes nothing: it is already
+  ## there.
+  g <- ivsfm(y ~ x1 + x2, ~x2, ~ w + q1, data = d, uhet = ~q1,
+    model_name = "IVCF")
+  expect_equal(coef(f), coef(g), tolerance = 1e-6)
+  expect_equal(nrow(f$Pi), 4L) # intercept, x1, q1, w
+  expect_equal(unname(coef(f)["delta_q1"]), 0.5, tolerance = 0.15)
+
+  ## A uhet term built from an endogenous variable must itself be declared
+  ## endogenous, as a frontier term must.
+  set.seed(9)
+  d$q2 <- 0.5 * d$w + rnorm(n)
+  expect_error(
+    ivsfm(y ~ x1, ~q2, ~w, data = d, uhet = ~ q2 + I(q2^2), model_name = "IVCF"),
+    "I\\(q2\\^2\\).*endogenous"
+  )
+})

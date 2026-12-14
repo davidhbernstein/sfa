@@ -61,3 +61,18 @@ test_that("latent class and _Z fits get a clear refusal from the residual tests"
   fz <- suppressWarnings(sfm(y ~ x1 + x2 | z1, model_name = "NHN_Z", data = d, verbose = FALSE))
   expect_error(uhet_test(fz, ~z1, data = d), "already models sigma_u")
 })
+
+test_that("residual-based tests say why a fit has no OLS residuals, and inefficiency_test() refuses determinants", {
+  skip_on_cran()
+  set.seed(1)
+  d <- data.frame(x = runif(200), z = rnorm(200))
+  d$y <- 1 + d$x + rnorm(200, 0, 0.3) - abs(rnorm(200, 0, 0.5))
+  fc <- suppressWarnings(sfm(y ~ x, model_name = "NHN", data = d, estimator = "cols"))
+  ## Every sfm() path now stores the OLS residuals, so the residual tests run
+  ## on these fits; inefficiency_test() still refuses them.
+  expect_s3_class(skewness_test(fc), "htest")
+  expect_error(inefficiency_test(fc), "estimator = \"cols\"")
+  fh <- suppressWarnings(sfm(y ~ x, model_name = "NHN", data = d, vhet = ~ z))
+  expect_equal(fh$ols_residuals, fc$ols_residuals)
+  expect_error(inefficiency_test(fh), "model under H0 is not OLS")
+})

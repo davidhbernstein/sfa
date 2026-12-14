@@ -142,3 +142,32 @@ test_that("it refuses a sample that cannot support two frontiers", {
     "SEPARATE frontier to each regime|more observations than it has"
   )
 })
+
+## ---- selsfm(model_name = "kts") -------------------------------------------
+
+test_that("a KTS fit keeps its data and the rows it used", {
+  skip_on_cran()
+  set.seed(2); n <- 300
+  z <- rnorm(n); x <- rnorm(n); I <- as.numeric(0.3 + z + rnorm(n) > 0)
+  y <- ifelse(I == 1, 1 + 0.5 * x, 0.5 + 0.8 * x) + rnorm(n, 0, 0.2) -
+    abs(rnorm(n, 0, 0.4))
+  d <- data.frame(y, x, z, I)
+  d$z[4] <- NA
+  f <- selsfm(I ~ z, y ~ x, data = d, model_name = "kts", n_nodes = 16)
+  expect_identical(f$data, d)
+  expect_identical(f$used_rows, setdiff(seq_len(n), 4L))
+  expect_equal(f$nobs, n - 1L)
+  ## Two frontiers, so the single-frontier methods refuse it by name.
+  expect_error(fitted(f), "two frontiers")
+  expect_error(residuals(f), "two frontiers")
+  expect_error(efficiency(f, logDepVar = FALSE), "two frontiers")
+  expect_length(efficiency(f), n - 1L)
+})
+
+test_that("selsfm(kts) checks the length of start_val", {
+  set.seed(1)
+  d <- data.frame(y = rnorm(60), x1 = rnorm(60), s = rep(0:1, 30), z = rnorm(60))
+  ## 4 frontier coefficients, 4 log scales, 2 choice coefficients, delta.
+  expect_error(selsfm(s ~ z, y ~ x1, data = d, model_name = "kts",
+    start_val = c(1, 2, 3)), "must be 11 finite numbers")
+})
