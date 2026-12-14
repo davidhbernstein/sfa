@@ -1326,7 +1326,13 @@ wrong result came without an error or a warning.
 * **`predict(type = "efficiency", newdata =)` works for cross-section `sfm()`
   fits.** It builds the residual from the response in `newdata` and calls the
   fit's own predictor at the fitted parameters; it refused outright before.
-  Panels, `*het` fits, moment estimators and simulated NLN/NW still refuse.
+  Other panels, `*het` fits, moment estimators and simulated NLN/NW still refuse.
+
+* **`predict(type = "efficiency", newdata =)` works for `psfm()` PL80, BC92,
+  K1990 and K1990modified fits.** Each firm's rows in `newdata` give its
+  conditional efficiency at the fitted parameters, so the estimation data
+  returns `$exp_u_hat`. Firms outside the estimation sample are refused, and so
+  are periods a label-ordered fit never saw.
 
 * **`selsfm(model_name = "kts")`'s `jlms` weighted the two regimes
   equally.** It now uses the mixture weight phi_i the likelihood uses, so it is
