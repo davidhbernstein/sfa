@@ -43,9 +43,69 @@
   list(stat = delta * asinh(Y / alpha), n = n, m3 = M$m3, b1 = b1)
 }
 
+## Robust test of zero third moment (Bai and Ng 2005). The asymptotic variance
+## of m3 is estimated from the data rather than set to the normal-theory
+## 6 m2^3: under normal noise the two agree, under heavier-tailed or
+## heteroskedastic noise 6 m2^3 is too small and the M3T test over-rejects.
+## psi_i is the influence function of m3, including the term from estimating
+## the location: with residuals from a regression on X, ehat = e - x'(bhat - b)
+## and d m3 / d b = -3 E[e^2 x], so psi_i = e_i^3 - m3 - 3 h_i e_i with
+## h_i = x_i' (X'X/n)^{-1} E[e^2 x]. With X a column of ones (or no X) h_i is
+## m2, Bai and Ng's correction for the estimated mean; with heteroskedastic
+## noise E[e^2 x] is not m2 E[x], and the regressors enter as well.
+.skew_robust <- function(e, X = NULL) {
+  e <- as.numeric(e)
+  ok <- is.finite(e)
+  if (!is.null(X)) ok <- ok & stats::complete.cases(X)
+  e <- e[ok]
+  n <- length(e)
+  ec <- e - mean(e)
+  m2 <- mean(ec^2)
+  m3 <- mean(ec^3)
+  if (n < 8L || !is.finite(m2) || m2 <= 0) {
+    return(list(stat = NA_real_, n = n, m3 = m3, b1 = NA_real_))
+  }
+  if (is.null(X)) {
+    h <- rep(m2, n)
+  } else {
+    X <- cbind(1, as.matrix(X)[ok, , drop = FALSE])
+    q <- qr(X)
+    X <- X[, q$pivot[seq_len(q$rank)], drop = FALSE]
+    g <- colMeans(ec^2 * X)
+    h <- as.numeric(X %*% solve(crossprod(X) / n, g))
+  }
+  psi <- ec^3 - m3 - 3 * h * ec
+  s2 <- mean(psi^2)
+  if (!is.finite(s2) || s2 <= 0) {
+    return(list(stat = NA_real_, n = n, m3 = m3, b1 = m3 / m2^1.5))
+  }
+  list(stat = sqrt(n) * m3 / sqrt(s2), n = n, m3 = m3, b1 = m3 / m2^1.5)
+}
+
+## The frontier design an sfm() fit's OLS residuals came from, or NULL when it
+## cannot be rebuilt to match them (then the robust test corrects for the mean
+## only, and says so).
+.skew_ols_design <- function(object, e) {
+  X <- tryCatch(
+    {
+      dat <- .sfa_complete_rows(object, .sfa_data(object))
+      f1 <- stats::formula(Formula::Formula(object$formula), lhs = 1, rhs = 1)
+      tt <- stats::delete.response(stats::terms(f1, data = dat))
+      stats::model.matrix(tt, data = dat)
+    },
+    error = function(err) NULL
+  )
+  if (is.null(X) || nrow(X) != length(e) || any(!is.finite(X))) return(NULL)
+  ## OLS residuals are orthogonal to the design they came from; if these are
+  ## not, the rebuilt design is not that one.
+  sc <- sqrt(colSums(X^2)) * sqrt(sum(e^2))
+  if (any(abs(crossprod(X, e)) > 1e-6 * pmax(sc, 1e-300))) return(NULL)
+  X
+}
+
 ## skewness_test(object, test, alternative)
 skewness_test <- function(object,
-                          test = c("agostino", "coelli"),
+                          test = c("agostino", "coelli", "robust"),
                           alternative = c("auto", "less", "greater", "two.sided")) {
   test <- match.arg(test)
   alternative <- match.arg(alternative)
@@ -78,7 +138,18 @@ skewness_test <- function(object,
     )
   }
 
-  res <- switch(test, coelli = .skew_coelli(e), agostino = .skew_agostino(e))
+  design_note <- NULL
+  if (identical(test, "robust")) {
+    X <- if (inherits(object, "sfareg")) .skew_ols_design(object, e) else NULL
+    if (inherits(object, "sfareg") && is.null(X)) {
+      design_note <- paste0("the fit's design matrix could not be rebuilt, so ",
+        "the variance corrects for the estimated mean only")
+    }
+  }
+  res <- switch(test,
+    coelli = .skew_coelli(e), agostino = .skew_agostino(e),
+    robust = .skew_robust(e, X)
+  )
   if (!is.finite(res$stat)) {
     stop("skewness_test(): the statistic is not computable: ",
       if (res$n < 8L) paste0("only ", res$n, " usable residuals") else
@@ -104,8 +175,12 @@ skewness_test <- function(object,
 
   method <- switch(test,
     coelli = "Coelli (1995) M3T test for wrong skewness",
-    agostino = "D'Agostino (1970) skewness test (Schmidt and Lin 1984)"
+    agostino = "D'Agostino (1970) skewness test (Schmidt and Lin 1984)",
+    robust = "Bai and Ng (2005) robust third-moment test"
   )
+  if (!is.null(design_note)) {
+    warning("skewness_test(test = \"robust\"): ", design_note, ".", call. = FALSE)
+  }
   structure(
     list(
       statistic = c(z = unname(res$stat)),

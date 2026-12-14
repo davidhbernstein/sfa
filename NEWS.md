@@ -882,6 +882,12 @@ wrong result came without an error or a warning.
   `summary()` show it. This covers `ttsfm()`, `zsfm()`, `lcsfm()`, `copsfm()`,
   `ivsfm()`, `selsfm()` and `psfm()`.
 
+* **`skewness_test(test = "robust")`** is the Bai and Ng (2005) third-moment
+  test. It estimates the variance of the third moment from the residuals and
+  the fit's regressors, so it keeps its size when the noise has fat tails or
+  changing variance, where `"agostino"` and `"coelli"` find skewness that is
+  not there.
+
 * **`tt_boundary_report()`** refits a two-tier model from several starting
   values of `sigma_v` and reports which solution has the highest likelihood.
   It compares likelihoods; it is not a test.
