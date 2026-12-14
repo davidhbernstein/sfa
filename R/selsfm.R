@@ -189,8 +189,10 @@ selsfm <- function(selection,
   ## Olson inverts the second and third central moments of the composed error.
   k3 <- sqrt(2 / pi) * (1 - 4 / pi)
   su0 <- if (S * m3 < 0) (S * m3 / k3)^(1 / 3) else 0.5 * stats::sd(e0)
-  su0 <- if (is.finite(su0)) max(su0, 1e-3) else max(0.5 * stats::sd(e0), 1e-3)
-  sv0 <- sqrt(max(m2 - (1 - 2 / pi) * su0^2, 1e-6))
+  uy <- .unit_of(stats::sd(e0))
+  .fl <- 1e-3 * min(uy, 1)
+  su0 <- if (is.finite(su0)) max(su0, .fl) else max(0.5 * stats::sd(e0), .fl)
+  sv0 <- sqrt(max(m2 - (1 - 2 / pi) * su0^2, .fl^2))
   b0 <- as.numeric(ols$coefficients)
   if (attr(stats::terms(mf_f), "intercept") == 1L) {
     b0[1L] <- b0[1L] + S * su0 * sqrt(2 / pi)
@@ -248,6 +250,7 @@ selsfm <- function(selection,
   lower1 <- c(1e-6, 1e-6, -0.995, b0 - b_span)
   upper1 <- c(max(10 * su0, 10), max(10 * sv0, 10), 0.995, b0 + b_span)
 
+  like.fn <- .with_units(like.fn, c(uy, uy, 1, .unit_beta(X, uy)))
   Opt <- .sfa_box_optimize(like.fn, start_v, lower1, upper1,
     maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
     maxit.psoptim = maxit.psoptim, PSopt = PSopt, maxit.optim = maxit.optim,

@@ -317,46 +317,49 @@
   b0[!is.finite(b0)] <- 0
   r <- as.numeric(ols$residuals)
   s2 <- stats::var(r)
+  uy <- .unit_of(sqrt(s2))
   start_v <- if (isTRUE(is.numeric(start_val)) && length(start_val) == length(b0) + 3L) {
     as.numeric(start_val)
   } else {
-    c(sqrt(max(0.5 * s2, 1e-3)), sqrt(max(0.5 * s2, 1e-3)), 0.3, b0)
+    c(rep(sqrt(max(0.5 * s2, 1e-3 * min(uy, 1)^2)), 2), 0.3, b0)
   }
 
   Start.Time <- start.time()
   np <- length(start_v)
-  lower <- c(1e-3, 1e-3, -1 / (BigT - 1) + 0.02, rep(-Inf, np - 3))
+  lower <- c(rep(1e-3 * min(uy, 1), 2), -1 / (BigT - 1) + 0.02, rep(-Inf, np - 3))
   upper <- c(Inf, Inf, 0.95, rep(Inf, np - 3))
 
   ## Three stages, not one.
+  units <- c(uy, uy, 1, .unit_beta(Xall, uy))
   .nll <- function(p) {
     .pl_mvtn_nll(p,
       Y_list = Y_list, X_list = X_list, BigT = BigT, inefdec_n = inefdec_n
     )
   }
-  o0 <- stats::optim(
+  .nll <- .with_units(.nll, units)
+  o0 <- .optim_u(
     par = start_v, fn = .nll, method = Method,
     lower = lower, upper = upper, hessian = FALSE,
     control = list(maxit = maxit.optim, trace = if (isTRUE(verbose)) 1 else 0)
   )
   polished <- tryCatch(
     {
-      bo <- minqa::bobyqa(o0$par, .nll,
-        lower = lower, upper = pmin(upper, .Machine$double.xmax^0.25),
+      bo <- minqa::bobyqa(o0$par / units, function(z) .nll(z * units),
+        lower = lower / units, upper = pmin(upper, .Machine$double.xmax^0.25) / units,
         control = list(maxfun = 5000, iprint = if (isTRUE(verbose)) 1 else 0)
       )
-      if (is.finite(bo$fval) && bo$fval <= o0$value) bo$par else o0$par
+      if (is.finite(bo$fval) && bo$fval <= o0$value) bo$par * units else o0$par
     },
     error = function(e) o0$par
   )
-  opt <- stats::optim(
+  opt <- .optim_u(
     par = polished, fn = .nll, method = Method,
     lower = lower, upper = upper, hessian = isTRUE(optHessian),
     control = list(maxit = maxit.optim, trace = if (isTRUE(verbose)) 1 else 0)
   )
   ## Never return a worse point than the first stage found.
   if (!is.finite(opt$value) || opt$value > o0$value) {
-    opt <- stats::optim(
+    opt <- .optim_u(
       par = o0$par, fn = .nll, method = Method,
       lower = lower, upper = upper, hessian = isTRUE(optHessian),
       control = list(maxit = 1L)
@@ -369,7 +372,7 @@
   out[1, ] <- opt$par
   se <- rep(NA_real_, np)
   if (isTRUE(optHessian) && !is.null(opt$hessian)) {
-    V <- tryCatch(solve(opt$hessian), error = function(e) NULL)
+    V <- tryCatch(.solve_hessian(opt$hessian), error = function(e) NULL)
     if (!is.null(V) && all(is.finite(diag(V))) && all(diag(V) >= 0)) {
       se <- sqrt(diag(V))
     }
