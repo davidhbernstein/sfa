@@ -340,6 +340,17 @@ zsfm <- function(formula,
     start_feval <- Opt.Optim$start_feval
     opt <- Opt.Optim$opt
 
+    ## The panel89 "ZISF_Z" example stopped 169 log-likelihood units short on
+    ## this box, with an uncentred z.
+    if (optHessian == TRUE) {
+      .ob <- .polish_off_box(opt, Lower.Start, lower_bob, like.fn, maxit.optim, Method, verbose)
+      if (!is.null(.ob)) {
+        opt <- .ob$opt
+        start_v <- .ob$start_v
+        start_feval <- .ob$start_feval
+      }
+    }
+
     End.Time <- end.time(Start.Time)
     if (optHessian == FALSE & PSopt == FALSE) {
       opt <- .as_optim(bob1)

@@ -640,6 +640,11 @@ wrong result came without an error or a warning.
   optimum**, on 7 of 50 test samples. It now starts from several points, as
   `"ZISF"` does.
 
+* **`zsfm()` could stop on the edge of its last search stage and report
+  convergence.** That stage only searches within 0.5 of the previous stage's
+  result; when that result was far off, a parameter ended on the edge. Such a
+  fit is now searched again within the parameters' own bounds.
+
 * **`ttsfm(model_name = "TTNE")` clipped the exponents in its
   log-likelihood.** It is now computed exactly.
 

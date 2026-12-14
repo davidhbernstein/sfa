@@ -358,3 +358,28 @@ opt.psoptim <- function(fn, start_v, lower.psoptim, upper.psoptim = NA, maxit.ps
   }
   c(list(sv), alt)
 }
+
+
+## The final optim() stage of zsfm() and lcsfm() is boxed at +/- `differ`
+## around the previous stage's result (lower.start()). Where that stage stopped
+## short, a parameter ends on the box and the fit was reported as converged
+## below its maximum. Polish once more from there within the parameters' own
+## bounds `lower`, and keep the result only if it is better. A fit that ends
+## inside the box is returned unchanged, so ordinary fits do not move.
+.polish_off_box <- function(opt, box, lower, fn, maxit.optim, method, verbose) {
+  if (is.null(opt) || !is.finite(opt$value)) {
+    return(NULL)
+  }
+  tol <- 1e-6 * pmax(1, abs(opt$par))
+  on_box <- (abs(opt$par - box$lower1) < tol & box$lower1 > lower + tol) |
+    abs(opt$par - box$upper1_open) < tol
+  if (!any(on_box %in% TRUE)) {
+    return(NULL)
+  }
+  ob <- opt.optim(
+    fn = fn, start_v = pmax(opt$par, lower), lower.optim = lower,
+    upper.optim = rep(Inf, length(opt$par)), maxit.optim = maxit.optim,
+    opt.TF = TRUE, method = method, optHessian = TRUE, verbose = verbose
+  )
+  if (!is.null(ob$opt) && is.finite(ob$opt$value) && ob$opt$value < opt$value) ob else NULL
+}
