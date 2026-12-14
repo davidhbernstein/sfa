@@ -701,8 +701,9 @@ wrong result came without an error or a warning.
     scale of the residuals. `"FD"`'s likelihood is often flat in `sig_u2` and
     `mu`, and from its default start a fit in small units can still end
     elsewhere.
-  With `y` of order one, as in logs, the new starts can move a fit only by
-  the optimizer's tolerance.
+  Each of these applies only when the data's spread is below 0.1 or above 10.
+  Within that range the starts, floors and optimizer steps are the old ones
+  exactly, so fits on data of order one, as in logs, are unchanged.
 
 ### Other entry points
 

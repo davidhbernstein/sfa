@@ -321,12 +321,12 @@
   ## 1e-3 they depended on the units of y: with y in thousands, a fit whose
   ## sigma_v and sigma_u are both below 1e-3 ended on that floor, at a
   ## log-likelihood far below the same fit in the original units.
-  sc <- sqrt(s2)
-  if (!is.finite(sc) || sc <= 0) sc <- 1
+  ## Exactly 1 for ordinary data, which keep their old arithmetic.
+  sc <- .psfm_unit(sqrt(s2))
   start_v <- if (isTRUE(is.numeric(start_val)) && length(start_val) == length(b0) + 3L) {
     as.numeric(start_val)
   } else {
-    c(sqrt(max(0.5 * s2, 1e-3 * s2)), sqrt(max(0.5 * s2, 1e-3 * s2)), 0.3, b0)
+    c(sqrt(max(0.5 * s2, 1e-3 * sc^2)), sqrt(max(0.5 * s2, 1e-3 * sc^2)), 0.3, b0)
   }
 
   Start.Time <- start.time()

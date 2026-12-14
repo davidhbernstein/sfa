@@ -1439,7 +1439,7 @@ psfm <- function(formula,
       ## fit's overall sd when that is below 1, so data in small units of y
       ## do not start every scale far above its estimate.
       .fml_ref <- sqrt(sum(c(sigma_r, sigma_v, sigma_h, sigma_u)^2, na.rm = TRUE))
-      .fml_fl <- 0.05 * if (is.finite(.fml_ref) && .fml_ref > 0) min(1, .fml_ref) else 1
+      .fml_fl <- 0.05 * min(1, .psfm_unit(.fml_ref))
       cand_re <- unname(c(
         if (has_int) b0_re, beta_hat[seq_len(Kx)],
         max(sigma_r, .fml_fl), max(sigma_v, .fml_fl),
@@ -2040,7 +2040,7 @@ psfm <- function(formula,
       ## mu starts at 0.1, scaled down with the residual sd when that is
       ## below 1 (mu is in the units of y).
       .fd_e2 <- mean(as.numeric(epsilon_hat)^2)
-      mu <- 0.1 * if (is.finite(.fd_e2) && .fd_e2 > 0) min(1, sqrt(.fd_e2)) else 1
+      mu <- 0.1 * min(1, .psfm_unit(sqrt(.fd_e2)))
       delta <- rep(0.1, length(z_vars))
       .sv2_block <- if (is.null(vhet)) {
         sigmaSq_v
@@ -2200,7 +2200,7 @@ psfm <- function(formula,
     ## variance of the differenced y when that is below 1, so that a fit in
     ## small units of y is not held at the floor.
     .fd_r2 <- stats::var(unlist(Y_diff, use.names = FALSE))
-    .fd_floor <- 0.000001 * if (is.finite(.fd_r2) && .fd_r2 > 0) min(1, .fd_r2) else 1
+    .fd_floor <- 0.000001 * min(1, .psfm_unit(sqrt(.fd_r2))^2)
     .fd_lower <- function(free) {
       c(.fd_floor,
         if (is.null(vhet)) .fd_floor else rep(free, n_zv_vars),
@@ -2799,16 +2799,26 @@ psfm <- function(formula,
   invisible(NULL)
 }
 
+## The unit of a spread, for the starts and floors below: exactly 1 for a
+## spread in [0.1, 10], so that ordinary data keep their old arithmetic bit for
+## bit (FD's flat ridge moves with any change of start), else the nearest power
+## of ten.
+.psfm_unit <- function(s) {
+  if (!is.finite(s) || s <= 0 || (s >= 0.1 && s <= 10)) return(1)
+  10^round(log10(s))
+}
+
 ## Start for a log-variance equation (TRE_Z, GTRE_Z): 0.1 on every
-## coefficient as before, except the intercept, which starts at the log of the
-## starting fit's variance, so the start scales with y. A starting sd that is
+## coefficient as before, except, for data in extreme units, the intercept,
+## which starts at the log of the starting fit's variance, so the start scales
+## with y. A starting sd that is
 ## missing or near zero falls back to the composed sd with `other`.
 .z_var_start <- function(vars, s, other) {
   d <- rep(0.1, length(vars))
   j <- match("(Intercept)", as.character(vars), nomatch = 0L)
   if (j == 0L) return(d)
   ref <- sqrt(sum(c(s, other)^2, na.rm = TRUE))
-  if (!is.finite(ref) || ref <= 0) return(d)
+  if (!is.finite(ref) || ref <= 0 || .psfm_unit(ref) == 1) return(d)
   if (!is.finite(s) || s < 0.05 * ref) s <- ref
   d[j] <- log(s^2)
   d
