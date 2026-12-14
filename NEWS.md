@@ -665,8 +665,14 @@ wrong result came without an error or a warning.
   `"BC92"` and `"K1990"` returned their starting values (decay parameter 0, the
   intercept off by 0.67 in one example) without an error, and `"CSS"` and `"LS"`
   stopped with "NA/NaN/Inf in foreign function call". Such periods are now
-  numbered 1, 2, ... in the order the panel index sorts them. Numeric periods,
-  and factors or strings of numbers such as `"2001"`, are unchanged.
+  numbered 1, 2, ... in time order: digit-aware for labels such as `"t2"` and
+  `"t10"`, by level for an ordered factor or one with levels set in time order,
+  and as dates for `Date` columns. Labels with no digits (`"Jan"`) are refused,
+  since their order cannot be inferred. Numeric periods, and factors or strings
+  of numbers such as `"2001"`, are unchanged. The rows of every `psfm()` model
+  are put in the same time order, so `"FD"` no longer differences
+  `"t1", "t10", "t11", "t12", "t2"` in that order (its slope was off by 1.8 in
+  one example).
 
 * **`"CSS"` standard errors were too large when a firm has fewer than three
   periods.** Such a firm's own quadratic in time fits its rows exactly with

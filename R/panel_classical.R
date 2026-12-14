@@ -1,16 +1,39 @@
 ## Two classical time-varying fixed-effects frontier estimators.
 
-## A period column as numbers. Numeric labels (2001, "2001", a factor of
-## years) keep their values; any other label ("2001Q1", "p3") is numbered by
-## its position among the sorted periods, as the panel index orders them.
-## as.numeric() of such a label was NA, which crashed "CSS" and "LS" and left
-## "BC92" and "K1990" at their starting values.
+## A period column as numbers. Numbers, strings of numbers and dates keep their
+## values. An ordered factor, or a factor whose levels were set out of sorted
+## order, is numbered by its levels. Any other label is numbered by a
+## digit-aware sort ("t2" before "t10"; "2001Q4" before "2002Q1"); labels with no
+## digits at all ("Jan") are refused, since no sort recovers their order.
 .panel_time_numeric <- function(z) {
+  if (inherits(z, c("Date", "POSIXt"))) return(as.numeric(z))
   if (is.numeric(z) && !is.factor(z)) return(as.numeric(z))
   num <- suppressWarnings(as.numeric(as.character(z)))
   if (!anyNA(num[!is.na(z)])) return(num)
-  if (!is.factor(z)) z <- factor(z)
-  as.numeric(as.integer(z))
+  if (is.factor(z)) {
+    lv <- levels(z)
+    if (is.ordered(z) || !identical(lv, sort(lv, method = "radix"))) {
+      return(as.numeric(as.integer(z)))
+    }
+  }
+  lab <- as.character(z)
+  u <- unique(lab[!is.na(lab)])
+  if (!all(grepl("[0-9]", u))) {
+    stop("The period labels are not numbers and some contain no digits (",
+         paste(utils::head(u[!grepl("[0-9]", u)], 3), collapse = ", "),
+         "), so their time order cannot be inferred. Supply `time` as numbers, ",
+         "dates, or a factor with its levels in time order.", call. = FALSE)
+  }
+  key <- vapply(u, function(s) {
+    m <- gregexpr("[0-9]+", s)
+    regmatches(s, m) <- lapply(regmatches(s, m), function(d) {
+      d <- sub("^0+(?=[0-9])", "", d, perl = TRUE)
+      paste0(strrep("0", pmax(0L, 30L - nchar(d))), d)
+    })
+    s
+  }, character(1))
+  u <- u[order(key, method = "radix")]
+  as.numeric(match(lab, u))
 }
 
 ## Shared setup: the response, the regressors with any intercept removed, and
