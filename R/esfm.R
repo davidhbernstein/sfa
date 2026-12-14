@@ -18,6 +18,21 @@
   llo + .log_expm1(lhi - llo)
 }
 
+## log Phi(lo + d) - log Phi(lo) for d > 0. When lo + d <= 0 it is written with
+## .log_phi_tilt() so the two -z^2/2 terms cancel in closed form; subtracting
+## two log Phi values far in the lower tail loses every digit.
+.log_phi_ratio <- function(lo, d) {
+  d <- rep_len(d, length(lo))
+  hi <- lo + d
+  out <- stats::pnorm(hi, log.p = TRUE) - stats::pnorm(lo, log.p = TRUE)
+  tl <- hi <= 0
+  if (any(tl)) {
+    out[tl] <- .log_phi_tilt(hi[tl]) - .log_phi_tilt(lo[tl]) -
+      0.5 * d[tl] * (hi[tl] + lo[tl])
+  }
+  out
+}
+
 ## Per-observation log density of w = v - u, for any real gamma.
 .esfm_logdens <- function(w, gamma, sigma_v, dist) {
   if (!is.finite(gamma) || !is.finite(sigma_v) || sigma_v <= 0) {
@@ -54,8 +69,10 @@
       C <- -log(g) - a0 - log1p(-exp(-a0))
       out <- numeric(length(w))
       lo <- z2 <= 0
+      ## z1 and z2 run to -sigma_v / g as gamma -> 0-, so log Phi(z1) -
+      ## log Phi(z2) has to be taken without cancellation.
       out[lo] <- C - w[lo]^2 / (2 * sigma_v^2) + .log_phi_tilt(z2[lo]) +
-        .log_expm1(stats::pnorm(z1[lo], log.p = TRUE) - stats::pnorm(z2[lo], log.p = TRUE))
+        .log_expm1(.log_phi_ratio(z2[lo], B / sigma_v))
       out[!lo] <- C + sigma_v^2 / (2 * g^2) - w[!lo] / g +
         .log_phi_diff(-z1[!lo], -z2[!lo])
       out
@@ -236,7 +253,20 @@ esfm <- function(formula, data, dist = c("halfnormal", "exponential"),
   ## exp(-mu + sv^2/2) [Phi((B-mu)/sv + sv) - Phi(-mu/sv + sv)] / [Phi((B-mu)/sv) - Phi(-mu/sv)]
   num <- .log_phi_diff2(-mu / sv + sv, (B - mu) / sv + sv)
   den <- .log_phi_diff2(-mu / sv, (B - mu) / sv)
-  pmin(pmax(exp(-mu + sv^2 / 2 + num - den), 0), 1)
+  lte <- -mu + sv^2 / 2 + num - den
+  ## mu runs to +Inf as gamma -> 0-, and -mu cancels against num - den. With
+  ## both lower limits <= 0, log Phi(l) = tilt(l) - l^2/2 takes the cancellation
+  ## out in closed form: -mu + sv^2/2 + log Phi(l + sv) - log Phi(l) =
+  ## tilt(l + sv) - tilt(l), with l = -mu/sv.
+  l <- -mu / sv
+  tl <- l + sv <= 0
+  if (any(tl)) {
+    lt <- l[tl]
+    lte[tl] <- .log_phi_tilt(lt + sv) - .log_phi_tilt(lt) +
+      .log_expm1(.log_phi_ratio(lt + sv, B / sv)) -
+      .log_expm1(.log_phi_ratio(lt, B / sv))
+  }
+  pmin(pmax(exp(lte), 0), 1)
 }
 
 ## log[Phi(hi) - Phi(lo)], hi > lo, stable in EITHER tail: reflected into the

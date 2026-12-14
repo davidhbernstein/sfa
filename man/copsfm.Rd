@@ -80,7 +80,13 @@ copsfm(formula, data,
   every 32 fewer and ten times tighter for every 32 more. Before 1.3.0 this was
   the size of one fixed grid.}
 \item{keep_objective}{Logical. Retain the likelihood closure on the fitted object as \code{$objective}, so the score-based tools can difference it: \code{vcov(type = "bhhh")} (OPG/BHHH standard errors), \code{\link{influence_sfa}}, the \pkg{sandwich} methods, \code{\link{TIC}} and \code{vuong}. New in 1.3.0. \code{FALSE} by default, because a closure carries its enclosing environment, so a fit saved with one serializes the estimation data and the quadrature nodes alongside the results.}
-\item{maxit.bobyqa, maxit.psoptim, maxit.optim, start_val, PSopt, optHessian,
+\item{start_val}{\code{FALSE} (the default) to build starting values from
+  the data, or a numeric vector giving them directly, in the order of the rows
+  of \code{out} and on their scale: \code{sigma_u}, \code{sigma_v} (or
+  \code{delta_v}) and \code{alpha_v} as positive numbers, not their logs. A
+  vector of the wrong length is an error. Before 1.3.0 a numeric
+  \code{start_val} was ignored.}
+\item{maxit.bobyqa, maxit.psoptim, maxit.optim, PSopt, optHessian,
   Method, verbose, rand.psoptim}{As in \code{\link{sfm}}.}
 }
 \details{

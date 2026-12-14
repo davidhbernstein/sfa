@@ -119,6 +119,40 @@ vuong <- function(object1, object2,
     stop("`level` must be a single number in (0, 1).", call. = FALSE)
   }
 
+  ## Vuong's limit is for the likelihood ratio at the (quasi-) maximum
+  ## likelihood estimates. A robust divergence fit evaluates the likelihood at
+  ## other estimates, which biases the comparison toward the ML fit.
+  for (o in list(object1, object2)) {
+    if (!is.null(o$robust) && !identical(o$robust, "mle")) {
+      stop("vuong(): one fit minimises a robust divergence (robust = ",
+        dQuote(o$robust, FALSE), "), so its log-likelihood is not at a ",
+        "maximum-likelihood estimate and Vuong's statistic does not apply. ",
+        "Refit with robust = \"mle\".",
+        call. = FALSE
+      )
+    }
+  }
+  ## A weighted fit's per-observation contributions are weighted ones; set
+  ## against an unweighted fit's they compare two different objectives.
+  w1 <- object1$call$weights
+  w2 <- object2$call$weights
+  if (xor(is.null(w1), is.null(w2))) {
+    stop("vuong(): only one of the two fits has `weights`, so their ",
+      "per-observation log-likelihoods are on different scales. Fit both ",
+      "with the same weights, or both without.",
+      call. = FALSE
+    )
+  }
+  if (!is.null(w1) && (!identical(deparse(w1), deparse(w2)) ||
+    !identical(deparse(object1$call$wscale), deparse(object2$call$wscale)))) {
+    warning("vuong(): the two fits name different `weights` (",
+      paste(deparse(w1), collapse = ""), " and ", paste(deparse(w2), collapse = ""),
+      ") or `wscale`. The test is only meaningful when both weight the ",
+      "observations the same way.",
+      call. = FALSE
+    )
+  }
+
   m1 <- .ll_i(object1)
   m2 <- .ll_i(object2)
   if (length(m1) != length(m2)) {

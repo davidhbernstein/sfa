@@ -60,6 +60,14 @@ back to a diagonal matrix built from the reported standard errors
 fit that stores no Hessian. With neither it returns a matrix of \code{NA}s
 with a warning. The other three types are described below.
 
+For \code{\link{sfm}}'s robust divergence estimators (\code{robust =
+"mlqe"}, \code{"psi"} or \code{"mdpd"}) the default type returns instead
+the sandwich covariance the fit stored (\code{object$vcov_robust}), the one
+its reported standard errors come from, since the inverse Hessian of a
+divergence is not its covariance; \code{confint()} uses it too. A robust fit
+with no stored sandwich gets a diagonal matrix built from the reported
+standard errors, with a warning.
+
 The default path reports no standard error the fit itself withheld. Where the
 fit reports \code{NA} for a parameter's standard error (a boundary corner,
 an entry \code{$se_at_bound} or \code{$se_unresolved} records as
@@ -98,7 +106,7 @@ these is available.
 }
 
 \subsection{BHHH standard errors}{
-\code{vcov(fit, type = "bhhh")} returns the inverse of the outer product of the per-observation scores instead of the inverse Hessian. Its value is that it needs no Hessian at all: it is defined whenever the scores are, which is exactly the case where the default path fails. When the Hessian is singular \code{vcov} otherwise falls back to a \emph{diagonal} approximation built from the reported standard errors, discarding every covariance; BHHH keeps them. It requires \code{keep_objective = TRUE} for the same reason \code{estfun} does, and is returned on the same scale \code{coef} reports (see below). It is not the default, because it is only as good as the information-matrix equality and so disagrees with the Hessian under misspecification, which is useful when the two are compared on purpose and misleading when they are not. At a parameter bound the scores in the constrained directions are not defined: the likelihood returns a stability penalty rather than a value, so \code{estfun} falls back to a one-sided difference on the admissible side, uses zero where neither side is admissible, and warns. BHHH errors built from such a fit understate the uncertainty in those directions.
+\code{vcov(fit, type = "bhhh")} returns the inverse of the outer product of the per-observation scores instead of the inverse Hessian. Its value is that it needs no Hessian at all: it is defined whenever the scores are, which is exactly the case where the default path fails. When the Hessian is singular \code{vcov} otherwise falls back to a \emph{diagonal} approximation built from the reported standard errors, discarding every covariance; BHHH keeps them. It requires \code{keep_objective = TRUE} for the same reason \code{estfun} does, and is returned on the same scale \code{coef} reports (see below). It is not the default, because it is only as good as the information-matrix equality and so disagrees with the Hessian under misspecification, which is useful when the two are compared on purpose and misleading when they are not. At a parameter bound the scores in the constrained directions are not defined: the likelihood returns a stability penalty rather than a value, so \code{estfun} falls back to a one-sided difference on the admissible side, uses zero where neither side is admissible, and warns. BHHH errors built from such a fit understate the uncertainty in those directions. For an \code{\link{sfm}} fit with \code{weights}, whose scores are \eqn{w_i s_i}, the outer product is \eqn{\sum_i w_i s_i s_i'}, the estimate of the weighted information, so that frequency weights give the same BHHH errors as the replicated rows.
 }
 
 \subsection{Robust and clustered standard errors with the sandwich package}{

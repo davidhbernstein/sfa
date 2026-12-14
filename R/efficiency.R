@@ -55,6 +55,11 @@ efficiency <- function(object,
                        newdata = NULL,
                        component = c("transient", "persistent")) {
   if (inherits(object, "npsfareg")) {
+    if (identical(match.arg(component), "persistent")) {
+      stop("efficiency(component = \"persistent\"): an npsfm() fit has a ",
+        "single inefficiency component. Use the default component = ",
+        "\"transient\".", call. = FALSE)
+    }
     return(.efficiency_npsfm(object, match.arg(type), logDepVar, newdata))
   }
   if (!inherits(object, "sfareg")) {
@@ -76,6 +81,22 @@ efficiency <- function(object,
       "only; `newdata` is for rebuilding that sample's frontier when ",
       "logDepVar = FALSE.",
       call. = FALSE)
+  }
+
+  ## Only the Battese-Coelli persistent score is stored; "jlms" and "mode"
+  ## have nothing persistent to read and must not fall back to the transient
+  ## score.
+  if (identical(component, "persistent") && !identical(type, "bc")) {
+    if (is.null(.te_persistent_slot(object))) {
+      stop(.eff_nothing_stored(object, type, component), call. = FALSE)
+    }
+    stop("efficiency(type = \"", type, "\", component = \"persistent\"): ",
+      "model_name \"", if (is.null(object$model_name)) "unknown" else object$model_name,
+      "\" stores the persistent efficiency only as E[exp(-h) | e], not ",
+      "E[h | e] or the posterior of h. Use type = \"bc\" for the persistent ",
+      "score.",
+      call. = FALSE
+    )
   }
 
   ## The point estimate of u implied by each predictor. `bc` is a certainty
@@ -148,6 +169,7 @@ efficiency <- function(object,
   }
 
   ## y in levels.
+  if (identical(object$model_name, "KTS")) .sfa_xb(object, newdata)
   f <- tryCatch(as.numeric(.sfa_xb(object, newdata)$xb), error = function(e) NULL)
   if (is.null(f) || length(f) != length(u)) {
     stop("efficiency(logDepVar = FALSE): could not rebuild the fitted frontier ",

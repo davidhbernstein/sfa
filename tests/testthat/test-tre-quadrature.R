@@ -48,7 +48,7 @@ test_that("unbalanced firms are integrated over their own periods", {
 pd_tre <- function(N = 40, t = 6, rand = 7) {
   d <- data_gen_p(t = t, N = N, rand = rand, sig_u = 1, sig_v = 0.3, sig_r = 0.4,
                   sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5)
-  plm::pdata.frame(d, index = c("name", "year"))
+  plm::pdata.frame(as.data.frame(d), index = c("name", "year"))
 }
 
 test_that("psfm('TRE', quadrature) evaluates the exact likelihood, both orientations", {

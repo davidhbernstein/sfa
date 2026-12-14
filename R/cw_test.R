@@ -107,8 +107,22 @@ cw_test <- function(x, model_name = NULL, tau = 1,
                     type = c("cosine", "sine"), data = NULL, n_nodes = 256L) {
   type <- match.arg(type)
   if (inherits(x, "sfareg")) {
+    ## The moments below are those of one homoskedastic composed error; a fit
+    ## with determinants has a different distribution for every observation,
+    ## and testing the pooled residuals against one of them rejects the very
+    ## model that was fitted.
+    if (!is.null(x$het) || !is.null(x$z_spec) || !is.null(x$v_spec) ||
+      !is.null(x$mu_spec) || !is.null(x$s_spec)) {
+      stop("cw_test(): implemented for homoskedastic fits only. This fit ",
+        "models its variances or the mean of u with determinants (uhet, vhet, ",
+        "muhet or scaling), so its residuals do not share one distribution.",
+        call. = FALSE
+      )
+    }
     if (is.null(model_name)) model_name <- x$model_name
     e <- .sfa_eps_hat(x, data, parent.frame())
+    ## .sfa_eps_hat() returns y - x'b; the moments below are for v - u.
+    if (!.sfa_inefdec(x)) e <- -e
   } else {
     if (!is.numeric(x)) {
       stop("`x` must be an \"sfareg\" fit or a numeric residual vector.", call. = FALSE)

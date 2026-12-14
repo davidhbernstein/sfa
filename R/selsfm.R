@@ -74,7 +74,7 @@ selsfm <- function(selection,
   if (identical(model_name, "kts")) {
     return(.selsfm_kts_fit(selection, frontier, data, n_nodes, inefdec,
       maxit.bobyqa, maxit.psoptim, maxit.optim, start_val, PSopt, optHessian,
-      Method, verbose, rand.psoptim, call))
+      Method, verbose, rand.psoptim, call, data_supplied))
   }
 
   ## ---- selection equation, estimated on the FULL sample -------------------

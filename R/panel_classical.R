@@ -1,5 +1,18 @@
 ## Two classical time-varying fixed-effects frontier estimators.
 
+## A period column as numbers. Numeric labels (2001, "2001", a factor of
+## years) keep their values; any other label ("2001Q1", "p3") is numbered by
+## its position among the sorted periods, as the panel index orders them.
+## as.numeric() of such a label was NA, which crashed "CSS" and "LS" and left
+## "BC92" and "K1990" at their starting values.
+.panel_time_numeric <- function(z) {
+  if (is.numeric(z) && !is.factor(z)) return(as.numeric(z))
+  num <- suppressWarnings(as.numeric(as.character(z)))
+  if (!anyNA(num[!is.na(z)])) return(num)
+  if (!is.factor(z)) z <- factor(z)
+  as.numeric(as.integer(z))
+}
+
 ## Shared setup: the response, the regressors with any intercept removed, and
 ## a firm/period index. The intercept goes because both estimators absorb it
 ## into the firm effect, exactly as psfm()'s SSFE does.
@@ -19,8 +32,7 @@
   tv <- if (is.null(time)) {
     stats::ave(seq_len(nrow(data)), id, FUN = seq_along)
   } else {
-    z <- data[[time]]
-    if (is.factor(z)) as.numeric(as.character(z)) else as.numeric(z)
+    .panel_time_numeric(data[[time]])
   }
   list(X = X, y = y, id = id, t = tv, idx = split(seq_len(nrow(data)), id, drop = TRUE))
 }
@@ -286,6 +298,12 @@
     mund <- paste0(".mean_", make.names(colnames(Xm)))
     gm <- apply(Xm, 2, function(z) as.numeric(stats::ave(z, id, FUN = mean)))
     gm <- matrix(gm, nrow = nrow(X), dimnames = list(NULL, mund))
+    ## A mean that is the same for every firm (a time dummy on a balanced
+    ## panel: 1/T everywhere) is collinear with the intercept and carries no
+    ## between-firm information, so it is left out.
+    across <- apply(gm, 2, function(z) diff(range(z)) > 1e-10 * max(1, abs(z)))
+    gm <- gm[, across, drop = FALSE]
+    mund <- mund[across]
     data <- cbind(data, as.data.frame(gm))
     form <- stats::update(stats::formula(formula_x),
       stats::reformulate(c(".", mund))

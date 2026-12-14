@@ -139,6 +139,17 @@ skewness_decomp <- function(object, nodes = 160L) {
     )
   }
 
+  ## A cost fit's composed error is v + u. With v normal and independent of u
+  ## that is -(v - u) in distribution, so every odd quantity changes sign
+  ## below; a copula fit has no such symmetry to lean on.
+  cost <- !.sfa_inefdec(object)
+  if (cost && identical(mn, "COP")) {
+    stop("skewness_decomp(): not implemented for a cost copsfm() fit ",
+      "(inefdec = FALSE), whose composed error is v + u.",
+      call. = FALSE
+    )
+  }
+
   um <- .sd_u_moments(su, udist)
   vm <- .sd_v_moments(sv, av, vdist)
   gg <- .sd_grid(su, sv, av, udist, vdist, cop, cpar, nodes)
@@ -158,6 +169,13 @@ skewness_decomp <- function(object, nodes = 160L) {
   e_var <- vm$var + um$var - if (indep) 0 else 2 * cr[["vu"]]
   e_med <- .sd_median(su, sv, av, udist, vdist, cop, cpar, nodes)
   med3 <- tot + (e_mean - e_med)^3 + 3 * (e_mean - e_med) * e_var
+  if (cost) {
+    comp <- -comp
+    tot <- -tot
+    e_mean <- -e_mean
+    e_med <- -e_med
+    med3 <- -med3
+  }
 
   res <- list(
     components = comp, total = tot, share = comp / tot,

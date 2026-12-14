@@ -27,8 +27,13 @@ ivsfm(formula, endogenous, instruments, data,
 \arguments{
 \item{formula}{The structural frontier, \code{y ~ x1 + x2}, listing all
   regressors including the endogenous ones.}
-\item{endogenous}{One-sided formula naming the endogenous variables,
-  \code{~ x2}. Each must appear in \code{formula} or in \code{uhet}.}
+\item{endogenous}{One-sided formula naming the endogenous regressors,
+  \code{~ x2}. Each term must appear, written the same way, in
+  \code{formula} or in \code{uhet}: a frontier term \code{log(x2)} is
+  declared endogenous with \code{~ log(x2)}. A frontier term built from an
+  endogenous variable, such as \code{I(x2^2)} or \code{x1:x2} beside
+  \code{~ x2}, is endogenous too and must be listed as well; leaving it out
+  is an error, since it would otherwise serve as its own instrument.}
 \item{instruments}{One-sided formula of the \emph{excluded} instruments,
   \code{~ w1 + w2}. The included exogenous regressors are added automatically,
   so only the outside instruments are listed here. There must be at least as
@@ -166,7 +171,10 @@ Alongside the usual components:
   \code{"C2SLS"}.}
 \item{Sigma_xi}{Reduced-form error covariance, on the same footing as
   \code{Pi}.}
-\item{rho}{Correlation of each reduced-form error with \eqn{v}.}
+\item{rho}{Correlation of each reduced-form error with \eqn{v}, for a
+  cost frontier (\code{inefdec = FALSE}) as for a production one. The
+  \code{rho_} rows are named after the columns of the \code{endogenous}
+  design, for example \code{rho_log(x2)}.}
 \item{sigma_c}{The conditional noise standard deviation \eqn{\sigma_c}, which
   is smaller than \code{sigma_v} whenever \eqn{\rho \ne 0}.}
 \item{b_2sls}{The 2SLS coefficients, which seed the likelihood and are the
@@ -181,6 +189,10 @@ Alongside the usual components:
 \item{vcov_rho}{The full \eqn{q \times q} covariance of \eqn{\hat\rho}, which
   \code{\link{endogeneity_test}} needs for the joint Wald statistic.}
 \item{inefdec}{The orientation this fit used, as a scalar logical: \code{TRUE} for a production frontier, \code{FALSE} for a cost one. Recorded at fit time so that post-estimation functions (\code{\link{efficiency}} with \code{logDepVar = FALSE}, the robust accessors, the composed CDF) do not have to re-evaluate the \code{inefdec} argument of the recorded call, which fails when it was passed as a variable that is no longer in scope.}
+\item{used_rows}{The rows of \code{data} the fit used: those complete in
+  the frontier, \code{endogenous}, \code{instruments} and \code{uhet}
+  together. \code{fitted()}, \code{residuals()} and \code{predict()} read
+  it, so a missing value in an instrument alone no longer misaligns them.}
 \item{data}{The \code{data} argument as supplied, so that \code{fitted()}, \code{residuals()}, \code{predict()} and \code{efficiency(logDepVar = FALSE)} do not have to find it again, which fails once it is out of scope (for example, a fit made inside a function from a formula built outside it). \code{NULL} when no \code{data} was given.}
 }
 \references{

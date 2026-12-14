@@ -261,16 +261,34 @@
   if (!is.null(hit)) {
     return(hit)
   }
-  i <- seq_len(n - 1L)
-  J <- matrix(0, n, n)
-  off <- i / sqrt(4 * i^2 - 1)
-  J[cbind(i, i + 1L)] <- off
-  J[cbind(i + 1L, i)] <- off
-  eg <- eigen(J, symmetric = TRUE)
-  ord <- order(eg$values)
+  ## Newton's method on P_n from the Tricomi starting points, O(n^2), with
+  ## weights 2 / ((1 - x^2) P_n'(x)^2). The Golub-Welsch eigen() this replaces
+  ## is O(n^3): .thn_m_for() asks for up to 4096 nodes, one size per lambda
+  ## band, and a tHN fit that wandered to large lambda spent minutes in
+  ## eigen() (about 80 s for n = 4096 alone).
+  .legendre <- function(x) {
+    p0 <- rep(1, length(x))
+    p1 <- x
+    for (j in 2:n) {
+      p2 <- ((2 * j - 1) * x * p1 - (j - 1) * p0) / j
+      p0 <- p1
+      p1 <- p2
+    }
+    list(p = p1, dp = n * (x * p1 - p0) / (x * x - 1))
+  }
+  x <- cos(pi * (seq_len(n) - 0.25) / (n + 0.5))
+  for (it in seq_len(100L)) {
+    L <- .legendre(x)
+    dx <- L$p / L$dp
+    x <- x - dx
+    if (max(abs(dx)) < 1e-15) break
+  }
+  dp <- .legendre(x)$dp
+  w <- 2 / ((1 - x * x) * dp * dp)
+  ord <- order(x)
   out <- list(
-    nodes = (eg$values[ord] + 1) / 2,
-    weights = eg$vectors[1L, ord]^2
+    nodes = (x[ord] + 1) / 2,
+    weights = w[ord] / 2
   )
   assign(key, out, envir = .GL_CACHE)
   out
@@ -608,9 +626,24 @@
     }
   }
 
-  ## Already indexed: the names are checked above, the data left alone.
-  if (is_indexed) {
-    return(data)
+  ## A row with no unit, or no period when `time` is given, belongs to no
+  ## panel cell. Kept, it became a unit of its own in some models (with NA
+  ## scores) and stopped others with plm's or optim()'s message.
+  .na_key <- is.na(as.vector(data[[individual]]))
+  if (has_time) .na_key <- .na_key | is.na(as.vector(data[[time]]))
+  if (all(.na_key)) {
+    stop("every row of `data` has a missing `individual`",
+      if (has_time) " or `time`" else "", " value.",
+      call. = FALSE
+    )
+  }
+  if (any(.na_key)) {
+    warning("psfm(): dropped ", sum(.na_key), " row(s) with a missing `",
+      individual, "`", if (has_time) paste0(" or `", time, "`") else "",
+      " value.",
+      call. = FALSE
+    )
+    data <- data[!.na_key, , drop = FALSE]
   }
 
   ## Sort numerically where the column is numeric, so that period 10 follows
@@ -622,9 +655,47 @@
     }
     num <- suppressWarnings(as.numeric(v))
     if (!anyNA(num)) {
-      return(factor(v, levels = as.character(sort(unique(num)))))
+      ## Levels are the strings themselves, ordered by their value: rebuilt
+      ## from the numbers, "001" became "1" and matched nothing.
+      u <- unique(v)
+      return(factor(v, levels = u[order(as.numeric(u))]))
     }
     factor(v)
+  }
+
+  ## Already indexed: the names are checked above and the data kept, but put
+  ## in panel order. A pdata.frame subset by a permutation keeps that
+  ## permutation, and "FD" and "TFE_WMLE" place their per-row scores by each
+  ## unit's position among the stacked units, which needs every unit's rows
+  ## contiguous. The index's own factors give plm's order; a column that is
+  ## not part of the index is ordered as for a plain data frame.
+  if (is_indexed) {
+    .pidx <- attr(data, "index")
+    .key <- function(col, pos) {
+      if (length(.pidx) >= pos && identical(names(.pidx)[pos], col)) {
+        as.integer(.pidx[[pos]])
+      } else {
+        as.integer(.norm_index(as.vector(data[[col]])))
+      }
+    }
+    .ki <- .key(individual, 1L)
+    .kt <- if (has_time) {
+      .key(time, 2L)
+    } else if (length(.pidx) >= 2L) {
+      as.integer(.pidx[[2L]])
+    } else {
+      seq_len(nrow(data))
+    }
+    ord <- order(.ki, .kt)
+    if (!identical(ord, seq_len(nrow(data)))) {
+      data <- data[ord, , drop = FALSE]
+      message("psfm(): the rows were sorted by `", individual, "`",
+        if (has_time) paste0(" and `", time, "`") else "",
+        ". Efficiency scores and residuals follow the rows of $data on the fit, ",
+        "not the order of the data supplied."
+      )
+    }
+    return(data)
   }
 
   data[[individual]] <- .norm_index(data[[individual]])
@@ -1153,15 +1224,22 @@
     parts <- c(parts, "1")
   }
 
-  # Return as a formula
-  return(as.formula(paste(parts, collapse = " | ")))
+  # Return as a formula, in the caller's formula environment so variables local
+  # to the calling function still resolve
+  return(as.formula(paste(parts, collapse = " | "), env = environment(input_val)))
 }
 
 
 ## No model here has an offset slot: the design matrices are built by name, so an
 ## offset() term would be dropped without a word.
+## Only a call to offset() counts: a data column named `offset` is a regressor.
 .reject_offset <- function(formula, fn) {
-  if (inherits(formula, "formula") && "offset" %in% all.names(formula)) {
+  has_offset_call <- function(e) {
+    is.call(e) && (identical(e[[1L]], as.name("offset")) ||
+      identical(e[[1L]], quote(stats::offset)) ||
+      any(vapply(as.list(e), has_offset_call, logical(1))))
+  }
+  if (inherits(formula, "formula") && has_offset_call(formula)) {
     stop(fn, "(): offset() terms are not supported. Subtract the offset from ",
       "the response instead, e.g. I(y - z) ~ x.",
       call. = FALSE
@@ -1647,24 +1725,29 @@
         su <- if (wrong) 0 else (m3 / (sqrt(2 / pi) * (1 - 4 / pi)))^(1 / 3)
         list(
           sigma_v = sqrt(max(m2 - su^2 * (1 - 2 / pi), .Machine$double.eps)),
-          sigma_u = su, extra = NULL, eu = su * sqrt(2 / pi)
+          sigma_u = su, extra = NULL, eu = su * sqrt(2 / pi),
+          vu = su^2 * (1 - 2 / pi)
         )
       },
       "NE" = {
         su <- if (wrong) 0 else (-m3 / 2)^(1 / 3)
         list(
           sigma_v = sqrt(max(m2 - su^2, .Machine$double.eps)),
-          sigma_u = su, extra = NULL, eu = su
+          sigma_u = su, extra = NULL, eu = su, vu = su^2
         )
       },
       "NG" = {
         k4 <- m4 - 3 * m2^2
         bad <- wrong || !is.finite(k4) || k4 <= 0
         su <- if (bad) 0 else -k4 / (3 * m3)
-        sh <- if (bad || su <= 0) 1 else -m3 / (2 * su^3)
+        ## No admissible solution: the shape is not estimated, so NA rather
+        ## than a placeholder that reads as an estimate.
+        sh <- if (bad || su <= 0) NA_real_ else -m3 / (2 * su^3)
+        vu <- if (is.na(sh)) 0 else sh * su^2
         list(
-          sigma_v = sqrt(max(m2 - sh * su^2, .Machine$double.eps)),
-          sigma_u = su, extra = c(mu = sh), eu = sh * su
+          sigma_v = sqrt(max(m2 - vu, .Machine$double.eps)),
+          sigma_u = su, extra = c(mu = sh), eu = if (is.na(sh)) 0 else sh * su,
+          vu = vu, k4_bad = !wrong && bad
         )
       },
       ## Carree (2002) binomial inefficiency, by corrected OLS.
@@ -1708,6 +1791,13 @@
     if (identical(model_name, "NB")) wrong <- !is.finite(pars$extra[["n_bin"]])
   }
 
+  ## No admissible solution although the skew is right: NG's fourth cumulant
+  ## is not positive, or (the Type II failure of Olson, Schmidt and Waldman)
+  ## the implied Var(u) exceeds m2, so sigma_v^2 would be negative and
+  ## sigma_v is only its floor.
+  ng_k4_bad <- isTRUE(pars$k4_bad)
+  type_ii <- !wrong && !ng_k4_bad && isTRUE(pars$vu > m2)
+
   ## The only coefficient COLS corrects. OLS slopes are already consistent.
   b_cols <- b
   if (!is.na(intercept_col) && intercept_col >= 1 && intercept_col <= length(b)) {
@@ -1727,6 +1817,7 @@
     beta = b_cols, se_beta = se_b, sigma_v = pars$sigma_v,
     sigma_u = pars$sigma_u, extra = pars$extra, eu = pars$eu,
     residuals = as.numeric(Y - X %*% b_cols), wrong_skew = wrong,
+    ng_k4_bad = ng_k4_bad, type_ii = type_ii,
     moments = c(m2 = m2, m3 = m3, m4 = m4), moment = moment, n_roots = n_roots
   )
 }
@@ -1969,9 +2060,12 @@
 
 
 ## Helper: the GTRE two-step (moment) decomposition
-.gtre_two_step <- function(epsilon_hat, alpha_hat, beta_0_st) {
+.gtre_two_step <- function(epsilon_hat, alpha_hat, beta_0_st, inefdec_n = 1) {
   ## pi - 4 < 0, so k < 0 and k*m3 >= 0 given the min(0, .) truncation below;
   ## the fractional powers stay real.
+  ## The moments are taken in the production orientation: a cost frontier's
+  ## residuals (inefdec_n = -1) are flipped first, so their inefficiency shows
+  ## as negative skew, and the intercept shift is flipped back.
   k <- sqrt(pi / 2) * (pi / (pi - 4))
   lvl <- function(z) {
     z <- as.numeric(z)
@@ -1983,12 +2077,12 @@
       shift = sqrt(2 / pi) * (k * m3)^(1 / 3)
     )
   }
-  e <- lvl(epsilon_hat)
-  a <- lvl(alpha_hat)
+  e <- lvl(inefdec_n * as.numeric(epsilon_hat))
+  a <- lvl(inefdec_n * as.numeric(alpha_hat))
   list(
     gamma_uv = e$gamma, sigmaSq_uv = e$sigmaSq,
     gamma_hr = a$gamma, sigmaSq_hr = a$sigmaSq,
-    beta_0 = beta_0_st + e$shift + a$shift
+    beta_0 = beta_0_st + inefdec_n * (e$shift + a$shift)
   )
 }
 

@@ -23,10 +23,16 @@
 
   switch(model_name,
     "NHN" = {
-      lam <- g("lambda"); sg <- g("sigma")
-      su <- .lam_sig_to_u(lam, sg)
+      ## The ML fit reports (lambda, sigma); estimator = "cols" reports the
+      ## scales themselves.
+      if (all(c("sigu", "sigv") %in% names(par))) {
+        su <- g("sigu"); sv <- g("sigv")
+      } else {
+        lam <- g("lambda"); sg <- g("sigma")
+        su <- .lam_sig_to_u(lam, sg); sv <- .lam_sig_to_v(lam, sg)
+      }
       list(ldens = function(u) log(2) + stats::dnorm(u, 0, su, log = TRUE),
-        scale = su, upper = Inf, noise = norm(.lam_sig_to_v(lam, sg)))
+        scale = su, upper = Inf, noise = norm(sv))
     },
     "NTN" = {
       lam <- g("lambda"); sg <- g("sigma"); mu <- g("mu")
@@ -148,6 +154,8 @@ pcomposed_model <- function(q, model_name, par, inefdec = TRUE,
 
   base <- function(qq) {
     vapply(qq, function(qi) {
+      ## .logsumexp() drops non-finite terms, which would turn NA into 0.
+      if (is.na(qi)) return(as.numeric(qi))
       .logsumexp(lw + .noise_lcdf(sgn * (qi + s * uu) / sv, sp$noise, TRUE)) - ltot
     }, numeric(1))
   }
@@ -168,7 +176,10 @@ pcomposed_model <- function(q, model_name, par, inefdec = TRUE,
     ww <- ww[kw]
     lwtot <- .logsumexp(lww)
     sq <- sqrt(ww)
-    vapply(q, function(qi) .logsumexp(lww + base(qi * sq)) - lwtot, numeric(1))
+    vapply(q, function(qi) {
+      if (is.na(qi)) return(as.numeric(qi))
+      .logsumexp(lww + base(qi * sq)) - lwtot
+    }, numeric(1))
   }
   if (isTRUE(log.p)) out else exp(out)
 }
@@ -177,6 +188,18 @@ pcomposed_model <- function(q, model_name, par, inefdec = TRUE,
 composed_cdf <- function(object, q = NULL, data = NULL, ...) {
   if (!inherits(object, "sfareg")) {
     stop("`object` must be an \"sfareg\" fit.", call. = FALSE)
+  }
+  ## One distribution of the composed error per fit: a scale or shape that
+  ## varies with covariates gives every observation its own.
+  if (!is.null(object$het) || !is.null(object$z_spec) ||
+    isTRUE(object$model_name %in% c("NHN_Z", "NE_Z")) ||
+    any(startsWith(names(object$out[, "par"]), "shape."))) {
+    stop("composed_cdf(): not supported for covariate-dependent scales or ",
+      "shapes (the `| z` segment, the _Z models, vhet, uhet, muhet, scaling ",
+      "or shapehet), where each observation has its own composed-error ",
+      "distribution.",
+      call. = FALSE
+    )
   }
   if (is.null(q)) {
     q <- .sfa_eps_hat(object, data, parent.frame())
@@ -224,7 +247,9 @@ composed_cdf <- function(object, q = NULL, data = NULL, ...) {
   g <- function(nm) unname(par[[nm]])
   ## u first, then the noise, because two models make the noise depend on it.
   u <- switch(model_name,
-    "NHN" = abs(stats::rnorm(n, 0, .lam_sig_to_u(g("lambda"), g("sigma")))),
+    ## estimator = "cols"/"acols"/"cmle" report the scales themselves.
+    "NHN" = abs(stats::rnorm(n, 0, if ("sigu" %in% names(par)) g("sigu") else
+      .lam_sig_to_u(g("lambda"), g("sigma")))),
     "NTN" = {
       su <- .lam_sig_to_u(g("lambda"), g("sigma"))
       mu <- g("mu")

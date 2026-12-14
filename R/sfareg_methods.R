@@ -110,7 +110,17 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
         call. = FALSE
       )
     }
-    V <- tryCatch(.solve_hessian(crossprod(G), .units(object$objective, ncol(G))), error = function(e) NULL)
+    ## A weighted fit's scores are w_i s_i, and the outer product that estimates
+    ## its information sum(w_i H_i) is sum(w_i s_i s_i'), not sum(w_i^2 s_i s_i').
+    ## With frequency weights the latter understated every standard error
+    ## against the same data with the rows replicated.
+    w <- object$weights
+    .opg <- if (is.numeric(w) && length(w) == nrow(G)) {
+      crossprod(G, G * ifelse(w > 0, 1 / w, 0))
+    } else {
+      crossprod(G)
+    }
+    V <- tryCatch(.solve_hessian(.opg, .units(object$objective, ncol(G))), error = function(e) NULL)
     if (is.null(V)) {
       stop("vcov(type = \"bhhh\"): the outer product of gradients is singular.",
         .sfa_dead_parameters(object, G),
@@ -219,6 +229,26 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
   ## bootstrap's, so its covariance must be too.
   if (!is.null(object$boot_vcov) && identical(dim(object$boot_vcov), c(p, p))) {
     V <- object$boot_vcov
+    dimnames(V) <- list(nm, nm)
+    return(V)
+  }
+
+  ## A robust divergence fit reports sandwich standard errors; the inverse
+  ## Hessian of the divergence is not its covariance.
+  if (!is.null(object$robust) && !identical(object$robust, "mle")) {
+    V <- object$vcov_robust
+    if (!is.null(V) && identical(dim(V), c(p, p))) {
+      dimnames(V) <- list(nm, nm)
+      return(.sfa_mask_vcov(V, object, p, nm, "vcov()"))
+    }
+    warning("vcov(): this robust fit (robust = ", dQuote(object$robust, FALSE),
+      ") stores no sandwich covariance; returning a diagonal matrix built from ",
+      "the reported standard errors.",
+      call. = FALSE
+    )
+    se <- object$std.errors
+    if (is.null(se) || length(se) != p) se <- rep(NA_real_, p)
+    V <- diag(as.numeric(se)^2, nrow = p)
     dimnames(V) <- list(nm, nm)
     return(V)
   }
@@ -393,17 +423,33 @@ nobs.sfareg <- function(object, ...) {
   c(envs, list(globalenv()))
 }
 
+## Arguments of the entry points that hold a formula whose variables must be
+## complete for a row to be used.
+.SFA_ROW_ARGS <- c("uhet", "vhet", "muhet", "scaling", "shapehet", "hhet",
+  "ghet", "whet", "classhet", "endogenous", "instruments")
+
 ## The rows a fit actually used: complete cases across every pipe segment at
-## once, response included, the rule data_proc2() applies (gap A44).
+## once, response included, the rule data_proc2() applies (gap A44), and
+## across the determinant formulas given as arguments.
 .sfa_complete_rows <- function(object, dat) {
   ## selsfm() estimates its frontier on the selected rows alone.
   if (!is.null(object$used_rows) && nrow(dat) >= max(object$used_rows)) {
     return(dat[object$used_rows, , drop = FALSE])
   }
   vars <- tryCatch(
-    intersect(all.vars(stats::formula(Formula::Formula(object$formula))), names(dat)),
+    all.vars(stats::formula(Formula::Formula(object$formula))),
     error = function(e) character()
   )
+  ## The determinant and instrument formulas given as arguments drop rows too.
+  env <- if (inherits(object$formula, "formula")) environment(object$formula) else NULL
+  if (!is.environment(env)) env <- globalenv()
+  for (a in .SFA_ROW_ARGS) {
+    e <- if (is.call(object$call)) object$call[[a]] else NULL
+    if (is.null(e)) next
+    f <- tryCatch(eval(e, env), error = function(err) NULL)
+    if (inherits(f, "formula")) vars <- c(vars, all.vars(f))
+  }
+  vars <- intersect(unique(vars), names(dat))
   if (!length(vars)) {
     return(dat)
   }
@@ -546,6 +592,13 @@ nobs.sfareg <- function(object, ...) {
     stop("A latent class fit has one frontier per class, so there is no single ",
       "frontier to predict from. Use efficiency(), which weights the classes ",
       "by their posterior probabilities.",
+      call. = FALSE
+    )
+  }
+  if (identical(object$model_name, "KTS")) {
+    stop("A KTS fit (selsfm(model_name = \"kts\")) has two frontiers, one per ",
+      "technology, so there is no single frontier to predict from. coef() holds ",
+      "both, as the t0. and t1. rows; efficiency() gives the scores.",
       call. = FALSE
     )
   }

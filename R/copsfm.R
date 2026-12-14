@@ -578,6 +578,32 @@ copsfm <- function(formula,
     par_names <- c(par_names, cs$name)
     lower1 <- c(lower1, cs$lo); upper1 <- c(upper1, cs$hi)
   }
+  ## A numeric start_val is in the order and on the scale of the rows of
+  ## `out`, the scales as scales; they are mapped here to the log scale the
+  ## optimizer works on. It used to be ignored without a word.
+  if (is.numeric(start_val)) {
+    if (length(start_val) != length(start_v) || any(!is.finite(start_val))) {
+      stop("copsfm(): `start_val` must be ", length(start_v), " finite ",
+        "numbers, in the order ", paste(par_names, collapse = ", "),
+        "; it has length ", length(start_val), ".",
+        call. = FALSE
+      )
+    }
+    .is_sc <- c(i_su, i_sv, if (!is.na(i_av)) i_av)
+    if (any(start_val[.is_sc] <= 0)) {
+      stop("copsfm(): the starting values for ",
+        paste(par_names[.is_sc], collapse = ", "), " must be positive.",
+        call. = FALSE
+      )
+    }
+    start_v <- as.numeric(start_val)
+    start_v[.is_sc] <- log(start_v[.is_sc])
+    ## The frontier box is centred on OLS; widen it to hold the supplied
+    ## coefficients. The other parameters keep their fixed ranges.
+    lower1[i_b] <- pmin(lower1[i_b], start_v[i_b] - span)
+    upper1[i_b] <- pmax(upper1[i_b], start_v[i_b] + span)
+    start_v <- pmin(pmax(start_v, lower1), upper1)
+  }
   if (isTRUE(start_val)) names(start_v) <- par_names
 
   ## A large FINITE penalty, not .Machine$double.xmax.

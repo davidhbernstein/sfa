@@ -15,11 +15,15 @@ test_that("the chi-bar-square mixture is the documented one", {
   cv <- qchisq(2 * 0.05, df = 1, lower.tail = FALSE)
   expect_equal(cv, 2.705543, tolerance = 1e-5)
   expect_equal(.chi_bar_p(cv, 1L), 0.05, tolerance = 1e-8)
-  ## Two restrictions: 0.25/0.5/0.25 over chi2(0,1,2).
+  ## Two restrictions (NTN), one of them on the boundary: 0.5/0.5 over
+  ## chi2(1,2). (Before 1.3.0 this test pinned the 0.25/0.5/0.25 mixture,
+  ## which wrongly put mu on a boundary; see ?inefficiency_test.) The 5%
+  ## critical value is Kodde and Palm's 5.138.
   expect_equal(
     .chi_bar_p(3.0, 2L),
-    0.5 * pchisq(3, 1, lower.tail = FALSE) + 0.25 * pchisq(3, 2, lower.tail = FALSE)
+    0.5 * pchisq(3, 1, lower.tail = FALSE) + 0.5 * pchisq(3, 2, lower.tail = FALSE)
   )
+  expect_equal(.chi_bar_p(5.138, 2L), 0.05, tolerance = 1e-3)
   expect_equal(.chi_bar_p(0, 1L), 1)
   expect_equal(.chi_bar_p(-1, 1L), 1)
 })
@@ -60,6 +64,21 @@ test_that("inefficiency_test() refuses models Coelli's mixture is not stated for
   skip_on_cran()
   f <- sfm(y_pcs_e ~ x1 + x2, model_name = "NE", data = .ct_data(200, 3))
   expect_error(inefficiency_test(f), "half-normal")
+  ## ... and names what to use instead.
+  expect_error(inefficiency_test(f), "skewness_test(fit)", fixed = TRUE)
+  expect_error(inefficiency_test(f), "model_name = \"NHN\"", fixed = TRUE)
+})
+
+test_that("inefficiency_test() refuses vhet/uhet/muhet fits and says why", {
+  skip_on_cran()
+  d <- .ct_data(300, 11)
+  f_mu <- suppressWarnings(sfm(y_pcs ~ x1 + x2, model_name = "NTN", muhet = ~ z, data = d))
+  expect_error(inefficiency_test(f_mu), "this fit has muhet")
+  expect_error(inefficiency_test(f_mu), "not identified under H0")
+  expect_no_error(skewness_test(sfm(y_pcs ~ x1 + x2, model_name = "NTN", data = d)))
+  f_v <- suppressWarnings(sfm(y_pcs ~ x1 + x2, model_name = "NHN", vhet = ~ z, data = d))
+  expect_error(inefficiency_test(f_v), "this fit has vhet. ")
+  expect_error(inefficiency_test(f_v), "under H0 is not OLS")
 })
 
 test_that("Coelli's A13 inversion is the package's own moment inversion", {

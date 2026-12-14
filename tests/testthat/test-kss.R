@@ -112,7 +112,11 @@ test_that("KSS refuses what it is not defined on", {
 test_that("KSS returns per-observation scores and no logLik", {
   skip_on_cran()
   d <- .kss_dgp(N = 60, Tt = 8)
-  f <- psfm(y ~ x1 + x2, "KSS", d, individual = "name", time = "year")
+  ## The unsmoothed default reaches the dimension cap at T = 8 and says so.
+  expect_warning(
+    f <- psfm(y ~ x1 + x2, "KSS", d, individual = "name", time = "year"),
+    "tends to choose fewer"
+  )
   expect_equal(nobs(f), nrow(d))
   expect_length(f$u_hat, nrow(d))
   expect_true(all(f$u_hat >= 0))
@@ -137,7 +141,10 @@ test_that("KSS finds CSS's polynomial space without being told the basis", {
   a <- th[d$name, 1] + th[d$name, 2] * d$t + th[d$name, 3] * d$t^2
   d$y <- 0.6 * d$x1 + 0.3 * d$x2 + a + rnorm(nrow(d), 0, 0.2)
 
-  fk <- psfm(y ~ x1 + x2, "KSS", d, individual = "name", time = "year")
+  ## kss_smooth = "gcv": the default does not smooth below 40 periods, and
+  ## this checks what the smoothed basis recovers.
+  fk <- psfm(y ~ x1 + x2, "KSS", d, individual = "name", time = "year",
+    kss_smooth = "gcv")
   fc <- psfm(y ~ x1 + x2, "CSS", d, individual = "name", time = "year")
 
   expect_identical(fk$kss$L, 3L)
@@ -189,13 +196,37 @@ test_that("the dimension criterion is not let loose on a short panel", {
   ## lets the factors span nearly the whole time dimension, V(L) collapses,
   ## and it returns the cap every time -- measured at 10 of 10 designs for
   ## both T = 6 and T = 8 before the floor(T/2) cap was imposed.
+  ## kss_smooth = "gcv" keeps this a test of the cap with the smoothed
+  ## criterion; the default does not smooth below 40 periods, and the next test
+  ## covers it.
+  for (Tt in c(8, 10, 15)) {
+    for (L in 1:2) {
+      d <- .kss_dgp(N = 100, Tt = Tt, L = L, seed = 40 + L)
+      f <- suppressWarnings(
+        psfm(y ~ x1 + x2, "KSS", d, individual = "name", time = "year",
+          kss_smooth = "gcv")
+      )
+      expect_identical(f$kss$L, L,
+        info = paste("T =", Tt, "true L =", L)
+      )
+    }
+  }
+})
+
+test_that("the unsmoothed default does not choose too few factors on a short panel", {
+  skip_on_cran()
+  ## Without smoothing the criterion can choose more factors than the truth on
+  ## a short panel, which leaves the slope unbiased; it should not choose fewer,
+  ## which would not.
   for (Tt in c(8, 10, 15)) {
     for (L in 1:2) {
       d <- .kss_dgp(N = 100, Tt = Tt, L = L, seed = 40 + L)
       f <- suppressWarnings(
         psfm(y ~ x1 + x2, "KSS", d, individual = "name", time = "year")
       )
-      expect_identical(f$kss$L, L,
+      expect_true(f$kss$smooth_auto_off)
+      expect_gte(f$kss$L, L)
+      expect_true(all(abs(coef(f) - c(0.6, 0.3)) < 3 * f$std.errors),
         info = paste("T =", Tt, "true L =", L)
       )
     }

@@ -69,6 +69,7 @@ pcomposed <- function(q, sigma_u, sigma_v, inefdec = TRUE,
     }
     u <- abs(stats::rnorm(as.integer(R))) * sigma_u
     out <- vapply(q, function(qi) {
+      if (is.na(qi)) return(as.numeric(qi))
       lg <- stats::pnorm(sgn * (qi + s * u) / sigma_v, log.p = TRUE)
       .logmeanexp(lg)
     }, numeric(1))
@@ -85,9 +86,14 @@ pcomposed <- function(q, sigma_u, sigma_v, inefdec = TRUE,
     log(2) + stats::dnorm(zz, log = TRUE)
 
   out <- vapply(q, function(qi) {
+    ## .logsumexp() drops non-finite terms, which would turn NA into 0.
+    if (is.na(qi)) return(as.numeric(qi))
     lg <- stats::pnorm(sgn * (qi + s * uu) / sigma_v, log.p = TRUE)
     .logsumexp(lw + lg)
   }, numeric(1))
+  ## The weights sum to 1 only to rounding, so far in the tail the rule can
+  ## return a probability a few ulps above 1. A probability is at most 1.
+  out <- pmin(out, 0)
   if (isTRUE(log.p)) out else exp(out)
 }
 

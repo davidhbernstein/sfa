@@ -139,9 +139,14 @@ zsfm <- function(formula,
   ## Splice the block into the layout start_cs() built.
   if (!is.null(vhet)) {
     .nm0 <- colnames(out)
-    .blk <- .het_block_start(Zv, start_v[.i_sv], "sd")
     .splice <- function(v, new) append(v[-.i_sv], new, after = .i_sv - 1L)
-    start_v <- .splice(start_v, .blk)
+    ## A supplied start_val is already in the spliced layout (the rows of
+    ## `out`); splicing it again lengthened it and the fit stopped with
+    ## "length of 'dimnames' [2] not equal to array extent".
+    if (!isTRUE(is.numeric(start_val))) {
+      .blk <- .het_block_start(Zv, start_v[.i_sv], "sd")
+      start_v <- .splice(start_v, .blk)
+    }
     ## The homoskedastic slot was bounded positive because it held sigma_v
     ## directly. The block holds a log-scale linear predictor, which is
     ## unbounded by construction, so the bound is dropped rather than widened.
@@ -149,6 +154,14 @@ zsfm <- function(formula,
     out <- matrix(0, nrow = 3, ncol = length(start_v))
     colnames(out) <- .splice(.nm0, paste0("Zv.", colnames(Zv)))
     rownames(out) <- c("par", "st_err", "t-val")
+  }
+  if (isTRUE(is.numeric(start_val)) &&
+    (length(start_val) != ncol(out) || any(!is.finite(start_val)))) {
+    stop("zsfm(): `start_val` must be ", ncol(out), " finite numbers, in the ",
+      "order ", paste(colnames(out), collapse = ", "), "; it has length ",
+      length(start_val), ".",
+      call. = FALSE
+    )
   }
 
   if (model_name %in% c("ZISF", "ZISF_Z")) {

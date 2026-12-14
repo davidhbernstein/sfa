@@ -6,7 +6,7 @@
 skewness_decomp(object, nodes = 160L)
 }
 \arguments{
-\item{object}{A fitted model of class \code{"sfareg"}: a \code{\link{copsfm}} fit, or an \code{\link{sfm}} fit with \code{model_name = "NHN"} or \code{"NE"}. Other models error, because the decomposition needs the two error components to have separately identified third moments.}
+\item{object}{A fitted model of class \code{"sfareg"}: a \code{\link{copsfm}} fit, or an \code{\link{sfm}} fit with \code{model_name = "NHN"} or \code{"NE"}. Other models error, because the decomposition needs the two error components to have separately identified third moments. For a cost frontier (\code{inefdec = FALSE}) the composed error is \eqn{v + u} and the decomposition is of that, so the inefficiency component is positive; a cost \code{copsfm} fit is refused.}
 
 \item{nodes}{Number of Gauss-Legendre nodes per dimension for the cross moments and the median. The default is where the FGM case stops moving in the ninth significant digit; raise it if a copula with strong tail dependence is in use.}
 }

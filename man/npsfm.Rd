@@ -22,7 +22,7 @@ Only \code{"FLW"} offers inefficiency distributions other than the half-normal. 
       prior.fit = NULL, log.form = TRUE, verbose = FALSE,
       cores = 1L)}
 \arguments{
-\item{formula}{A single-part symbolic description of the frontier, \code{y ~ x1 + x2}. Unlike the package's parametric entry points \code{npsfm()} takes no \code{| z} segment: heteroskedasticity is handled nonparametrically through the covariates themselves under \code{method = "SVKZ"} and \code{"PSZ"}, and a pipe is an error rather than something silently ignored.}
+\item{formula}{A single-part symbolic description of the frontier, \code{y ~ x1 + x2}. Under \code{"PSZ"}, \code{"MY"} and \code{"SZ"} every covariate must be numeric: their local-linear expansions and the DEA step have no meaning for a factor, which is refused with an error. Unlike the package's parametric entry points \code{npsfm()} takes no \code{| z} segment: heteroskedasticity is handled nonparametrically through the covariates themselves under \code{method = "SVKZ"} and \code{"PSZ"}, and a pipe is an error rather than something silently ignored.}
 \item{data}{A data frame containing the variables named in \code{formula}.}
 \item{method}{Which estimator to use.
 \describe{
@@ -35,7 +35,7 @@ Only \code{"FLW"} offers inefficiency distributions other than the half-normal. 
 \item{dist}{Distribution of the one-sided inefficiency term, for \code{method = "FLW"} only: \code{"hn"} (half-normal, the default), \code{"exp"} (exponential), \code{"gamma"}, or \code{"unif"} (uniform on \eqn{[0,b]}). Every other method is derived for the half-normal case and errors for anything else.}
 \item{regtype}{Kernel regression type passed to \code{np::npregbw}: \code{"lc"} (local constant, the default) or \code{"ll"} (local linear). Applies to \code{"FLW"}; \code{"SVKZ"} is local linear throughout by construction.}
 \item{bw.sel}{Bandwidth selection method: \code{"cv.ls"} (least-squares cross-validation, the default) or \code{"cv.aic"}. Ignored when \code{bw} is supplied.}
-\item{bw}{Optional numeric vector of bandwidths, one per covariate. When supplied, cross-validation is skipped and these are used directly. This is useful for undersmoothing, for sensitivity analysis, or simply to avoid paying for bandwidth selection repeatedly in a simulation.}
+\item{bw}{Optional numeric vector of bandwidths, one per covariate. When supplied, cross-validation is skipped and these are used directly. Under \code{"SVKZ"}, and the \code{"SVKZ"} prior fit of \code{"SZ"}, the same bandwidths serve all three local-linear regressions; before 1.3.0 those methods ignored \code{bw} and cross-validated regardless. This is useful for undersmoothing, for sensitivity analysis, or simply to avoid paying for bandwidth selection repeatedly in a simulation.}
 \item{cost}{Logical. \code{FALSE} (the default) fits a production frontier, in which inefficiency is subtracted; \code{TRUE} fits a cost frontier.}
 \item{eff}{Logical. Compute observation-level inefficiency predictions (\code{u_hat}, \code{exp_u_hat}). Available for \code{dist = "hn"} and \code{dist = "exp"}; the gamma and uniform cases return moment estimates only. Defaults to \code{TRUE}.}
 \item{maxit}{Maximum function evaluations for each local optimization under \code{"PSZ"} (passed to \code{minqa::bobyqa}) and maximum iterations for each local fit under \code{"MY"} (passed to \code{optim}). Ignored by the other methods. Defaults to \code{5000}. Raise it if \code{convergence} reports many non-zero codes.}
