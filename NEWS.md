@@ -1323,6 +1323,11 @@ wrong result came without an error or a warning.
 
 ### Efficiency prediction
 
+* **`predict(type = "efficiency", newdata =)` works for cross-section `sfm()`
+  fits.** It builds the residual from the response in `newdata` and calls the
+  fit's own predictor at the fitted parameters; it refused outright before.
+  Panels, `*het` fits, moment estimators and simulated NLN/NW still refuse.
+
 * **`selsfm(model_name = "kts")`'s `jlms` weighted the two regimes
   equally.** It now uses the mixture weight phi_i the likelihood uses, so it is
   E[u | y, I]; it had been off by up to 0.07.

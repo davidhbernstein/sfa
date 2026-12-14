@@ -651,12 +651,10 @@ predict.sfareg <- function(object, newdata = NULL,
                            type = c("frontier", "response", "efficiency"), ...) {
   type <- match.arg(type)
   if (identical(type, "efficiency")) {
+    ## With newdata, the residual comes from newdata's own response and the
+    ## fit's predictor is evaluated on it at the fitted parameters.
     if (!is.null(newdata)) {
-      stop("type = \"efficiency\" is only available for the estimation sample: ",
-        "predicting efficiency requires the composed residual, which needs ",
-        "the response.",
-        call. = FALSE
-      )
+      return(.predict_eff_newdata(object, newdata))
     }
     ## The same chain efficiency(type = "bc") walks (A78), so the two
     ## generics cannot disagree about whether a fit has an efficiency: esfm()
