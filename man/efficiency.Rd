@@ -41,10 +41,11 @@ posterior, not in how well they are estimated.
 \eqn{E[\exp(-u)] \ge \exp(-E[u])} by Jensen's inequality, so \code{"bc"} is
 never below \code{"jlms"}; the gap widens as the posterior spreads out.
 \code{"mode"} is the only one that can equal exactly 1, and it does so for every
-observation whose posterior mean is negative, typically much of the efficient
-tail. That is a property of the predictor rather than a defect: where the
-posterior mean of \eqn{u} is negative the single most likely value really is the
-boundary. It is available only for the models whose posterior is a truncated
+observation whose \code{mu_star}, the location of the normal that the posterior
+of \eqn{u} truncates at zero, is negative, typically much of the efficient
+tail. (The posterior mean itself is always positive.) That is a property of the
+predictor rather than a defect: where that location is negative the single most
+likely value really is the boundary. It is available only for the models whose posterior is a truncated
 normal (\code{"NHN"}, \code{"NHN_Z"}, \code{"NE"}, \code{"NTN"}).
 
 \bold{Which component.} A four-component panel fit has two efficiencies and
