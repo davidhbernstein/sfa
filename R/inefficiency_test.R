@@ -93,6 +93,18 @@ inefficiency_test <- function(object,
       call. = FALSE
     )
   }
+  ## COLS has no likelihood and CMLE maximises a constrained one, so neither
+  ## the LR mixture nor the Wald statistic of Coelli (1995) applies.
+  est <- object$estimator
+  if (!is.null(est) && !identical(est, "mle")) {
+    stop("inefficiency_test(): the test is stated for maximum likelihood, ",
+      "and this fit used estimator = ", dQuote(est, FALSE), ". ",
+      "skewness_test(fit) tests the same null, no inefficiency, from the ",
+      "skewness of the OLS residuals; or refit with estimator = \"mle\" and ",
+      "test that fit.",
+      call. = FALSE
+    )
+  }
   q <- if (identical(mn, "NTN")) 2L else 1L
   lr_tests <- intersect(test, c("lr_1sided", "lr"))
   if (length(lr_tests) && !is.null(object$robust) && !identical(object$robust, "mle")) {

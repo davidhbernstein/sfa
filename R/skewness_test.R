@@ -58,8 +58,10 @@ skewness_test <- function(object,
     e <- object$ols_residuals
     if (is.null(e)) {
       stop("skewness_test(): this fit does not carry its OLS residuals. ",
-        "They are stored by sfm() from version 1.2.0; refit, or pass the ",
-        "residuals directly as a numeric vector.",
+        "sfm() stores them (from version 1.2.0; refit an older fit), but ",
+        "the other entry points do not. Pass the residuals directly as a ",
+        "numeric vector, e.g. skewness_test(residuals(lm(y ~ x, data))) ",
+        "with the frontier's own formula, negated for a cost frontier.",
         call. = FALSE
       )
     }
