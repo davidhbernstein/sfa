@@ -113,9 +113,18 @@
 
 ## Coordinates within optim()'s Hessian stencil of a finite lower bound:
 ## optimHess() steps ndeps = 1e-3 twice, so its differences reach 2e-3 below.
-.hessian_stencil_at_bound <- function(par, lower, ndeps = 1e-3) {
+.hessian_stencil_at_bound <- function(par, lower, ndeps = 1e-3, units = NULL) {
   if (length(lower) != length(par)) return(rep(FALSE, length(par)))
+  if (!is.null(units)) ndeps <- ndeps * units
   is.finite(lower) & (par - lower) <= 2 * ndeps
+}
+
+## solve(), in the parameters' units where opt.optim() recorded any, so that
+## very different units alone do not make a Hessian look singular.
+.solve_hessian <- function(h, units = attr(h, "units")) {
+  if (is.null(units)) return(solve(h))
+  uu <- outer(units, units)
+  solve(h * uu) * uu
 }
 
 ## Why a reported standard error is missing, in the fit's own names. An
@@ -400,8 +409,9 @@
   }
   ## A constant y (all-zero firm effects from a boundary random-effects fit)
   ## gave bobyqa a zero trust region and an error (gap A24).
+  like_fn <- .with_units(like_fn, rep(.unit_of(sd(y)), 3))
   s0 <- sd(y) / sqrt(2)
-  if (!is.finite(s0) || s0 < 1e-6) s0 <- 1e-3 * max(1, abs(mean(y)))
+  if (!is.finite(s0) || s0 < 1e-6 * min(1, .unit_of(sd(y)))) s0 <- 1e-3 * max(1, abs(mean(y)))
   start_v <- c(s0, s0, mean(y))
   lower_v <- c(.SFA_CONSTANTS$MIN_POSITIVE, .SFA_CONSTANTS$MIN_POSITIVE, -Inf)
 
@@ -758,11 +768,17 @@
 
 
 ## Helper: conditional inefficiency predictors.
-.log_pnorm_diff <- function(a, b) {
+## `w` is b - a, passed by a caller that knows it exactly: a narrow interval
+## is phi(midpoint) * w, where the two log-CDFs would cancel.
+.log_pnorm_diff <- function(a, b, w = b - a) {
   use_upper <- (a + b) > 0
   la <- ifelse(use_upper, pnorm(-b, log.p = TRUE), pnorm(a, log.p = TRUE))
   lb <- ifelse(use_upper, pnorm(-a, log.p = TRUE), pnorm(b, log.p = TRUE))
-  lb + log(-expm1(pmin(la - lb, -.Machine$double.eps)))
+  out <- lb + log(-expm1(pmin(la - lb, -.Machine$double.eps)))
+  w <- rep_len(w, length(out))
+  nar <- which(is.finite(w) & w > 0 & w < 1e-6 & w * abs(a) < 1e-4)
+  out[nar] <- stats::dnorm((a[nar] + b[nar]) / 2, log = TRUE) + log(w[nar])
+  out
 }
 
 ## Draws for simulated maximum likelihood.
@@ -1931,7 +1947,7 @@
   kk <- sqrt(2 / pi) * (1 - 4 / pi) ## < 0
   eu_hn <- if (is.finite(k3) && k3 < 0) sqrt(2 / pi) * (k3 / kk)^(1 / 3) else NA_real_
   eu <- if (is.finite(eu_hn) && eu_hn > 0) eu_hn else 0.5 * sd_e
-  eu <- min(max(eu, 1e-3), 10 * sd_e)
+  eu <- min(max(eu, 1e-3 * min(1, .unit_of(sd_e))), 10 * sd_e)
   mk <- function(sv, su, k) {
     if (!all(is.finite(c(sv, su, k))) || sv <= 0 || su <= 0 || k <= 0) {
       return(NULL)
@@ -1969,7 +1985,7 @@
   kk <- sqrt(2 / pi) * (1 - 4 / pi) ## < 0
   eu_hn <- if (is.finite(k3) && k3 < 0) sqrt(2 / pi) * (k3 / kk)^(1 / 3) else NA_real_
   eu <- if (is.finite(eu_hn) && eu_hn > 0) eu_hn else 0.5 * sd_e
-  eu <- min(max(eu, 1e-3), 10 * sd_e)
+  eu <- min(max(eu, 1e-3 * min(1, .unit_of(sd_e))), 10 * sd_e)
 
   mk <- function(sv, su, m) {
     if (!is.finite(sv) || !is.finite(su) || !is.finite(m) ||
@@ -2021,7 +2037,7 @@
   kk <- sqrt(2 / pi) * (1 - 4 / pi) ## < 0
   eu_hn <- if (is.finite(k3) && k3 < 0) sqrt(2 / pi) * (k3 / kk)^(1 / 3) else NA_real_
   eu <- if (is.finite(eu_hn) && eu_hn > 0) eu_hn else 0.5 * sd_e
-  eu <- min(max(eu, 1e-3), 10 * sd_e)
+  eu <- min(max(eu, 1e-3 * min(1, .unit_of(sd_e))), 10 * sd_e)
 
   cands <- list()
   for (m in mu_grid) {
@@ -2319,8 +2335,9 @@
   unlist(lapply(Mlist, function(M) as.vector(M %*% v)), use.names = FALSE)
 }
 
-## Each firm's simulated density, all firms at once.
-.re_sim_mean_stacked <- function(E, lam, sig, first, t, floor, clip = FALSE) {
+## Log of each firm's simulated density, all firms at once. The products are
+## formed in levels, and a firm whose mean underflows is redone in logs.
+.re_sim_logmean_stacked <- function(E, lam, sig, first, t, floor, clip = FALSE) {
   z1 <- E / sig
   z2 <- -E * lam / sig
   if (clip) {
@@ -2335,7 +2352,18 @@
     f <- which(t >= k)
     cp[f, ] <- cp[f, , drop = FALSE] * M[first[f] + k - 1L, , drop = FALSE]
   }
-  vapply(seq_len(nrow(cp)), function(i) mean(cp[i, ]), numeric(1))
+  m <- vapply(seq_len(nrow(cp)), function(i) mean(cp[i, ]), numeric(1))
+  out <- log(m)
+  low <- which(is.finite(m) & m < 1e-280)
+  if (length(low)) {
+    gid <- rep(seq_along(first), times = t)
+    k <- gid %in% low
+    z <- E / sig
+    ll <- log(2 / sig) + dnorm(z, log = TRUE) + pnorm(-E * lam / sig, log.p = TRUE)
+    lp <- rowsum(ll[k, , drop = FALSE], gid[k], reorder = FALSE)
+    out[low] <- .log_row_sum_exp(lp) - log(ncol(E))
+  }
+  out
 }
 
 .gtre_sim_logdens <- function(E, lambda, sigma, gid, ngroups) {
@@ -2925,6 +2953,21 @@
 ## Helper: is the returned point a maximum? Newton decrement 0.5 g'H^-1 g over
 ## the coordinates clear of a bound; if a step predicts a real gain, polish (A62).
 .stationarity_polish <- function(fn, opt, lower, tol = 1e-4) {
+  u <- .units(fn, length(opt$par))
+  if (!is.null(u)) {
+    ## Work in par / units, so the differencing steps fit every coordinate.
+    z <- opt
+    z$par <- opt$par / u
+    z$hessian <- matrix(opt$hessian, length(u)) * outer(u, u)
+    r <- .stationarity_polish(function(p) fn(p * u), z, lower / u, tol)
+    r$opt$par <- r$opt$par * u
+    r$opt$hessian <- if (isTRUE(r$info$polished)) {
+      structure(r$opt$hessian / outer(u, u), units = u)
+    } else {
+      opt$hessian
+    }
+    return(r)
+  }
   pr <- opt$par
   ## numDeriv's own step, so a coordinate the stencil cannot straddle without
   ## leaving the box is differenced forward and judged by its sign instead.
@@ -3099,13 +3142,96 @@
     b[j] <- b[j] + inefdec_n * max(e)
   }
   o <- tryCatch(
-    stats::nlminb(c(par[2], b), function(th) like.fn(c(sv0, th)),
-      lower = c(1e-8, rep(-Inf, length(b)))
+    .nlminb_u(c(par[2], b), function(th) like.fn(c(sv0, th)),
+      lower = c(1e-8, rep(-Inf, length(b))), units = .units(like.fn, length(par))[-1]
     ),
     error = function(e) NULL
   )
   if (is.null(o) || !is.finite(o$objective)) return(NULL)
   list(par = c(sv0, o$par), value = o$objective)
+}
+
+## The best fit near the sigma_v -> 0 corner, for a fit that already sits
+## there. The log-CDF terms act as a barrier that keeps the frontier above the
+## data, so sigma_v is walked down a grid, each fit seeding the next. NULL when
+## the fit is not at the corner, the model has its own probe, or nothing beats
+## it. See notes/code_history/sfm.md.
+.sv_corner_search <- function(fn, opt, model_name, X, Y, inefdec_n, lower,
+                              su_of = NULL, ratios = c(0.1, 0.03, 0.01, 3e-3, 1e-3, 1e-4, 1e-5)) {
+  ## ratios: sigma_v / sigma_u along the walk, continued by decades to the bound.
+  i_sv <- switch(model_name, NHN = 1L, NE = , NU = , NGE = , TSL = , tHN = ,
+    NHN_Z = , NE_Z = 1L, THT = 2L, NULL)
+  if (is.null(i_sv)) return(NULL)
+  p <- opt$par
+  ## NHN carries lambda = sigma_u / sigma_v; the others sigma_v itself.
+  is_lam <- identical(model_name, "NHN")
+  su <- if (is_lam) p[2] else if (!is.null(su_of)) su_of(p) else p[if (i_sv == 1L) 2L else 1L]
+  ratio <- if (is_lam) 1 / p[1] else p[i_sv] / su
+  if (!is.finite(ratio) || ratio > 0.02 || !is.finite(su) || su <= 0) return(NULL)
+  k <- ncol(X)
+  i_b <- switch(model_name, THT = , TSL = , tHN = 3L + seq_len(k),
+    NHN_Z = , NE_Z = 1L + seq_len(k), 2L + seq_len(k))
+  j0 <- which(apply(X, 2L, function(x) all(x == x[1L])))[1L]
+  u <- .units(fn, length(p))
+  at <- function(r) if (is_lam) 1 / r else r * su
+  ## Start on the frontier side of every observation, or the first rung is flat.
+  q <- p
+  if (!is.na(j0)) {
+    e <- inefdec_n * (Y - as.numeric(X %*% p[i_b]))
+    q[i_b[j0]] <- q[i_b[j0]] + inefdec_n * max(e)
+  }
+  ## The last rung is the bound itself.
+  r_lo <- if (is_lam) 1e-7 else max(lower[i_sv], .Machine$double.xmin) * (1 + 1e-6) / su
+  ratios <- c(ratios[ratios > r_lo], 10^seq(-6, log10(max(r_lo, 1e-12)), by = -1), r_lo)
+  ratios <- unique(ratios[ratios >= r_lo])
+  best <- NULL
+  for (start in list(q, p)) {
+    th <- start[-i_sv]
+    for (r in ratios) {
+      g <- function(z) fn(append(z, at(r), after = i_sv - 1L))
+      o <- NULL
+      for (pass in 1:3) {
+        o1 <- tryCatch(suppressWarnings(.nlminb_u(if (is.null(o)) th else o$par, g,
+          lower = lower[-i_sv], units = u[-i_sv])), error = function(e) NULL)
+        if (is.null(o1) || !is.finite(o1$objective)) break
+        done <- !is.null(o) && o1$objective > o$objective - 1e-6
+        if (is.null(o) || o1$objective < o$objective) o <- o1
+        if (done) break
+      }
+      if (is.null(o)) next
+      th <- o$par
+      if (is.null(best) || o$objective < best$value) {
+        best <- list(par = append(o$par, at(r), after = i_sv - 1L), value = o$objective)
+      }
+    }
+  }
+  if (is.null(best)) return(NULL)
+  ## Last, sigma_v free on a log scale, so the walk can end on the bound itself.
+  lo_sv <- if (is_lam) NA else max(lower[i_sv], .Machine$double.xmin)
+  to_p <- function(z) {
+    x <- z[-1L]
+    v <- if (is_lam) exp(z[1L]) else exp(z[1L])
+    append(x, v, after = i_sv - 1L)
+  }
+  z0 <- c(log(best$par[i_sv]), best$par[-i_sv])
+  fr <- tryCatch(suppressWarnings(.nlminb_u(z0, function(z) fn(to_p(z)),
+    lower = c(if (is_lam) -Inf else log(lo_sv), lower[-i_sv]),
+    units = if (is.null(u)) NULL else c(1, u[-i_sv]))), error = function(e) NULL)
+  if (!is.null(fr) && is.finite(fr$objective) && fr$objective < best$value) {
+    best <- list(par = to_p(fr$par), value = fr$objective)
+  }
+  if (best$value > opt$value - 1e-4) NULL else best
+}
+
+## .stationarity_polish() for the fitters outside sfm(): the fit is returned
+## untouched unless a Newton step still predicts a gain.
+.polish_fit <- function(fn, opt, lower, optHessian) {
+  if (!isTRUE(optHessian) || .hessian_unusable(opt$hessian) || !is.finite(opt$value)) {
+    return(opt)
+  }
+  r <- tryCatch(suppressWarnings(.stationarity_polish(fn, opt, rep_len(lower, length(opt$par)))),
+    error = function(e) NULL)
+  if (is.null(r) || !isTRUE(r$info$polished) || !is.finite(r$opt$value)) opt else r$opt
 }
 
 ## NTN: profile lambda upward from the fit, at fixed lambda (A59). Each rung
@@ -3127,7 +3253,7 @@
   climb <- function(start, g) {
     best_o <- NULL
     for (k in 1:3) {
-      o <- tryCatch(stats::nlminb(start, g, lower = lower),
+      o <- tryCatch(.nlminb_u(start, g, lower = lower, units = .units(like.fn, length(par))[-1]),
         error = function(e) NULL)
       if (is.null(o) || !is.finite(o$objective)) break
       if (is.null(best_o) || o$objective < best_o$objective) best_o <- o
@@ -3792,13 +3918,13 @@
 }
 
 ## Fill the 3 x p table; the missing-SE warning is raised here (A65).
-.psfm_fill_out <- function(out, opt, optHessian, model_name, unusable, inverse = solve,
-                           lower = NULL) {
+.psfm_fill_out <- function(out, opt, optHessian, model_name, unusable, inverse = .solve_hessian,
+                           lower = NULL, units = attr(opt$hessian, "units")) {
   ## A coordinate within optim()'s Hessian stencil of its lower bound was
   ## differenced across the domain penalty: no SE for it, the rest conditional
   ## on it (A56, as in sfm()).
   at_bound <- if (is.null(lower)) rep(FALSE, length(opt$par)) else
-    .hessian_stencil_at_bound(opt$par, lower)
+    .hessian_stencil_at_bound(opt$par, lower, units = units)
   st_err <- if (unusable || optHessian == FALSE) {
     rep(NA, length(opt$par))
   } else {
@@ -3807,7 +3933,7 @@
     ## A singular but non-zero Hessian makes solve() error; keep the fit (A65).
     se[free] <- tryCatch(
       suppressWarnings(.sfa_se_from_var(diag(as.matrix(inverse(
-        opt$hessian[free, free, drop = FALSE]))))),
+        opt$hessian[free, free, drop = FALSE], units[free]))))),
       error = function(e) rep(NA_real_, length(free))
     )
     se
@@ -3874,7 +4000,7 @@
   if (optHessian == FALSE || isTRUE(as.numeric(sum(colMeans(opt$hessian))) == 0)) {
     return(rep(NA, length(opt$par)))
   }
-  tryCatch(suppressWarnings(sqrt(diag(solve(opt$hessian)))),
+  tryCatch(suppressWarnings(sqrt(diag(.solve_hessian(opt$hessian)))),
     error = function(e) rep(NA_real_, length(opt$par))
   )
 }
