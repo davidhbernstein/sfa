@@ -500,11 +500,13 @@ ssre_fit    <-  psfm(formula = y_tre ~ x1 + x2, model_name = "SSRE",
 sscre_fit   <-  psfm(formula = y_tre ~ x1 + x2, model_name = "SSCRE",
                      data = data_trial, individual = "name", time = "year")
 
-## Kneip, Sickles and Song (2012): the temporal basis and its dimension are
-## both estimated. Inspect what the criterion chose before trusting it.
+## Kneip, Sickles and Song (2012): the temporal basis is estimated. With
+## six periods the automatic choice of its dimension is capped at
+## floor(T/2) = 3 and warns when it reaches the cap, so L is fixed here; on a
+## longer panel leave kss_L = "auto" and inspect $kss$L.
 kss_fit     <-  psfm(formula = y_tre ~ x1 + x2, model_name = "KSS",
-                     data = data_trial, individual = "name", time = "year")
-kss_fit$kss$L                 # selected dimension
-kss_fit$kss$eigenvalues       # was the choice close?
+                     data = data_trial, individual = "name", time = "year",
+                     kss_L = 1L)
+kss_fit$kss$eigenvalues       # is one dimension enough?
 }
 }
