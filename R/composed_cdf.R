@@ -212,6 +212,15 @@ composed_cdf <- function(object, q = NULL, data = NULL, ...) {
 ## The fitted composed error y - x'beta with the ML (not OLS) coefficients, production
 ## orientation. Uses the fit's stored `data`, else the call's, if not given.
 .sfa_eps_hat <- function(object, data = NULL, env = parent.frame()) {
+  ## Without this, a latent class fit fell through to the column match below
+  ## and stopped with "missing (Intercept), x1, ...", which reads as a bug.
+  if (is.character(object$model_name) && startsWith(object$model_name, "LCM")) {
+    stop("A latent class fit has one frontier per class, so there is no ",
+      "single composed-error residual to test or evaluate. Run the test on ",
+      "a single-class sfm() fit of the same data instead.",
+      call. = FALSE
+    )
+  }
   if (is.null(data)) data <- object[["data", exact = TRUE]]
   if (is.null(data)) {
     data <- tryCatch(eval(object$call$data, envir = env), error = function(e) NULL)

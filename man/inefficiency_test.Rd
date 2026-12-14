@@ -7,7 +7,8 @@ inefficiency_test(object, test = "lr_1sided",
 }
 \arguments{
 \item{object}{An \code{"sfareg"} fit from \code{\link{sfm}}, with
-\code{model_name = "NHN"} or \code{"NTN"}, fitted without \code{vhet},
+\code{model_name = "NHN"} or \code{"NTN"}, fitted by maximum likelihood
+(\code{estimator = "mle"}, the default) and without \code{vhet},
 \code{uhet}, \code{muhet} or \code{scaling}: with \code{vhet} the model under
 the null is not OLS, and the coefficients on inefficiency's determinants are not
 identified under it. For other fits, \code{\link{skewness_test}} tests for
