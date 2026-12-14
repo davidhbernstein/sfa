@@ -37,17 +37,26 @@
 ## mu is not identified under the null, so no fixed mixture is exact; in
 ## simulation this one over-rejects less (about 11% at 5%, against 15%).
 .chi_bar_p <- function(stat, q) {
+  .chi_bar_half_p(stat, if (q == 1L) 0L else 1L)
+}
+
+## Upper-tail probability of 0.5 chi2(d) + 0.5 chi2(d + 1), where chi2(0) is a
+## point mass at zero. This is the null distribution of an LR statistic with
+## exactly one restriction on the boundary and d interior ones (Self and Liang
+## 1987), and the bounds of Kodde and Palm (1986) are this mixture at two
+## values of d. Shared by inefficiency_test() and lr_test().
+.chi_bar_half_p <- function(stat, d) {
   if (is.na(stat)) {
     return(NA_real_)
   }
   if (!is.finite(stat) || stat <= 0) {
     return(1)
   }
-  if (q == 1L) {
+  if (d == 0L) {
     0.5 * stats::pchisq(stat, df = 1, lower.tail = FALSE)
   } else {
-    0.5 * stats::pchisq(stat, df = 1, lower.tail = FALSE) +
-      0.5 * stats::pchisq(stat, df = 2, lower.tail = FALSE)
+    0.5 * stats::pchisq(stat, df = d, lower.tail = FALSE) +
+      0.5 * stats::pchisq(stat, df = d + 1, lower.tail = FALSE)
   }
 }
 
