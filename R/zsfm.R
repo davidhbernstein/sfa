@@ -244,6 +244,9 @@ zsfm <- function(formula,
       return(-sum(like[is.finite(like)]))
     }
 
+    .u <- Start_Cs$units
+    if (!is.null(vhet)) .u <- .splice(.u, .unit_z(Zv))
+    like.fn <- .with_units(like.fn, .u)
     Start.Time <- start.time()
 
     ## Multi-start over the mixing parameter, for the same reason NG has one.
@@ -259,7 +262,7 @@ zsfm <- function(formula,
       if (any(is.finite(.zi_obj))) {
         .zi_fits <- Filter(Negate(is.null), lapply(order(.zi_obj)[seq_len(min(3L, sum(is.finite(.zi_obj))))],
           function(i) {
-            tryCatch(suppressWarnings(stats::optim(.zi_cand[[i]], like.fn,
+            tryCatch(suppressWarnings(.optim_u(.zi_cand[[i]], like.fn,
               method = "L-BFGS-B", lower = lower_bob,
               control = list(maxit = 200))), error = function(e) NULL)
           }))
@@ -288,7 +291,7 @@ zsfm <- function(formula,
       if (any(is.finite(.zz_obj))) {
         .zz_fits <- Filter(Negate(is.null), lapply(order(.zz_obj)[seq_len(min(3L, sum(is.finite(.zz_obj))))],
           function(i) {
-            tryCatch(suppressWarnings(stats::optim(.zz_cand[[i]], like.fn,
+            tryCatch(suppressWarnings(.optim_u(.zz_cand[[i]], like.fn,
               method = "L-BFGS-B", lower = lower_bob,
               control = list(maxit = 200))), error = function(e) NULL)
           }))
@@ -338,7 +341,7 @@ zsfm <- function(formula,
     )
     start_v <- Opt.Optim$start_v
     start_feval <- Opt.Optim$start_feval
-    opt <- Opt.Optim$opt
+    opt <- .polish_fit(like.fn, Opt.Optim$opt, lower_bob, optHessian)
 
     ## The panel89 "ZISF_Z" example stopped 169 log-likelihood units short on
     ## this box, with an uncentred z.
@@ -368,7 +371,7 @@ zsfm <- function(formula,
       st_err <- if (isTRUE(as.numeric(sum(colMeans(opt$hessian))) == 0)) {
         rep(NA, length(opt$par))
       } else {
-        tryCatch(suppressWarnings(sqrt(diag(solve(opt$hessian)))),
+        tryCatch(suppressWarnings(sqrt(diag(.solve_hessian(opt$hessian)))),
           error = function(e) rep(NA_real_, length(opt$par))
         )
       }

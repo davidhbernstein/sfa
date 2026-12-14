@@ -79,6 +79,50 @@ results**.
 
 ## Changes that alter results
 
+* **Fits no longer depend on the units of the data.** The flat starting
+  values, the optimizer boxes (`start +/- 0.5`, `+/- 1`, `+/- 2`), the Hessian
+  step and the at-bound rule for standard errors were all sized for residuals
+  with a standard deviation near 1. With the response in thousands, `sfm("NHN")`
+  stopped short of the maximum in 8 of 10 samples (by up to 31 log-likelihood
+  units); in thousandths, nearly every model lost its standard errors; a
+  regressor in large units did the same to its coefficient. Every fitter now
+  measures each parameter in units read off the data (the residual spread, and
+  each regressor's spread), as powers of ten. A unit is exactly 1 whenever that
+  spread lies between 0.1 and 10, so fits on such data are unchanged, bit for
+  bit; outside it, rescaling `y` or a regressor now rescales the estimates and
+  standard errors and leaves the log-likelihood unchanged up to its Jacobian.
+  `vcov(type = "bhhh")` and `estfun()` use the same units.
+
+* **A fit whose `sigma_v` collapses to zero now reaches the best point at that
+  corner.** On a near-deterministic frontier the optimizer stopped where it
+  first met `sigma_v = 0`, short of the maximum, in `sfm()`'s `"THT"` (by up to
+  7.9 log-likelihood units), `"TSL"` (3.7), `"NU"` (1.1), `"NHN"` (0.9),
+  `"NE"` (0.65) and the `_Z` models. Such a fit now walks `sigma_v` down from
+  the interior and keeps the better point. Fits away from the corner are
+  untouched.
+
+* **Several likelihoods were wrong far from the optimum, where the optimizer
+  can wander.** `sfm("NE_Z")` and `ttsfm("TTNE")` formed an exponentially
+  tilted normal by adding two large terms that cancel, and could return
+  log-likelihoods near 1e208; both now use the cancellation-free form `NE`
+  already used. `sfm("NU")` lost the width of a narrow uniform interval and
+  rewarded `theta -> 0`. `selsfm(model_name = "kts")`, and `psfm()`'s simulated
+  `"GTRE"`, `"GTRE_Z"` and `"TRE_Z"`, floored a density in levels, so a poorly
+  fitted observation or firm cost at most a fixed amount; they now work in logs.
+  `psfm()`'s
+  `"PL80"`, `"BC92"`, `"K1990"`, `"K1990modified"` and `"GTRE_Z"` dropped a firm
+  whose contribution was not finite instead of penalising it, the defect fixed
+  for other models as A56 and A114.
+
+* **`zsfm()` and `lcsfm()` polish a fit that stopped short of a maximum**, as
+  `sfm()` has since A62: when a Newton step from the returned point still
+  predicts a gain, the fit is continued. A fit already at a maximum is
+  unchanged.
+
+* **`psfm()`'s `"TFE"`, `"TFE_WMLE"` and `"FD"` start a cost frontier from a
+  cost-oriented fit.** Their starting values came from a production-oriented
+  fit of the residuals whatever `inefdec` said.
+
 * **`psfm_bootstrap()` refits each replication as the model that was fitted,
   to convergence, and rejects TFE's boundary refits.** Three defects, each of
   which gave wrong standard errors without a warning:
@@ -626,8 +670,14 @@ wrong result came without an error or a warning.
   `"BC92"` and `"K1990"` returned their starting values (decay parameter 0, the
   intercept off by 0.67 in one example) without an error, and `"CSS"` and `"LS"`
   stopped with "NA/NaN/Inf in foreign function call". Such periods are now
-  numbered 1, 2, ... in the order the panel index sorts them. Numeric periods,
-  and factors or strings of numbers such as `"2001"`, are unchanged.
+  numbered 1, 2, ... in time order: digit-aware for labels such as `"t2"` and
+  `"t10"`, by level for an ordered factor or one with levels set in time order,
+  and as dates for `Date` columns. Labels with no digits (`"Jan"`) are refused,
+  since their order cannot be inferred. Numeric periods, and factors or strings
+  of numbers such as `"2001"`, are unchanged. The rows of every `psfm()` model
+  are put in the same time order, so `"FD"` no longer differences
+  `"t1", "t10", "t11", "t12", "t2"` in that order (its slope was off by 1.8 in
+  one example).
 
 ### Other entry points
 
@@ -887,6 +937,11 @@ wrong result came without an error or a warning.
   `summary()` show it. This covers `ttsfm()`, `zsfm()`, `lcsfm()`, `copsfm()`,
   `ivsfm()`, `selsfm()` and `psfm()`.
 
+* **`lr_test(fit0, fit1, boundary =)`** compares two nested fits. You say how
+  many restrictions put a parameter on the edge of its space: none gives
+  chi2(q), one the 50:50 chi-bar-square mixture, and more the Kodde and Palm
+  (1986) bounds, with an "inconclusive" zone between them.
+
 * **`skewness_test(test = "robust")`** is the Bai and Ng (2005) third-moment
   test. It estimates the variance of the third moment from the residuals and
   the fit's regressors, so it keeps its size when the noise has fat tails or
@@ -998,6 +1053,16 @@ wrong result came without an error or a warning.
   balanced and unbalanced panels and with `vhet`.
 
 ## Bug fixes
+
+* **`psfm()`'s `"PL80"`, `"BC92"`, `"K1990"` and `"K1990modified"` ignored
+  `start_val`**, silently. It is now used, in the optimizer's order (`sigma_v`,
+  `sigma_u`, the frontier coefficients, then the decay parameters), and a vector
+  of the wrong length is an error.
+
+* **The efficiency scores of `psfm()`'s `"PL80"` family were wrong for a firm
+  far from the frontier**, where both normal CDFs in the ratio were floored at
+  machine epsilon and the score could exceed 1. They now come from the same
+  log-scale formula as the other models.
 
 * **`efficiency(type = "jlms")`, `efficiency(type = "mode")` and
   `efficiency_ci()` work on moment-based fits.** `sfm("NHN")` and `sfm("NE")`
