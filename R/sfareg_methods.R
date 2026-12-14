@@ -601,7 +601,10 @@ nobs.sfareg <- function(object, ...) {
 
 ## Frontier design matrix and the matching beta, for any sfareg model.
 .sfa_xb <- function(object, newdata = NULL) {
-  if (is.character(object$model_name) && startsWith(object$model_name, "LCM")) {
+  ## "LCM_CN" is the exception: its classes differ only in sigma_v and share
+  ## one frontier, which coef() reports unsuffixed.
+  if (is.character(object$model_name) && startsWith(object$model_name, "LCM") &&
+    !identical(object$model_name, "LCM_CN")) {
     stop("A latent class fit has one frontier per class, so there is no single ",
       "frontier to predict from. Use efficiency(), which weights the classes ",
       "by their posterior probabilities.",

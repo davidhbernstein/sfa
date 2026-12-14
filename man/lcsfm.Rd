@@ -63,7 +63,7 @@ It has a closed form, which is why it is cheap. Since \eqn{f_\varepsilon(e) = \i
 \deqn{f_\varepsilon(e) = \sum_j p_j\, f_{NHN}(e; \sigma_{vj}, \sigma_u),}
 a mixture of ordinary normal/half-normal densities sharing one \eqn{\sigma_u}. No extra integration is required, and the tests check the identity against direct numerical integration.
 
-The parameter vector is \eqn{(\sigma_{v1},\dots,\sigma_{vJ}, \sigma_u, \beta, \mathrm{logit})} rather than one block per class. There is one frontier and one \eqn{\sigma_u}, so there are no class-conditional efficiency predictions: \code{jlms_class} and \code{class} are not returned. \code{jlms} and \code{exp_u_hat} are, as mixtures over the noise components of the normal--half-normal posteriors.
+The parameter vector is \eqn{(\sigma_{v1},\dots,\sigma_{vJ}, \sigma_u, \beta, \mathrm{logit})} rather than one block per class. There is one frontier and one \eqn{\sigma_u}, so there are no class-conditional efficiency predictions: \code{jlms_class} and \code{class} are not returned. \code{jlms} and \code{exp_u_hat} are, as mixtures over the noise components of the normal--half-normal posteriors. Because the frontier is common, \code{fitted()}, \code{residuals()} and \code{predict()} work as for a single-frontier fit; under \code{"LCM"} and \code{"LCM_Z"} they are refused, since each class has its own frontier.
 
 This is also the specification \code{\link{lcsfm_homogeneity}}'s asymptotic null is stated for: one scalar parameter differing between components. On \code{"LCM"}, where everything varies, the \eqn{\chi^2_{0:1}} null rejected 63.5\% of the time at a nominal 5\% under a true null; on \code{"LCM_CN"} it rejected 8.0\%. That is still mildly liberal, and the test says so, but usable.
 }
