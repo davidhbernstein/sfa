@@ -90,4 +90,6 @@ test_that("it reports what it did, and refuses what it cannot do", {
   ## A model whose u-distribution is not implemented is named, not guessed at.
   h <- sfm(y_pcs_t ~ x1 + x2, model_name = "THT", data = d)
   expect_error(meanefficiency(h), "no distribution of u is implemented")
+  ## THT has firm-level scores, so the error points to their average.
+  expect_error(meanefficiency(h), "mean(efficiency(fit))", fixed = TRUE)
 })

@@ -64,7 +64,32 @@ inefficiency_test <- function(object,
     stop("inefficiency_test(): Coelli (1995) is derived for the half-normal ",
       "model, and the chi-bar-square mixture below is stated for half-normal ",
       "(one boundary restriction) and truncated normal (two). This fit is ",
-      "model_name = ", dQuote(mn), ".",
+      "model_name = ", dQuote(mn), ". ",
+      if (!is.null(object$ols_residuals)) paste0("skewness_test(fit) tests ",
+        "the same null, no inefficiency, from the skewness of the OLS ",
+        "residuals, whatever the distribution of u; or ") else "Instead, ",
+      "fit sfm(..., model_name = \"NHN\") or \"NTN\" to the same data and ",
+      "test that fit.",
+      call. = FALSE
+    )
+  }
+  ## vhet/uhet/muhet: under H0 the restricted model is not OLS (vhet), and the
+  ## determinants of u are not identified (uhet, muhet), so the mixture fails.
+  if (!is.null(object$het)) {
+    given <- intersect(c("vhet", "uhet", "muhet", "scaling"), names(object$call))
+    why <- c(
+      if ("vhet" %in% given) "with vhet the model under H0 is not OLS",
+      if (any(c("uhet", "muhet", "scaling") %in% given))
+        "the coefficients on inefficiency's determinants are not identified under H0")
+    stop("inefficiency_test(): this fit has ",
+      if (length(given)) paste(given, collapse = " and ") else "covariate-dependent scales",
+      ". The test is stated only for the model without ",
+      if (length(given) == 1L) "it" else "them",
+      if (length(why)) paste0(": ", paste(why, collapse = ", and "), ", so the ",
+        "chi-bar-square mixture does not hold") else "",
+      ". Fit the same model without ", if (length(given) == 1L) "it" else "them",
+      " and test that fit; skewness_test() on that fit checks the OLS ",
+      "residuals, which do not depend on ", if (length(given) == 1L) "it" else "them", ".",
       call. = FALSE
     )
   }
