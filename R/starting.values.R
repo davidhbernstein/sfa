@@ -542,7 +542,8 @@ start_panel <- function(formula_x, data, model_name, start_val, intercept, x_var
   return(results)
 }
 
-start.tfe <- function(formula_x, data, model_name, start_val, intercept, x_vars_vec, gamma, individual, N, y_var, n_x_vars) {
+start.tfe <- function(formula_x, data, model_name, start_val, intercept, x_vars_vec, gamma, individual, N, y_var, n_x_vars,
+                      inefdec_n = 1) {
   ## `index = individual` is REQUIRED here and must not be dropped. The
   ## muffling below is narrow and conditional; see notes/code_history/.
   plm_tfe <- .quiet_time_index(
@@ -555,7 +556,10 @@ start.tfe <- function(formula_x, data, model_name, start_val, intercept, x_vars_
     beta_hat <- plm_tfe$coefficients[c(x_vars_vec)]
     epsilon_hat <- plm_tfe$residuals
     beta_se <- as.data.frame(summary(plm_tfe)[1])$coefficients.Std..Error[-c(1)]
-    sfa_eps <- pcs_c(Y = as.numeric(epsilon_hat))[[1]]$par
+    ## Fitted on the production-oriented residuals: a cost frontier's
+    ## residuals are skewed the other way, and pcs_c() on them starts lambda
+    ## near 0, where the TFE fit then stays.
+    sfa_eps <- pcs_c(Y = inefdec_n * as.numeric(epsilon_hat))[[1]]$par
     exp_u <- sfa_eps[3]
     sigma_v <- sqrt(sfa_eps[2]^2 / (1 + sfa_eps[1]^2))
     sigma_u <- sigma_v * sfa_eps[1]

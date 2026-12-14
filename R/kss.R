@@ -1,6 +1,10 @@
 ## KSS: firm effects in a data-estimated L-dimensional basis over time (Kneip et
 ## al. 2012).
 
+## Fewest periods at which kss_smooth = "auto" smooths by GCV; below it the
+## default is no smoothing (see .fit_kss()).
+.KSS_SMOOTH_MIN_T <- 40L
+
 ## Discrete penalized smoother over the time grid.
 .kss_smoother <- function(Tn, kappa) {
   if (Tn < 3L || kappa <= 0) {
@@ -95,7 +99,38 @@
   b <- stats::lm.fit(Xflat, yflat)$coefficients
   b[!is.finite(b)] <- 0
   kappa_grid <- c(0, 10^seq(-3, 2, length.out = 40))
-  kappa <- if (identical(kss_smooth, "auto")) NA_real_ else as.numeric(kss_smooth)
+  ## "auto" chooses the penalty by GCV only from .KSS_SMOOTH_MIN_T periods,
+  ## and does not smooth below that; "gcv" always chooses it by GCV. On short
+  ## panels the GCV-chosen penalty flattens the basis, and the part of the firm
+  ## effects it misses stays in the residual, correlated with x: in simulation
+  ## (n = 100, one factor a sine over the panel, x correlated with the effects)
+  ## the slope was biased by 0.1 to 0.3 for a true 0.5 at T = 6 to 16, and 95%
+  ## intervals covered 0% to 36%; at T = 30 coverage was 0.82 to 0.95 and at
+  ## T = 40 0.94 to 0.99. Without smoothing the slope was unbiased at every T
+  ## tried, with a similar spread.
+  ## L is chosen on the unsmoothed fit too. Choosing it on the smoothed fit and
+  ## then fitting unsmoothed was tried: with a noisy panel (unit noise and
+  ## loadings, n = 40, true rank 2 or 3, T = 8 to 20) the smoothed criterion
+  ## chose too few factors in 32% to 95% of draws (mean slope 0.60 to 0.98 for
+  ## 0.5), the unsmoothed one in 0% to 51% (0.51 to 0.78). Unsmoothed it chose
+  ## too many more often, and too many factors leave the slope unbiased (Moon
+  ## and Weidner 2015). It also gave scores closer to the truth in every noisy
+  ## design tried.
+  if (!(identical(kss_smooth, "auto") || identical(kss_smooth, "gcv") ||
+    (is.numeric(kss_smooth) && length(kss_smooth) == 1L &&
+      is.finite(kss_smooth) && kss_smooth >= 0))) {
+    stop("psfm(model_name = \"KSS\"): kss_smooth must be \"auto\", \"gcv\" ",
+      "or a single non-negative number.",
+      call. = FALSE
+    )
+  }
+  if (identical(kss_smooth, "auto")) {
+    smooth_auto_off <- Tn < .KSS_SMOOTH_MIN_T
+    kss_smooth <- if (smooth_auto_off) 0 else "gcv"
+  } else {
+    smooth_auto_off <- FALSE
+  }
+  kappa <- if (identical(kss_smooth, "gcv")) NA_real_ else as.numeric(kss_smooth)
   L <- if (identical(kss_L, "auto")) NA_integer_ else as.integer(kss_L)
   alpha <- matrix(0, n, Tn)
   ssr_old <- Inf
@@ -105,7 +140,7 @@
     R <- yc - matrix(Xflat %*% b, n, Tn)
 
     ## Step 2 of KSS.
-    if (identical(kss_smooth, "auto")) kappa <- .kss_gcv(R, kappa_grid)
+    if (identical(kss_smooth, "gcv")) kappa <- .kss_gcv(R, kappa_grid)
     S <- .kss_smoother(Tn, kappa)
     Rs <- R %*% t(S)
 
@@ -143,6 +178,13 @@
       " (floor(T/2)). The factor space may be richer than this fit reports. ",
       "Inspect $kss$eigenvalues, and set kss_L explicitly if a larger ",
       "dimension is warranted; a longer panel is the real remedy.",
+      if (smooth_auto_off) {
+        paste0(" Without smoothing (kss_smooth = \"auto\" does not smooth below ",
+          .KSS_SMOOTH_MIN_T, " periods) the criterion often reaches the cap ",
+          "on a short panel. Too many factors leave the slope unbiased but ",
+          "make the scores noisier; kss_smooth = \"gcv\" tends to choose ",
+          "fewer, at the risk of biasing the slope.")
+      },
       call. = FALSE
     )
   }
@@ -162,7 +204,21 @@
   ## less L^2 for the orthonormality normalization.
   df <- n * Tn - K - (n * L + Tn * L - L^2)
   s2 <- sum(resid^2) / max(df, 1L)
-  vc <- tryCatch(s2 * solve(crossprod(Xflat)), error = function(e) NULL)
+  ## The fixed point of the alternation is beta = (sum X_i' M_G X_i)^-1 sum
+  ## X_i' M_G y_i, so the regressors that identify beta are the ones left after
+  ## projecting off the estimated basis -- and, since the loadings are
+  ## estimated too, off the loadings in the cross-section: Bai (2009,
+  ## Econometrica 77, Theorem 3), Z_i = M_G X_i - (1/n) sum_k a_ik M_G X_k. Using
+  ## X'X here understated the standard errors whenever x moves with the effects.
+  PG <- G %*% t(G)
+  tq <- tryCatch(qr(theta), error = function(e) NULL)
+  Zflat <- Xflat
+  for (k in seq_len(K)) {
+    Mk <- Xc[, , k] - Xc[, , k] %*% PG
+    if (!is.null(tq)) Mk <- Mk - qr.fitted(tq, Mk)
+    Zflat[, k] <- as.numeric(Mk)
+  }
+  vc <- tryCatch(s2 * solve(crossprod(Zflat)), error = function(e) NULL)
   se <- if (is.null(vc)) rep(NA_real_, K) else .sfa_se_from_var(diag(vc))
 
   ## Back to the original row order.
@@ -173,5 +229,6 @@
        alpha_it = alpha[ord],
        residuals = matrix(resid, n, Tn)[ord],
        basis = G, loadings = theta, L = L, kappa = kappa,
+       smooth_auto_off = smooth_auto_off,
        eigenvalues = ev$values, iterations = it, converged = converged)
 }

@@ -44,7 +44,12 @@ at \eqn{\hat\theta}, which changes their null distributions. The default
 \code{"bootstrap"} handles this by copying the estimation step exactly: each
 replication draws a composed error from the fitted model, rebuilds the
 response, \emph{refits}, forms its own residuals, and recomputes the
-statistic. \code{"asymptotic"} returns a \eqn{\chi^2(k-1-m)} p-value for the
+statistic. The refit uses the fit's own \code{estimator}, \code{robust}
+divergence and tuning, and \code{weights}, which are evaluated once from the
+fit's call in the frame \code{gof_test()} is called from. Fits with variance
+or mean determinants (\code{uhet}, \code{vhet}, \code{muhet},
+\code{scaling}, the \code{_Z} models) are refused: the composed-error
+distribution tested here is the homoskedastic one. \code{"asymptotic"} returns a \eqn{\chi^2(k-1-m)} p-value for the
 chi-square statistic. That reference belongs to the minimum-chi-square
 estimator; with \eqn{\theta} the MLE from the ungrouped data the statistic's
 null distribution lies between \eqn{\chi^2(k-1-m)} and \eqn{\chi^2(k-1)}

@@ -140,7 +140,7 @@ psfm <- function(formula,
       ## rows, so a panel balanced on paper can reach the FIML branch unbalanced.
       t_i <- tryCatch(
         {
-          .fv <- intersect(c(all.vars(formula), individual), names(data))
+          .fv <- intersect(c(all.vars(formula), individual, time), names(data))
           .ok <- stats::complete.cases(as.data.frame(data)[, .fv, drop = FALSE])
           as.numeric(table(as.character(data[[individual]][.ok])))
         },
@@ -427,6 +427,33 @@ psfm <- function(formula,
       y_var <- ".sfa_y"
     }
 
+    ## The fixed-effects estimators remove everything constant within a unit,
+    ## so a regressor that never varies within one has no coefficient. It
+    ## used to surface as "subscript out of bounds" ("SSFE"), a dimnames error
+    ## ("TFE", "TFE_WMLE"), or a number with every standard error lost ("FD").
+    if (model_name %in% c("SSFE", "TFE", "TFE_WMLE", "FD")) {
+      .xv <- setdiff(x_vars_vec, "(Intercept)")
+      .idv <- as.character(data[rownames(data_x), individual])
+      .multi <- .idv %in% names(which(table(.idv) > 1L))
+      if (length(.xv) && any(.multi)) {
+        .inv <- .xv[vapply(.xv, function(v) {
+          xv <- as.numeric(data_x[.multi, v])
+          all(tapply(xv, .idv[.multi], function(z) {
+            diff(range(z)) <= 1e-12 * max(1, abs(z))
+          }))
+        }, logical(1))]
+        if (length(.inv)) {
+          stop("psfm(model_name = \"", model_name, "\"): regressor(s) ",
+            paste(sQuote(.inv, FALSE), collapse = ", "), " do not vary within ",
+            "any unit, so the fixed effects absorb them and their coefficients ",
+            "are not identified. Drop them, or use a model that treats the ",
+            "firm effect as random (\"TRE\", \"SSRE\").",
+            call. = FALSE
+          )
+        }
+      }
+    }
+
     ## Pitt and Lee (1981) Model III -- the multivariate truncated normal
     ## likelihood from their Appendix 2.
     if (identical(model_name, "PL80_MVTN")) {
@@ -476,7 +503,7 @@ psfm <- function(formula,
       results$kss <- list(
         L = KS$L, kappa = KS$kappa, basis = KS$basis, loadings = KS$loadings,
         eigenvalues = KS$eigenvalues, iterations = KS$iterations,
-        converged = KS$converged
+        converged = KS$converged, smooth_auto_off = KS$smooth_auto_off
       )
       return(results)
     }
@@ -1578,7 +1605,8 @@ psfm <- function(formula,
     return(results)
   }
   if (model_name == "TFE_WMLE") {
-    Start.Tfe <- start.tfe(formula_x, data, model_name, start_val, intercept, x_vars_vec, gamma, individual, N, y_var, n_x_vars)
+    Start.Tfe <- start.tfe(formula_x, data, model_name, start_val, intercept, x_vars_vec, gamma, individual, N, y_var, n_x_vars,
+      inefdec_n = inefdec_n)
 
     data_i <- Start.Tfe$data_i
     data_i_vars <- Start.Tfe$data_i_vars
@@ -1749,7 +1777,8 @@ psfm <- function(formula,
   }
   if (model_name == "TFE") {
     ## Greene's (2005) true fixed effects stochastic frontier.
-    Start.Tfe <- start.tfe(formula_x, data, model_name, start_val, intercept, x_vars_vec, gamma, individual, N, y_var, n_x_vars)
+    Start.Tfe <- start.tfe(formula_x, data, model_name, start_val, intercept, x_vars_vec, gamma, individual, N, y_var, n_x_vars,
+      inefdec_n = inefdec_n)
 
     out <- Start.Tfe$out
     start_v <- Start.Tfe$start_v
@@ -2403,8 +2432,7 @@ psfm <- function(formula,
       ave(seq_len(nrow(data)), data[[individual]], FUN = seq_along)
     } else {
       ## data[[time]] can come back as a factor/pseries here.
-      tv <- data[[time]]
-      if (is.factor(tv)) as.numeric(as.character(tv)) else as.numeric(tv)
+      .panel_time_numeric(data[[time]])
     }
     ## Periods counted from 1 at the panel's first, so K1990's logistic path
     ## means the same for calendar years as for t = 1..T. BC92 and

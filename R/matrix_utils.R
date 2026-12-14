@@ -252,16 +252,34 @@
   if (!is.null(hit)) {
     return(hit)
   }
-  i <- seq_len(n - 1L)
-  J <- matrix(0, n, n)
-  off <- i / sqrt(4 * i^2 - 1)
-  J[cbind(i, i + 1L)] <- off
-  J[cbind(i + 1L, i)] <- off
-  eg <- eigen(J, symmetric = TRUE)
-  ord <- order(eg$values)
+  ## Newton's method on P_n from the Tricomi starting points, O(n^2), with
+  ## weights 2 / ((1 - x^2) P_n'(x)^2). The Golub-Welsch eigen() this replaces
+  ## is O(n^3): .thn_m_for() asks for up to 4096 nodes, one size per lambda
+  ## band, and a tHN fit that wandered to large lambda spent minutes in
+  ## eigen() (about 80 s for n = 4096 alone).
+  .legendre <- function(x) {
+    p0 <- rep(1, length(x))
+    p1 <- x
+    for (j in 2:n) {
+      p2 <- ((2 * j - 1) * x * p1 - (j - 1) * p0) / j
+      p0 <- p1
+      p1 <- p2
+    }
+    list(p = p1, dp = n * (x * p1 - p0) / (x * x - 1))
+  }
+  x <- cos(pi * (seq_len(n) - 0.25) / (n + 0.5))
+  for (it in seq_len(100L)) {
+    L <- .legendre(x)
+    dx <- L$p / L$dp
+    x <- x - dx
+    if (max(abs(dx)) < 1e-15) break
+  }
+  dp <- .legendre(x)$dp
+  w <- 2 / ((1 - x * x) * dp * dp)
+  ord <- order(x)
   out <- list(
-    nodes = (eg$values[ord] + 1) / 2,
-    weights = eg$vectors[1L, ord]^2
+    nodes = (x[ord] + 1) / 2,
+    weights = w[ord] / 2
   )
   assign(key, out, envir = .GL_CACHE)
   out
@@ -598,9 +616,24 @@
     }
   }
 
-  ## Already indexed: the names are checked above, the data left alone.
-  if (is_indexed) {
-    return(data)
+  ## A row with no unit, or no period when `time` is given, belongs to no
+  ## panel cell. Kept, it became a unit of its own in some models (with NA
+  ## scores) and stopped others with plm's or optim()'s message.
+  .na_key <- is.na(as.vector(data[[individual]]))
+  if (has_time) .na_key <- .na_key | is.na(as.vector(data[[time]]))
+  if (all(.na_key)) {
+    stop("every row of `data` has a missing `individual`",
+      if (has_time) " or `time`" else "", " value.",
+      call. = FALSE
+    )
+  }
+  if (any(.na_key)) {
+    warning("psfm(): dropped ", sum(.na_key), " row(s) with a missing `",
+      individual, "`", if (has_time) paste0(" or `", time, "`") else "",
+      " value.",
+      call. = FALSE
+    )
+    data <- data[!.na_key, , drop = FALSE]
   }
 
   ## Sort numerically where the column is numeric, so that period 10 follows
@@ -618,6 +651,41 @@
       return(factor(v, levels = u[order(as.numeric(u))]))
     }
     factor(v)
+  }
+
+  ## Already indexed: the names are checked above and the data kept, but put
+  ## in panel order. A pdata.frame subset by a permutation keeps that
+  ## permutation, and "FD" and "TFE_WMLE" place their per-row scores by each
+  ## unit's position among the stacked units, which needs every unit's rows
+  ## contiguous. The index's own factors give plm's order; a column that is
+  ## not part of the index is ordered as for a plain data frame.
+  if (is_indexed) {
+    .pidx <- attr(data, "index")
+    .key <- function(col, pos) {
+      if (length(.pidx) >= pos && identical(names(.pidx)[pos], col)) {
+        as.integer(.pidx[[pos]])
+      } else {
+        as.integer(.norm_index(as.vector(data[[col]])))
+      }
+    }
+    .ki <- .key(individual, 1L)
+    .kt <- if (has_time) {
+      .key(time, 2L)
+    } else if (length(.pidx) >= 2L) {
+      as.integer(.pidx[[2L]])
+    } else {
+      seq_len(nrow(data))
+    }
+    ord <- order(.ki, .kt)
+    if (!identical(ord, seq_len(nrow(data)))) {
+      data <- data[ord, , drop = FALSE]
+      message("psfm(): the rows were sorted by `", individual, "`",
+        if (has_time) paste0(" and `", time, "`") else "",
+        ". Efficiency scores and residuals follow the rows of $data on the fit, ",
+        "not the order of the data supplied."
+      )
+    }
+    return(data)
   }
 
   data[[individual]] <- .norm_index(data[[individual]])

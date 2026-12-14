@@ -233,6 +233,26 @@ floor(T/2), it recovers the true rank exactly from T = 8 upward. At T = 6 it
 is right for a one-factor structure and occasionally one too high for a
 two-factor structure.
 
+Those figures are for the criterion on the smoothed fit, which is now
+`kss_smooth = "gcv"`. The default, `"auto"`, does not smooth below 40 periods,
+for the rank or for the final fit, because on short panels smoothing biased
+the slope. With x correlated with the firm effects (n = 100, one factor a
+sine over the panel), the smoothed fit put a true slope of 0.5 at 0.6 to 0.8
+for T = 6 to 16, with 95% intervals covering 0% to 36% of the time; at T = 30
+they covered 82% to 95%, and at T = 40 94% to 99%. Unsmoothed, the slope was
+unbiased at every T.
+
+Unsmoothed, the criterion chooses more factors on a short panel: over 100
+draws per cell, with the true rank 2 it was exact in 36% of draws at T = 8 and
+in all of them from T = 12, and the extra factors left the slope unbiased. On
+a noisy design (unit noise and loadings, n = 40, true rank 2 or 3, T = 8 to
+20) the smoothed criterion chose too few factors in 32% to 95% of draws, and
+the mean slope was 0.60 to 0.98; unsmoothed, it chose too few in 0% to 51% of
+draws, with a mean slope of 0.51 to 0.78. Too few factors leave part of the
+effects in the residual, so neither is unbiased there, but the unsmoothed rank
+is much closer, and it also gave scores closer to the truth on every noisy
+design tried.
+
 ## Mundlak terms
 
 Over 40 replications with N = 80 and T = 6, on a design where the firm effect

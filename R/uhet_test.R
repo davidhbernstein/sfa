@@ -44,6 +44,31 @@ uhet_test <- function(object, z, data = NULL) {
       call. = FALSE
     )
   }
+  ## The first-step correction treats the outer product of the scores as the
+  ## information, which holds for the unweighted maximum-likelihood fit only.
+  if (!is.null(object$robust) && !identical(object$robust, "mle")) {
+    stop("uhet_test(): the first-step correction needs maximum-likelihood ",
+      "scores, and a robust divergence fit (robust = ",
+      dQuote(object$robust, FALSE), ") has none. Refit with robust = \"mle\".",
+      call. = FALSE
+    )
+  }
+  if (!is.null(object$estimator) && !identical(object$estimator, "mle")) {
+    stop("uhet_test(): the first-step correction needs maximum-likelihood ",
+      "scores, and this fit uses estimator = ", dQuote(object$estimator, FALSE),
+      ". Refit with estimator = \"mle\".",
+      call. = FALSE
+    )
+  }
+  if (!is.null(object$call$weights)) {
+    stop("uhet_test(): not available for a fit with `weights`. The ",
+      "first-step correction takes the outer product of the scores as the ",
+      "information matrix, which is not the curvature of a weighted ",
+      "likelihood, and the auxiliary regression is unweighted. Refit without ",
+      "weights.",
+      call. = FALSE
+    )
+  }
   ## At the wrong-skew boundary b-hat is zero for every firm and the information
   ## matrix is singular (Waldman 1982): nothing to test, and the variance blows up.
   if (isTRUE(object$wrong_skew) || isTRUE(object$sigma_u_at_bound)) {
@@ -110,10 +135,21 @@ uhet_test <- function(object, z, data = NULL) {
   ## The characteristics, with an intercept: b is demeaned in the population
   ## but not in the sample, and Kim and Schmidt's own motivation is an F test
   ## on the coefficients OTHER than the intercept.
+  ## The rows of `data` the frontier used (those complete in its formula), so
+  ## that z is read on the same rows when the fit dropped some for an NA.
+  keep <- match(rownames(mf), rownames(as.data.frame(data)))
   Z <- if (inherits(z, "formula")) {
-    stats::model.matrix(z, data = data)
+    zf <- stats::model.frame(z, data = as.data.frame(data)[keep, , drop = FALSE],
+      na.action = stats::na.pass)
+    if (anyNA(zf)) {
+      stop("uhet_test(): `z` has missing values on rows the fit used.",
+        call. = FALSE
+      )
+    }
+    stats::model.matrix(z, data = zf)
   } else {
     zz <- as.matrix(z)
+    if (nrow(zz) == nrow(as.data.frame(data)) && nrow(zz) != N) zz <- zz[keep, , drop = FALSE]
     if (is.null(colnames(zz))) colnames(zz) <- paste0("z", seq_len(ncol(zz)))
     cbind("(Intercept)" = 1, zz)
   }
