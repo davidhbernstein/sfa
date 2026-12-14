@@ -95,6 +95,12 @@ coef.sfareg <- function(object, ...) {
   V
 }
 
+## estfun()'s error, as a sentence to follow "the score matrix is unavailable".
+.sfa_estfun_reason <- function(err) {
+  m <- sub("^estfun\\(\\): ", "", conditionMessage(err))
+  paste0(toupper(substr(m, 1L, 1L)), substring(m, 2L))
+}
+
 vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "clustered"),
                         cluster = NULL, ...) {
   type <- match.arg(type)
@@ -103,10 +109,12 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
 
   ## BHHH: inverse outer product of the scores; needs no Hessian.
   if (identical(type, "bhhh")) {
-    G <- tryCatch(estfun.sfareg(object), error = function(e) NULL)
-    if (is.null(G)) {
+    ## estfun()'s own reason, not a blanket "refit with keep_objective =
+    ## TRUE": a robust or moment fit has no scores whatever it keeps.
+    G <- tryCatch(estfun.sfareg(object), error = function(e) e)
+    if (inherits(G, "error")) {
       stop("vcov(type = \"bhhh\"): the score matrix is unavailable for this ",
-        "fit. Refit with keep_objective = TRUE.",
+        "fit. ", .sfa_estfun_reason(G),
         call. = FALSE
       )
     }
@@ -138,10 +146,10 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
   ## sandwich package.
   if (type %in% c("sandwich", "clustered")) {
     what <- sprintf("vcov(type = \"%s\")", type)
-    G <- tryCatch(estfun.sfareg(object), error = function(e) NULL)
-    if (is.null(G)) {
-      stop(what, ": the score matrix is unavailable for this fit. Refit with ",
-        "keep_objective = TRUE.",
+    G <- tryCatch(estfun.sfareg(object), error = function(e) e)
+    if (inherits(G, "error")) {
+      stop(what, ": the score matrix is unavailable for this fit. ",
+        .sfa_estfun_reason(G),
         call. = FALSE
       )
     }
@@ -451,6 +459,9 @@ nobs.sfareg <- function(object, ...) {
     f <- tryCatch(eval(e, env), error = function(err) NULL)
     if (inherits(f, "formula")) vars <- c(vars, all.vars(f))
   }
+  ## A `.` stands for every column of the data, each of which the fit needed
+  ## complete (data_proc() expands it before its complete-case rule).
+  if ("." %in% vars) vars <- c(vars, names(dat))
   vars <- intersect(unique(vars), names(dat))
   if (!length(vars)) {
     return(dat)
@@ -620,10 +631,14 @@ nobs.sfareg <- function(object, ...) {
     ## Factor levels and the constants behind poly(), scale() and the like come
     ## from the estimation sample. Rebuilt from `newdata` they would differ, and
     ## each row would be predicted from the wrong columns.
+    ## The terms come from the estimation sample too: a `.` expanded against
+    ## `newdata` takes in any extra column it has, the reference frame below
+    ## then fails, and the fallback dropped the estimation levels.
     ref <- tryCatch(
       {
         d0 <- .sfa_complete_rows(object, .sfa_data(object))
-        stats::model.frame(tt, data = d0)
+        stats::model.frame(stats::delete.response(stats::terms(f1, data = d0)),
+          data = d0)
       },
       error = function(e) NULL
     )

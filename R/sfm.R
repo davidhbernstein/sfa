@@ -311,6 +311,17 @@ sfm <- function(formula,
   sigma_u <- Start_Cs$sigma_u
   sigma_v <- Start_Cs$sigma_v
   start_v <- Start_Cs$start_v
+  ## A supplied start of the wrong length used to fail deep inside the
+  ## likelihood with an unrelated message. The het and shapehet paths check
+  ## their own lengths below.
+  if (!het_on && is.null(shapehet) && identical(estimator, "mle") &&
+    isTRUE(is.numeric(start_val)) && length(start_val) != ncol(out)) {
+    stop("sfm(): `start_val` has length ", length(start_val), ", but this ",
+      "fit has ", ncol(out), " parameters: ",
+      paste(colnames(out), collapse = ", "), ".",
+      call. = FALSE
+    )
+  }
   ## Seed from a simpler fitted model, matched by parameter name.
   if (!is.null(start_from)) {
     start_v <- .start_from(start_v, out, start_from, model_name)
