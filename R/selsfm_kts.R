@@ -55,14 +55,13 @@
   Jof <- function(uu, FF) {
     e <- (y - (mu - S * uu)) / sv
     lg <- -0.5 * e^2 - log(sv) - .SFA_CONSTANTS$LOG_SQRT_2PI + sel_rows(FF)
-    as.numeric(exp(lg) %*% nd$w)
+    .log_row_sum_exp(sweep(lg, 2L, log(nd$w), "+"))
   }
   J0 <- Jof(u0, F0)
   J1 <- Jof(u1, F1)
 
-  p <- phi * J1 + (1 - phi) * J0
-  p <- pmax(p, .SFA_CONSTANTS$MIN_POSITIVE)
-  log(p)
+  ## In logs: a floor on the density itself capped the penalty for a poor fit.
+  .log_add2(log(phi) + J1, log1p(-phi) + J0)
 }
 
 ## E[u | y_i, I_i], by the same quadrature.
@@ -153,9 +152,11 @@
   r0 <- st_reg(I == 0); r1 <- st_reg(I == 1)
   pb <- suppressWarnings(stats::glm.fit(Z, I,
     family = stats::binomial(link = "probit")))
+  uy <- .unit_of(min(r0$s, r1$s))
+  .fl <- 1e-3 * min(uy, 1)
   start_v <- c(r0$b, r1$b,
-    log(max(0.6 * r0$s, 1e-3)), log(max(0.6 * r1$s, 1e-3)),
-    log(max(0.8 * r0$s, 1e-3)), log(max(0.8 * r1$s, 1e-3)),
+    log(max(0.6 * r0$s, .fl)), log(max(0.6 * r1$s, .fl)),
+    log(max(0.8 * r0$s, .fl)), log(max(0.8 * r1$s, .fl)),
     pb$coefficients, 0)
   if (isTRUE(is.numeric(start_val))) start_v <- start_val
   start_v[!is.finite(start_v)] <- 0
@@ -169,7 +170,10 @@
     -sum(ll)
   }
 
-  lower <- c(rep(-Inf, 2 * k), rep(log(1e-6), 4), rep(-Inf, m + 1))
+  ## delta multiplies u, so it is measured in 1 / the response's unit.
+  like.fn <- .with_units(like.fn, c(rep(.unit_beta(X, uy), 2), rep(1, 4),
+    .unit_z(Z), 1 / uy))
+  lower <- c(rep(-Inf, 2 * k), rep(log(1e-6 * uy), 4), rep(-Inf, m + 1))
   Opt.Bobyqa <- opt.bobyqa(fn = like.fn, start_v = start_v,
     lower.bobyqa = lower, maxit.bobyqa = maxit.bobyqa, bob.TF = TRUE,
     verbose = verbose)
@@ -189,7 +193,7 @@
   nm <- c(paste0("t0.", colnames(X)), paste0("t1.", colnames(X)),
     "sigma_v0", "sigma_v1", "sigma_u0", "sigma_u1",
     paste0("choice.", colnames(Z)), "delta")
-  se <- tryCatch(.sfa_se_from_var(diag(solve(opt$hessian))),
+  se <- tryCatch(.sfa_se_from_var(diag(.solve_hessian(opt$hessian))),
     error = function(e) rep(NA_real_, length(th)))
   ## The four scales are estimated as logs and reported on the natural scale,
   ## so their standard errors move with them: d(exp b)/db = exp(b).

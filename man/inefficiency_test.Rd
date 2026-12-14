@@ -98,7 +98,7 @@ likelihood estimators and likelihood ratio tests under nonstandard
 conditions. \emph{Journal of the American Statistical Association}
 \bold{82}, 605--610.
 }
-\seealso{\code{\link{skewness_test}}, \code{\link{spec_test}}, \code{\link{sfm}}}
+\seealso{\code{\link{skewness_test}}, \code{\link{spec_test}}, \code{\link{sfm}}, \code{\link{lr_test}} for other nested comparisons}
 \examples{
 d <- data_gen_cs(N = 300, rand = 7, sig_u = 1, sig_v = 0.5, cons = 0.5,
                  beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1)
