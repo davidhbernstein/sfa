@@ -5,8 +5,9 @@
 ## scores with newdata = the estimation data, so a change to either side that
 ## the other does not follow fails here. The two differ only by rounding: the
 ## frontier is x'b from a matrix product here and a row sum in sfm(). Measured
-## on 400 observations, both orientations: at most 6.1e-14 (NU), 1e-15 for the
-## closed forms.
+## on 400 observations, all 16 models, both orientations: at most 2.4e-13 (NG)
+## and about 1e-15 for most. NGB2 matched to 7.8e-16 in that sweep but takes
+## about twenty minutes to fit, so it is not repeated here.
 
 b3_data <- function(N = 200, seed = 7) {
   set.seed(seed)
@@ -49,7 +50,7 @@ test_that("newdata = the estimation data reproduces the stored scores (closed fo
 
 test_that("newdata = the estimation data reproduces the stored scores (other models)", {
   skip_on_cran()
-  for (m in c("NU", "NGE", "TSL", "NG", "NNAK", "THT", "tHN", "NGB2", "NLN", "NW")) {
+  for (m in c("NU", "NGE", "TSL", "NG", "NNAK", "THT", "tHN", "NLN", "NW")) {
     b3_identity(m, inefdec = TRUE)
   }
 })
