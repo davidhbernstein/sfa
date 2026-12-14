@@ -17,7 +17,7 @@ fit's own composed-error residuals.}
 \item{par}{A \emph{named} parameter vector, as in \code{fit$out[, "par"]}.}
 \item{inefdec}{\code{TRUE} for a production frontier, \code{FALSE} for cost.}
 \item{lower.tail, log.p}{As elsewhere in R.}
-\item{n_nodes}{Quadrature nodes over the inefficiency term.}
+\item{n_nodes}{Quadrature nodes over the inefficiency term. When the noise is much narrower than the inefficiency, the range of \eqn{u} is cut into panels around the noise's step, as in \code{\link{pcomposed}}, each with a quarter of \code{n_nodes}.}
 \item{object}{An \code{"sfareg"} fit from \code{\link{sfm}}, by maximum likelihood or, for \code{"NHN"}, \code{"NE"} and \code{"NG"}, by \code{estimator = "cols"}. Fits whose scale or shape depends on covariates (the \code{"NHN_Z"} and \code{"NE_Z"} models, \code{vhet}, \code{uhet}, \code{muhet}, \code{scaling} or \code{shapehet}) are not supported and give an error: each observation then has its own composed-error distribution.}
 \item{data}{The data the model was fitted to, used whenever \code{q} is not
 supplied. Defaults to the data stored on the fit.}
