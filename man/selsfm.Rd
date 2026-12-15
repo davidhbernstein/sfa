@@ -123,7 +123,7 @@ accuracy, by quadrature in logs. At \eqn{\rho = 0} it reduces to the normal-half
 normal density times the probit probability. It agrees with adaptive
 integration over \eqn{u} to about \eqn{10^{-15}} per observation, so the fit has
 no simulation error and \code{\link{simulation_se}} does not apply to it; in
-timing it is about 50 times faster than the default at the default \code{Nsim}.
+timing it is about 30 times faster than the default at the default \code{Nsim} (n = 800).
 The two estimators target the same parameters, but they are different
 estimators: the simulated one carries the simulation bias of a finite \code{Nsim}.
 
