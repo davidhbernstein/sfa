@@ -3,6 +3,44 @@
 ## Mode of the posterior of u given the composed residual.
 .u_mode <- function(mu_star) pmax(mu_star, 0)
 
+## NNAK posterior: u^(2m-1) exp(-m u^2/sig_u^2 - (e+u)^2/(2 sig_v^2)) on u > 0.
+## For m >= 1/2 its only stationary point is the positive root of A u^2 + B u - C.
+.u_mode_nnak <- function(object) {
+  par <- unname(object$coefficients)
+  sig_v <- par[1]
+  sig_u <- par[2]
+  m <- par[3]
+  cost <- .is_cost_fit(object)
+  if (is.na(cost)) stop(.cost_fit_unknown("efficiency(type = \"mode\")"), call. = FALSE)
+  e <- (if (cost) -1 else 1) * as.numeric(stats::residuals(object))
+  sp <- object$shape_spec
+  if (!is.null(sp)) {
+    cl <- .SFA_CONSTANTS$EXP_CLIP_UPPER / 4
+    m <- m * exp(pmin(pmax(as.numeric(sp$Z %*% sp$delta), -cl), cl))
+  }
+  m <- rep_len(m, length(e))
+  A <- 2 * m / sig_u^2 + 1 / sig_v^2
+  B <- e / sig_v^2
+  C <- 2 * m - 1
+  low <- which(m < 0.5)
+  if (length(low)) {
+    ## Below 1/2 the density is unbounded at u = 0; count the interior local maxima.
+    inner <- sum(B[low] < 0 & B[low]^2 + 4 * A[low] * C[low] > 0, na.rm = TRUE)
+    stop("efficiency(type = \"mode\"): this NNAK fit has shape mu ",
+      if (length(unique(m)) == 1L) paste0("= ", signif(m[1], 4)) else
+        paste0("below 1/2 for ", length(low), " of ", length(m), " observations"),
+      ". Below 1/2 the posterior density of u is unbounded at u = 0, so the ",
+      "mode is u = 0 (efficiency 1) whatever the residual", if (inner > 0L)
+        paste0(", even where a second, interior peak exists (", inner, " of ",
+          length(low), " such observations here)"),
+      ". Use type = \"bc\", E[exp(-u) | e].",
+      call. = FALSE
+    )
+  }
+  s <- sqrt(B^2 + 4 * A * C)
+  ifelse(B > 0, 2 * C / (B + s), (s - B) / (2 * A))
+}
+
 ## The persistent efficiency of a four-component panel fit.
 .te_persistent_slot <- function(object) object$H
 
@@ -40,7 +78,8 @@
         !is.null(object$Efficiency) || !is.null(object$U)) "\"bc\"",
     if (!is.null(object$u_hat) || !is.null(object$jlms) ||
         (!is.null(object$u_posterior) && !is.null(object$u_posterior$mu_star))) "\"jlms\"",
-    if (!is.null(object$u_posterior) && !is.null(object$u_posterior$mu_star)) "\"mode\"")
+    if ((!is.null(object$u_posterior) && !is.null(object$u_posterior$mu_star)) ||
+        identical(object$model_name, "NNAK")) "\"mode\"")
   paste0("efficiency(type = \"", type, "\"): model_name \"", mn, "\" stores ",
     if (identical(type, "bc")) "no E[exp(-u) | e]." else
       "neither E[u | e] nor the posterior needed to rebuild it.",
@@ -138,17 +177,21 @@ efficiency <- function(object,
     },
     mode = {
       post <- object$u_posterior
-      if (is.null(post) || is.null(post$mu_star)) {
+      if (identical(object$model_name, "NNAK") && (is.null(post) || is.null(post$mu_star))) {
+        .u_mode_nnak(object)
+      } else if (is.null(post) || is.null(post$mu_star)) {
         stop("efficiency(type = \"mode\"): the mode needs the posterior of u ",
           "given the composed residual, which is a truncated normal only for ",
-          "model_name \"NHN\", \"NHN_Z\", \"NE\" and \"NTN\". This fit is ",
+          "model_name \"NHN\", \"NHN_Z\", \"NE\" and \"NTN\" (\"NNAK\" has its ",
+          "own closed form). This fit is ",
           "model_name \"",
           if (is.null(object$model_name)) "unknown" else object$model_name,
           "\", whose posterior has a different shape.",
           call. = FALSE
         )
+      } else {
+        .u_mode(as.numeric(post$mu_star))
       }
-      .u_mode(as.numeric(post$mu_star))
     }
   )
 
