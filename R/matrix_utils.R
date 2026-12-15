@@ -3169,9 +3169,8 @@
 ## data, so sigma_v is walked down a grid, each fit seeding the next. NULL when
 ## the fit is not at the corner, the model has its own probe, or nothing beats
 ## it. See notes/code_history/sfm.md.
-## Where sigma_v, sigma_u and the frontier sit in a model's parameter vector,
-## and the fit moved onto the frontier side of every observation. NULL for a
-## model the corner walk does not cover.
+## Where sigma_v, sigma_u and the frontier sit in p, plus a start shifted above
+## every observation. NULL for a model the corner walk does not cover.
 .sv_corner_layout <- function(p, model_name, X, Y, inefdec_n, su_of = NULL) {
   i_sv <- switch(model_name, NHN = 1L, NE = , NU = , NGE = , TSL = , tHN = ,
     NHN_Z = , NE_Z = 1L, THT = 2L, NULL)
@@ -3195,7 +3194,7 @@
 }
 
 ## corner = "always": one fit with sigma_v pinned near zero from the shifted
-## start, as .nr_corner_probe() does, to decide whether the full walk is worth it.
+## start, as .nr_corner_probe() does.
 .sv_corner_probe <- function(fn, opt, model_name, X, Y, inefdec_n, lower,
                              su_of = NULL, ratio = 1e-6) {
   L <- .sv_corner_layout(opt$par, model_name, X, Y, inefdec_n, su_of)
