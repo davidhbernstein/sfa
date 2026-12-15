@@ -72,7 +72,9 @@ jobs:
           extra-packages: any::rcmdcheck
           needs: check
 
-      - uses: r-lib/actions/check-r-package@v2
-        with:
-          upload-snapshots: true
-          build_args: 'c("--no-manual", "--compact-vignettes=gs+qpdf")'
+      # Temporary probe for #190 on a throwaway branch: no package check.
+      - name: TTHN platform probe
+        shell: bash
+        run: |
+          R CMD INSTALL .
+          Rscript tools/tthn_probe.R
