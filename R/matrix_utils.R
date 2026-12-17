@@ -1896,7 +1896,12 @@
 ## log(sum_j exp(M[i, j])) for each row of a matrix.
 .log_row_sum_exp <- function(M) {
   M <- as.matrix(M)
-  mx <- do.call(pmax, c(lapply(seq_len(ncol(M)), function(j) M[, j]), na.rm = TRUE))
+  ## Row maxima; max.col() is exact under "first" and about 4x faster (#191).
+  mx <- if (nrow(M) && ncol(M) && !anyNA(M)) {
+    M[cbind(seq_len(nrow(M)), max.col(M, ties.method = "first"))]
+  } else {
+    do.call(pmax, c(lapply(seq_len(ncol(M)), function(j) M[, j]), na.rm = TRUE))
+  }
   ## An all -Inf row is a genuine zero density; the shift below would make it
   ## NaN, so carry the -Inf through untouched.
   bad <- !is.finite(mx)
@@ -2648,8 +2653,15 @@
   )
 }
 
-## log(1 + e^x), overflowing at neither end.
-.log1pexp <- function(x) ifelse(x > 0, x + log1p(exp(-x)), log1p(exp(x)))
+## log(1 + e^x), overflowing at neither end. Same values as the ifelse() form,
+## each branch computed only where it is used (#191).
+.log1pexp <- function(x) {
+  out <- log1p(exp(x))
+  pos <- !is.na(x) & x > 0
+  out[pos] <- x[pos] + log1p(exp(-x[pos]))
+  out[is.na(x)] <- NA_real_
+  out
+}
 
 ## Generalized beta of the second kind.
 .gb2_ld <- function(u, sigma, nu, psi, tau) {
@@ -2704,12 +2716,12 @@
   ## since .gb2_ld() carries an lbeta and a log1pexp.
   uAv <- .gb2_q(gl$nodes, sigma_u, nu, psi, tau)
   laAv <- .gb2_ld(uAv, sigma_u, nu, psi, tau)
-  uA <- matrix(uAv, n, m, byrow = TRUE)
-  laA <- matrix(laAv, n, m, byrow = TRUE)
+  uA <- matrix(rep(uAv, each = n), n, m)
+  laA <- matrix(rep(laAv, each = n), n, m)
 
-  ## Proposal B.
+  ## Proposal B. log1p() once per node, not once per cell (#191).
   lC <- stats::pnorm(e / sigma_v, lower.tail = FALSE, log.p = TRUE)
-  Tm <- stats::qnorm(lC + log1p(-matrix(gl$nodes, n, m, byrow = TRUE)),
+  Tm <- stats::qnorm(lC + matrix(rep(log1p(-gl$nodes), each = n), n, m),
     lower.tail = FALSE, log.p = TRUE)
   uB <- sigma_v * Tm - e
 
@@ -2720,7 +2732,7 @@
   ## log[a phi / (a + b)] = la + lphi - logsumexp(la, lb)
   mx <- pmax(la, lb)
   lterm <- la + lphi - (mx + log1p(exp(-abs(la - lb))))
-  lterm <- sweep(lterm, 2, c(lw, lw), "+")
+  lterm <- lterm + rep(c(lw, lw), each = n)
   lterm[!is.finite(lterm)] <- -Inf
   list(u = u, lterm = lterm)
 }
