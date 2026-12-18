@@ -98,3 +98,10 @@ test_that("the translation table only points at arguments and models that exist"
     expect_length(intersect(foreign, fm), 0)
   }
 })
+
+test_that("psfm(seed = ) points to rand.gtre", {
+  expect_error(psfm(y ~ x, data = data.frame(y = 1, x = 1), seed = 3), "rand.gtre",
+    fixed = TRUE)
+  expect_error(sfm(y ~ x, data = data.frame(y = 1, x = 1), seed = 3), "sim_seed",
+    fixed = TRUE)
+})

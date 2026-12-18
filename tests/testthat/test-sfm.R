@@ -126,3 +126,11 @@ test_that("robust divergence estimators run and stay close to MLE on clean data"
                  unname(mle$coefficients["x1"]), tolerance = 0.15, info = r)
   }
 })
+
+test_that("an intercept-only fit runs on one-column data", {
+  set.seed(2)
+  d <- data.frame(y = 1 + rnorm(200, 0, 0.3) - abs(rnorm(200, 0, 0.6)))
+  f <- sfm(y ~ 1, data = d, model_name = "NHN")
+  expect_true("(Intercept)" %in% names(coef(f)))
+  expect_length(fitted(f), 200L)
+})

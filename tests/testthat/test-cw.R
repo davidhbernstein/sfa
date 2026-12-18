@@ -137,3 +137,24 @@ test_that("the Gauss-Legendre cache returns identical rules", {
   expect_equal(sum(a$weights * a$nodes), 0.5, tolerance = 1e-12)  # mean of U(0,1)
   expect_false(identical(.gauss_legendre_01(32L)$nodes, a$nodes))
 })
+
+test_that("cw_test() accepts a correctly skewed cost frontier", {
+  d <- .rpe_data(n = 500)
+  fc <- sfm(yc ~ x, data = d, model_name = "NHN", inefdec = FALSE)
+  r <- cw_test(fc, data = d)
+  expect_true(is.finite(r$statistic))
+  e <- -as.numeric(d$yc - cbind(1, d$x) %*% coef(fc)[c("(Intercept)", "x")])
+  expect_equal(r$statistic, cw_test(e, model_name = "NHN")$statistic, tolerance = 1e-8)
+})
+
+test_that("cw_test() refuses a fit with variance determinants", {
+  skip_on_cran()
+  set.seed(6)
+  n <- 1000
+  x1 <- stats::rnorm(n)
+  z <- stats::rnorm(n)
+  y <- 1 + 0.5 * x1 + stats::rnorm(n, 0, 0.5) - abs(stats::rnorm(n, 0, exp(0.8 * z)))
+  d <- data.frame(y, x1, z)
+  f <- suppressWarnings(sfm(y ~ x1, model_name = "NHN", data = d, uhet = ~z))
+  expect_error(cw_test(f), "homoskedastic fits only")
+})

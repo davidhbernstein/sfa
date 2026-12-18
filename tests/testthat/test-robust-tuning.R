@@ -394,3 +394,17 @@ test_that("print() names the objective it is showing", {
   expect_output(print(rob), "mdpd objective \\(NOT a log likelihood\\)")
   expect_failure(expect_output(print(rob), "^log likelihood:"))
 })
+
+test_that("calibrate_c() reports the ratio actually reached", {
+  msg <- NULL
+  r <- withCallingHandlers(
+    calibrate_c(0.3, 0.6, "mlqe", target = 100, range = c(0.01, 0.05)),
+    warning = function(w) {
+      msg <<- conditionMessage(w)
+      invokeRestart("muffleWarning")
+    }
+  )
+  reached <- sfa:::.weight_ratio("mlqe", 0.3, 0.6, as.numeric(r), 3)
+  expect_lt(reached, 100)
+  expect_match(msg, format(reached, digits = 4), fixed = TRUE)
+})
