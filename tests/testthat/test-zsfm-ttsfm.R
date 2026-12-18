@@ -213,3 +213,15 @@ test_that("the ZISF multistart leaves ZISF_Z alone", {
   h <- suppressWarnings(zsfm(y_zisf ~ x1 + x2, model_name = "ZISF", data = d2))
   expect_identical(unname(names(h$coefficients)[1]), "gamma")
 })
+
+test_that("ttsfm() finds a regressor defined inside the calling function", {
+  skip_on_cran()
+  d <- as.data.frame(data_gen_cs(N = 200, rand = 1, sig_u = 0.5, sig_v = 0.2, cons = 1,
+    beta1 = 0.5, beta2 = 0.3, a = 5, mu = 0.1))
+  g <- function(dd) {
+    w2 <- dd$x2
+    ttsfm(y_tthn ~ x1 + w2, data = dd[c("y_tthn", "x1")], model_name = "TTHN")
+  }
+  f <- suppressWarnings(g(d))
+  expect_true("w2" %in% names(coef(f)))
+})

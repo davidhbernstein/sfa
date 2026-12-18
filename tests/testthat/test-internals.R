@@ -248,3 +248,13 @@ test_that("TRE fits when its sigma_r start is below the bound", {
     maxit.optim = 50, start_val = c(4.79, 1.095, 1e-9, 0.9349, 0.4239, 0.474)))
   expect_true(all(is.finite(f$coefficients)))
 })
+
+test_that(".format_formula() keeps the formula's environment", {
+  g <- function() {
+    local_var <- 1:3
+    sfa:::.format_formula(y ~ local_var | z)
+  }
+  f <- g()
+  expect_identical(get("local_var", environment(f)), 1:3)
+  expect_equal(length(Formula::Formula(f))[2], 3L)
+})
