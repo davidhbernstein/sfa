@@ -87,6 +87,22 @@ productivity_change <- function(object, inputs = NULL, trend = NULL, data = NULL
   if (!length(inputs) || !all(inputs %in% rhs) || any(inputs %in% trend)) {
     stop("`inputs` must name frontier columns other than the trend.", call. = FALSE)
   }
+  ## With logged = TRUE a column the formula wraps in log() would be shifted in levels.
+  in_log <- function(e, v) {
+    if (!is.call(e)) return(FALSE)
+    fnm <- sub("^.*::", "", paste(deparse(e[[1L]]), collapse = ""))
+    if (fnm %in% c("log", "log10", "log2", "log1p") && v %in% all.vars(e)) return(TRUE)
+    any(vapply(as.list(e)[-1L], in_log, logical(1), v = v))
+  }
+  lv <- inputs[vapply(inputs, function(v) in_log(f1[[3L]], v), logical(1))]
+  if (logged && length(lv)) {
+    stop("Input '", lv[1L], "' enters the frontier inside log(), so its column ",
+      "holds levels: ",
+      if (np) "for an npsfm() fit, log it in the data and use the logged column in the formula."
+      else "pass logged = FALSE.",
+      call. = FALSE
+    )
+  }
   for (v in inputs) {
     if (!is.numeric(dat[[v]])) stop("Input '", v, "' is not numeric.", call. = FALSE)
     if (!logged && any(dat[[v]] <= 0, na.rm = TRUE)) {

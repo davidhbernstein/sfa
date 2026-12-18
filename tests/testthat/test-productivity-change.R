@@ -137,4 +137,7 @@ test_that("productivity_change() refuses what it cannot decompose", {
   expect_error(productivity_change(fc, trend = "tt"), "cost frontier")
   ffd <- pc_fit(y ~ x1 + x2 + tt, d, mn = "FD")
   expect_error(productivity_change(ffd, trend = "tt"), "no efficiency scores")
+  fl <- pc_fit(y ~ log(X1) + log(X2) + tt, d)
+  expect_error(productivity_change(fl, inputs = c("X1", "X2"), trend = "tt"),
+    "inside log\\(\\).*logged = FALSE")
 })
