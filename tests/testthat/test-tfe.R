@@ -144,3 +144,47 @@ test_that("TFE fits a cost frontier", {
   expect_true(all(is.finite(coef(fit))))
   expect_equal(unname(coef(fit)["x1_w"]), 0.5, tolerance = 0.15)
 })
+
+test_that("gamma = TRUE warns for the models that do not use it (B11)", {
+  d <- .rpc_b()
+  expect_warning(psfm(y_ssfe ~ x1 + x2, model_name = "SSFE", data = d,
+    individual = "name", gamma = TRUE), "only applies to model_name \"TFE\"")
+  expect_no_warning(psfm(y_ssfe ~ x1 + x2, model_name = "SSFE", data = d,
+    individual = "name"))
+})
+
+test_that("TFE_WMLE refuses a unit observed once, by name (B15)", {
+  d <- .rpc_b()
+  d$name <- as.numeric(as.character(d$name)); d$year <- as.numeric(as.character(d$year))
+  d1 <- d[!(d$name == 3 & d$year > 1), ]
+  expect_error(psfm(y_tfe ~ x1_w + x2_w, model_name = "TFE_WMLE", data = d1,
+    individual = "name"), "unit 3 has only one usable observation")
+})
+
+test_that("fixed-effects models name a regressor that never varies within a unit", {
+  P <- .dp_panel()
+  for (m in c("SSFE", "TFE_WMLE", "TFE")) {
+    expect_error(suppressWarnings(psfm(y_ssfe ~ x1 + zp_gtre, model_name = m,
+      data = P$df, individual = "name", time = "year")),
+    "zp_gtre.*do not vary within", info = m)
+  }
+  expect_error(psfm(y_fd ~ x_fd + zp_gtre | z_fd, model_name = "FD",
+    data = P$df, individual = "name", time = "year"), "zp_gtre.*do not vary within")
+})
+
+test_that("psfm('TFE_WMLE')'s r_hat_m is named by unit", {
+  skip_on_cran()
+  d <- .rpe_a_panel(t = 5, N = 30, rand = 11)
+  d$cid <- paste0("f", d$name)
+  f <- suppressMessages(suppressWarnings(psfm(y_tfe ~ x1_w + x2_w, "TFE_WMLE",
+    data = d, individual = "cid", trace = 0)))
+  expect_setequal(names(f$r_hat_m), unique(d$cid))
+  ## Each name labels its own unit's effect: the unit's residual mean plus
+  ## E[u].
+  b <- f$out[c("x1_w", "x2_w"), 1]
+  su <- f$out["lambda", 1] * f$out["sig", 1] / sqrt(1 + f$out["lambda", 1]^2)
+  r <- d$y_tfe - b[1] * d$x1_w - b[2] * d$x2_w
+  expect_equal(f$r_hat_m[names(f$r_hat_m)],
+    tapply(r, d$cid, mean)[names(f$r_hat_m)] + sqrt(2 / pi) * su,
+    tolerance = 1e-8, ignore_attr = TRUE)
+})

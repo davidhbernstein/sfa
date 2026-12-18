@@ -238,3 +238,41 @@ test_that("TRE_Z and FD read an omitted variance segment as `| 1` (A71)", {
     expect_identical(as.numeric(logLik(bare)), as.numeric(logLik(piped)), info = s[[1]])
   }
 })
+
+test_that("psfm(\"FD\") warns when no scaling variable varies within a firm", {
+  d <- .rp2_panel()
+  msg <- "no scaling variable varies within"
+  for (fm in list(y ~ x, y ~ x | 1, y ~ x | zi)) {
+    w <- character(0)
+    withCallingHandlers(psfm(fm, data = d, model_name = "FD", individual = "id", time = "t"),
+      warning = function(c) { w <<- c(w, conditionMessage(c)); invokeRestart("muffleWarning") })
+    expect_true(any(grepl(msg, w)), info = deparse(fm))
+  }
+  w <- character(0)
+  withCallingHandlers(psfm(y ~ x | z, data = d, model_name = "FD", individual = "id", time = "t"),
+    warning = function(c) { w <<- c(w, conditionMessage(c)); invokeRestart("muffleWarning") })
+  expect_false(any(grepl(msg, w)))
+})
+
+test_that("K1990 gives the same fit for calendar years as for 1..T (B6)", {
+  d <- .rpc_b(t = 6, N = 40)
+  d$name <- as.numeric(as.character(d$name)); d$year <- as.numeric(as.character(d$year))
+  d$cal <- d$year + 2000
+  for (m in c("K1990", "BC92", "K1990modified")) {
+    a <- psfm(y_bc92 ~ x1 + x2, model_name = m, data = d, individual = "name", time = "year")
+    b <- psfm(y_bc92 ~ x1 + x2, model_name = m, data = d, individual = "name", time = "cal")
+    expect_equal(b$out, a$out, tolerance = 1e-6, info = m)
+    expect_equal(b$exp_u_hat, a$exp_u_hat, tolerance = 1e-6, info = m)
+  }
+})
+
+test_that("GTRE's balance check counts a row with a missing period as dropped", {
+  P <- .dp_panel()
+  df <- P$df
+  df$year[7] <- NA
+  ## Caught by the up-front check, which offers "sml", rather than by the
+  ## FIML branch after the row has been dropped.
+  expect_error(suppressWarnings(psfm(y_gtre ~ x1 + x2, model_name = "GTRE",
+    estimator = "fiml", data = df, individual = "name", time = "year")),
+  "estimator = \"fiml\" requires a balanced panel")
+})

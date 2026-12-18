@@ -79,3 +79,18 @@ test_that("composed_cdf() maps a fit's residuals onto a uniform", {
   expect_gt(stats::ks.test(p, "punif")$p.value, 0.01)
   expect_error(composed_cdf(f), NA) ## recoverable from the call
 })
+
+test_that("composed_cdf() takes NHN COLS scales and refuses het fits", {
+  set.seed(10)
+  n <- 300
+  x <- runif(n)
+  d <- data.frame(y = 1 + 0.5 * x + rnorm(n, 0, 0.3) - abs(rnorm(n, 0, 0.5)),
+    x = x, z = rnorm(n))
+  f <- sfm(y ~ x, model_name = "NHN", estimator = "cols", data = d)
+  p <- coef(f)
+  e <- d$y - p[["(Intercept)"]] - p[["x"]] * d$x
+  expect_equal(composed_cdf(f, data = d),
+    pcomposed(e, p[["sigu"]], p[["sigv"]]), tolerance = 1e-8)
+  h <- sfm(y ~ x, model_name = "NHN", uhet = ~z, data = d)
+  expect_error(composed_cdf(h, data = d), "not supported for covariate-dependent")
+})

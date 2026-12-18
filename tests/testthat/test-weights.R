@@ -90,3 +90,29 @@ test_that("bad weights are refused rather than recycled", {
     "cannot be combined with a robust"
   )
 })
+
+test_that("vcov(type = 'bhhh') on a frequency-weighted sfm() fit matches the replicated rows", {
+  skip_on_cran()
+  set.seed(11)
+  n <- 200
+  d <- data.frame(x1 = rnorm(n), x2 = rnorm(n), z = rnorm(n))
+  d$y <- 1 + 0.5 * d$x1 + 0.3 * d$x2 + rnorm(n, 0, 0.3) -
+    abs(rnorm(n, 0, exp(0.3 * d$z) * 0.6))
+  w <- sample(1:3, n, TRUE)
+  dr <- d[rep(seq_len(n), w), ]
+  for (spec in list(
+    list(f = y ~ x1 + x2, m = "NHN"),
+    list(f = y ~ x1 + x2 | z, m = "NHN_Z")
+  )) {
+    a <- sfm(spec$f, model_name = spec$m, data = d, weights = w,
+      wscale = FALSE, keep_objective = TRUE)
+    b <- sfm(spec$f, model_name = spec$m, data = dr, keep_objective = TRUE)
+    ## The two fits maximise the same function, so they agree to optimizer
+    ## tolerance; the OPG at either point must then agree too.
+    expect_equal(unname(coef(a)), unname(coef(b)), tolerance = 1e-4)
+    sa <- sqrt(diag(vcov(a, type = "bhhh")))
+    sb <- sqrt(diag(vcov(b, type = "bhhh")))
+    expect_equal(unname(sa), unname(sb), tolerance = 1e-3)
+    expect_equal(a$weights, as.numeric(w))
+  }
+})

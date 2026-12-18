@@ -326,3 +326,19 @@ test_that("skewness_decomp reads BOTH parameterizations sfm() reports", {
   expect_true("sigu" %in% rownames(f_c$out))
   expect_s3_class(skewness_decomp(f_c), "sfa_skew_decomp")
 })
+
+test_that("skewness_decomp() decomposes v + u for a cost fit", {
+  d <- .rpe_data()
+  fc <- sfm(yc ~ x, data = d, model_name = "NHN", inefdec = FALSE)
+  s <- skewness_decomp(fc)
+  cf <- coef(fc)
+  sv <- cf[["sigma"]] / sqrt(1 + cf[["lambda"]]^2)
+  su <- cf[["lambda"]] * sv
+  ## v + u, half-normal u: m3 = su^3 sqrt(2/pi) (4/pi - 1), mean = su sqrt(2/pi).
+  expect_equal(s$total, su^3 * sqrt(2 / pi) * (4 / pi - 1), tolerance = 1e-8)
+  expect_gt(s$components[["inefficiency"]], 0)
+  expect_equal(s$mean, su * sqrt(2 / pi), tolerance = 1e-8)
+  expect_gt(s$median, 0)
+  fp <- sfm(yp ~ x, data = d, model_name = "NHN")
+  expect_lt(skewness_decomp(fp)$total, 0)
+})

@@ -104,3 +104,14 @@ test_that("intercept-only and homoskedastic fits are refused by name", {
     class = "sfareg")
   expect_error(marginal_effects(const), "constant")
 })
+
+test_that("the NHN_Z z design keeps the formula's names", {
+  set.seed(26)
+  n <- 300
+  x <- runif(n); k <- sample(1:3, n, TRUE)
+  d <- data.frame(y = 1 + 0.5 * x + rnorm(n, 0, 0.3) - abs(rnorm(n, 0, exp(-0.9 + 0.3 * k))),
+    x = x, k = k)
+  a <- sfm(y ~ x | I(k^2), model_name = "NHN_Z", data = d)
+  expect_true("I(k^2)" %in% colnames(a$z_spec$Z))
+  expect_true("I(k^2)" %in% names(a$z_spec$delta))
+})
