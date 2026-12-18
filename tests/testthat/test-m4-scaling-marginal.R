@@ -83,3 +83,28 @@ test_that("a non-scaling fit is untouched by the new branch", {
                half * unname(f$z_spec$delta[["z"]]) * me[[grep("^E_u$", names(me))]],
                tolerance = 1e-12)
 })
+
+test_that("scaling: a factor's dummies are switched as a group in marginal_effects()", {
+  skip_on_cran()
+  set.seed(19)
+  n <- 600
+  x <- runif(n); z1 <- rnorm(n)
+  f <- factor(sample(c("a", "b", "c"), n, TRUE))
+  h <- exp(0.3 * z1 + 0.2 * (f == "b") - 0.3 * (f == "c"))
+  us <- abs(rnorm(n, 0.2, 0.5))
+  d <- data.frame(x = x, z1 = z1, f = f, y = 1 + 0.5 * x + rnorm(n, 0, 0.2) - h * us)
+  fit <- suppressWarnings(sfm(y ~ x, model_name = "NTN", data = d, scaling = ~ z1 + f))
+  me <- marginal_effects(fit)
+  expect_identical(unname(attr(me, "effect_type")["DeltaE_u.fb"]), "factor level")
+  cf <- coef(fit)
+  Eu <- function(zz, fb, fc) {
+    hh <- exp(cf[["scale.z1"]] * zz + cf[["scale.fb"]] * fb + cf[["scale.fc"]] * fc)
+    s <- exp(cf[["Zu.(Intercept)"]]) * hh
+    m <- cf[["Zmu.(Intercept)"]] * hh
+    a <- m / s
+    m + s * exp(dnorm(a, log = TRUE) - pnorm(a, log.p = TRUE))
+  }
+  ## Level b against the reference with fc held at 0, also for rows in level c.
+  expect_equal(me[["DeltaE_u.fb"]], Eu(z1, 1, 0) - Eu(z1, 0, 0), tolerance = 1e-8)
+  expect_equal(me[["DeltaE_u.fc"]], Eu(z1, 0, 1) - Eu(z1, 0, 0), tolerance = 1e-8)
+})

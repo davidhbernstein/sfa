@@ -296,3 +296,31 @@ test_that("LS standard errors exceed the raw-X formula they replaced", {
   ## The fix touches only the variance.
   expect_true(all(abs(coef(g) - c(0.6, 0.3)) < 4 * g$std.errors))
 })
+
+test_that("SSCRE fits time dummies on a balanced panel (B14)", {
+  d <- .rpc_b()
+  d$yr <- as.numeric(as.character(d$year))
+  cre <- psfm(y_ssfe ~ x1 + x2 + factor(yr), model_name = "SSCRE", data = d,
+    individual = "name")
+  fe <- psfm(y_ssfe ~ x1 + x2 + factor(yr), model_name = "SSFE", data = d,
+    individual = "name")
+  ## Mundlak's equivalence still holds; the dummies' means (1/T for every
+  ## firm) are left out rather than made collinear with the intercept.
+  expect_equal(coef(cre)[c("x1", "x2")], coef(fe)[c("x1", "x2")], tolerance = 1e-6)
+  expect_identical(cre$mundlak_terms, c(".mean_x1", ".mean_x2"))
+})
+
+test_that("psfm('CSS') counts a short firm's own parameters in df.residual", {
+  d <- .rpe_a_panel(t = 6, N = 30, rand = 2)
+  d$t <- as.numeric(as.character(d$year))
+  d$id <- factor(d$name)
+  d <- d[!(as.integer(d$id) <= 8 & d$t > 2), ] # 8 firms observed twice
+  f <- suppressWarnings(psfm(y_tre ~ x1 + x2, "CSS", data = d,
+    individual = "name", time = "year"))
+  ## The same estimator as least squares on firm-specific quadratics.
+  l <- stats::lm(y_tre ~ x1 + x2 + id + id:t + id:I(t^2) - 1, data = d)
+  expect_identical(as.integer(f$df.residual), as.integer(stats::df.residual(l)))
+  expect_equal(unname(f$out[, 1]), unname(stats::coef(l)[c("x1", "x2")]), tolerance = 1e-8)
+  expect_equal(unname(f$out[, 2]),
+    unname(summary(l)$coefficients[c("x1", "x2"), 2]), tolerance = 1e-8)
+})
