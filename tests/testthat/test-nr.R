@@ -188,3 +188,11 @@ test_that("NR log-density is exact as sigma_v approaches zero", {
     expect_equal(as.numeric(f$objective(p, per_obs = TRUE)), exact, tolerance = 1e-10, info = paste("sigma_v =", sv))
   }
 })
+
+test_that("NR does not adopt the sigma_v = 0 corner below an interior maximum", {
+  d <- rp_a_data(7)
+  f <- sfm(y ~ x, data = d, model_name = "NR")
+  ## Corner -199.33; interior -197.04 from c(0.114, 1.01, 1.394, 0.611).
+  expect_equal(-f$opt$value, -197.0445, tolerance = 1e-5)
+  expect_gt(coef(f)[["sigv"]], 0.05)
+})

@@ -273,3 +273,28 @@ test_that("df falls back to the reported count when a fit has no optimizer", {
   expect_true(is.na(as.numeric(ll)))
   expect_equal(attr(ll, "df"), length(coef(f)))
 })
+
+test_that("logLik() and TIC() name the estimator that has no likelihood", {
+  d <- .rp2_data()
+  f <- sfm(y ~ x1 + x2, data = d, model_name = "NHN", estimator = "cols")
+  expect_warning(logLik(f), "estimator = \"cols\"")
+  expect_error(TIC(f), "estimator = \"cols\"")
+  expect_no_warning(try(TIC(f), silent = TRUE))
+  g <- sfm(y ~ x1 + x2, data = d, model_name = "NHN", estimator = "cmle")
+  expect_error(TIC(g), "cmle")
+})
+
+test_that("vuong() refuses robust fits and a weighted/unweighted pair", {
+  skip_on_cran()
+  d <- .rpdt_cs(500, 5)
+  f1 <- sfm(y ~ x1, model_name = "NHN", data = d, keep_objective = TRUE)
+  f2 <- sfm(y ~ x1, model_name = "NE", data = d, keep_objective = TRUE)
+  fr <- sfm(y ~ x1, model_name = "NHN", data = d, keep_objective = TRUE,
+    robust = "mdpd")
+  expect_error(vuong(fr, f2), "robust divergence")
+  ## Constant weights of 2 doubled every contribution of one fit only.
+  fw <- sfm(y ~ x1, model_name = "NHN", data = d, keep_objective = TRUE,
+    weights = rep(2, nrow(d)), wscale = FALSE)
+  expect_error(vuong(fw, f2), "only one of the two fits has `weights`")
+  expect_true(is.finite(vuong(f1, f2)$statistic))
+})

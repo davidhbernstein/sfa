@@ -88,3 +88,41 @@ test_that("misspecification is detected once n is large enough", {
   p20ok <- composed_cdf(sfm(y_pcs_e ~ x1 + x2, model_name = "NE", data = d20), data = d20)
   expect_gt(suppressWarnings(stats::ks.test(p20ok, "punif")$p.value), 0.10)
 })
+
+test_that("gof_test() bootstraps a COLS half-normal fit instead of crashing", {
+  skip_on_cran()
+  d <- .rpdt_cs()
+  f <- sfm(y ~ x1, model_name = "NHN", data = d, estimator = "cols")
+  r <- gof_test(f, B = 9, seed = 1)
+  expect_true(all(is.finite(r$p.value)))
+  expect_true(all(r$B > 0))
+})
+
+test_that("gof_test() refits with the fit's own estimator, robust divergence and weights", {
+  skip_on_cran()
+  d <- .rpdt_cs()
+  w <- seq(0.5, 1.5, length.out = nrow(d))
+  fw <- sfm(y ~ x1, model_name = "NHN", data = d, weights = w)
+  a <- sfa:::.gof_refit_args(fw, environment())
+  expect_equal(a$weights, w)
+  fr <- sfm(y ~ x1, model_name = "NHN", data = d, robust = "mdpd")
+  expect_identical(sfa:::.gof_refit_args(fr, environment())$robust, "mdpd")
+  fc <- sfm(y ~ x1, model_name = "NHN", data = d, estimator = "cols")
+  expect_identical(sfa:::.gof_refit_args(fc, environment())$estimator, "cols")
+  ## A weights vector the caller cannot see is an error, not a silent
+  ## unweighted bootstrap.
+  mk <- function() {
+    ww <- w
+    sfm(y ~ x1, model_name = "NHN", data = d, weights = ww)
+  }
+  fh <- mk()
+  expect_error(gof_test(fh, B = 9), "`weights`")
+})
+
+test_that("gof_test() refuses a fit with variance determinants clearly", {
+  skip_on_cran()
+  d <- .rpdt_cs()
+  fu <- suppressWarnings(sfm(y ~ x1, model_name = "NHN", data = d, uhet = ~z))
+  expect_error(gof_test(fu, test = "chisq", null = "asymptotic"),
+    "homoskedastic fits only")
+})

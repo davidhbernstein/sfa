@@ -75,3 +75,13 @@ test_that("a quadrature fit has no simulation variance; a pre-quadrature fit is 
   fake$integration <- NULL
   expect_identical(sfa:::.sim_seed_arg(fake), "sim_seed")
 })
+
+test_that("simulation_se() treats only selsfm(\"greene\") as simulated", {
+  fake <- structure(list(model_name = "KTS",
+    call = quote(selsfm(I ~ z, y ~ x, model_name = "kts"))), class = "sfareg")
+  expect_null(sfa:::.sim_seed_arg(fake))
+  expect_error(simulation_se(fake), "not estimated by simulation")
+  fake$model_name <- "SEL"
+  fake$call <- quote(selsfm(I ~ z, y ~ x))
+  expect_identical(sfa:::.sim_seed_arg(fake), "seed")
+})

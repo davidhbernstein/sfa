@@ -190,3 +190,76 @@ test_that("psfm('FD') heteroskedastic covariance reduces to the old one exactly"
           pa[["x1"]], pa[["x2"]], pa[["z"]])
   expect_equal(b$objective(ph), a$objective(unname(pa)), tolerance = 1e-10)
 })
+
+## ---- ttsfm(vhet) ----------------------------------------------------------
+
+test_that("ttsfm(vhet) is on the log-SD scale whatever z_link is", {
+  skip_on_cran()
+  set.seed(1); n <- 300
+  x <- rnorm(n); zv <- rnorm(n)
+  d <- data.frame(y = 1 + 0.5 * x + rnorm(n, 0, 0.3 * exp(0.3 * zv)) -
+    rexp(n, 1 / 0.8) + rexp(n, 1 / 0.5), x, zv)
+  fs <- suppressWarnings(ttsfm(y ~ x, "TTNE", data = d, z_link = "sd", vhet = ~zv))
+  fv <- suppressWarnings(ttsfm(y ~ x, "TTNE", data = d, z_link = "var", vhet = ~zv))
+  zv_rows <- c("Zv.(Intercept)", "Zv.zv")
+  ## Under the old code the "var" coefficients were twice the "sd" ones.
+  expect_equal(fv$coefficients[zv_rows], fs$coefficients[zv_rows], tolerance = 1e-3)
+  expect_equal(fv$sigma_v, exp(as.numeric(cbind(1, d$zv) %*% fv$coefficients[zv_rows])),
+    tolerance = 1e-8)
+  expect_equal(as.numeric(logLik(fv)), as.numeric(logLik(fs)), tolerance = 1e-6)
+})
+
+test_that("ttsfm(vhet) stores the rows it used", {
+  skip_on_cran()
+  set.seed(1); n <- 300
+  x <- rnorm(n); zv <- rnorm(n)
+  d <- data.frame(y = 1 + 0.5 * x + rnorm(n, 0, 0.3) - rexp(n, 1 / 0.8) +
+    rexp(n, 1 / 0.5), x, zv)
+  d$zv[c(3, 7)] <- NA
+  d$x[11] <- NA
+  f <- suppressWarnings(ttsfm(y ~ x, "TTNE", data = d, vhet = ~zv))
+  expect_identical(f$used_rows, setdiff(seq_len(n), c(3L, 7L, 11L)))
+  expect_length(fitted(f), f$nobs)
+  expect_length(residuals(f), f$nobs)
+})
+
+test_that("ttsfm(vhet = ) methods drop the rows vhet dropped", {
+  skip_on_cran()
+  dz <- as.data.frame(data_gen_cs(N = 200, rand = 1, sig_u = 0.5, sig_v = 0.2, cons = 1,
+    beta1 = 0.5, beta2 = 0.3, a = 5, mu = 0.1))
+  set.seed(9)
+  dz$w <- rnorm(200)
+  dz$w[c(5, 6)] <- NA
+  ft <- suppressWarnings(ttsfm(y_tthn ~ x1 + x2, data = dz, model_name = "TTHN", vhet = ~w))
+  expect_length(fitted(ft), nobs(ft))
+  expect_length(residuals(ft), nobs(ft))
+})
+
+test_that("zsfm() takes a start_val with vhet, in the order of out", {
+  skip_on_cran()
+  set.seed(2)
+  n <- 500
+  x <- rnorm(n)
+  z <- rnorm(n)
+  eff <- rbinom(n, 1, 0.4)
+  d <- data.frame(y = 1 + 0.5 * x + rnorm(n, 0, 0.3) - abs(rnorm(n, 0, 0.8)) * (1 - eff),
+    x = x, z = z)
+  f <- suppressWarnings(zsfm(y ~ x, "ZISF", data = d, vhet = ~z))
+  ## Spliced a second time, this stopped with a dimnames error.
+  g <- suppressWarnings(zsfm(y ~ x, "ZISF", data = d, vhet = ~z,
+    start_val = unname(f$out[, "par"])))
+  expect_identical(colnames(g$out), colnames(f$out))
+  expect_equal(as.numeric(logLik(g)), as.numeric(logLik(f)), tolerance = 1e-6)
+  expect_error(zsfm(y ~ x, "ZISF", data = d, start_val = c(1, 2)),
+    "must be 5 finite numbers")
+})
+
+test_that("tt_boundary_report() names `vhet` when it refuses a vhet fit", {
+  skip_on_cran()
+  d <- data_gen_cs(N = 300, rand = 5, sig_u = 0.5, sig_v = 0.2, cons = 1,
+    beta1 = 0.5, beta2 = 0.3, a = 5, mu = 0.1, sig_w = 0.3)
+  f <- suppressWarnings(ttsfm(y_ttne ~ x1 + x2, data = d, model_name = "TTNE",
+    vhet = ~z))
+  ## Used to blame a pre-1.3.0 fit and ask for a refit, which cannot help.
+  expect_error(tt_boundary_report(f, data = d), "vhet")
+})

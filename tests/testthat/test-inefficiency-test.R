@@ -150,3 +150,24 @@ test_that("estimator = \"cols\" reports analytic errors for NHN and NA elsewhere
   fe <- sfm(y_pcs_e ~ x1 + x2, model_name = "NE", data = d, estimator = "cols")
   expect_true(is.na(fe$out["sigu", "st_err"]))
 })
+
+test_that("inefficiency_test(): no LR on robust fits, NA for NA statistics", {
+  d <- .rpe_data()
+  fr <- sfm(yp ~ x, data = d, model_name = "NHN", robust = "mlqe")
+  expect_error(inefficiency_test(fr), "robust divergence")
+  tt <- expect_no_warning(inefficiency_test(fr, test = c("wald", "m3t")))
+  expect_equal(nrow(tt), 2L)
+  expect_true(is.na(sfa:::.chi_bar_p(NA_real_, 1L)))
+  expect_true(is.na(sfa:::.chi_bar_p(NA_real_, 2L)))
+  expect_equal(sfa:::.chi_bar_p(-1, 1L), 1)
+})
+
+test_that("inefficiency_test() refuses the unweighted tests on a weighted fit", {
+  d <- .rpe_data()
+  set.seed(4)
+  wt <- runif(nrow(d), 0.2, 3)
+  fw <- sfm(yp ~ x, data = d, model_name = "NHN", weights = wt)
+  expect_error(inefficiency_test(fw), "weighted fit")
+  expect_error(inefficiency_test(fw, test = "m3t"), "weighted fit")
+  expect_equal(nrow(inefficiency_test(fw, test = "wald")), 1L)
+})
