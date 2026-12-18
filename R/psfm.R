@@ -2502,7 +2502,8 @@ psfm <- function(formula,
     ## Periods counted from 1 at the panel's first, so K1990's logistic path
     ## means the same for calendar years as for t = 1..T. BC92 and
     ## K1990modified use only differences of t and are unchanged by this.
-    time_var <- time_var - min(time_var) + 1
+    time_min_pl <- min(time_var)
+    time_var <- time_var - time_min_pl + 1
     Tref_pl <- max(time_var)
 
     X_pl <- model.matrix(formula_x, data = data)
@@ -2700,6 +2701,20 @@ psfm <- function(formula,
     results$inefdec <- isTRUE(inefdec)
     ## The row keeps frontier's name "time"; this is the same row as "eta".
     if (model_name == "BC92") results$eta <- t(out)["time", ]
+    ## The panel index as the likelihood read it, for
+    ## predict(type = "efficiency", newdata =).
+    ## time_map ties each period label to the index the likelihood used, and
+    ## Ti_own keeps each firm's last period for K1990modified.
+    id_chr_pl <- as.character(data[[individual]])
+    results$panel_index <- list(
+      individual = individual, time = time, time_min = time_min_pl, Tref = Tref_pl,
+      time_map = if (!is.null(time)) {
+        lab <- as.character(data[[time]])
+        keep <- !duplicated(lab)
+        stats::setNames(time_var[keep], lab[keep])
+      },
+      Ti_own = tapply(time_var, id_chr_pl, max)
+    )
     if (!is.null(jac_rep)) results$par_scale <- jac_rep
     if (isTRUE(keep_objective)) {
       results$objective <- like.pl
