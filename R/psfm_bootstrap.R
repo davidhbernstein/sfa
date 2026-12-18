@@ -512,7 +512,8 @@ psfm_bootstrap <- function(psfm_object,
       sqrt(exp(as.vector(data_zv %*% out[1L + seq_len(Kv), 1])))
     mu_hat <- out[2 + Kv, 1]
     x_rows <- (3 + Kv):(2 + Kv + Kx)
-    z_rows <- (3 + Kv + Kx):(2 + Kv + Kx + Kz)
+    ## Empty when the fit has no inefficiency determinants (#202).
+    z_rows <- 2 + Kv + Kx + seq_len(Kz)
     beta_x_hat <- out[x_rows, 1]
     delta_hat <- out[z_rows, 1]
     if (is.null(data_zv)) scale_row <- c(1, 2) else scale_row <- 1
