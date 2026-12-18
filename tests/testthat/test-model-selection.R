@@ -337,3 +337,26 @@ test_that("vuong() warns when the fits name different data or weights (#178)", {
   expect_warning(vuong(fw, ew), "the two fits name different `weights`",
     fixed = TRUE)
 })
+
+test_that("vuong() names a stored likelihood it cannot use (#178)", {
+  set.seed(178)
+  n <- 150
+  d <- data.frame(x1 = runif(n), x2 = runif(n))
+  d$y <- 1 + 0.5 * d$x1 + 0.3 * d$x2 + rnorm(n, 0, 0.2) - abs(rnorm(n, 0, 0.4))
+  a <- sfm(y ~ x1 + x2, model_name = "NHN", data = d, keep_objective = TRUE)
+  b <- sfm(y ~ x1 + x2, model_name = "NE", data = d, keep_objective = TRUE)
+  g <- a; g$opt$par <- NULL
+  expect_error(vuong(g, b), "this fit has no parameter vector")
+  g <- a; g$objective <- function(par, per_obs = FALSE) {
+    if (per_obs) stop("old closure") else 0
+  }
+  expect_error(vuong(g, b), "does not accept `per_obs`")
+  g <- a; ob <- a$objective
+  g$objective <- function(par, per_obs = FALSE) {
+    v <- ob(par, per_obs = per_obs)
+    if (per_obs) v[3] <- NaN
+    v
+  }
+  expect_error(vuong(g, b), "1 of 150 per-observation log-likelihood differences are not finite",
+    fixed = TRUE)
+})

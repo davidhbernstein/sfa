@@ -39,3 +39,32 @@ test_that("psfm_bootstrap() refuses a model it cannot resample", {
     paste0("does not support model_name = '", m, "'"), fixed = TRUE)
   }
 })
+
+## A stub with a real panel, for the layout checks that read the data.
+.pb_panel_stub <- function(model_name, n_par, ...) {
+  set.seed(1)
+  d <- data.frame(id = rep(1:5, each = 4), x = rnorm(20))
+  d$y <- d$x + rnorm(20)
+  c(list(out = matrix(0, n_par, 1, dimnames = list(paste0("p", seq_len(n_par)), NULL)),
+    data = d, formula = y ~ x, model_name = model_name, call = NULL), list(...))
+}
+.pb_run <- function(f, individual = "id") {
+  psfm_bootstrap(f, numCores = 1, BOOT = 2, individual = individual, inefdec = TRUE)
+}
+
+test_that("psfm_bootstrap() checks the fit's panel and layout before refitting (#178)", {
+  expect_error(.pb_run(.pb_panel_stub("TRE", 5), individual = "firm"),
+    "Column 'firm' (the `individual` argument) was not found", fixed = TRUE)
+  expect_error(.pb_run(.pb_panel_stub("GTRE_FML", 6, H = 1:3)),
+    "length(psfm_object$H) (3) does not match", fixed = TRUE)
+  expect_error(.pb_run(.pb_panel_stub("GTRE_FML", 3, H = 1:5)),
+    "layout for model_name = 'GTRE_FML' (6)", fixed = TRUE)
+  expect_error(.pb_run(.pb_panel_stub("TRE", 7)),
+    "layout for model_name = 'TRE' (5)", fixed = TRUE)
+  expect_error(.pb_run(.pb_panel_stub("TFE", 3)),
+    "psfm_object$r_hat_m not found", fixed = TRUE)
+  expect_error(.pb_run(.pb_panel_stub("TFE", 3, r_hat_m = 1:2)),
+    "length(psfm_object$r_hat_m) (2) does not match", fixed = TRUE)
+  expect_error(.pb_run(.pb_panel_stub("TFE", 4, r_hat_m = 1:5)),
+    "TFE layout (2 + Kx = 3)", fixed = TRUE)
+})
