@@ -105,11 +105,15 @@
 ## to an intercept is not a marginal effect. Discrete determinants get a
 ## discrete change, not a derivative (`discrete`; see ?marginal_effects).
 marginal_effects <- function(object, average = FALSE, component = c("u", "h"),
-                             discrete = "auto") {
+                             discrete = "auto", se = c("none", "delta"), level = 0.95) {
   if (!inherits(object, "sfareg")) {
     stop("`object` must be an \"sfareg\" fit, as returned by sfm() or psfm().",
       call. = FALSE
     )
+  }
+  se <- match.arg(se)
+  if (identical(se, "delta")) {
+    return(.sfa_me_delta(object, average, match.arg(component), discrete, level))
   }
   ## "h" selects the PERSISTENT block of psfm("GTRE_Z"); every other model has
   ## only the one.
@@ -336,4 +340,119 @@ marginal_effects <- function(object, average = FALSE, component = c("u", "h"),
     }
   }
   list(cols = cols, values = values, group = group)
+}
+
+
+## se = "delta": the effects are functions of the variance-block parameters, so
+## their standard errors come from the Jacobian and vcov(object).
+.sfa_me_delta <- function(object, average, component, discrete, level) {
+  if (!is.numeric(level) || length(level) != 1L || !is.finite(level) ||
+    level <= 0 || level >= 1) {
+    stop("`level` must be a single number between 0 and 1.", call. = FALSE)
+  }
+  base <- marginal_effects(object, FALSE, component, discrete)
+  eff <- names(attr(base, "average"))
+  map <- .sfa_me_param_map(object, component)
+  if (is.null(map)) {
+    stop("marginal_effects(se = \"delta\"): the variance-block parameters of this ",
+      "fit could not be matched to its coefficients, so no standard error can be ",
+      "formed. Use se = \"none\".", call. = FALSE)
+  }
+  why <- NULL
+  V <- withCallingHandlers(tryCatch(stats::vcov(object), error = function(e) {
+    why <<- conditionMessage(e)
+    NULL
+  }), warning = function(w) {
+    why <<- conditionMessage(w)
+    invokeRestart("muffleWarning")
+  })
+  cf <- stats::coef(object)
+  ## A vcov() warning about other coefficients is no bar; a diagonal fallback is.
+  if (!is.null(why) && !is.null(V) && !grepl("diagonal", why, fixed = TRUE)) why <- NULL
+  if (is.null(why) && (is.null(V) || !identical(dim(V), rep(length(cf), 2L)))) {
+    why <- "vcov() does not match the fit's coefficients."
+  }
+  if (is.null(why)) {
+    V <- V[map$idx, map$idx, drop = FALSE]
+    if (anyNA(V)) why <- "vcov() is NA for the variance-block parameters."
+  }
+  if (!is.null(why)) {
+    stop("marginal_effects(se = \"delta\"): no standard errors for this fit. ",
+      "The delta method needs vcov() for the variance-block parameters, and here: ",
+      why, call. = FALSE)
+  }
+  f <- function(theta) {
+    o <- .sfa_me_set_params(object, map, theta)
+    as.numeric(as.matrix(marginal_effects(o, FALSE, component, discrete)[, eff, drop = FALSE]))
+  }
+  J <- numDeriv::jacobian(f, unname(cf[map$idx]))
+  n <- nrow(base)
+  q <- stats::qnorm(1 - (1 - level) / 2)
+  if (isTRUE(average)) {
+    Ja <- do.call(rbind, lapply(seq_along(eff), function(k) {
+      colMeans(J[(k - 1L) * n + seq_len(n), , drop = FALSE])
+    }))
+    est <- attr(base, "average")[eff]
+    s <- sqrt(pmax(rowSums((Ja %*% V) * Ja), 0))
+    out <- data.frame(effect = eff, estimate = unname(est), se = s,
+      lower = unname(est) - q * s, upper = unname(est) + q * s)
+    attr(out, "level") <- level
+    return(out)
+  }
+  s <- matrix(sqrt(pmax(rowSums((J %*% V) * J), 0)), n, length(eff),
+    dimnames = list(NULL, eff))
+  est <- as.matrix(base[, eff, drop = FALSE])
+  attr(base, "se") <- as.data.frame(s, check.names = FALSE)
+  attr(base, "lower") <- as.data.frame(est - q * s, check.names = FALSE)
+  attr(base, "upper") <- as.data.frame(est + q * s, check.names = FALSE)
+  attr(base, "level") <- level
+  base
+}
+
+## Positions in coef(object) of every parameter marginal_effects() reads, found
+## by exact value (and name suffix on a tie). NULL when any is missing or ambiguous.
+.sfa_me_param_map <- function(object, component) {
+  cf <- stats::coef(object)
+  if (is.null(names(cf))) return(NULL)
+  zs <- if (identical(component, "h")) object$z_spec_h else object$z_spec
+  ss <- if (identical(component, "u")) object[["s_spec"]] else NULL
+  ms <- if (identical(zs$family, "truncnormal")) object[["mu_spec"]] else NULL
+  slots <- list(z = zs, s = ss, mu = ms)
+  idx <- integer(0)
+  where <- list()
+  for (sl in names(slots)) {
+    d <- slots[[sl]][["delta"]]
+    if (is.null(d) || !length(d)) next
+    lab <- names(d)
+    if (is.null(lab)) lab <- colnames(slots[[sl]][["Z"]])
+    for (j in seq_along(d)) {
+      hit <- setdiff(which(cf == d[[j]]), idx)
+      if (length(hit) > 1L && !is.null(lab)) hit <- hit[endsWith(names(cf)[hit], lab[j])]
+      if (length(hit) != 1L) return(NULL)
+      idx <- c(idx, hit)
+      where[[length(where) + 1L]] <- list(slot = sl, j = j)
+    }
+  }
+  if (identical(zs$family, "truncnormal") && (is.null(ms) || is.null(ms[["Z"]]))) {
+    o <- object[["out"]]
+    if (is.null(o) || !("mu" %in% rownames(o))) return(NULL)
+    hit <- setdiff(which(names(cf) == "mu" & cf == o["mu", "par"]), idx)
+    if (length(hit) != 1L) return(NULL)
+    idx <- c(idx, hit)
+    where[[length(where) + 1L]] <- list(slot = "mu_fixed", j = 1L)
+  }
+  if (!length(idx)) return(NULL)
+  list(idx = idx, where = where, component = component)
+}
+
+.sfa_me_set_params <- function(object, map, theta) {
+  zslot <- if (identical(map$component, "h")) "z_spec_h" else "z_spec"
+  for (k in seq_along(map$where)) {
+    w <- map$where[[k]]
+    if (identical(w$slot, "z")) object[[zslot]]$delta[w$j] <- theta[k]
+    if (identical(w$slot, "s")) object[["s_spec"]]$delta[w$j] <- theta[k]
+    if (identical(w$slot, "mu")) object[["mu_spec"]]$delta[w$j] <- theta[k]
+    if (identical(w$slot, "mu_fixed")) object[["out"]]["mu", "par"] <- theta[k]
+  }
+  object
 }
