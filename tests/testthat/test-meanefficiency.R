@@ -93,3 +93,37 @@ test_that("it reports what it did, and refuses what it cannot do", {
   ## THT has firm-level scores, so the error points to their average.
   expect_error(meanefficiency(h), "mean(efficiency(fit))", fixed = TRUE)
 })
+
+test_that("meanefficiency() reads NR's sigu as sqrt(2) times the Rayleigh scale", {
+  f <- structure(list(model_name = "NR",
+    out = cbind(par = c(sigv = 0.3, sigu = 1, "(Intercept)" = 1))),
+    class = "sfareg")
+  b <- 1 / sqrt(2)
+  want <- integrate(function(u) exp(-u) * (u / b^2) * exp(-u^2 / (2 * b^2)),
+    0, Inf, rel.tol = 1e-12)$value
+  expect_equal(meanefficiency(f)$mean_efficiency, want, tolerance = 1e-10)
+  expect_equal(meanefficiency(f, use_closed_form = FALSE)$mean_efficiency, want,
+    tolerance = 1e-8)
+  ## E[u^2] = sigu^2, as in the NR likelihood and composed_cdf().
+  qf <- sfa:::.u_spec(f)$qf
+  expect_equal(integrate(function(p) qf(p)^2, 0, 1)$value, 1, tolerance = 1e-6)
+})
+
+test_that("meanefficiency() averages NG shapes under shapehet and refuses NNAK", {
+  set.seed(2)
+  z <- rnorm(50)
+  par <- c(sigv = 0.2, sigu = 0.4, mu = 1.5, "(Intercept)" = 1, shape.z = 0.3)
+  f <- structure(list(model_name = "NG", out = cbind(par = par),
+    shape_spec = list(Z = cbind(z = z), delta = c(z = 0.3))), class = "sfareg")
+  sh <- 1.5 * exp(0.3 * z)
+  r <- meanefficiency(f, p = c(0.25, 1))
+  expect_equal(r$mean_efficiency, mean((1 + 0.4)^(-sh)), tolerance = 1e-12)
+  q <- uniroot(function(q) mean(pgamma(q, sh, scale = 0.4)) - 0.25, c(0, 50),
+    tol = 1e-12)$root
+  want <- mean(vapply(sh, function(m) integrate(function(u) exp(-u) *
+    dgamma(u, m, scale = 0.4), 0, q, rel.tol = 1e-10)$value, 0)) / 0.25
+  expect_equal(r$supra$mean_efficiency, c(want, r$mean_efficiency), tolerance = 1e-6)
+  f$model_name <- "NNAK"
+  expect_error(meanefficiency(f), "shapehet")
+  expect_error(composed_cdf(f, q = 0), "covariate-dependent")
+})

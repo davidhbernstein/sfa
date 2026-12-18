@@ -85,3 +85,104 @@ test_that("start_from rejects what is not a fit", {
     "must be a fitted"
   )
 })
+
+test_that("start_val is honoured and start_from refused by the het fitter", {
+  set.seed(14)
+  n <- 300
+  x <- runif(n); z <- rnorm(n)
+  d <- data.frame(y = 1 + 0.5 * x + rnorm(n, 0, 0.3) - abs(rnorm(n, 0, 0.5)), x = x, z = z)
+  expect_error(sfm(y ~ x, model_name = "NTN", muhet = ~z, data = d,
+    start_val = rep(99, 17)), "must be 6 finite numbers")
+  g <- sfm(y ~ x, model_name = "NHN", data = d)
+  expect_error(sfm(y ~ x, model_name = "NHN", vhet = ~z, data = d, start_from = g),
+    "`start_from` cannot be combined")
+  a <- sfm(y ~ x, model_name = "NHN", vhet = ~z, data = d)
+  b <- sfm(y ~ x, model_name = "NHN", vhet = ~z, data = d, start_val = unname(coef(a)))
+  expect_equal(b$opt$value, a$opt$value, tolerance = 1e-6)
+})
+
+test_that("ttsfm() and lcsfm() refuse a start_val of the wrong length with a message", {
+  d <- rp_m_data(8, n = 100)
+  expect_error(ttsfm(y ~ x, "TTNE", data = d, start_val = c(1, 2)),
+    "must be 5 finite numbers")
+  expect_error(lcsfm(y ~ x, "LCM", data = d, start_val = c(1, 2)),
+    "must be 9 finite numbers")
+  expect_error(lcsfm(y ~ x, "LCM_CN", data = d, start_val = c(1, 2)),
+    "must be 6 finite numbers")
+})
+
+test_that("psfm() says when it ignores start_val", {
+  d <- .rpe_a_panel(t = 5, N = 30, rand = 11)
+  sv <- c(1, 1, 1, .5, .3, .1)
+  warns <- function(expr) {
+    w <- character(0)
+    val <- withCallingHandlers(expr, warning = function(cnd) {
+      w <<- c(w, conditionMessage(cnd))
+      invokeRestart("muffleWarning")
+    })
+    list(value = val, warnings = w)
+  }
+  ## "GTRE_SEQ1"/"GTRE_SEQ2" stopped with "NAs are not allowed in subscripted
+  ## assignments" / "argument is of length zero".
+  for (m in c("GTRE_SEQ1", "GTRE_SEQ2")) {
+    r <- warns(psfm(y_gtre ~ x1 + x2, m, data = d, individual = "name", start_val = sv))
+    expect_true(any(grepl("`start_val` is ignored", r$warnings, fixed = TRUE)))
+    ref <- suppressWarnings(psfm(y_gtre ~ x1 + x2, m, data = d, individual = "name"))
+    expect_equal(r$value$out, ref$out)
+  }
+  for (m in c("SSFE", "SSRE", "CSS")) {
+    r <- warns(psfm(y_gtre ~ x1 + x2, m, data = d, individual = "name", time = "year",
+      start_val = sv, trace = 0))
+    expect_true(any(grepl("`start_val` is ignored", r$warnings, fixed = TRUE)))
+  }
+})
+
+test_that("sfm() refuses a start_val of the wrong length with a message", {
+  skip_on_cran()
+  set.seed(1)
+  d <- data.frame(x1 = rnorm(150))
+  d$y <- 1 + 0.5 * d$x1 + rnorm(150, 0, 0.3) - abs(rnorm(150, 0, 0.5))
+  expect_error(
+    sfm(y ~ x1, data = d, model_name = "NE", start_val = c(0.3, 0.5, 1)),
+    "`start_val` has length 3, but this fit has 4 parameters: sigv, sigu"
+  )
+  expect_error(
+    sfm(y ~ x1, data = d, model_name = "NHN", start_val = c(1, 0.5, 1, 0.5, 9)),
+    "`start_val` has length 5, but this fit has 4 parameters"
+  )
+  ## The right length still fits.
+  f <- sfm(y ~ x1, data = d, model_name = "NE", start_val = c(0.3, 0.5, 1, 0.5))
+  expect_length(coef(f), 4L)
+})
+
+test_that("ivsfm() and selsfm(greene) refuse a numeric start_val they would ignore", {
+  d <- data.frame(y = rnorm(20), x1 = rnorm(20), x2 = rnorm(20), w = rnorm(20),
+    s = rep(0:1, 10), z = rnorm(20))
+  expect_error(ivsfm(y ~ x1 + x2, ~x2, ~w, data = d, start_val = c(1, 2)),
+    "cannot be supplied")
+  expect_error(selsfm(s ~ z, y ~ x1, data = d, start_val = c(1, 2)),
+    "cannot be supplied")
+})
+
+test_that("psfm() names the parameters when start_val has the wrong length", {
+  skip_on_cran()
+  dp <- data_gen_p(t = 5, N = 60, rand = 1, sig_u = .5, sig_v = .3, sig_r = .2,
+    sig_h = .2, cons = 1, beta1 = .5, beta2 = .3)
+  for (m in c("TRE", "TFE", "FD")) {
+    expect_error(
+      suppressWarnings(psfm(y_tre ~ x1 + x2, m, dp, individual = "name",
+        time = "year", start_val = c(.5, .5, .5))),
+      "`start_val` has length 3, but this model has",
+      info = m
+    )
+  }
+})
+
+test_that("sfm()'s refusal of start_from with het terms says what would match", {
+  d <- data.frame(x = stats::rnorm(50), z = stats::rnorm(50))
+  d$y <- 1 + d$x + stats::rnorm(50)
+  expect_error(
+    sfm(y ~ x, d, model_name = "NHN", uhet = ~z, start_from = list()),
+    "Only the frontier coefficients could be matched"
+  )
+})
