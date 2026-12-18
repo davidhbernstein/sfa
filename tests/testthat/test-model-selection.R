@@ -298,3 +298,42 @@ test_that("vuong() refuses robust fits and a weighted/unweighted pair", {
   expect_error(vuong(fw, f2), "only one of the two fits has `weights`")
   expect_true(is.finite(vuong(f1, f2)$statistic))
 })
+
+test_that("TIC() and vuong() name what they need (#178)", {
+  d <- ms_data(n = 300)
+  f <- ms_fit(d, "NHN")
+  ## No Hessian on the fit.
+  g <- f
+  g$opt$hessian <- NULL
+  g$optHessian <- FALSE
+  expect_error(TIC(g), "this fit stores no Hessian", fixed = TRUE)
+  expect_error(TIC(g), "Refit with optHessian = TRUE", fixed = TRUE)
+  ## A Hessian that is not finite.
+  h <- f
+  h$opt$hessian[1, 1] <- NA_real_
+  expect_error(TIC(h), "the stored Hessian is not finite", fixed = TRUE)
+  ## vuong()'s level.
+  e <- ms_fit(d, "NE")
+  for (lv in list(0, 1, c(0.05, 0.1), NA_real_)) {
+    expect_error(vuong(f, e, level = lv),
+      "`level` must be a single number in (0, 1)", fixed = TRUE)
+  }
+})
+
+test_that("vuong() warns when the fits name different data or weights (#178)", {
+  skip_on_cran()
+  d <- ms_data(n = 300)
+  d2 <- d
+  f <- ms_fit(d, "NHN")
+  e <- sfm(y ~ x1 + x2, model_name = "NE", data = d2, keep_objective = TRUE)
+  expect_warning(vuong(f, e), "the two fits name different `data` arguments",
+    fixed = TRUE)
+  w1 <- rep(1, nrow(d))
+  w2 <- rep(1, nrow(d))
+  fw <- sfm(y ~ x1 + x2, model_name = "NHN", data = d, keep_objective = TRUE,
+    weights = w1)
+  ew <- sfm(y ~ x1 + x2, model_name = "NE", data = d, keep_objective = TRUE,
+    weights = w2)
+  expect_warning(vuong(fw, ew), "the two fits name different `weights`",
+    fixed = TRUE)
+})
