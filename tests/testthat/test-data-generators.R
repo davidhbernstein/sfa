@@ -64,3 +64,16 @@ test_that("the generators respond to their scale parameters", {
   ## u is half-normal, so its mean is sigma_u*sqrt(2/pi).
   expect_equal(mean(big$u), 3*sqrt(2/pi), tolerance = 0.1)
 })
+
+test_that("data_gen_p matches its documented BC92 path and variance scales", {
+  d <- as.data.frame(data_gen_p(t = 10, N = 4000, rand = 3, sig_u = 0.5, sig_v = 0.25,
+    sig_r = 0.3, sig_h = 0.4, cons = 1, beta1 = 0.5, beta2 = 0.3, eta = 0.1))
+  yr <- as.numeric(as.character(d$year))
+  ## u_it = u_i exp(-eta (t - T)): falls over time for eta > 0.
+  expect_equal(d$u_bc92, d$u_inv * exp(-0.1 * (yr - 10)), tolerance = 1e-12)
+  ## z_gtre and zp_gtre drive VARIANCES.
+  expect_equal(mean(d$u_gtre^2 / exp(0.33 + 0.61 * d$z_gtre)), 1, tolerance = 0.03)
+  first <- !duplicated(d$name)
+  expect_equal(mean(d$h_z[first]^2 / exp(0.25 + 0.21 * d$zp_gtre[first])), 1,
+    tolerance = 0.06)
+})

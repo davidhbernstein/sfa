@@ -124,3 +124,19 @@ test_that("on a real GTRE fit, efficiency() and predict() finally agree", {
   ## The assertion that matters: it is $H, whatever $H happens to contain.
   expect_equal(unname(hp), unname(as.numeric(f$H)))
 })
+
+test_that("efficiency(component = \"persistent\") is never ignored", {
+  fk <- function(...) structure(list(model_name = "GTRE", ...), class = "sfareg")
+  f <- fk(U = c(0.8, 0.6), H = 0.7, u_hat = c(0.2, 0.5))
+  expect_equal(efficiency(f, component = "persistent"), 0.7)
+  expect_error(efficiency(f, type = "jlms", component = "persistent"),
+    "Use type = \"bc\"")
+  expect_error(efficiency(f, type = "mode", component = "persistent"),
+    "Use type = \"bc\"")
+  ne <- structure(list(model_name = "NE", u_hat = c(0.2, 0.5),
+    u_posterior = list(mu_star = c(0.1, 0.2), sigma_star = 0.1)), class = "sfareg")
+  for (ty in c("jlms", "mode")) {
+    expect_error(efficiency(ne, type = ty, component = "persistent"),
+      "stores no persistent efficiency", info = ty)
+  }
+})
