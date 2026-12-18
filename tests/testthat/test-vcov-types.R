@@ -130,3 +130,19 @@ test_that("a panel fit clusters over FIRMS, and says so when handed N*T", {
   V <- vcov(f, type = "clustered", cluster = rep_len(seq_len(4L), n_firms))
   expect_equal(dim(V), c(length(coef(f)), length(coef(f))))
 })
+
+test_that("vcov() on a robust fit is the sandwich its reported SEs come from", {
+  d <- .rpe_data()
+  for (r in c("mlqe", "psi", "mdpd")) {
+    f <- sfm(yp ~ x, data = d, model_name = "NHN", robust = r)
+    V <- vcov(f)
+    expect_identical(dimnames(V), list(names(coef(f)), names(coef(f))), info = r)
+    expect_equal(sqrt(diag(V)), f$out[, "st_err"], tolerance = 1e-10, info = r)
+    expect_equal(unname(confint(f)[, 2] - coef(f)),
+      unname(stats::qnorm(0.975) * f$out[, "st_err"]), tolerance = 1e-10, info = r)
+  }
+  ## A robust fit saved without the sandwich falls back, with a warning.
+  f$vcov_robust <- NULL
+  expect_warning(V <- vcov(f), "no sandwich covariance")
+  expect_equal(sqrt(diag(V)), f$std.errors, tolerance = 1e-10, ignore_attr = TRUE)
+})

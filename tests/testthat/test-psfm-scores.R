@@ -114,3 +114,17 @@ test_that("keep_objective = TRUE does not warn for the models that retain it", {
   expect_false(any(grepl("keep_objective", w)))
   expect_false(is.null(fit$objective))
 })
+
+test_that("SSFE efficiency is reported per observation (B2)", {
+  d <- .rpc_b()
+  set.seed(2)
+  d <- d[-sample(nrow(d), 20), ]
+  s <- psfm(y_ssfe ~ x1 + x2, model_name = "SSFE", data = d, individual = "name")
+  expect_length(s$alpha_hat, length(unique(d$name)))
+  expect_length(s$exp_u_hat, nrow(s$data))
+  expect_length(efficiency(s), nrow(s$data))
+  ## Constant within a firm and equal to that firm's distance from the best.
+  u_i <- max(s$alpha_hat) - s$alpha_hat
+  expect_equal(s$u_hat, unname(u_i[as.character(s$data$name)]))
+  expect_equal(efficiency(s), exp(-s$u_hat))
+})

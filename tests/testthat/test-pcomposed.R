@@ -167,3 +167,69 @@ test_that("the refusals name what is wrong", {
   expect_error(pcomposed("a", 1, 1), "numeric")
   expect_error(dcomposed(0, 1, -1), "sigma_v")
 })
+
+test_that("pcomposed() and pcomposed_model() return NA for NA quantiles", {
+  expect_identical(is.na(pcomposed(c(NA, 0, NaN), 1, 1)), c(TRUE, FALSE, TRUE))
+  expect_true(is.na(pcomposed(NA_real_, 1, 1, method = "simulate", R = 1e4, seed = 1)))
+  expect_identical(is.na(pcomposed_model(c(NA, 0, NaN), "NE", c(sigv = 1, sigu = 1))),
+    c(TRUE, FALSE, TRUE))
+  expect_true(is.na(pcomposed_model(NA_real_, "THT", c(sigu = 1, sigv = 1, a = 5))))
+})
+
+test_that("pcomposed() is accurate when sigma_v << sigma_u (large lambda)", {
+  ## Production lower tail of the skew-normal: F(q) = Phi(z) + 2 T(z, lambda),
+  ## z = q / sqrt(su^2 + sv^2) -- a sum of positives, so no cancellation.
+  ## Owen's T by its bounded angular integral.
+  lT <- function(h, a) {
+    m <- -h^2 / 2
+    f <- function(th) exp(-h^2 / (2 * cos(th)^2) - m)
+    log(integrate(f, 0, atan(a), rel.tol = 1e-13)$value / (2 * pi)) + m
+  }
+  ex <- function(q, su, sv) {
+    z <- q / sqrt(su^2 + sv^2)
+    a <- pnorm(z, log.p = TRUE)
+    b <- log(2) + lT(z, su / sv)
+    mx <- max(a, b)
+    mx + log(exp(a - mx) + exp(b - mx))
+  }
+  for (lam in c(10, 30, 100)) {
+    for (q in c(-8, -3, -1)) {
+      ref <- ex(q, 1, 1 / lam)
+      expect_equal(pcomposed(q, 1, 1 / lam, log.p = TRUE), ref, tolerance = 1e-9)
+      ## Cost is the mirror image.
+      expect_equal(pcomposed(-q, 1, 1 / lam, inefdec = FALSE,
+        lower.tail = FALSE, log.p = TRUE), ref, tolerance = 1e-9)
+    }
+  }
+  ## Upper tail against integrate() of the density.
+  for (lam in c(10, 30)) {
+    sv <- 1 / lam
+    for (q in c(-2, -0.5, 0.05)) {
+      ref <- integrate(function(x) dcomposed(x, 1, sv), q, q + 1,
+        rel.tol = 1e-12)$value +
+        integrate(function(x) dcomposed(x, 1, sv), q + 1, Inf,
+          rel.tol = 1e-12)$value
+      expect_equal(pcomposed(q, 1, sv, lower.tail = FALSE), ref, tolerance = 1e-8)
+    }
+  }
+})
+
+test_that("pcomposed_model() is accurate when the noise is much narrower than u", {
+  ## Reference: E_u[Phi((q + u) / sv)] by integrate() split at the step u = -q.
+  ref <- function(q, ldens, sv) {
+    f <- function(u) exp(ldens(u) + pnorm((q + u) / sv, log.p = TRUE))
+    br <- sort(unique(pmax(0, c(0, -q + c(-10, -1, 0, 1, 10) * sv, 50))))
+    log(sum(vapply(seq_len(length(br) - 1L), function(i) {
+      integrate(f, br[i], br[i + 1L], rel.tol = 1e-12)$value
+    }, numeric(1))) + integrate(f, 50, Inf)$value)
+  }
+  sv <- 0.03
+  for (q in c(-4, -1.5, -0.3)) {
+    expect_equal(pcomposed_model(q, "NE", c(sigu = 1, sigv = sv), log.p = TRUE),
+      ref(q, function(u) dexp(u, 1, log = TRUE), sv), tolerance = 1e-8)
+    expect_equal(pcomposed_model(q, "NG", c(mu = 2, sigu = 0.5, sigv = sv),
+      log.p = TRUE),
+      ref(q, function(u) dgamma(u, 2, scale = 0.5, log = TRUE), sv),
+      tolerance = 1e-8)
+  }
+})

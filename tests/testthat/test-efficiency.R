@@ -84,3 +84,16 @@ test_that("efficiency() refuses what it cannot compute", {
     expect_length(efficiency(g, "mode"), nobs(g))
   }
 })
+
+test_that("efficiency() refuses a newdata that is not the estimation sample", {
+  d <- .rp2_data()
+  f <- sfm(y ~ x1 + x2, data = d, model_name = "NHN")
+  expect_error(efficiency(f, newdata = d[1:10, ]), "estimation sample only")
+  expect_equal(efficiency(f, newdata = d), efficiency(f))
+})
+
+test_that("efficiency() refuses a short newdata on a panel fit", {
+  d <- .rp2_panel()
+  f <- suppressWarnings(psfm(y ~ x, data = d, model_name = "TRE", individual = "id", time = "t"))
+  expect_error(efficiency(f, newdata = d[1:10, ]), "estimation sample only")
+})

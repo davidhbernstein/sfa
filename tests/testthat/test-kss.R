@@ -249,3 +249,82 @@ test_that("KSS warns when the criterion lands on its own cap", {
   )
   expect_identical(f$kss$L, 5L)
 })
+
+test_that("KSS standard errors use the regressors projected off basis and loadings", {
+  set.seed(21)
+  n <- 60
+  Tn <- 10
+  g2 <- sin(2 * pi * seq_len(Tn) / Tn)
+  th1 <- stats::rnorm(n)
+  th2 <- stats::rnorm(n)
+  alpha <- outer(th1, rep(1, Tn)) + outer(th2, g2)
+  x <- 0.8 * alpha + matrix(stats::rnorm(n * Tn), n, Tn)
+  y <- 1 + 0.5 * x + alpha + matrix(stats::rnorm(n * Tn), n, Tn)
+  id <- rep(seq_len(n), Tn)
+  tv <- rep(seq_len(Tn), each = n)
+  fk <- sfa:::.fit_kss(as.numeric(y), cbind(x1 = as.numeric(x)), id, tv,
+    kss_L = 2L, kss_smooth = 0, kss_L_max = 7L)
+  xc <- x - matrix(colMeans(x), n, Tn, byrow = TRUE)
+  Z <- xc - xc %*% fk$basis %*% t(fk$basis)
+  Z <- Z - qr.fitted(qr(fk$loadings), Z)
+  expect_equal(unname(fk$se), sqrt(fk$sigma2 / sum(Z^2)), tolerance = 1e-8)
+  ## Larger than the unprojected value it replaced, here by a wide margin.
+  expect_gt(unname(fk$se), 1.3 * sqrt(fk$sigma2 / sum(xc^2)))
+})
+
+test_that("KSS kss_smooth = \"auto\" does not smooth below 40 periods", {
+  skip_on_cran()
+  set.seed(3)
+  fit_T <- function(Tn, ...) {
+    n <- 40
+    g2 <- sin(2 * pi * seq_len(Tn) / Tn)
+    alpha <- outer(stats::rnorm(n), rep(1, Tn)) + outer(stats::rnorm(n), g2)
+    x <- 0.8 * alpha + matrix(stats::rnorm(n * Tn), n, Tn)
+    y <- 1 + 0.5 * x + alpha + matrix(stats::rnorm(n * Tn), n, Tn)
+    d <- data.frame(name = rep(seq_len(n), Tn), year = rep(seq_len(Tn), each = n),
+      y = as.numeric(y), x1 = as.numeric(x))
+    list(d = d, f = suppressWarnings(psfm(y ~ x1, "KSS", data = d,
+      individual = "name", time = "year", ...)))
+  }
+  a <- fit_T(12)
+  expect_true(a$f$kss$smooth_auto_off)
+  expect_identical(a$f$kss$kappa, 0)
+  z <- suppressWarnings(psfm(y ~ x1, "KSS", data = a$d, individual = "name",
+    time = "year", kss_smooth = 0))
+  expect_equal(a$f$out, z$out, tolerance = 1e-10)
+  ## A number is still used as given on a short panel.
+  s <- suppressWarnings(psfm(y ~ x1, "KSS", data = a$d, individual = "name",
+    time = "year", kss_smooth = 5))
+  expect_identical(s$kss$kappa, 5)
+  expect_false(s$kss$smooth_auto_off)
+  ## "gcv" smooths on a short panel; a bad value is refused.
+  g <- suppressWarnings(psfm(y ~ x1, "KSS", data = a$d, individual = "name",
+    time = "year", kss_smooth = "gcv"))
+  expect_false(g$kss$smooth_auto_off)
+  expect_true(is.finite(g$kss$kappa))
+  for (bad in list("yes", -1, c(1, 2), NA_real_)) {
+    expect_error(suppressWarnings(psfm(y ~ x1, "KSS", data = a$d,
+      individual = "name", time = "year", kss_smooth = bad)), "kss_smooth must be")
+  }
+  ## From 40 periods "auto" chooses the penalty by GCV.
+  b <- fit_T(40)
+  expect_false(b$f$kss$smooth_auto_off)
+  expect_true(is.finite(b$f$kss$kappa))
+})
+
+test_that("psfm('KSS') refuses a kss_L or kss_L_max it cannot use", {
+  d <- .rpe_a_panel(t = 6, N = 20)
+  kss <- function(...) {
+    psfm(y_tre ~ x1 + x2, "KSS", data = d, individual = "name", time = "year", ...)
+  }
+  expect_error(kss(kss_L = 0), "whole number of at least 1")
+  expect_error(kss(kss_L = "x"), "whole number of at least 1")
+  expect_error(kss(kss_L = 2.5), "whole number of at least 1")
+  expect_error(kss(kss_L = c(1, 2)), "whole number of at least 1")
+  expect_error(kss(kss_L = 6), "exceeds the largest dimension")
+  expect_error(kss(kss_L = 5, kss_L_max = 3), "Raise kss_L_max")
+  expect_error(kss(kss_L_max = 0), "kss_L_max must be")
+  expect_error(kss(kss_L_max = NA), "kss_L_max must be")
+  f <- kss(kss_L = 2)
+  expect_identical(f$kss$L, 2L)
+})

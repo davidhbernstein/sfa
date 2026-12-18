@@ -121,3 +121,13 @@ test_that("a singular Hessian costs only the standard errors, not the fit", {
   expect_equal(nrow(fit$out), length(coef(fit)))
   expect_true(is.numeric(fit$out[, "st_err"]))
 })
+
+test_that("a data column named offset is a regressor; offset() is still refused", {
+  d <- .rpe_data()
+  d$offset <- d$w
+  f <- sfm(yp ~ x + offset, data = d, model_name = "NHN")
+  expect_true("offset" %in% names(coef(f)))
+  expect_error(sfm(yp ~ x + offset(z), data = d, model_name = "NHN"), "offset")
+  expect_error(sfa:::.reject_offset(y ~ x + stats::offset(z), "sfm"), "offset")
+  expect_null(sfa:::.reject_offset(y ~ x + offset, "sfm"))
+})

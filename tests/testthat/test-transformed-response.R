@@ -106,3 +106,46 @@ test_that("gof_test() bootstraps a log-response fit on the fitted scale", {
   b <- sfm(l_ey ~ x1 + x2, model_name = "NHN", data = d)
   expect_equal(gof_test(a, B = 5, seed = 1), gof_test(b, B = 5, seed = 1))
 })
+
+test_that("an I() response fits as the same column made by hand (B12)", {
+  d <- .rpc_b()
+  d$ny_tfe <- -d$y_tfe; d$ny_ssfe <- -d$y_ssfe; d$ny_tre <- -d$y_tre
+  cases <- list(
+    list("SSFE", I(-y_ssfe) ~ x1 + x2, ny_ssfe ~ x1 + x2),
+    list("SSRE", I(-y_ssfe) ~ x1 + x2, ny_ssfe ~ x1 + x2),
+    list("TFE_WMLE", I(-y_tfe) ~ x1_w + x2_w, ny_tfe ~ x1_w + x2_w),
+    list("TRE", I(-y_tre) ~ x1 + x2, ny_tre ~ x1 + x2))
+  for (k in cases) {
+    a <- suppressWarnings(psfm(k[[2]], model_name = k[[1]], data = d, individual = "name",
+      inefdec = FALSE))
+    b <- suppressWarnings(psfm(k[[3]], model_name = k[[1]], data = d, individual = "name",
+      inefdec = FALSE))
+    expect_equal(a$out, b$out, tolerance = 1e-8, info = k[[1]])
+    expect_equal(suppressMessages(efficiency(a)), suppressMessages(efficiency(b)),
+      tolerance = 1e-8, info = k[[1]])
+    expect_equal(unname(residuals(a)), unname(residuals(b)), tolerance = 1e-8, info = k[[1]])
+    ## The user's label is kept for display.
+    expect_identical(deparse(a$formula[[2]]), deparse(k[[2]][[2]]), info = k[[1]])
+  }
+})
+
+test_that("log(y) ~ . does not put log(y) on its own right-hand side", {
+  set.seed(1)
+  n <- 200
+  d <- data.frame(x = rnorm(n), w = rnorm(n))
+  d$y <- exp(1 + 0.5 * d$x + 0.2 * d$w + rnorm(n, 0, 0.2) - abs(rnorm(n, 0, 0.4)))
+  f <- sfm(log(y) ~ ., data = d, model_name = "NHN")
+  g <- sfm(log(y) ~ x + w, data = d, model_name = "NHN")
+  expect_equal(coef(f), coef(g))
+  expect_equal(fitted(f), fitted(g))
+  expect_equal(predict(f, newdata = d[1:3, c("x", "w")]), fitted(g)[1:3])
+  ## The expansion is the one terms() gives, so it still excludes the response.
+  expect_identical(
+    sfa:::.expand_dot(log(y) ~ ., d),
+    stats::formula(stats::terms(log(y) ~ ., data = d))
+  )
+  expect_identical(sfa:::.expand_dot(y ~ x, d), y ~ x)
+  ## Another entry point through data_proc().
+  z1 <- suppressWarnings(zsfm(log(y) ~ ., data = d[c("y", "x", "w")], model_name = "ZISF"))
+  expect_false(any(grepl("log(y)", names(coef(z1)), fixed = TRUE)))
+})
