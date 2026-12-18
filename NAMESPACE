@@ -64,6 +64,7 @@ S3method(sandwich::estfun, sfareg)
 ## suggested package's generic has to be done.
 export(inefficiency_test)
 export(lr_test)
+export(productivity_change)
 export(pcomposed_model)
 export(composed_cdf)
 export(gof_test)
