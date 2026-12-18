@@ -3169,30 +3169,70 @@
 ## data, so sigma_v is walked down a grid, each fit seeding the next. NULL when
 ## the fit is not at the corner, the model has its own probe, or nothing beats
 ## it. See notes/code_history/sfm.md.
-.sv_corner_search <- function(fn, opt, model_name, X, Y, inefdec_n, lower,
-                              su_of = NULL, ratios = c(0.1, 0.03, 0.01, 3e-3, 1e-3, 1e-4, 1e-5)) {
-  ## ratios: sigma_v / sigma_u along the walk, continued by decades to the bound.
+## Where sigma_v, sigma_u and the frontier sit in p, plus a start shifted above
+## every observation. NULL for a model the corner walk does not cover.
+.sv_corner_layout <- function(p, model_name, X, Y, inefdec_n, su_of = NULL) {
   i_sv <- switch(model_name, NHN = 1L, NE = , NU = , NGE = , TSL = , tHN = ,
     NHN_Z = , NE_Z = 1L, THT = 2L, NULL)
   if (is.null(i_sv)) return(NULL)
-  p <- opt$par
   ## NHN carries lambda = sigma_u / sigma_v; the others sigma_v itself.
   is_lam <- identical(model_name, "NHN")
   su <- if (is_lam) p[2] else if (!is.null(su_of)) su_of(p) else p[if (i_sv == 1L) 2L else 1L]
   ratio <- if (is_lam) 1 / p[1] else p[i_sv] / su
-  if (!is.finite(ratio) || ratio > 0.02 || !is.finite(su) || su <= 0) return(NULL)
   k <- ncol(X)
   i_b <- switch(model_name, THT = , TSL = , tHN = 3L + seq_len(k),
     NHN_Z = , NE_Z = 1L + seq_len(k), 2L + seq_len(k))
   j0 <- which(apply(X, 2L, function(x) all(x == x[1L])))[1L]
-  u <- .units(fn, length(p))
-  at <- function(r) if (is_lam) 1 / r else r * su
   ## Start on the frontier side of every observation, or the first rung is flat.
   q <- p
   if (!is.na(j0)) {
     e <- inefdec_n * (Y - as.numeric(X %*% p[i_b]))
     q[i_b[j0]] <- q[i_b[j0]] + inefdec_n * max(e)
   }
+  list(i_sv = i_sv, is_lam = is_lam, su = su, ratio = ratio, q = q,
+    at = function(r) if (is_lam) 1 / r else r * su)
+}
+
+## corner = "always": one fit with sigma_v pinned near zero from the shifted
+## start, as .nr_corner_probe() does.
+.sv_corner_probe <- function(fn, opt, model_name, X, Y, inefdec_n, lower,
+                             su_of = NULL, ratio = 1e-6) {
+  L <- .sv_corner_layout(opt$par, model_name, X, Y, inefdec_n, su_of)
+  if (is.null(L) || !is.finite(L$su) || L$su <= 0) return(NULL)
+  r_lo <- if (L$is_lam) 1e-7 else max(lower[L$i_sv], .Machine$double.xmin) * (1 + 1e-6) / L$su
+  v <- L$at(max(ratio, r_lo))
+  i_sv <- L$i_sv
+  g <- function(z) fn(append(z, v, after = i_sv - 1L))
+  u <- .units(fn, length(opt$par))
+  o <- NULL
+  for (pass in 1:3) {
+    o1 <- tryCatch(suppressWarnings(.nlminb_u(if (is.null(o)) L$q[-i_sv] else o$par, g,
+      lower = lower[-i_sv], units = u[-i_sv])), error = function(e) NULL)
+    if (is.null(o1) || !is.finite(o1$objective)) break
+    done <- !is.null(o) && o1$objective > o$objective - 1e-6
+    if (is.null(o) || o1$objective < o$objective) o <- o1
+    if (done) break
+  }
+  if (is.null(o)) return(NULL)
+  list(par = append(o$par, v, after = i_sv - 1L), value = o$objective)
+}
+
+.sv_corner_search <- function(fn, opt, model_name, X, Y, inefdec_n, lower,
+                              su_of = NULL, ratios = c(0.1, 0.03, 0.01, 3e-3, 1e-3, 1e-4, 1e-5),
+                              interior = FALSE) {
+  ## ratios: sigma_v / sigma_u along the walk, continued by decades to the bound.
+  ## interior = TRUE walks from a fit that has not collapsed (corner = "always").
+  p <- opt$par
+  L <- .sv_corner_layout(p, model_name, X, Y, inefdec_n, su_of)
+  if (is.null(L)) return(NULL)
+  i_sv <- L$i_sv
+  is_lam <- L$is_lam
+  su <- L$su
+  ratio <- L$ratio
+  if (!is.finite(ratio) || (!interior && ratio > 0.02) || !is.finite(su) || su <= 0) return(NULL)
+  u <- .units(fn, length(p))
+  at <- L$at
+  q <- L$q
   ## The last rung is the bound itself.
   r_lo <- if (is_lam) 1e-7 else max(lower[i_sv], .Machine$double.xmin) * (1 + 1e-6) / su
   ratios <- c(ratios[ratios > r_lo], 10^seq(-6, log10(max(r_lo, 1e-12)), by = -1), r_lo)
