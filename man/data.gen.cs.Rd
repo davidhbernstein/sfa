@@ -74,6 +74,7 @@
   \item{y_zisf_z}{Zero-inefficiency dependent variable with \code{z}-dependent efficient-regime probability, for \code{\link{zsfm}}'s \code{"ZISF_Z"}.}
   \item{u_g, y_pcs_g}{Gamma one-sided error term and the corresponding dependent variable, for \code{\link{sfm}}'s \code{"NG"}. Shape \code{shape_g}, scale \code{sig_u/shape_g}, so \eqn{E[u] = \sigma_u} whatever shape is chosen.}
   \item{u_nak, y_pcs_nak}{Nakagami one-sided error term and dependent variable, for \code{\link{sfm}}'s \code{"NNAK"}. Shape \code{m_nak}, spread \eqn{\Omega = \sigma_u^2}. The default \code{m_nak = 1} is the Rayleigh case, so this column coincides in distribution with \code{y_pcs_r} at the default.}
+  \item{u_tsl, y_pcs_tsl}{Truncated skew-Laplace one-sided error term and dependent variable, for \code{\link{sfm}}'s \code{"TSL"}. Scale \code{sig_u} and skew parameter \code{lam_tsl}: density \eqn{\frac{1+\lambda}{(2\lambda+1)\sigma_u}\left(2e^{-u/\sigma_u} - e^{-(1+\lambda)u/\sigma_u}\right)}.}
   \item{u_ge, y_pcs_ge}{Generalized-exponential one-sided error term and dependent variable, for \code{\link{sfm}}'s \code{"NGE"}, drawn as \eqn{u = -\sigma_u\log(1 - \sqrt{U})} with \eqn{U \sim \mathrm{Unif}(0,1)}.}
   \item{u_ln, y_pcs_ln}{Lognormal one-sided error term and dependent variable, for \code{\link{sfm}}'s \code{"NLN"}. Log-scale mean \code{mu_ln} and log-scale standard deviation \code{sig_u}.}
   \item{u_w, y_pcs_wb}{Weibull one-sided error term and dependent variable, for \code{\link{sfm}}'s \code{"NW"}. Shape \code{k_w}, scale \code{sig_u}.}

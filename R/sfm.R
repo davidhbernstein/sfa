@@ -113,9 +113,11 @@ sfm <- function(formula,
   ## model's names map onto; `start_val` is taken there by position.
   if (het_on && !is.null(start_from)) {
     stop("sfm(): `start_from` cannot be combined with `vhet`, `uhet`, `muhet` ",
-      "or `scaling`. Their variance blocks are on a log scale and match no ",
-      "parameter of another fit by name. Supply `start_val` instead, in the ",
-      "order of the fit's coefficients.",
+      "or `scaling`. Only the frontier coefficients could be matched by ",
+      "name; the variance blocks are on a log scale and have no counterpart ",
+      "in a homoskedastic fit. Supply `start_val` instead, in the order of ",
+      "the fit's coefficients (frontier first, so the frontier of an earlier ",
+      "fit can go there).",
       call. = FALSE
     )
   }
@@ -311,6 +313,17 @@ sfm <- function(formula,
   sigma_u <- Start_Cs$sigma_u
   sigma_v <- Start_Cs$sigma_v
   start_v <- Start_Cs$start_v
+  ## A supplied start of the wrong length used to fail deep inside the
+  ## likelihood with an unrelated message. The het and shapehet paths check
+  ## their own lengths below.
+  if (!het_on && is.null(shapehet) && identical(estimator, "mle") &&
+    isTRUE(is.numeric(start_val)) && length(start_val) != ncol(out)) {
+    stop("sfm(): `start_val` has length ", length(start_val), ", but this ",
+      "fit has ", ncol(out), " parameters: ",
+      paste(colnames(out), collapse = ", "), ".",
+      call. = FALSE
+    )
+  }
   ## Seed from a simpler fitted model, matched by parameter name.
   if (!is.null(start_from)) {
     start_v <- .start_from(start_v, out, start_from, model_name)
@@ -410,7 +423,14 @@ sfm <- function(formula,
     Zs <- NULL
     if (!is.null(scaling)) {
       Zs <- .het_design(scaling, data, "scaling")
-      Zs <- Zs[, setdiff(colnames(Zs), "(Intercept)"), drop = FALSE]
+      ## Subsetting drops "assign" and "contrasts", which marginal_effects()
+      ## needs to switch a factor's dummies as a group; carry them over.
+      .keep_s <- colnames(Zs) != "(Intercept)"
+      .asg_s <- attr(Zs, "assign")
+      .ctr_s <- attr(Zs, "contrasts")
+      Zs <- Zs[, .keep_s, drop = FALSE]
+      if (!is.null(.asg_s)) attr(Zs, "assign") <- .asg_s[.keep_s]
+      if (!is.null(.ctr_s)) attr(Zs, "contrasts") <- .ctr_s
       if (!ncol(Zs)) {
         stop("sfm(): `scaling` must contain at least one covariate besides ",
           "an intercept; h(z) with only an intercept is a constant and is ",

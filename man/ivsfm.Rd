@@ -36,7 +36,8 @@ ivsfm(formula, endogenous, instruments, data,
   is an error, since it would otherwise serve as its own instrument.}
 \item{instruments}{One-sided formula of the \emph{excluded} instruments,
   \code{~ w1 + w2}. The included exogenous regressors are added automatically,
-  so only the outside instruments are listed here. There must be at least as
+  those of the frontier and the exogenous \code{uhet} variables alike, so
+  only the outside instruments are listed here. There must be at least as
   many as there are endogenous variables.}
 \item{data}{A \code{data.frame} holding every variable in the four formulas.}
 \item{model_name}{\code{"IVLIML"} (the default), \code{"IVCF"} or
@@ -44,13 +45,15 @@ ivsfm(formula, endogenous, instruments, data,
 \item{uhet}{Optional one-sided formula of environmental variables, giving
   \eqn{\sigma_{U,i} = \sigma_U \exp(q_i'\delta)}. Supplying it selects the
   2017 model; omitting it gives the 2016 one. Variables may appear in both
-  \code{uhet} and \code{endogenous}. Not available for \code{"C2SLS"},
+  \code{uhet} and \code{endogenous}. A \code{uhet} term built from an
+  endogenous variable, such as \code{I(q2^2)} beside \code{~ q2}, must be
+  listed in \code{endogenous} too; leaving it out is an error. Not available for \code{"C2SLS"},
   whose moment correction is homoskedastic; supplying it there is an error.}
 \item{inefdec}{\code{TRUE} (default) for a production frontier, where
   inefficiency is subtracted; \code{FALSE} for a cost frontier.}
 \item{maxit.bobyqa, maxit.psoptim, maxit.optim}{Iteration caps for the three
   optimizer stages. Ignored by \code{"C2SLS"}, which is closed-form.}
-\item{start_val}{Name the starting-value vector in the returned object.}
+\item{start_val}{\code{TRUE} names the starting-value vector returned as \code{$start_v}. Starting values cannot be supplied: they are built from 2SLS, and a numeric vector is an error.}
 \item{PSopt}{Run the particle-swarm stage between BOBYQA and \code{optim}.}
 \item{optHessian}{Compute the Hessian, and with it the standard errors. With \code{FALSE} the final \code{optim} stage is not run at all, so the estimates reported are the preceding stage's and can differ from the default fit's wherever that stage had not already converged.}
 \item{Method}{Method passed to \code{optim} for the final stage. Must be

@@ -60,7 +60,7 @@ selsfm(selection, frontier, data, model_name = c("greene", "kts"),
 \item{maxit.bobyqa, maxit.psoptim, maxit.optim}{Iteration caps for the three
   optimizer stages.}
 \item{start_val}{For \code{"greene"}, \code{TRUE} names the starting-value
-  vector returned as \code{$start_v}; starting values cannot be supplied. For
+  vector returned as \code{$start_v}; starting values cannot be supplied, and a numeric vector is an error. For
   \code{"kts"}, a numeric vector is used as the starting values, in the order
   of the \code{"kts"} parameters listed under \sQuote{Value} but with the four
   scales given as logs.}

@@ -286,6 +286,14 @@ psfm <- function(formula,
   ## plm::pdata.frame.
   data <- .as_panel_data(data, individual, time)
 
+  ## `y ~ .` means the other columns, not the panel index: written out against
+  ## the data as given, the unit and period columns entered the frontier as
+  ## regressors (a factor id is one dummy per firm), and every model failed.
+  ## Without `time`, plm's index adds a period column called "time" of its
+  ## own, which the dot picked up too.
+  formula <- .expand_dot_panel(formula, data,
+    exclude = unique(c(individual, time, names(attr(data, "index")))))
+
   ## Mundlak adjustment terms (L10).
   if (!is.null(mundlak)) {
     if (model_name %in% c("TFE", "TFE_WMLE", "FD", "SSFE")) {
@@ -387,6 +395,18 @@ psfm <- function(formula,
     formula_x <- DR1$formula_x
     y_var <- DR1$y_var
     model_name <- DR1$model_name
+    ## These build their own estimates or starts and never read `start_val`:
+    ## it was ignored without a word, and "GTRE_SEQ1"/"GTRE_SEQ2" stopped with
+    ## an unrelated error because it also skipped their first-stage regression.
+    if (isTRUE(is.numeric(start_val)) && model_name %in% c(
+      "GTRE_SEQ1", "GTRE_SEQ2", "SSFE", "SSRE", "SSCRE", "CSS", "LS", "KSS"
+    )) {
+      warning("`start_val` is ignored for model_name \"", model_name, "\", ",
+        "which is not estimated iteratively from a starting point.",
+        call. = FALSE
+      )
+      start_val <- FALSE
+    }
     data_x <- DR1$data_x
     intercept <- DR1$intercept
     inefdec_n <- DR1$inefdec_n
@@ -457,6 +477,13 @@ psfm <- function(formula,
     ## Pitt and Lee (1981) Model III -- the multivariate truncated normal
     ## likelihood from their Appendix 2.
     if (identical(model_name, "PL80_MVTN")) {
+      if (isTRUE(is.numeric(start_val)) && length(start_val) != length(x_vars_vec) + 3L) {
+        warning("`start_val` has length ", length(start_val), " but \"PL80_MVTN\" ",
+          "has ", length(x_vars_vec) + 3L, " parameters (sigma_v, sigma_u, rho, ",
+          "then the frontier); it is ignored and the default start is used.",
+          call. = FALSE
+        )
+      }
       return(.psfm_pl_mvtn(
         data = data, y_var = y_var, x_vars_vec = x_vars_vec,
         individual = individual, inefdec_n = inefdec_n,
@@ -472,6 +499,8 @@ psfm <- function(formula,
       Start.Time <- start.time()
       data <- data[rownames(data_x), , drop = FALSE]
       su <- .classical_panel_setup(formula_x, data, individual, time, y_var, model_name)
+      .kss_check_L(kss_L, kss_L_max, nlevels(droplevels(as.factor(su$id))),
+        length(unique(su$t)))
       KS <- .fit_kss(su$y, su$X, su$id, su$t, kss_L, kss_smooth, kss_L_max)
       SC <- .classical_panel_scores(KS$alpha_it, su$t, inefdec)
       End.Time <- end.time(Start.Time)
@@ -513,7 +542,8 @@ psfm <- function(formula,
     if (model_name %in% c("SSRE", "SSCRE")) {
       Start.Time <- start.time()
       data <- data[rownames(data_x), , drop = FALSE]
-      RE <- .fit_ss_re(formula_x, data, individual, model_name, inefdec)
+      RE <- .fit_ss_re(formula_x, data, individual, model_name, inefdec,
+        mundlak_added = if (!is.null(mundlak)) .mund$added else character(0))
       End.Time <- end.time(Start.Time)
 
       out <- matrix(0, nrow = 3, ncol = length(RE$beta))
@@ -861,7 +891,7 @@ psfm <- function(formula,
 
     out <- matrix(0, nrow = 3, ncol = length(start_v))
     rownames(out) <- c("par", "st_err", "t-val")
-    colnames(out) <- if (model_name == "GTRE") {
+    .out_cols(out) <- if (model_name == "GTRE") {
       c("lambda", "sigma", "sigr", "sigh", colnames(data_x))
     } else {
       c("lambda", "sigma", "sigr", colnames(data_x))
@@ -969,7 +999,7 @@ psfm <- function(formula,
     ## Output label matrix
     out <- matrix(0, nrow = 3, ncol = length(start_v))
     rownames(out) <- c("par", "st_err", "t-val")
-    colnames(out) <- c("sigv", "sigr", colnames(data[, x_vars_vec, drop = FALSE]), z_vars, zp_vars)
+    .out_cols(out) <- c("sigv", "sigr", colnames(data[, x_vars_vec, drop = FALSE]), z_vars, zp_vars)
 
     ## Draws and firm-level lists
     FD <- .re_firm_data(data, individual, N, y_var, halton_num, rand.gtre, sim_ctrl,
@@ -1255,7 +1285,7 @@ psfm <- function(formula,
 
     out <- matrix(0, nrow = 3, ncol = length(start_v))
     rownames(out) <- c("par", "st_err", "t-val")
-    colnames(out) <- c("sigv", "sigr", colnames(data_x), z_vars)
+    .out_cols(out) <- c("sigv", "sigr", colnames(data_x), z_vars)
 
     FD <- .re_firm_data(data, individual, N, y_var, halton_num, rand.gtre, sim_ctrl,
       blocks = list(x = x_vars_vec, z = z_vars))
@@ -1453,7 +1483,7 @@ psfm <- function(formula,
 
     out <- matrix(0, nrow = 3, ncol = length(start_v))
     rownames(out) <- c("par", "st_err", "t-val")
-    colnames(out) <- c(
+    .out_cols(out) <- c(
       if (has_int) "(Intercept)", setdiff(x_vars_vec, "(Intercept)"),
       "sigr", "sigv", "sigh", "sigu"
     )
@@ -1764,6 +1794,8 @@ psfm <- function(formula,
     }
 
     r_hat_m <- Y_mean - rowSums(t(beta * t(X_mean))) + inefdec_n * sqrt(2 / pi) * sig_u
+    ## Named by unit, as ?psfm says and as "TFE"'s are.
+    names(r_hat_m) <- as.character(indiv)
     r_hat_m_exp <- rep(0, sum(t))
     t_cum <- c(cumsum(t))
 
@@ -2035,7 +2067,7 @@ psfm <- function(formula,
 
     out <- matrix(0, nrow = 3, ncol = length(start_v))
     rownames(out) <- c("par", "st_err", "t-val")
-    colnames(out) <- c("sig_u2",
+    .out_cols(out) <- c("sig_u2",
       if (is.null(vhet)) "sig_v2" else paste0("Zv.", colnames(Zv)),
       "mu", x_vars_vec, z_vars)
 
@@ -2381,7 +2413,7 @@ psfm <- function(formula,
     start_v <- unname(c(gamma_uv, sigmaSq_uv, gamma_hr, sigmaSq_hr, beta_hat))
     out <- matrix(0, nrow = 3, ncol = length(start_v))
     rownames(out) <- c("par", "st_err", "t-val")
-    colnames(out) <- if (isTRUE(intercept == 0)) {
+    .out_cols(out) <- if (isTRUE(intercept == 0)) {
       c("gamma_uv", "sigmaSq_uv", "gamma_hr", "sigmaSq_hr", colnames(data_x))
     } else {
       c("gamma_uv", "sigmaSq_uv", "gamma_hr", "sigmaSq_hr", colnames(data_x)[-c(1)])
@@ -2618,7 +2650,7 @@ psfm <- function(formula,
     }
     out <- matrix(0, nrow = 3, ncol = length(par_names))
     rownames(out) <- c("par", "st_err", "t-val")
-    colnames(out) <- par_names
+    .out_cols(out) <- par_names
     out[1, ] <- reparam(par_hat)
 
     ## Built here rather than inside the st_err branch below, because vcov()
@@ -2726,7 +2758,7 @@ psfm <- function(formula,
     End.Time <- end.time(Start.Time)
     out <- matrix(0, nrow = 3, ncol = length(start_v))
     rownames(out) <- c("par", "st_err", "t-val")
-    colnames(out) <- if (isTRUE(intercept == 0)) {
+    .out_cols(out) <- if (isTRUE(intercept == 0)) {
       c("gamma_uv", "sigmaSq_uv", "gamma_hr", "sigmaSq_hr", colnames(data_x))
     } else {
       c("gamma_uv", "sigmaSq_uv", "gamma_hr", "sigmaSq_hr", colnames(data_x))
@@ -2769,4 +2801,64 @@ psfm <- function(formula,
       "Valid choices are: \"TRE_Z\", \"GTRE_Z\", \"TRE\", \"GTRE\", \"GTRE_FML\", \"TFE\", \"TFE_WMLE\", \"FD\", \"GTRE_SEQ1\", \"GTRE_SEQ2\", \"SSFE\", \"PL80\", \"BC92\", \"K1990\", \"K1990modified\", \"CSS\", \"LS\", \"SSRE\", \"SSCRE\", \"KSS\"."
     ), call. = FALSE)
   }
+}
+
+## psfm(model_name = "KSS")'s `kss_L` and `kss_L_max`, checked before the fit.
+## A value that is not a whole number, or 0, was coerced or clamped without a
+## word (kss_L = 2.5 fitted L = 2, kss_L = 0 fitted L = 1, a kss_L above the
+## cap fitted the cap), and kss_L = "x" stopped with a subscript error.
+.kss_check_L <- function(kss_L, kss_L_max, n, Tn) {
+  whole <- function(v) {
+    is.numeric(v) && length(v) == 1L && is.finite(v) && v == round(v) && v >= 1
+  }
+  if (!whole(kss_L_max)) {
+    stop("psfm(model_name = \"KSS\"): kss_L_max must be a single whole number ",
+      "of at least 1.",
+      call. = FALSE
+    )
+  }
+  if (identical(kss_L, "auto")) {
+    return(invisible(NULL))
+  }
+  if (!whole(kss_L)) {
+    stop("psfm(model_name = \"KSS\"): kss_L must be \"auto\" or a single whole ",
+      "number of at least 1.",
+      call. = FALSE
+    )
+  }
+  cap <- min(as.integer(kss_L_max), Tn - 1L, n - 1L)
+  if (kss_L > cap) {
+    stop("psfm(model_name = \"KSS\"): kss_L = ", kss_L, " exceeds the largest ",
+      "dimension allowed here, min(kss_L_max, T - 1, n - 1) = min(",
+      kss_L_max, ", ", Tn - 1L, ", ", n - 1L, ") = ", cap, ".",
+      if (kss_L <= min(Tn - 1L, n - 1L)) " Raise kss_L_max to allow it.",
+      call. = FALSE
+    )
+  }
+  invisible(NULL)
+}
+
+## Name the columns of a fit's `out` table. A numeric `start_val` of the wrong
+## length reaches here with a table as wide as the vector it was given, and
+## used to stop with "length of 'dimnames' [2] not equal to array extent".
+`.out_cols<-` <- function(x, value) {
+  if (ncol(x) != length(value)) {
+    pf <- parent.frame()
+    sv <- get0("start_val", envir = pf, inherits = FALSE)
+    mn <- get0("model_name", envir = pf, inherits = FALSE)
+    if (is.numeric(sv) && length(sv) != length(value)) {
+      stop("psfm(model_name = \"", mn, "\"): `start_val` has length ",
+        length(sv), ", but this model has ", length(value), " parameters: ",
+        paste(value, collapse = ", "), ". Give one value per parameter, in ",
+        "that order.",
+        call. = FALSE
+      )
+    }
+    stop("psfm(model_name = \"", mn, "\"): internal error, ", ncol(x),
+      " estimates for ", length(value), " parameter names.",
+      call. = FALSE
+    )
+  }
+  colnames(x) <- value
+  x
 }

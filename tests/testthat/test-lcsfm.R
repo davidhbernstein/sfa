@@ -166,3 +166,29 @@ test_that("the row-wise log-sum-exp helper stays on the log scale", {
   ## An all -Inf row is a genuine zero density and must stay -Inf, not NaN.
   expect_identical(sfa:::.log_row_sum_exp(matrix(-Inf, 1, 3))[1], -Inf)
 })
+
+test_that("lcsfm(LCM_CN): fitted(), residuals() and predict() use its one frontier", {
+  skip_on_cran()
+  ## LCM_CN's classes share one frontier, but the methods refused it with
+  ## "a latent class fit has one frontier per class".
+  set.seed(4)
+  n <- 400
+  x1 <- rnorm(n); cl <- rbinom(n, 1, 0.8)
+  g <- factor(sample(c("a", "b"), n, TRUE))
+  y <- 1 + 0.5 * x1 + 0.2 * (g == "b") + rnorm(n, 0, ifelse(cl == 1, 0.15, 0.6)) -
+    abs(rnorm(n, 0, 0.5))
+  d <- data.frame(y, x1, g)
+  d$x1[4] <- NA
+  f <- lcsfm(y ~ x1 + g, model_name = "LCM_CN", data = d)
+  dd <- d[-4, ]
+  xb <- as.numeric(cbind(1, dd$x1, dd$g == "b") %*%
+    coef(f)[c("(Intercept)", "x1", "gb")])
+  expect_equal(predict(f), xb)
+  expect_equal(as.numeric(fitted(f)), xb)
+  expect_equal(as.numeric(residuals(f)), dd$y - xb)
+  expect_equal(predict(f, type = "response"), xb - f$jlms)
+  expect_equal(predict(f, newdata = dd[1:3, ]), xb[1:3])
+  ## The per-class frontiers of "LCM" are still refused.
+  f2 <- lcsfm(y ~ x1, model_name = "LCM", data = dd, optHessian = FALSE)
+  expect_error(fitted(f2), "one frontier per class")
+})
