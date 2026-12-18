@@ -443,6 +443,9 @@ wrong result came without an error or a warning.
 * **`npsfm()` gains `cores`** for `method = "PSZ"` and `"MY"`, with identical
   estimates. `"MY"` no longer stores n^2 kernel weights.
 
+* **`copsfm(vdist = "t")`**: Student-t noise with its degrees of freedom
+  estimated (`nu_v`, bounded to [2.05, 200]), under any copula.
+
 ### Inference and diagnostics
 
 * **`vcov()` gains `type = "sandwich"` and `type = "clustered"`**, with a
