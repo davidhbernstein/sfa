@@ -37,6 +37,9 @@
   if (nrow(Z) != length(Y)) {
     stop(what, ": `z` has ", nrow(Z), " rows but the fit has ", length(Y), ".", call. = FALSE)
   }
+  if (anyNA(Z) || !is.numeric(Z)) {
+    stop(what, ": `z` must be numeric with no missing values on rows the fit used.", call. = FALSE)
+  }
   Z <- Z[, colnames(Z) != "(Intercept)" & apply(Z, 2, function(c) any(c != c[1])), drop = FALSE]
   if (!ncol(Z)) stop(what, ": `z` must contain at least one non-constant variable.", call. = FALSE)
   n_fit <- tryCatch(as.integer(stats::nobs(object)), error = function(e) NA_integer_)

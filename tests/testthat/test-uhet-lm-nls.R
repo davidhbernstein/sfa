@@ -72,6 +72,10 @@ test_that("unsupported fits are refused", {
   expect_error(uhet_lm_test(f, ~1, data = d), "non-constant")
   expect_error(uhet_nls_test(f, ~x1, data = d), "collinear")
   expect_error(uhet_lm_test(f, d$z[-1], data = d), "rows")
+  zna <- d$z
+  zna[5] <- NA
+  expect_error(uhet_lm_test(f, cbind(zna), data = d), "no missing values")
+  expect_error(uhet_nls_test(f, cbind(zna), data = d), "no missing values")
   bad <- f
   bad$out["sigu", "par"] <- 2 * bad$out["sigu", "par"]
   expect_error(uhet_lm_test(bad, ~z, data = d), "not at the maximum")
