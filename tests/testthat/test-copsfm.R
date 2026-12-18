@@ -634,3 +634,27 @@ test_that("the u-quadrature matches a tight reference in the tails (A74)", {
     expect_lt(abs(got - want), 1e-7, label = paste(unlist(cl), collapse = " "))
   }
 })
+
+test_that("copsfm() uses a numeric start_val, on the scale of out", {
+  skip_on_cran()
+  d <- rp_m_data(12)
+  ## One bobyqa stage of three evaluations cannot leave its start, so the
+  ## reported values are the start: before the fix the default start was used
+  ## whatever start_val said.
+  st <- c(0.9, 0.4, 0.5, 0.35)
+  f1 <- suppressWarnings(copsfm(y ~ x, data = d, copula = "independent",
+    optHessian = FALSE, maxit.bobyqa = 3, start_val = st))
+  f0 <- suppressWarnings(copsfm(y ~ x, data = d, copula = "independent",
+    optHessian = FALSE, maxit.bobyqa = 3))
+  expect_false(isTRUE(all.equal(f0$out[, "par"], f1$out[, "par"])))
+  ## A full fit from its own estimates returns to them.
+  ff <- copsfm(y ~ x, data = d, copula = "independent")
+  fs <- copsfm(y ~ x, data = d, copula = "independent",
+    start_val = unname(ff$out[, "par"]))
+  expect_equal(as.numeric(logLik(fs)), as.numeric(logLik(ff)), tolerance = 1e-6)
+  expect_equal(fs$out[, "par"], ff$out[, "par"], tolerance = 1e-3)
+  expect_error(copsfm(y ~ x, data = d, copula = "independent", start_val = 1:3),
+    "must be 4 finite numbers")
+  expect_error(copsfm(y ~ x, data = d, copula = "independent",
+    start_val = c(1, 0.5, -0.1, 0.3)), "must be positive")
+})

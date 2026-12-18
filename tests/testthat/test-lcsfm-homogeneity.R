@@ -277,3 +277,17 @@ test_that("chisq01 does NOT warn on LCM_CN, and carries its measured size", {
   ## Real contamination, so it should be found.
   expect_lt(tt$p.value, 0.01)
 })
+
+test_that("print.sfa_mlrt() does not call a rounding-level negative statistic an optimizer failure", {
+  skip_on_cran()
+  set.seed(5)
+  n <- 300
+  x <- rnorm(n)
+  d <- data.frame(x = x, y = 1 + 0.5 * x + rnorm(n, 0, 0.3) - abs(rnorm(n, 0, 0.6)))
+  f <- suppressWarnings(lcsfm(y ~ x, "LCM_CN", data = d))
+  h <- suppressWarnings(lcsfm_homogeneity(f, null = "chisq01"))
+  h$statistic[] <- -5.4e-10
+  expect_false(any(grepl("optimizer failure", capture.output(print(h)))))
+  h$statistic[] <- -2
+  expect_true(any(grepl("optimizer failure", capture.output(print(h)))))
+})

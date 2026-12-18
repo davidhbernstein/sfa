@@ -112,3 +112,51 @@ test_that("the first-step score matches an analytic half-normal score", {
   ## and the scores sum to zero at the MLE
   expect_lt(max(abs(colMeans(Sn))), 1e-5)
 })
+
+test_that("uhet_test() refuses a heteroskedastic fit and reads scales by name", {
+  d <- .rpe_data()
+  fv <- sfm(yp ~ x, data = d, model_name = "NHN", vhet = ~w, keep_objective = TRUE)
+  expect_error(uhet_test(fv, ~z, data = d), "homoskedastic")
+  fu <- sfm(yp ~ x, data = d, model_name = "NHN", uhet = ~w, keep_objective = TRUE)
+  expect_error(uhet_test(fu, ~z, data = d), "homoskedastic")
+  ## A regressor named sigma is a slope, not the scale.
+  d$sigma <- d$w
+  fs <- sfm(yp ~ x + sigma, data = d, model_name = "NHN", keep_objective = TRUE)
+  expect_true(all(is.finite(uhet_test(fs, ~z, data = d)$p.value)))
+})
+
+test_that("uhet_test() refuses weighted, robust and moment-estimator fits", {
+  skip_on_cran()
+  d <- .rpdt_cs(500, 5)
+  ## Constant weights without rescaling leave every estimate unchanged, and
+  ## used to change the corrected statistic.
+  fw <- sfm(y ~ x1, model_name = "NHN", data = d, keep_objective = TRUE,
+    weights = rep(2, nrow(d)), wscale = FALSE)
+  expect_error(uhet_test(fw, ~z), "weights")
+  fr <- sfm(y ~ x1, model_name = "NHN", data = d, keep_objective = TRUE,
+    robust = "mdpd")
+  expect_error(uhet_test(fr, ~z), "robust divergence")
+  fc <- sfm(y ~ x1, model_name = "NHN", data = d, estimator = "cols")
+  expect_error(uhet_test(fc, ~z), "estimator = \"cols\"")
+  ## The unweighted ML fit still works.
+  f <- sfm(y ~ x1, model_name = "NHN", data = d, keep_objective = TRUE)
+  expect_true(all(is.finite(uhet_test(f, ~z)$statistic)))
+})
+
+test_that("uhet_test() reads z on the rows the fit used when it dropped an NA row", {
+  set.seed(5)
+  n <- 300
+  d <- data.frame(x = rnorm(n), z = rnorm(n))
+  d$y <- 1 + 0.5 * d$x + rnorm(n, sd = 0.4) - abs(rnorm(n))
+  d$x[7] <- NA
+  f <- sfm(y ~ x, "NHN", data = d, keep_objective = TRUE)
+  r <- uhet_test(f, ~z, data = d)
+  ## The same test on the complete rows only.
+  d2 <- d[-7, ]
+  f2 <- sfm(y ~ x, "NHN", data = d2, keep_objective = TRUE)
+  r2 <- uhet_test(f2, ~z, data = d2)
+  expect_equal(r$statistic, r2$statistic, tolerance = 1e-8)
+  ## A z vector the length of the data is subset the same way.
+  r3 <- uhet_test(f, d$z, data = d)
+  expect_equal(unname(r3$statistic), unname(r2$statistic), tolerance = 1e-8)
+})

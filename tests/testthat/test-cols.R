@@ -362,3 +362,86 @@ test_that("cols bootstrap draws carry the same orientation as the estimates", {
   expect_equal(unname(cm[["x"]]), unname(f$out[["x", "par"]]), tolerance = 0.15)
   expect_gt(cm[["(Intercept)"]], 0)
 })
+
+test_that("COLS, ACOLS and CMLE fits answer every truncated-normal predictor", {
+  d <- .rp2_data()
+  for (m in c("NHN", "NE")) for (e in c("cols", "acols", "cmle")) {
+    if (m == "NE" && e == "cmle") next
+    f <- suppressWarnings(sfm(y ~ x1 + x2, data = d, model_name = m, estimator = e))
+    post <- f$u_posterior
+    expect_false(is.null(post), info = paste(m, e))
+    ## The stored Battese-Coelli score is the one this posterior implies.
+    expect_equal(f$exp_u_hat, .te_battese_coelli(post$mu_star, post$sigma_star),
+      tolerance = 1e-12, info = paste(m, e))
+    expect_equal(efficiency(f, "jlms"), exp(-.jlms_u(post$mu_star, post$sigma_star)),
+      tolerance = 1e-12, info = paste(m, e))
+    expect_equal(efficiency(f, "mode"), exp(-pmax(post$mu_star, 0)),
+      tolerance = 1e-12, info = paste(m, e))
+    ci <- efficiency_ci(f)
+    expect_true(all(ci$te_lower <= f$exp_u_hat & f$exp_u_hat <= ci$te_upper), info = paste(m, e))
+  }
+})
+
+test_that("the NHN COLS posterior is the textbook one at the moment estimates", {
+  d <- .rp2_data()
+  f <- sfm(y ~ x1 + x2, data = d, model_name = "NHN", estimator = "cols")
+  su <- f$out["sigu", "par"]; sv <- f$out["sigv", "par"]
+  e <- unname(d$y - drop(model.matrix(~ x1 + x2, d) %*% f$out[c("(Intercept)", "x1", "x2"), "par"]))
+  expect_equal(f$u_posterior$mu_star, -e * su^2 / (su^2 + sv^2), tolerance = 1e-8)
+  expect_equal(unique(f$u_posterior$sigma_star), su * sv / sqrt(su^2 + sv^2), tolerance = 1e-12)
+})
+
+test_that("COLS flags the inadmissible cases instead of reporting placeholders", {
+  set.seed(1)
+  n <- 400
+  x <- runif(n)
+  ## Negative skew but negative excess kurtosis: no gamma solution.
+  d <- data.frame(y = 1 + 0.5 * x + rnorm(n, 0, 0.01) - 2 * rbeta(n, 1, 2), x = x)
+  expect_warning(f <- sfm(y ~ x, model_name = "NG", estimator = "cols", data = d),
+    "excess fourth moment")
+  expect_true(is.na(coef(f)[["mu"]]))
+  expect_equal(coef(f)[["sigu"]], 0)
+  expect_false(f$wrong_skew)
+  expect_true(f$moments_inadmissible)
+  ## Type II: the implied Var(u) exceeds m2.
+  d$y <- 1 + 0.5 * x + rnorm(n, 0, 0.02) - rexp(n, 1 / 0.5)
+  expect_warning(g <- sfm(y ~ x, model_name = "NHN", estimator = "cols", data = d),
+    "Type II")
+  expect_false(g$wrong_skew)
+  expect_true(g$moments_inadmissible)
+  ## The ordinary case is not flagged.
+  d$y <- 1 + 0.5 * x + rnorm(n, 0, 0.3) - abs(rnorm(n, 0, 0.5))
+  h <- sfm(y ~ x, model_name = "NHN", estimator = "cols", data = d)
+  expect_false(h$moments_inadmissible)
+  expect_true(all(is.finite(h$std.errors)))
+})
+
+test_that("COLS, ACOLS and CMLE shift a cell-means frontier by E[u]", {
+  skip_on_cran()
+  ## `y ~ 0 + f + x1` spans the same frontier as `y ~ f + x1`; the moment
+  ## estimators used to move only an "(Intercept)" column up by E[u], so the
+  ## cell-means fit stayed at the OLS line (and CMLE started from there).
+  set.seed(1)
+  n <- 600
+  d <- data.frame(x1 = rnorm(n), f = factor(sample(c("a", "b", "c"), n, TRUE)))
+  u <- abs(rnorm(n, 0, 0.7))
+  v <- rnorm(n, 0, 0.3)
+  d$y <- 1 + 0.5 * d$x1 + 0.4 * (d$f == "b") + v - u
+  d$yc <- 1 + 0.5 * d$x1 + 0.4 * (d$f == "b") + v + u
+  for (est in c("cols", "acols", "cmle")) {
+    for (cost in c(FALSE, TRUE)) {
+      fy <- if (cost) "yc" else "y"
+      a <- suppressWarnings(sfm(stats::as.formula(paste(fy, "~ f + x1")),
+        data = d, model_name = "NHN", estimator = est, inefdec = !cost))
+      b <- suppressWarnings(sfm(stats::as.formula(paste(fy, "~ 0 + f + x1")),
+        data = d, model_name = "NHN", estimator = est, inefdec = !cost))
+      tol <- if (est == "cmle") 1e-4 else 1e-8
+      expect_equal(unname(fitted(b)), unname(fitted(a)), tolerance = tol,
+        info = paste(est, cost))
+      expect_equal(b$exp_u_hat, a$exp_u_hat, tolerance = tol,
+        info = paste(est, cost))
+      expect_equal(coef(b)[["sigu"]], coef(a)[["sigu"]], tolerance = tol,
+        info = paste(est, cost))
+    }
+  }
+})
