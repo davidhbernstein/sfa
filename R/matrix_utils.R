@@ -3866,6 +3866,7 @@
 .tre_posterior_te <- function(e, id, sig_u, sig_v, sig_r, n_nodes = 64L) {
   n <- length(e)
   su <- rep_len(as.numeric(sig_u), n)
+  sig_v <- rep_len(as.numeric(sig_v), n)   # per observation under `vhet` (#184)
   s <- sqrt(su^2 + sig_v^2)
   lam <- su / sig_v
   sig_r <- abs(as.numeric(sig_r))     # the likelihood is symmetric in its sign
@@ -3892,7 +3893,7 @@
     lw <- lk(a) + gh$nodes^2 + log(gh$weights)
     p <- exp(lw - max(lw)); p <- p / sum(p)
     ## given alpha: u_it | e_it - alpha ~ N+(mu*, sig*^2)
-    ss <- ui * sig_v / si
+    ss <- ui * sig_v[r] / si
     mu <- -outer(ei, a, "-") * (ui^2 / si^2)      # T x K
     U[r] <- as.numeric(.te_battese_coelli(mu, ss) %*% p)
     u[r] <- as.numeric(.jlms_u(mu, ss) %*% p)
