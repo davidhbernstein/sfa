@@ -2196,9 +2196,82 @@
   m + log(rowSums(exp(acc - m)))
 }
 
+## The same probability for every firm by Gauss-Legendre on panels doubling out from the mode of the
+## log-concave integrand over eta, stopping 35 log units below it; stays accurate as sqrt(D) shrinks.
+.log_csn_cdf_rank1_panels <- function(Z, w, D) {
+  n <- nrow(Z)
+  sd <- sqrt(D)
+  a <- w / sd
+  ## log phi(eta) + sum_j log Phi((Z_ij - w_j eta) / sd_j) for one eta per firm.
+  g_r <- function(r, eta) stats::dnorm(eta, log = TRUE) + rowSums(matrix(stats::pnorm(
+    (Z[r, , drop = FALSE] - outer(eta, w)) / rep(sd, each = length(r)), log.p = TRUE), length(r)))
+  g <- function(eta) g_r(seq_len(n), eta)
+  grad <- function(eta) {
+    x <- (Z - outer(eta, w)) / rep(sd, each = n)
+    M <- exp(stats::dnorm(x, log = TRUE) - stats::pnorm(x, log.p = TRUE))
+    list(g1 = -eta - as.vector(M %*% a), g2 = -1 - as.vector(.mills_curv(M, x) %*% (a * a)))
+  }
+  eta <- rep(0, n)
+  ge <- g(eta)
+  for (it in 1:100) {
+    d <- grad(eta)
+    step <- -d$g1 / d$g2
+    step[!is.finite(step)] <- 0
+    for (k in 1:40) {
+      gn <- g(eta + step)
+      bad <- !(gn >= ge - 1e-12 * abs(ge))
+      bad[is.na(bad)] <- TRUE
+      if (!any(bad)) break
+      step[bad] <- step[bad] / 2
+    }
+    eta <- eta + step
+    ge <- gn
+    if (max(abs(step)) < 1e-10) break
+  }
+  s <- 1 / sqrt(-grad(eta)$g2)
+  s[!is.finite(s) | s <= 0] <- 1
+  J <- matrix(60L, n, 2L)
+  for (sd_i in 1:2) {
+    open <- rep(TRUE, n)
+    for (j in 1:60) {
+      drop <- !(g(eta + c(-1, 1)[sd_i] * s * (2^j - 1)) > ge - 35) & open
+      J[drop, sd_i] <- j
+      open <- open & !drop
+      if (!any(open)) break
+    }
+  }
+  ## A steep factor's step can sit inside a wide panel: firms whose 20- and 10-node sums differ are
+  ## redone with 40 and then 80 nodes per panel.
+  integ <- function(r, q) {
+    gq <- .gauss_legendre_01(q)
+    L <- vector("list", 2L * max(J[r, ]))
+    for (sd_i in 1:2) for (j in seq_len(max(J[r, sd_i]))) {
+      wd <- s[r] * 2^(j - 1)
+      ETA <- eta[r] + c(-1, 1)[sd_i] * (wd - s[r] + outer(wd, gq$nodes))
+      G <- stats::dnorm(ETA, log = TRUE)
+      for (jj in seq_along(w)) G <- G + stats::pnorm((Z[r, jj] - w[jj] * ETA) / sd[jj], log.p = TRUE)
+      G <- G + log(outer(wd, gq$weights))
+      G[!(j <= J[r, sd_i]), ] <- -Inf
+      L[[(sd_i - 1L) * max(J[r, ]) + j]] <- G
+    }
+    L <- do.call(cbind, L)
+    m <- apply(L, 1L, max)
+    m + log(rowSums(exp(L - m)))
+  }
+  out <- integ(seq_len(n), 20L)
+  prev <- integ(seq_len(n), 10L)
+  for (q in c(40L, 80L)) {
+    r <- which(!(abs(out - prev) < 1e-10))
+    if (!length(r)) break
+    prev <- out
+    out[r] <- integ(r, q)
+  }
+  out
+}
+
 ## Negative summed log-likelihood. `gid` is an integer group id in 1..ngroups
 ## whose rows are already ordered within firm; the panel must be balanced.
-.csn_gtre_loglik <- function(par, Y, X, gid, ngroups, BigT, gh, per_obs = FALSE) {
+.csn_gtre_loglik <- function(par, Y, X, gid, ngroups, BigT, gh, gh_check, per_obs = FALSE) {
   ## The penalty keeps its length under per_obs: estfun() central-differences
   ## this, and a scalar returned beside a length-ngroups vector would recycle.
   .bail <- function() {
@@ -2231,7 +2304,13 @@
 
   ## CDF term. Rank-one reduction, evaluated for all firms at once.
   Z <- E %*% t(P$R) ## ngroups x (T+1)
-  lp <- tryCatch(.log_csn_cdf_rank1(Z, P$w, P$D, gh), error = function(e) NULL)
+  ## The 64-node rule stands where the 48-node rule agrees with it to 1e-8; elsewhere (small sigma_v) the panels.
+  lp <- tryCatch({
+    l64 <- .log_csn_cdf_rank1(Z, P$w, P$D, gh)
+    off <- which(!(abs(l64 - .log_csn_cdf_rank1(Z, P$w, P$D, gh_check)) < 1e-8))
+    if (length(off)) l64[off] <- .log_csn_cdf_rank1_panels(Z[off, , drop = FALSE], P$w, P$D)
+    l64
+  }, error = function(e) NULL)
   if (is.null(lp) || any(!is.finite(lp))) {
     return(.bail())
   }
