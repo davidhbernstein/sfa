@@ -2196,18 +2196,28 @@
   m + log(rowSums(exp(acc - m)))
 }
 
-## The same probability for every firm by Gauss-Legendre on panels doubling out from the mode of the
-## log-concave integrand over eta, stopping 35 log units below it; stays accurate as sqrt(D) shrinks.
+## The same probability for every firm by composite quadrature over eta, on the log-concave integrand's
+## support (35 log units below its mode) broken at every factor's step; stays accurate as sqrt(D) shrinks.
 .log_csn_cdf_rank1_panels <- function(Z, w, D) {
   n <- nrow(Z)
   sd <- sqrt(D)
-  a <- w / sd
-  ## log phi(eta) + sum_j log Phi((Z_ij - w_j eta) / sd_j) for one eta per firm.
+  ## A factor whose step is narrower than 1e-8 in eta acts as a bound on eta, not as a factor.
+  hard <- w != 0 & sd / abs(w) < 1e-8
+  lo <- rep(-Inf, n)
+  hi <- rep(Inf, n)
+  for (jj in which(hard)) {
+    b <- Z[, jj] / w[jj]
+    if (w[jj] > 0) hi <- pmin(hi, b) else lo <- pmax(lo, b)
+  }
+  ws <- w[!hard]
+  sds <- sd[!hard]
+  Zs <- Z[, !hard, drop = FALSE]
+  a <- ws / sds
   g_r <- function(r, eta) stats::dnorm(eta, log = TRUE) + rowSums(matrix(stats::pnorm(
-    (Z[r, , drop = FALSE] - outer(eta, w)) / rep(sd, each = length(r)), log.p = TRUE), length(r)))
+    (Zs[r, , drop = FALSE] - outer(eta, ws)) / rep(sds, each = length(r)), log.p = TRUE), length(r)))
   g <- function(eta) g_r(seq_len(n), eta)
   grad <- function(eta) {
-    x <- (Z - outer(eta, w)) / rep(sd, each = n)
+    x <- (Zs - outer(eta, ws)) / rep(sds, each = n)
     M <- exp(stats::dnorm(x, log = TRUE) - stats::pnorm(x, log.p = TRUE))
     list(g1 = -eta - as.vector(M %*% a), g2 = -1 - as.vector(.mills_curv(M, x) %*% (a * a)))
   }
@@ -2228,44 +2238,58 @@
     ge <- gn
     if (max(abs(step)) < 1e-10) break
   }
-  s <- 1 / sqrt(-grad(eta)$g2)
+  ## The log-concave integrand's maximum on [lo, hi] is its mode clamped there; the first panel is no
+  ## wider than the curvature's scale or, at a bound, the slope's.
+  eta <- pmin(pmax(eta, lo), hi)
+  ge <- g(eta)
+  d <- grad(eta)
+  s <- pmin(1 / sqrt(-d$g2), ifelse(eta == lo | eta == hi, 1 / abs(d$g1), Inf))
   s[!is.finite(s) | s <= 0] <- 1
+  edge <- function(sd_i, j) eta + c(-1, 1)[sd_i] * s * (2^j - 1)
   J <- matrix(60L, n, 2L)
   for (sd_i in 1:2) {
     open <- rep(TRUE, n)
     for (j in 1:60) {
-      drop <- !(g(eta + c(-1, 1)[sd_i] * s * (2^j - 1)) > ge - 35) & open
+      e <- edge(sd_i, j)
+      drop <- (!(g(e) > ge - 35) | e <= lo | e >= hi) & open
       J[drop, sd_i] <- j
       open <- open & !drop
       if (!any(open)) break
     }
   }
-  ## A steep factor's step can sit inside a wide panel: firms whose 20- and 10-node sums differ are
-  ## redone with 40 and then 80 nodes per panel.
+  ## Composite Gauss-Legendre on the support found above, broken at the mode and 1 to 30 curvature
+  ## scales from it, and at each factor's step and 1 to 100 step widths (sd_j / |w_j|) either side.
+  a0 <- pmax(eta - s * (2^J[, 1] - 1), lo)
+  b0 <- pmin(eta + s * (2^J[, 2] - 1), hi)
+  k_br <- c(-100, -10, -1, 0, 1, 10, 100)
+  B <- cbind(a0, b0, eta + outer(s, c(-30, -10, -3, -1, 1, 3, 10, 30)))
+  for (jj in which(ws != 0)) B <- cbind(B, Zs[, jj] / ws[jj] + outer(rep(sds[jj] / abs(ws[jj]), n), k_br))
+  B <- pmin(pmax(B, a0), b0)
+  B <- t(apply(B, 1L, sort))
   integ <- function(r, q) {
     gq <- .gauss_legendre_01(q)
-    L <- vector("list", 2L * max(J[r, ]))
-    for (sd_i in 1:2) for (j in seq_len(max(J[r, sd_i]))) {
-      wd <- s[r] * 2^(j - 1)
-      ETA <- eta[r] + c(-1, 1)[sd_i] * (wd - s[r] + outer(wd, gq$nodes))
+    lw <- B[r, -1L, drop = FALSE] - B[r, -ncol(B), drop = FALSE]
+    L <- lapply(seq_along(gq$nodes), function(k) {
+      ETA <- B[r, -ncol(B), drop = FALSE] + lw * gq$nodes[k]
       G <- stats::dnorm(ETA, log = TRUE)
-      for (jj in seq_along(w)) G <- G + stats::pnorm((Z[r, jj] - w[jj] * ETA) / sd[jj], log.p = TRUE)
-      G <- G + log(outer(wd, gq$weights))
-      G[!(j <= J[r, sd_i]), ] <- -Inf
-      L[[(sd_i - 1L) * max(J[r, ]) + j]] <- G
-    }
+      for (jj in seq_along(ws)) G <- G + stats::pnorm((Zs[r, jj] - ws[jj] * ETA) / sds[jj], log.p = TRUE)
+      G + log(lw * gq$weights[k])
+    })
     L <- do.call(cbind, L)
     m <- apply(L, 1L, max)
     m + log(rowSums(exp(L - m)))
   }
-  out <- integ(seq_len(n), 20L)
-  prev <- integ(seq_len(n), 10L)
-  for (q in c(40L, 80L)) {
-    r <- which(!(abs(out - prev) < 1e-10))
+  out <- integ(seq_len(n), 10L)
+  prev <- integ(seq_len(n), 5L)
+  ## Gauss-Legendre error falls so fast in q that 5 and 10 nodes agreeing to 1e-6 leaves 10 within 1e-10.
+  for (q in c(20L, 40L)) {
+    r <- which(!(abs(out - prev) < if (q == 20L) 1e-6 else 1e-10))
     if (!length(r)) break
     prev <- out
     out[r] <- integ(r, q)
   }
+  out[!(a0 < b0)] <- -Inf
+  out[lo >= hi] <- -Inf
   out
 }
 
