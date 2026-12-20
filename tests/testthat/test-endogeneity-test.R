@@ -88,3 +88,13 @@ test_that("it is correctly sized under exogeneity and powerful under it", {
   expect_lt(mean(p0 < 0.05), 0.25)   # size: loose, 60 replications
   expect_equal(mean(p8 < 0.05), 1)   # power at rho = 0.8 is 1.000
 })
+
+test_that("endogeneity_test() refuses a covariance for rho it cannot use (#178)", {
+  skip_on_cran()
+  f <- suppressWarnings(ivsfm(y ~ x1 + x2, endogenous = ~x2, instruments = ~z,
+    data = mk_iv(n = 300), model_name = "IVLIML"))
+  g <- f; g$vcov_rho[] <- NA_real_
+  expect_error(endogeneity_test(g), "no usable covariance for rho")
+  g <- f; g$vcov_rho[] <- 0
+  expect_error(endogeneity_test(g), "covariance of rho is singular")
+})
