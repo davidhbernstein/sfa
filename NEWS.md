@@ -609,8 +609,13 @@ wrong result came without an error or a warning.
 ### Efficiency prediction
 
 * **`predict(type = "efficiency", newdata =)` works for cross-section `sfm()`
-  fits**, building the residual from the response in `newdata`. Panels,
+  fits**, building the residual from the response in `newdata`. Other panels,
   `*het` fits, moment estimators and simulated NLN/NW are refused.
+
+* **`predict(type = "efficiency", newdata =)` works for `psfm()` PL80, BC92,
+  K1990 and K1990modified fits**, firm by firm at the fitted parameters. Firms
+  outside the estimation sample, and periods a label-ordered fit never saw, are
+  refused.
 
 * **`efficiency()` answers for the `psfm()` GTRE/TRE family and `esfm()`**,
   as `predict()` did. A new `component` argument selects the transient

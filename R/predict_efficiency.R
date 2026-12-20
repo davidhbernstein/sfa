@@ -74,9 +74,19 @@
   fn <- fn[length(fn)]
   m <- object$model_name
   if (!identical(fn, "sfm")) {
+    if (identical(fn, "psfm")) {
+      return(paste0(
+        "is implemented for psfm() fits with model_name = \"PL80\", \"BC92\", ",
+        "\"K1990\" or \"K1990modified\" only, and this fit used model_name = \"",
+        m, "\". Its efficiency depends on effects or quantities that newdata ",
+        "does not carry."
+      ))
+    }
     return(paste0(
-      "is implemented for cross-section sfm() fits only, and this fit came ",
-      "from ", if (nzchar(fn)) paste0(fn, "()") else "another function", ". ",
+      "is implemented for cross-section sfm() fits and for psfm() fits with ",
+      "model_name = \"PL80\", \"BC92\", \"K1990\" or \"K1990modified\" only, ",
+      "and this fit came from ",
+      if (nzchar(fn)) paste0(fn, "()") else "another function", ". ",
       "Its efficiency depends on more than one observation's residual or on ",
       "quantities that newdata does not carry."
     ))
@@ -114,6 +124,9 @@
 }
 
 .predict_eff_newdata <- function(object, newdata) {
+  if (.eff_newdata_is_panel(object)) {
+    return(.predict_eff_newdata_panel(object, newdata))
+  }
   why <- .eff_newdata_unsupported(object)
   if (!is.null(why)) .eff_newdata_refuse(why)
   newdata <- as.data.frame(newdata)
@@ -273,5 +286,166 @@
     }
   )
   out[ok] <- as.numeric(te)
+  out
+}
+
+
+## ---------------------------------------------------------------------------
+## Panels: psfm() with model_name PL80, BC92, K1990 or K1990modified.
+##
+## The predictor is psfm()'s own: for firm i, the rows of `newdata` that belong
+## to it give S1 = sum(B_it * e_it) and S2 = sum(B_it^2), and
+## E[exp(-B_it u_i) | e_i] follows at the fitted parameters. The firm's rows in
+## `newdata` stand in for its rows in the estimation data, so newdata = the
+## estimation data returns $exp_u_hat. Only firms in the estimation sample are
+## scored, and each period is placed on the time index the likelihood used.
+
+.EFF_NEWDATA_PANEL_MODELS <- c("PL80", "BC92", "K1990", "K1990modified")
+
+.eff_newdata_is_panel <- function(object) {
+  fn <- tryCatch(as.character(object$call[[1L]]), error = function(e) "")
+  identical(fn[length(fn)], "psfm") &&
+    isTRUE(object$model_name %in% .EFF_NEWDATA_PANEL_MODELS)
+}
+
+## "date", "posix" or "number" when a period column is read by value, NA when
+## psfm() ordered its labels instead (.panel_time_numeric()).
+.eff_newdata_time_kind <- function(z) {
+  if (inherits(z, "Date")) return("date")
+  if (inherits(z, "POSIXt")) return("posix")
+  if (is.numeric(z) && !is.factor(z)) return("number")
+  num <- suppressWarnings(as.numeric(as.character(z)))
+  if (!anyNA(num[!is.na(z)])) return("number")
+  NA_character_
+}
+
+## Each row's period on the fit's time index: labels seen in estimation map
+## to the index the likelihood used; other periods are placed by value when
+## the fit read its periods by value, and refused otherwise.
+.eff_newdata_panel_time <- function(object, pi, new_time) {
+  lab <- as.character(new_time)
+  t_new <- unname(pi$time_map[lab])
+  unseen <- !is.na(lab) & is.na(t_new)
+  if (!any(unseen)) return(t_new)
+  est_time <- object$data[[pi$time]]
+  kind_est <- .eff_newdata_time_kind(est_time)
+  kind_new <- .eff_newdata_time_kind(new_time)
+  u <- unique(lab[unseen])
+  if (is.na(kind_est)) {
+    .eff_newdata_refuse(paste0(
+      "can only place periods seen in estimation, because this fit ordered its ",
+      "period labels rather than reading them as numbers or dates. `newdata` ",
+      "has period", if (length(u) > 1L) "s " else " ",
+      paste0("\"", utils::head(u, 5), "\"", collapse = ", "),
+      if (length(u) > 5L) ", ..." else "", " that the estimation data does not."
+    ))
+  }
+  if (!identical(kind_est, kind_new)) {
+    .eff_newdata_refuse(paste0(
+      "needs `newdata`'s \"", pi$time, "\" column to hold the same kind of ",
+      "period as the estimation data (", kind_est, "), and it holds ",
+      if (is.na(kind_new)) "labels that are not numbers" else kind_new, "."
+    ))
+  }
+  v <- if (kind_new == "number" && !is.numeric(new_time)) {
+    suppressWarnings(as.numeric(as.character(new_time)))
+  } else {
+    as.numeric(new_time)
+  }
+  t_new[unseen] <- v[unseen] - pi$time_min + 1
+  t_new
+}
+
+.predict_eff_newdata_panel <- function(object, newdata) {
+  m <- object$model_name
+  pi <- object$panel_index
+  if (is.null(pi) || is.null(pi$Ti_own)) {
+    .eff_newdata_refuse(paste0(
+      "needs the panel index that psfm() stores with model_name = \"", m,
+      "\", and this fit does not have it. Refit with the current version of sfa."
+    ))
+  }
+  if (is.null(object$opt$par)) {
+    .eff_newdata_refuse("needs the fitted parameters ($opt$par), which this fit does not store.")
+  }
+  newdata <- as.data.frame(newdata)
+  if (!(pi$individual %in% names(newdata))) {
+    .eff_newdata_refuse(paste0(
+      "needs the firm identifier to group a panel's rows, and `newdata` has no ",
+      "column \"", pi$individual, "\"."
+    ))
+  }
+  decay <- m != "PL80"
+  if (decay && is.null(pi$time)) {
+    .eff_newdata_refuse(paste0(
+      "needs the period of each row for model_name = \"", m, "\", and this fit ",
+      "took its periods from row order (time = NULL), which `newdata` cannot ",
+      "be matched to. Refit with `time` set to a column of periods."
+    ))
+  }
+  if (decay && !(pi$time %in% names(newdata))) {
+    .eff_newdata_refuse(paste0(
+      "needs the period of each row for model_name = \"", m, "\", and ",
+      "`newdata` has no column \"", pi$time, "\"."
+    ))
+  }
+
+  id <- as.character(newdata[[pi$individual]])
+  firms <- names(pi$Ti_own)
+  new_firms <- unique(id[!is.na(id) & !(id %in% firms)])
+  if (length(new_firms)) {
+    .eff_newdata_refuse(paste0(
+      "scores only firms in the estimation sample, because a panel firm's ",
+      "efficiency rests on its own rows. Not in the sample: ",
+      paste0("\"", utils::head(new_firms, 5), "\"", collapse = ", "),
+      if (length(new_firms) > 5L) paste0(" and ", length(new_firms) - 5L, " more") else "",
+      "."
+    ))
+  }
+
+  cost <- .is_cost_fit(object)
+  if (is.na(cost)) {
+    stop(.cost_fit_unknown("predict(type = \"efficiency\", newdata =)"), call. = FALSE)
+  }
+  inefdec_n <- if (cost) -1 else 1
+
+  y <- .eff_newdata_response(object, newdata)
+  xb <- .sfa_xb(object, newdata)$xb
+  if (length(y) != length(xb) || length(y) != nrow(newdata)) {
+    .eff_newdata_refuse("could not align the response with the frontier rows of `newdata`.")
+  }
+  eps_all <- inefdec_n * (y - xb)
+  t_all <- if (decay) {
+    .eff_newdata_panel_time(object, pi, newdata[[pi$time]])
+  } else {
+    rep(1, nrow(newdata))
+  }
+
+  par <- unname(object$opt$par)
+  n_decay <- c(PL80 = 0L, BC92 = 1L, K1990 = 2L, K1990modified = 2L)[[m]]
+  sig_v <- par[1]
+  sig_u <- par[2]
+  decay_par <- if (n_decay) par[(length(par) - n_decay + 1L):length(par)] else numeric(0)
+
+  ## Rows with a missing response, regressor, firm or period predict NA and
+  ## take no part in their firm's score.
+  ok <- is.finite(eps_all) & !is.na(id) & is.finite(t_all)
+  out <- rep(NA_real_, nrow(newdata))
+  for (rows in split(which(ok), id[ok], drop = TRUE)) {
+    t_i <- t_all[rows]
+    e_i <- eps_all[rows]
+    B_it <- if (m == "K1990modified") {
+      Ti_own <- pi$Ti_own[[id[rows[1L]]]]
+      1 + decay_par[1] * (t_i - Ti_own) + decay_par[2] * (t_i - Ti_own)^2
+    } else {
+      .build_Bit(m, t_i, pi$Tref, decay_par)
+    }
+    S1 <- sum(B_it * e_i)
+    S2 <- sum(B_it * B_it)
+    denom <- pmax(S2 * sig_u^2 + sig_v^2, .SFA_CONSTANTS$MIN_POSITIVE)
+    sigma_star2 <- (sig_v^2 * sig_u^2) / denom
+    mu_star <- -sigma_star2 * S1 / sig_v^2
+    out[rows] <- .te_battese_coelli(B_it * mu_star, B_it * sqrt(sigma_star2))
+  }
   out
 }
