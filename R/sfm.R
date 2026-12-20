@@ -1491,7 +1491,7 @@ sfm <- function(formula,
       if (!is.null(.cl)) {
         .corner_info <- list(option = "always", interior_loglik = -opt$value,
           probe_loglik = NA_real_, corner_loglik = NA_real_, walked = FALSE,
-          adopted = FALSE, moved = FALSE)
+          adopted = FALSE, moved = FALSE, improved = FALSE)
         if (is.null(.sc) && is.finite(.cl$ratio) && .cl$ratio > 0.02) {
           .pr <- .sv_corner_probe(like.fn, opt, model_name, as.matrix(data_i_vars),
             as.numeric(Y), inefdec_n, lower_bob, .su_of)
@@ -1502,8 +1502,31 @@ sfm <- function(formula,
             interior = TRUE)
           if (!is.null(.pr) && (is.null(.sw) || .pr$value < .sw$value)) .sw <- .pr
           if (!is.null(.sw) && .sw$value < opt$value - 1e-4) {
-            .sc <- .sw
-            .corner_info$moved <- TRUE
+            ## The walk ends with sigma_v free, so it can climb back to a
+            ## higher interior point. Only a point at the corner is one.
+            .clw <- .sv_corner_layout(.sw$par, model_name, as.matrix(data_i_vars),
+              as.numeric(Y), inefdec_n, .su_of)
+            if (.sigma_v_corner(.clw$ratio, 1)) {
+              .sc <- .sw
+              .corner_info$moved <- TRUE
+            } else {
+              ## A better interior optimum: keep it, with its standard errors.
+              opt$par <- .sw$par
+              opt$value <- .sw$value
+              opt$convergence <- 0L
+              opt$message <- "interior optimum reached by the corner = \"always\" walk"
+              if (isTRUE(optHessian)) {
+                opt$hessian <- tryCatch(.hess_u(opt$par, like.fn), error = function(e) NULL)
+                if (is.null(opt$hessian) || !all(is.finite(opt$hessian))) {
+                  opt$hessian <- matrix(NA_real_, length(opt$par), length(opt$par))
+                } else {
+                  .sp2 <- .stationarity_polish(like.fn, opt, lower_bob)
+                  opt <- .sp2$opt
+                  stationarity <- .sp2$info
+                }
+              }
+              .corner_info$improved <- TRUE
+            }
           }
         }
         if (!is.null(.sc)) {
@@ -2162,7 +2185,7 @@ sfm <- function(formula,
       results$corner <- if (!is.null(.corner_info)) .corner_info else
         list(option = "always", interior_loglik = NA_real_, probe_loglik = NA_real_,
           corner_loglik = NA_real_, walked = FALSE, adopted = .corner_adopted,
-          moved = FALSE)
+          moved = FALSE, improved = FALSE)
       ## Moved from an interior fit to the corner: reported as NR's corner is.
       if (isTRUE(results$corner$moved)) {
         .cl2 <- .sv_corner_layout(opt$par, model_name, as.matrix(data_i_vars),

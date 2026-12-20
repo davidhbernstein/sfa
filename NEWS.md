@@ -451,7 +451,9 @@ wrong result came without an error or a warning.
 * `sfm()` gains `corner = c("collapsed", "always")`. With `"always"`, an
   interior NHN, NE, NU, NGE, TSL, tHN, THT, NHN_Z or NE_Z fit is also compared
   with the sigma_v -> 0 corner, which replaces it when its log-likelihood is
-  higher; `$corner` records the outcome. The default is unchanged.
+  higher; `$corner` records the outcome. A higher point the walk finds away
+  from the corner is kept as an interior fit, with its standard errors
+  (`$corner$improved`). The default is unchanged.
 
 * `selsfm(model_name = "greene", integration = "closed")` maximises Greene's
   selection likelihood in closed skew-normal form (Lai 2015): exact, with no

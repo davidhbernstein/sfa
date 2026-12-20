@@ -86,3 +86,27 @@ test_that("corner = \"always\" changes nothing for NR and NTN", {
   expect_identical(a$opt$value, b$opt$value)
   expect_false(b$corner$walked)
 })
+
+test_that("corner = \"always\" keeps a higher interior point as an interior fit", {
+  skip_on_cran()
+  ## The walk ends with sigma_v free, so it can return a better point that is
+  ## not at the corner. That point keeps its standard errors and no corner flag.
+  d <- .corner_data(11, N = 400, sv = 0.3)
+  a <- suppressWarnings(sfm(y_pcs_e ~ x1 + x2, data = d, model_name = "NE"))
+  real_search <- sfa:::.sv_corner_search
+  local_mocked_bindings(
+    .sv_corner_probe = function(...) NULL,
+    .sv_corner_search = function(fn, opt, ..., interior = FALSE) {
+      if (!isTRUE(interior)) return(real_search(fn, opt, ..., interior = interior))
+      list(par = opt$par, value = opt$value - 0.01)
+    }
+  )
+  b <- sfm(y_pcs_e ~ x1 + x2, data = d, model_name = "NE", corner = "always")
+  expect_true(b$corner$walked)
+  expect_false(b$corner$moved)
+  expect_false(b$corner$adopted)
+  expect_true(b$corner$improved)
+  expect_false(isTRUE(b$sigma_v_at_bound))
+  expect_true(all(is.finite(b$std.errors)))
+  expect_equal(b$std.errors, a$std.errors, tolerance = 1e-6)
+})
