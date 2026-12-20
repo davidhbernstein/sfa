@@ -330,3 +330,10 @@ test_that("npsfm(FLW, dist = 'gamma') refuses wrong-skew residuals", {
   expect_equal(f$mean.correction, 0)
   expect_equal(f$frontier, f$conditional.mean)
 })
+
+test_that("npsfm() refuses a bad `cores` and a formula with no covariate (#178)", {
+  skip_if_not_installed("np")
+  g <- np_data(30)
+  expect_error(npsfm(y ~ x1, data = g$d, cores = 0), "`cores` must be a positive whole number")
+  expect_error(npsfm(y ~ 1, data = g$d), "needs at least one covariate")
+})
