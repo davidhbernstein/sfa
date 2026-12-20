@@ -102,3 +102,27 @@ test_that("a lower log likelihood in fit1 warns and gives p = 1", {
   expect_warning(r <- lr_test(f0, f1, boundary = 0), "lower log likelihood")
   expect_equal(r$p.value, 1)
 })
+
+test_that("lr_test() checks its arguments and the fits' weights (#178)", {
+  d <- .lr_data(N = 150)
+  f0 <- suppressWarnings(sfm(y_pcs_e ~ x1, model_name = "NHN", data = d))
+  f1 <- suppressWarnings(sfm(y_pcs_e ~ x1 + x2, model_name = "NHN", data = d))
+  expect_error(lr_test(f0, list(), boundary = 0),
+    "`fit0` and `fit1` must both be \"sfareg\" fits", fixed = TRUE)
+  for (lv in list(0, 0.5, c(0.05, 0.1), NA_real_, "0.05")) {
+    expect_error(lr_test(f0, f1, boundary = 0, level = lv),
+      "`level` must be a single number between 0 and 0.5", fixed = TRUE)
+  }
+  w1 <- suppressWarnings(sfm(y_pcs_e ~ x1 + x2, model_name = "NHN", data = d,
+    weights = rep(1, nrow(d))))
+  expect_error(lr_test(f0, w1, boundary = 0),
+    "the two fits are weighted differently", fixed = TRUE)
+  ## A fit whose log likelihood is gone is named.
+  b0 <- f0
+  b0$opt$value <- NA_real_
+  b0$loglik <- NA_real_
+  ll <- tryCatch(suppressWarnings(as.numeric(logLik(b0))), error = function(e) NA)
+  skip_if(is.finite(ll), "logLik() does not read the fields cleared here")
+  expect_error(lr_test(b0, f1, boundary = 0),
+    "`fit0` has no log likelihood", fixed = TRUE)
+})
