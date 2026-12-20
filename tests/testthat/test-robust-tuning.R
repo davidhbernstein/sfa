@@ -408,3 +408,15 @@ test_that("calibrate_c() reports the ratio actually reached", {
   expect_lt(reached, 100)
   expect_match(msg, format(reached, digits = 4), fixed = TRUE)
 })
+
+test_that("hscore_select() and calibrate_c() name what they need (#178)", {
+  set.seed(178)
+  n <- 150
+  d <- data.frame(x1 = runif(n))
+  d$y <- 1 + 0.5 * d$x1 + rnorm(n, 0, 0.2) - abs(rnorm(n, 0, 0.4))
+  expect_error(hscore_select(list(a = 1)), "needs a fit from sfm()", fixed = TRUE)
+  f <- sfm(y ~ x1, model_name = "NE", data = d)
+  expect_error(hscore_select(f), "this fit is 'NE'", fixed = TRUE)
+  expect_error(calibrate_c(-1, 1), "sigma_v must be positive")
+  expect_error(calibrate_c(1, -1), "sigma_u must be positive")
+})
