@@ -43,6 +43,7 @@
 
 .psfm_specs <- list(
   TFE = "y_tfe ~ x1_w + x2_w",        TFE_WMLE = "y_tfe ~ x1_w + x2_w",
+  TFE_IL = "y_tfe ~ x1_w + x2_w",
   SSFE = "y_ssfe ~ x1 + x2",          FD = "y_fd ~ x_fd | z_fd",
   TRE = "y_tre ~ x1 + x2",            GTRE = "y_gtre ~ x1 + x2",
   GTRE_FML = "y_gtre ~ x1 + x2",      PL80 = "y_ssfe ~ x1 + x2",
