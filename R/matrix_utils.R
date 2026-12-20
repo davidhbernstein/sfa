@@ -4089,22 +4089,24 @@
     )
   } else {
     su <- p[1]; sv <- p[2]
-    ## log(Phi(z) / phi(z)) and M(z) + z (M the inverse Mills ratio), asymptotic below z = -40 so that
-    ## sigma_u -> 0 reaches the normal density instead of cancelling e / su against sv^2 / (2 su^2).
-    lr <- function(z) ifelse(z > -40, stats::pnorm(z, log.p = TRUE) - stats::dnorm(z, log = TRUE),
-      -log(-pmin(z, -40)) + log1p(-1 / z^2 + 3 / z^4 - 15 / z^6 + 105 / z^8))
-    mz <- function(z) ifelse(z > -40, mills(z) + z, -1 / z + 2 / z^3 - 10 / z^5 + 74 / z^7 - 706 / z^9)
+    ## Below z = -40 the Mills ratio's asymptotic series replaces e / su + sv^2 / (2 su^2) + log Phi(z),
+    ## which cancels there, so that sigma_u -> 0 reaches the normal density.
+    ser <- function(z) log1p(-1 / z^2 + 3 / z^4 - 15 / z^6 + 105 / z^8)
+    mz <- function(z) -1 / z + 2 / z^3 - 10 / z^5 + 74 / z^7 - 706 / z^9
     list(
       lf = function(e) {
         z <- -e / sv - sv / su
-        ifelse(z > -40, -log(su) + lr(z), -log(abs(su * e / sv + sv)) + log1p(-1 / z^2 + 3 / z^4 - 15 / z^6 + 105 / z^8)) -
-          e^2 / (2 * sv^2) - 0.5 * log(2 * pi)
+        ifelse(z > -40, -log(su) + e / su + sv^2 / (2 * su^2) + stats::pnorm(z, log.p = TRUE),
+          -log(abs(su * e / sv + sv)) + ser(pmin(z, -40)) - e^2 / (2 * sv^2) - 0.5 * log(2 * pi))
       },
-      d1 = function(e) -e / sv^2 - mz(-e / sv - sv / su) / sv,
+      d1 = function(e) {
+        z <- -e / sv - sv / su
+        ifelse(z > -40, 1 / su - mills(z) / sv, -e / sv^2 - mz(pmin(z, -40)) / sv)
+      },
       d2 = function(e) {
         z <- -e / sv - sv / su
-        d <- mz(z)
-        -pmin(pmax((d - z) * d, 0), 1) / sv^2
+        d <- mz(pmin(z, -40))
+        -ifelse(z > -40, .mills_curv(mills(z), z), pmin(pmax((d - z) * d, 0), 1)) / sv^2
       },
       post = function(e) list(mu = -e - sv^2 / su, s = rep(sv, length(e)))
     )
