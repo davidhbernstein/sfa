@@ -4,6 +4,7 @@ selsfm <- function(selection,
                    data,
                    model_name = c("greene", "kts"),
                    n_nodes = 64,
+                   integration = c("simulate", "closed"),
                    Nsim = "auto",
                    sim_type = c("halton", "sobol", "torus", "uniform"),
                    antithetics = FALSE,
@@ -21,8 +22,11 @@ selsfm <- function(selection,
                    rand.psoptim = NULL) {
   .check_optim_method(Method)
   call <- match.call()
+  sim_given <- c(Nsim = !missing(Nsim), sim_type = !missing(sim_type),
+    antithetics = !missing(antithetics), seed = !missing(seed))
   data_supplied <- if (!missing(data)) data
   model_name <- match.arg(model_name)
+  integration <- match.arg(integration)
   sim_type <- match.arg(sim_type)
   Start.Time <- Sys.time()
 
@@ -81,6 +85,17 @@ selsfm <- function(selection,
   ## Kumbhakar, Tsionas and Sipilainen (2009) is a different model, not a
   ## variant of Greene's, so it gets its own likelihood rather than a branch
   ## inside this one. See R/selsfm_kts.R.
+  if (identical(integration, "closed")) {
+    if (identical(model_name, "kts")) {
+      stop("selsfm(): integration = \"closed\" is for model_name = \"greene\"; ",
+        "\"kts\" already integrates by quadrature.", call. = FALSE)
+    }
+    if (any(sim_given)) {
+      stop("selsfm(integration = \"closed\"): the likelihood uses no draws, so `",
+        paste(names(sim_given)[sim_given], collapse = "`, `"), "` does nothing here.",
+        call. = FALSE)
+    }
+  }
   if (identical(model_name, "kts")) {
     return(.selsfm_kts_fit(selection, frontier, data, n_nodes, inefdec,
       maxit.bobyqa, maxit.psoptim, maxit.optim, start_val, PSopt, optHessian,
@@ -168,28 +183,34 @@ selsfm <- function(selection,
   S <- if (isTRUE(inefdec)) 1 else -1
 
   ## ---- simulation draws ---------------------------------------------------
-  .auto_nsim <- function(n) max(200L, as.integer(ceiling(3 * sqrt(n))))
-  Nsim_floor <- .auto_nsim(n_sel)
-  R <- if (identical(Nsim, "auto")) {
-    Nsim_floor
-  } else {
-    if (length(Nsim) != 1L || !is.numeric(Nsim) || !is.finite(Nsim)) {
-      stop("selsfm(): `Nsim` must be \"auto\" or a single number.", call. = FALSE)
+  closed <- identical(integration, "closed")
+  if (!closed) {
+    .auto_nsim <- function(n) max(200L, as.integer(ceiling(3 * sqrt(n))))
+    Nsim_floor <- .auto_nsim(n_sel)
+    R <- if (identical(Nsim, "auto")) {
+      Nsim_floor
+    } else {
+      if (length(Nsim) != 1L || !is.numeric(Nsim) || !is.finite(Nsim)) {
+        stop("selsfm(): `Nsim` must be \"auto\" or a single number.", call. = FALSE)
+      }
+      max(as.integer(Nsim), 10L)
     }
-    max(as.integer(Nsim), 10L)
-  }
-  if (R < Nsim_floor) {
-    warning("selsfm(): Nsim = ", R, " is below the ", Nsim_floor,
-      " that this sample size calls for. Simulated ML is consistent only if ",
-      "the draw count grows with n.",
-      call. = FALSE
-    )
-  }
+    if (R < Nsim_floor) {
+      warning("selsfm(): Nsim = ", R, " is below the ", Nsim_floor,
+        " that this sample size calls for. Simulated ML is consistent only if ",
+        "the draw count grows with n.",
+        call. = FALSE
+      )
+    }
 
-  absU <- abs(stats::qnorm(.sml_draws(
-    n_units = n_sel, n_draws = R, dim = 1L, sim_type = sim_type,
-    antithetics = antithetics, seed = seed
-  )[[1L]]))
+    absU <- abs(stats::qnorm(.sml_draws(
+      n_units = n_sel, n_draws = R, dim = 1L, sim_type = sim_type,
+      antithetics = antithetics, seed = seed
+    )[[1L]]))
+  } else {
+    R <- NA_integer_
+    sim_type <- NA_character_
+  }
 
   ## ---- starting values: OLS plus Olson's moment estimators ----------------
   ols <- stats::lm.fit(x = X, y = y)
@@ -236,6 +257,12 @@ selsfm <- function(selection,
     if (abs(rho) >= 1) return(.bail())
 
     r0 <- as.numeric(y - X %*% beta)
+    if (closed) {
+      ll_i <- .selsfm_greene_closed_ll(r0, a_i, su, sv, rho, S)
+      if (any(!is.finite(ll_i))) return(.bail())
+      if (isTRUE(per_obs)) return(ll_i)
+      return(-sum(ll_i))
+    }
     ## v_ir, one column per draw.
     v <- r0 + S * su * absU
     root <- sqrt(1 - rho^2)
@@ -315,6 +342,7 @@ selsfm <- function(selection,
     "coefficients", "std.errors", "t.values", "call"
   )
   results$inefdec <- isTRUE(inefdec)
+  if (closed) results$integration <- "closed"
   ## E[exp(-u) | e] under the same posterior as jlms, for
   ## efficiency(type = "bc"); `efficiency` is exp(-jlms) (A102).
   results$exp_u_hat <- .post$bc
@@ -381,4 +409,109 @@ selsfm <- function(selection,
   w <- exp(lw - apply(lw, 1L, max))
   w <- w / rowSums(w)
   list(u = rowSums(w * U), bc = rowSums(w * exp(-U)))
+}
+
+
+## Greene's (2010) per-observation log-likelihood in closed skew-normal form.
+.selsfm_greene_closed_ll <- function(r0, a_i, su, sv, rho, S) {
+  sig <- sqrt(su^2 + sv^2)
+  ss <- su * sv / sig
+  root <- sqrt(1 - rho^2)
+  mu <- -S * r0 * su^2 / sig^2
+  c1 <- rho * S / (sv * root)
+  c0 <- (rho * r0 / sv + a_i) / root
+  q <- sqrt(1 + (c1 * ss)^2)
+  log(2) - log(sig) + stats::dnorm(r0 / sig, log = TRUE) +
+    .log_pbvn(mu / ss, (c0 + c1 * mu) / q, c1 * ss / q)
+}
+
+## log P(X <= h, Y <= k) for a standard bivariate normal with scalar correlation r.
+.log_pbvn <- function(h, k, r) {
+  p <- .genz_bvnu(-h, -k, r)
+  out <- suppressWarnings(log(p))
+  tail <- !is.finite(out) | p < 1e-10
+  if (any(tail)) out[tail] <- .log_pbvn_quad(h[tail], k[tail], r)
+  out
+}
+
+## Genz (2004) BVNU: P(X > dh, Y > dk; r), vectorised in dh and dk.
+.genz_bvnu <- function(dh, dk, r) {
+  if (abs(r) < 0.3) {
+    w <- c(0.1713244923791705, 0.3607615730481384, 0.4679139345726904)
+    x <- c(-0.9324695142031522, -0.6612093864662647, -0.2386191860831970)
+  } else if (abs(r) < 0.75) {
+    w <- c(.04717533638651177, .1069393259953183, .1600783285433464,
+      .2031674267230659, .2334925365383547, .2491470458134029)
+    x <- c(-.9815606342467191, -.9041172563704750, -.7699026741943050,
+      -.5873179542866171, -.3678314989981802, -.1252334085114692)
+  } else {
+    w <- c(.01761400713915212, .04060142980038694, .06267204833410906,
+      .08327674157670475, .1019301198172404, .1181945319615184, .1316886384491766,
+      .1420961093183821, .1491729864726037, .1527533871307259)
+    x <- c(-.9931285991850949, -.9639719272779138, -.9122344282513259,
+      -.8391169718222188, -.7463319064601508, -.6360536807265150,
+      -.5108670019508271, -.3737060887154196, -.2277858511416451,
+      -.07652652113349733)
+  }
+  h <- dh
+  k <- dk
+  hk <- h * k
+  bvn <- 0
+  if (abs(r) < 0.925) {
+    hs <- (h * h + k * k) / 2
+    asr <- asin(r)
+    for (i in seq_along(x)) {
+      for (is in c(-1, 1)) {
+        sn <- sin(asr * (is * x[i] + 1) / 2)
+        bvn <- bvn + w[i] * exp((sn * hk - hs) / (1 - sn * sn))
+      }
+    }
+    return(bvn * asr / (4 * pi) + stats::pnorm(-h) * stats::pnorm(-k))
+  }
+  if (r < 0) {
+    k <- -k
+    hk <- -hk
+  }
+  as <- (1 - r) * (1 + r)
+  a <- sqrt(as)
+  bs <- (h - k)^2
+  c <- (4 - hk) / 8
+  d <- (12 - hk) / 16
+  asr <- -(bs / as + hk) / 2
+  bvn <- ifelse(asr > -100,
+    a * exp(asr) * (1 - c * (bs - as) * (1 - d * bs / 5) / 3 + c * d * as * as / 5), 0)
+  b <- sqrt(bs)
+  bvn <- bvn - ifelse(-hk < 100, exp(-hk / 2) * sqrt(2 * pi) * stats::pnorm(-b / a) * b *
+    (1 - c * bs * (1 - d * bs / 5) / 3), 0)
+  a <- a / 2
+  for (i in seq_along(x)) {
+    for (is in c(-1, 1)) {
+      xs <- (a * (is * x[i] + 1))^2
+      rs <- sqrt(1 - xs)
+      asr <- -(bs / xs + hk) / 2
+      bvn <- bvn + ifelse(asr > -100, a * w[i] * exp(asr) *
+        (exp(-hk * (1 - rs) / (2 * (1 + rs))) / rs - (1 + c * xs * (1 + d * xs))), 0)
+    }
+  }
+  bvn <- -bvn / (2 * pi)
+  if (r > 0) return(bvn + stats::pnorm(-pmax(h, k)))
+  pmax(-bvn + ifelse(k > h, stats::pnorm(k) - stats::pnorm(h), 0), 0)
+}
+
+## Tail fallback in logs: integrate over the variable with the smaller bound.
+.log_pbvn_quad <- function(h, k, r, n = 16L) {
+  m <- pmin(h, k)
+  M <- pmax(h, k)
+  s <- sqrt(1 - r * r)
+  gl <- .gauss_legendre_01(n)
+  br <- c(0, 2^(-10:4))
+  lw <- NULL
+  for (j in seq_len(length(br) - 1L)) {
+    L <- br[j + 1L] - br[j]
+    X <- outer(m, br[j] + L * gl$nodes, "-")
+    lw <- cbind(lw, stats::dnorm(X, log = TRUE) + stats::pnorm((M - r * X) / s, log.p = TRUE) +
+      matrix(log(L * gl$weights), length(m), n, byrow = TRUE))
+  }
+  mx <- apply(lw, 1L, max)
+  mx + log(rowSums(exp(lw - mx)))
 }
