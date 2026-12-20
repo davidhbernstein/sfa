@@ -203,3 +203,10 @@ test_that("residuals() on a `y ~ .` fit drops the rows the fit dropped", {
   expect_equal(r, residuals(f_exp), tolerance = 1e-6)
   expect_length(predict(f_dot, type = "response"), n - 2L)
 })
+
+test_that("predict(type = \"response\") refuses newdata (#178)", {
+  d <- cs_small(N = 150)
+  fit <- sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d)
+  expect_error(predict(fit, newdata = d[1:5, ], type = "response"),
+    "only available for the estimation sample", fixed = TRUE)
+})
