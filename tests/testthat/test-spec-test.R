@@ -214,3 +214,12 @@ test_that("component simulators hit the standard deviation they are asked for", 
     expect_true(all(x >= 0))
   }
 })
+
+test_that("spec_test() refuses too few bootstrap replicates (#178)", {
+  set.seed(178)
+  n <- 150
+  d <- data.frame(x1 = runif(n))
+  d$y <- 1 + 0.5 * d$x1 + rnorm(n, 0, 0.2) - abs(rnorm(n, 0, 0.4))
+  f <- sfm(y ~ x1, model_name = "NHN", data = d)
+  expect_error(spec_test(f, B = 5), "`B` must be a single number >= 19")
+})

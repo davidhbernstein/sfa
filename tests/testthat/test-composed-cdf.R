@@ -94,3 +94,7 @@ test_that("composed_cdf() takes NHN COLS scales and refuses het fits", {
   h <- sfm(y ~ x, model_name = "NHN", uhet = ~z, data = d)
   expect_error(composed_cdf(h, data = d), "not supported for covariate-dependent")
 })
+
+test_that("composed_cdf() refuses an object that is not a fit (#178)", {
+  expect_error(composed_cdf(list(a = 1)), "must be an \"sfareg\" fit", fixed = TRUE)
+})
