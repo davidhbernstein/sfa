@@ -10,7 +10,7 @@ returned a wrong or irreproducible result without an error or a warning, and
 several fixes change estimates. `NEWS.md` groups them so that a user can see
 what to re-run:
 
-* **Breaking changes** (seven items). For example, `ttsfm()` now reports its
+* **Breaking changes** (eight items). For example, `ttsfm()` now reports its
   scales on their natural scale under their own names, and `Method` accepts
   only `"L-BFGS-B"`, because other methods dropped the bounds that keep the
   scales positive.
@@ -100,6 +100,11 @@ expectation.
 * GitHub Actions: ubuntu-latest (release, devel, oldrel-1), macos-latest,
   windows-latest
 * win-builder (R-devel and R-release)
+
+win-builder reports 1 NOTE, `CRAN incoming feasibility`: possibly misspelled
+words in DESCRIPTION. They are the surnames of the cited authors (Aigner,
+Lovell, Meeusen, Broeck, Colombi, Kumbhakar, Vittadini, Amsler, Prokhorov) and
+"heteroskedasticity", all spelled correctly.
 
 ## Notes for the reviewer
 
