@@ -86,3 +86,15 @@ test_that("the firm integral stays accurate when sigma_v is small next to sigma_
     }
   }
 })
+
+test_that("the exponential density reaches the normal as sigma_u goes to zero", {
+  ## e / su and sv^2 / (2 su^2) used to cancel into a log-likelihood of +1e19 at the lower bound (#188).
+  e <- seq(-2, 2, by = 0.01)
+  for (su in c(1e-3, 1e-8, 1e-15)) {
+    expect_equal(sfa:::.tfe_il_dens("exponential", c(su, 0.3))$lf(e), dnorm(e, sd = 0.3, log = TRUE),
+      tolerance = 1e-2 * su / 1e-3 + 1e-9)
+  }
+  d <- sfa:::.tfe_il_dens("exponential", c(0.4, 0.3))
+  old <- -log(0.4) + e / 0.4 + 0.3^2 / (2 * 0.4^2) + pnorm(-e / 0.3 - 0.3 / 0.4, log.p = TRUE)
+  expect_equal(d$lf(e), old, tolerance = 1e-12)
+})
