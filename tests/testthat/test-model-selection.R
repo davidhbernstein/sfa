@@ -273,3 +273,90 @@ test_that("df falls back to the reported count when a fit has no optimizer", {
   expect_true(is.na(as.numeric(ll)))
   expect_equal(attr(ll, "df"), length(coef(f)))
 })
+
+test_that("logLik() and TIC() name the estimator that has no likelihood", {
+  d <- .rp2_data()
+  f <- sfm(y ~ x1 + x2, data = d, model_name = "NHN", estimator = "cols")
+  expect_warning(logLik(f), "estimator = \"cols\"")
+  expect_error(TIC(f), "estimator = \"cols\"")
+  expect_no_warning(try(TIC(f), silent = TRUE))
+  g <- sfm(y ~ x1 + x2, data = d, model_name = "NHN", estimator = "cmle")
+  expect_error(TIC(g), "cmle")
+})
+
+test_that("vuong() refuses robust fits and a weighted/unweighted pair", {
+  skip_on_cran()
+  d <- .rpdt_cs(500, 5)
+  f1 <- sfm(y ~ x1, model_name = "NHN", data = d, keep_objective = TRUE)
+  f2 <- sfm(y ~ x1, model_name = "NE", data = d, keep_objective = TRUE)
+  fr <- sfm(y ~ x1, model_name = "NHN", data = d, keep_objective = TRUE,
+    robust = "mdpd")
+  expect_error(vuong(fr, f2), "robust divergence")
+  ## Constant weights of 2 doubled every contribution of one fit only.
+  fw <- sfm(y ~ x1, model_name = "NHN", data = d, keep_objective = TRUE,
+    weights = rep(2, nrow(d)), wscale = FALSE)
+  expect_error(vuong(fw, f2), "only one of the two fits has `weights`")
+  expect_true(is.finite(vuong(f1, f2)$statistic))
+})
+
+test_that("TIC() and vuong() name what they need (#178)", {
+  d <- ms_data(n = 300)
+  f <- ms_fit(d, "NHN")
+  ## No Hessian on the fit.
+  g <- f
+  g$opt$hessian <- NULL
+  g$optHessian <- FALSE
+  expect_error(TIC(g), "this fit stores no Hessian", fixed = TRUE)
+  expect_error(TIC(g), "Refit with optHessian = TRUE", fixed = TRUE)
+  ## A Hessian that is not finite.
+  h <- f
+  h$opt$hessian[1, 1] <- NA_real_
+  expect_error(TIC(h), "the stored Hessian is not finite", fixed = TRUE)
+  ## vuong()'s level.
+  e <- ms_fit(d, "NE")
+  for (lv in list(0, 1, c(0.05, 0.1), NA_real_)) {
+    expect_error(vuong(f, e, level = lv),
+      "`level` must be a single number in (0, 1)", fixed = TRUE)
+  }
+})
+
+test_that("vuong() warns when the fits name different data or weights (#178)", {
+  skip_on_cran()
+  d <- ms_data(n = 300)
+  d2 <- d
+  f <- ms_fit(d, "NHN")
+  e <- sfm(y ~ x1 + x2, model_name = "NE", data = d2, keep_objective = TRUE)
+  expect_warning(vuong(f, e), "the two fits name different `data` arguments",
+    fixed = TRUE)
+  w1 <- rep(1, nrow(d))
+  w2 <- rep(1, nrow(d))
+  fw <- sfm(y ~ x1 + x2, model_name = "NHN", data = d, keep_objective = TRUE,
+    weights = w1)
+  ew <- sfm(y ~ x1 + x2, model_name = "NE", data = d, keep_objective = TRUE,
+    weights = w2)
+  expect_warning(vuong(fw, ew), "the two fits name different `weights`",
+    fixed = TRUE)
+})
+
+test_that("vuong() names a stored likelihood it cannot use (#178)", {
+  set.seed(178)
+  n <- 150
+  d <- data.frame(x1 = runif(n), x2 = runif(n))
+  d$y <- 1 + 0.5 * d$x1 + 0.3 * d$x2 + rnorm(n, 0, 0.2) - abs(rnorm(n, 0, 0.4))
+  a <- sfm(y ~ x1 + x2, model_name = "NHN", data = d, keep_objective = TRUE)
+  b <- sfm(y ~ x1 + x2, model_name = "NE", data = d, keep_objective = TRUE)
+  g <- a; g$opt$par <- NULL
+  expect_error(vuong(g, b), "this fit has no parameter vector")
+  g <- a; g$objective <- function(par, per_obs = FALSE) {
+    if (per_obs) stop("old closure") else 0
+  }
+  expect_error(vuong(g, b), "does not accept `per_obs`")
+  g <- a; ob <- a$objective
+  g$objective <- function(par, per_obs = FALSE) {
+    v <- ob(par, per_obs = per_obs)
+    if (per_obs) v[3] <- NaN
+    v
+  }
+  expect_error(vuong(g, b), "1 of 150 per-observation log-likelihood differences are not finite",
+    fixed = TRUE)
+})

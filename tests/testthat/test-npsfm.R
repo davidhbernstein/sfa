@@ -258,3 +258,82 @@ test_that("SVKZ reports a score for every observation, floored or not", {
     expect_equal(f$u_hat[k], pmax(if (cost) f$residuals[k] else -f$residuals[k], 0))
   }
 })
+
+test_that("efficiency() and plot() work on an npsfm fit", {
+  set.seed(5); n <- 200
+  x <- runif(n, 1, 5)
+  d <- data.frame(y = log(x) + rnorm(n, sd = 0.1) - abs(rnorm(n, sd = 0.3)), x = x)
+  f <- suppressWarnings(npsfm(y ~ x, data = d))
+  skip_if(is.null(f$exp_u_hat), "this npsfm model stores no efficiency scores")
+  expect_equal(efficiency(f), f$exp_u_hat)
+  expect_error(efficiency(f, "mode"), "mode")
+  pdf(NULL); on.exit(dev.off())
+  expect_no_error(plot(f))
+})
+
+## ---- plot.npsfareg() ------------------------------------------------------
+
+test_that("plot.npsfareg() plots the transformed response on the rows kept", {
+  set.seed(12); n <- 120
+  x <- runif(n, 1, 4)
+  d <- data.frame(q = exp(1 + 0.5 * log(x) + rnorm(n, 0, 0.1) - abs(rnorm(n, 0, 0.3))),
+    x = x)
+  d$x[3] <- NA
+  f <- npsfm(log(q) ~ x, data = d, method = "FLW", bw = 0.5)
+  expect_equal(f$frontier + f$residuals, log(d$q[-3]))
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  ## It used to read the raw q column of the full data and fail on the length.
+  expect_no_error(plot(f))
+})
+
+test_that("npsfm(method = \"SVKZ\") uses a supplied bw", {
+  skip_on_cran()
+  skip_if_not_installed("np")
+  set.seed(11)
+  n <- 120
+  x <- runif(n, 1, 3)
+  d <- data.frame(x = x, y = log(x) + 1 + rnorm(n, 0, 0.2) - abs(rnorm(n, 0, 0.4)))
+  a <- npsfm(y ~ x, data = d, method = "SVKZ", bw = 0.3)
+  b <- npsfm(y ~ x, data = d, method = "SVKZ", bw = 3)
+  expect_equal(as.numeric(a$bws$r1$bw), 0.3)
+  expect_equal(as.numeric(a$bws$r3$bw), 0.3)
+  expect_equal(as.numeric(b$bws$r2$bw), 3)
+  expect_false(isTRUE(all.equal(a$frontier, b$frontier)))
+})
+
+test_that("npsfm() refuses a factor covariate for PSZ and MY with a clear error", {
+  skip_if_not_installed("np")
+  set.seed(11)
+  n <- 60
+  d <- data.frame(x = runif(n, 1, 3), g = factor(sample(c("a", "b"), n, TRUE)))
+  d$y <- log(d$x) + rnorm(n, 0, 0.2) - abs(rnorm(n, 0, 0.4))
+  expect_error(npsfm(y ~ x + g, data = d, method = "PSZ"), "must be numeric")
+  expect_error(npsfm(y ~ x + g, data = d, method = "MY"), "must be numeric")
+})
+
+test_that("npsfm(FLW, dist = 'gamma') refuses wrong-skew residuals", {
+  skip_on_cran()
+  skip_if_not_installed("np")
+  set.seed(2)
+  n <- 300
+  x <- runif(n, 1, 3)
+  ## Positively skewed composed error: a cost-type sample fitted as production.
+  d <- data.frame(x = x, y = log(x) + rnorm(n, 0, 0.2) + abs(rnorm(n, 0, 0.4)))
+  expect_warning(
+    f <- npsfm(y ~ x, data = d, dist = "gamma", bw = 0.3),
+    "do not identify a gamma"
+  )
+  ## Used to be sigma_u < 0 and a NEGATIVE mean correction.
+  expect_true(is.na(f$theta))
+  expect_true(is.na(f$sigma.u))
+  expect_equal(f$mean.correction, 0)
+  expect_equal(f$frontier, f$conditional.mean)
+})
+
+test_that("npsfm() refuses a bad `cores` and a formula with no covariate (#178)", {
+  skip_if_not_installed("np")
+  g <- np_data(30)
+  expect_error(npsfm(y ~ x1, data = g$d, cores = 0), "`cores` must be a positive whole number")
+  expect_error(npsfm(y ~ 1, data = g$d), "needs at least one covariate")
+})

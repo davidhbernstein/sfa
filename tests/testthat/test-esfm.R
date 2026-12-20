@@ -120,3 +120,84 @@ test_that("symmetry_test() is chi-square(1), not a mixture", {
   d0 <- data.frame(y = 0.9 + 0.6 * lx1 + 0.5 * lx2 + rnorm(n, 0, 1), lx1, lx2)
   expect_gt(symmetry_test(esfm(y ~ lx1 + lx2, data = d0))$p.value, 0.05)
 })
+
+test_that("the exponential esfm density tends to the normal as gamma -> 0-", {
+  w <- c(-1.5, -0.3, 0, 0.3, 1)
+  for (g in c(-1e-6, -1e-8, -1e-12, -1e-300)) {
+    ld <- .esfm_logdens(w, g, 0.4, "exponential")
+    ## The density differs from N(0, sv^2) by O(gamma); it used to differ by
+    ## O(1) here, from cancellation between two log Phi values near -sv/g.
+    expect_lt(max(abs(ld - stats::dnorm(w, 0, 0.4, log = TRUE))), 1e-4,
+      label = paste("gamma =", g))
+  }
+})
+
+test_that("the exponential esfm density at gamma < 0 matches direct integration", {
+  a0 <- .HMS$exponential$a0
+  ref <- function(w, g, sv) {
+    g <- abs(g); B <- a0 * g
+    vapply(w, function(wi) log(stats::integrate(function(u) {
+      stats::dnorm(wi + u, 0, sv) * exp((u - B) / g) / (g * (1 - exp(-a0)))
+    }, 0, B, rel.tol = 1e-12)$value), numeric(1))
+  }
+  for (g in c(-2, -0.5, -0.01)) for (sv in c(0.1, 0.4, 2)) {
+    w <- c(-3, -1, -0.3, 0, 0.3, 1, 3) * sv
+    expect_equal(.esfm_logdens(w, g, sv, "exponential"), ref(w, g, sv),
+      tolerance = 1e-8, label = paste(g, sv))
+  }
+  ## Still a density near the boundary.
+  expect_equal(stats::integrate(function(w) {
+    exp(.esfm_logdens(w, -1e-7, 0.4, "exponential"))
+  }, -5, 5)$value, 1, tolerance = 1e-6)
+})
+
+test_that("the exponential esfm efficiency at gamma < 0 is stable and correct", {
+  a0 <- .HMS$exponential$a0
+  X <- matrix(1, 5, 1, dimnames = list(NULL, "(Intercept)"))
+  te_at <- function(g, sv, w) {
+    fit <- list(gamma = g, sigma_v = sv, dist = "exponential", inefdec = TRUE,
+      out = cbind(par = c(gamma = g, sigv = sv, "(Intercept)" = 0)))
+    .esfm_te(fit, w, X)
+  }
+  ref <- function(w, g, sv) {
+    g <- abs(g); B <- a0 * g
+    vapply(w, function(wi) {
+      k <- function(u) stats::dnorm(wi + u, 0, sv) * exp((u - B) / g)
+      stats::integrate(function(u) exp(-u) * k(u), 0, B, rel.tol = 1e-12)$value /
+        stats::integrate(k, 0, B, rel.tol = 1e-12)$value
+    }, numeric(1))
+  }
+  for (g in c(-1.5, -0.05, -1e-3)) {
+    w <- c(-3, -1, 0, 1, 3) * 0.4
+    expect_equal(te_at(g, 0.4, w), ref(w, g, 0.4), tolerance = 1e-8, label = g)
+  }
+  ## As gamma -> 0- there is no inefficiency left.
+  expect_equal(te_at(-1e-9, 0.4, c(-1, -0.5, 0, 0.5, 1)), rep(1, 5), tolerance = 1e-8)
+})
+
+test_that("a wrongly skewed exponential sample no longer gets a spurious fit", {
+  skip_on_cran()
+  a0 <- .HMS$exponential$a0
+  set.seed(7); n <- 500; x <- rnorm(n); B <- a0 * 0.6
+  uu <- B - rexp(n * 3, 1 / 0.6); uu <- uu[uu >= 0][1:n]
+  d <- data.frame(y = 1 + 0.5 * x + rnorm(n, 0, 0.3) - uu, x)
+  f <- esfm(y ~ x, d, dist = "exponential")
+  ## It used to stop at gamma ~ -1e-8 with a log-likelihood ~90 above the
+  ## restricted one (LR p ~ 1e-41). The likelihood is continuous at gamma = 0,
+  ## so a fit that close to 0 cannot be far above the normal one.
+  expect_lt(f$lr_symmetry, 20)
+  expect_gt(abs(f$gamma), 0.1)
+  expect_equal(f$logLik, sum(.esfm_logdens(
+    d$y - f$coefficients[["(Intercept)"]] - f$coefficients[["x"]] * d$x,
+    f$gamma, f$sigma_v, "exponential")), tolerance = 1e-10)
+  expect_true(all(f$Efficiency > 0 & f$Efficiency <= 1))
+})
+
+test_that("esfm() refuses a formula it cannot fit, and prints a fit (#178)", {
+  d <- .hms_gen(150, 0.4, 0.2, 178)
+  expect_error(esfm(~ lx1, data = d), "must be a two-sided formula", fixed = TRUE)
+  expect_error(esfm(y ~ lx1 | lx2, data = d), "must not contain a `|` segment", fixed = TRUE)
+  f <- esfm(y ~ lx1 + lx2, data = d)
+  expect_output(print(f), "Extended stochastic frontier", fixed = TRUE)
+  expect_error(TIC(f), "esfm() keeps neither its Hessian", fixed = TRUE)
+})

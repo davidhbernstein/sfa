@@ -95,3 +95,19 @@ test_that("texreg DISPATCHES on a fit, not just on an extracted object", {
   expect_true(any(grepl("x2", out, fixed = TRUE)))
   expect_false(any(grepl("does not support|Neither texreg", out)))
 })
+
+test_that("texreg::extract() dispatches on an esfm() fit (class c('esfm', 'sfareg'))", {
+  skip_on_cran()
+  skip_if_not_installed("texreg")
+  set.seed(3)
+  n <- 200
+  lx1 <- rnorm(n, 1.5, 0.3)
+  lx2 <- rnorm(n, 1.8, 0.3)
+  y <- 0.9 + 0.6 * lx1 + 0.5 * lx2 + rnorm(n, 0, 0.25) - abs(rnorm(n, 0, 0.5))
+  d <- data.frame(y, lx1, lx2)
+  f <- esfm(y ~ lx1 + lx2, data = d)
+  tr <- texreg::extract(f)
+  expect_s4_class(tr, "texreg")
+  expect_equal(tr@coef.names, rownames(f$out))
+  expect_equal(tr@coef, unname(f$out[, "par"]))
+})

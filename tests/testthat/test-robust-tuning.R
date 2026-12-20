@@ -394,3 +394,29 @@ test_that("print() names the objective it is showing", {
   expect_output(print(rob), "mdpd objective \\(NOT a log likelihood\\)")
   expect_failure(expect_output(print(rob), "^log likelihood:"))
 })
+
+test_that("calibrate_c() reports the ratio actually reached", {
+  msg <- NULL
+  r <- withCallingHandlers(
+    calibrate_c(0.3, 0.6, "mlqe", target = 100, range = c(0.01, 0.05)),
+    warning = function(w) {
+      msg <<- conditionMessage(w)
+      invokeRestart("muffleWarning")
+    }
+  )
+  reached <- sfa:::.weight_ratio("mlqe", 0.3, 0.6, as.numeric(r), 3)
+  expect_lt(reached, 100)
+  expect_match(msg, format(reached, digits = 4), fixed = TRUE)
+})
+
+test_that("hscore_select() and calibrate_c() name what they need (#178)", {
+  set.seed(178)
+  n <- 150
+  d <- data.frame(x1 = runif(n))
+  d$y <- 1 + 0.5 * d$x1 + rnorm(n, 0, 0.2) - abs(rnorm(n, 0, 0.4))
+  expect_error(hscore_select(list(a = 1)), "needs a fit from sfm()", fixed = TRUE)
+  f <- sfm(y ~ x1, model_name = "NE", data = d)
+  expect_error(hscore_select(f), "this fit is 'NE'", fixed = TRUE)
+  expect_error(calibrate_c(-1, 1), "sigma_v must be positive")
+  expect_error(calibrate_c(1, -1), "sigma_u must be positive")
+})

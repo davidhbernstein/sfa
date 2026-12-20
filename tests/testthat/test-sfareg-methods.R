@@ -134,3 +134,79 @@ test_that("vcov(type = \"bhhh\") is an alternative to the Hessian, not a copy of
 
   expect_error(vcov(f, type = "nonsense"))
 })
+
+test_that("print() returns the fit invisibly and names the model", {
+  d <- .rpe_data()
+  f <- sfm(yp ~ x, data = d, model_name = "NHN")
+  out <- capture.output(r <- withVisible(print(f)))
+  expect_false(r$visible)
+  expect_identical(r$value, f)
+  expect_true(any(grepl("Model: NHN", out, fixed = TRUE)))
+})
+
+test_that("fitted/residuals/predict drop the rows a determinant argument dropped", {
+  d <- .rpe_data()
+  d$z[c(5, 17)] <- NA
+  d$w[c(3, 40)] <- NA
+  check <- function(f, info) {
+    n <- nobs(f)
+    expect_length(fitted(f), n)
+    expect_length(residuals(f), n)
+    expect_no_warning(r <- predict(f, type = "response"))
+    expect_length(r, n)
+  }
+  fu <- sfm(yp ~ x, data = d, model_name = "NHN", uhet = ~z)
+  expect_equal(nobs(fu), 298L)
+  check(fu, "uhet")
+  fv <- sfm(yp ~ x, data = d, model_name = "NHN", vhet = ~w)
+  check(fv, "vhet")
+  dz <- as.data.frame(data_gen_cs(N = 200, rand = 1, sig_u = 0.5, sig_v = 0.2, cons = 1,
+    beta1 = 0.5, beta2 = 0.3, a = 5, mu = 0.1))
+  set.seed(9)
+  dz$w <- rnorm(200)
+  dz$w[c(5, 6)] <- NA
+  fz <- suppressWarnings(zsfm(y_zisf ~ x1 + x2, data = dz, model_name = "ZISF", vhet = ~w))
+  expect_equal(nobs(fz), 198L)
+  expect_length(fitted(fz), 198L)
+  expect_length(residuals(fz), 198L)
+})
+
+test_that("predict(newdata) on a `y ~ .` fit takes its terms from the estimation data", {
+  skip_on_cran()
+  set.seed(1)
+  n <- 300
+  d <- data.frame(x1 = rnorm(n), f = factor(sample(c("a", "b", "c"), n, TRUE)))
+  d$y <- 1 + 0.5 * d$x1 + 0.8 * (d$f == "b") + rnorm(n, 0, 0.3) -
+    abs(rnorm(n, 0, 0.5))
+  f_dot <- sfm(y ~ ., data = d, model_name = "NHN")
+  cf <- coef(f_dot)
+  ## An extra column, and a factor carrying only some of the levels: the
+  ## prediction used to drop the "fb" effect from the first row.
+  nd <- data.frame(x1 = c(0, 0), f = factor(c("b", "c")), id = 1:2)
+  want <- cf[["(Intercept)"]] + c(cf[["fb"]], cf[["fc"]])
+  expect_equal(predict(f_dot, newdata = nd), want, tolerance = 1e-10)
+  expect_equal(predict(f_dot, newdata = nd[, 1:2]), want, tolerance = 1e-10)
+})
+
+test_that("residuals() on a `y ~ .` fit drops the rows the fit dropped", {
+  skip_on_cran()
+  set.seed(2)
+  n <- 200
+  d <- data.frame(x1 = rnorm(n), x2 = rnorm(n))
+  d$y <- 1 + 0.5 * d$x1 + rnorm(n, 0, 0.3) - abs(rnorm(n, 0, 0.5))
+  d$x1[c(4, 9)] <- NA
+  f_dot <- sfm(y ~ ., data = d, model_name = "NE")
+  f_exp <- sfm(y ~ x1 + x2, data = d, model_name = "NE")
+  expect_equal(nobs(f_dot), n - 2L)
+  r <- expect_no_warning(residuals(f_dot))
+  expect_length(r, n - 2L)
+  expect_equal(r, residuals(f_exp), tolerance = 1e-6)
+  expect_length(predict(f_dot, type = "response"), n - 2L)
+})
+
+test_that("predict(type = \"response\") refuses newdata (#178)", {
+  d <- cs_small(N = 150)
+  fit <- sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d)
+  expect_error(predict(fit, newdata = d[1:5, ], type = "response"),
+    "only available for the estimation sample", fixed = TRUE)
+})

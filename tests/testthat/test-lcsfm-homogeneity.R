@@ -277,3 +277,33 @@ test_that("chisq01 does NOT warn on LCM_CN, and carries its measured size", {
   ## Real contamination, so it should be found.
   expect_lt(tt$p.value, 0.01)
 })
+
+test_that("print.sfa_mlrt() does not call a rounding-level negative statistic an optimizer failure", {
+  skip_on_cran()
+  set.seed(5)
+  n <- 300
+  x <- rnorm(n)
+  d <- data.frame(x = x, y = 1 + 0.5 * x + rnorm(n, 0, 0.3) - abs(rnorm(n, 0, 0.6)))
+  f <- suppressWarnings(lcsfm(y ~ x, "LCM_CN", data = d))
+  h <- suppressWarnings(lcsfm_homogeneity(f, null = "chisq01"))
+  h$statistic[] <- -5.4e-10
+  expect_false(any(grepl("optimizer failure", capture.output(print(h)))))
+  h$statistic[] <- -2
+  expect_true(any(grepl("optimizer failure", capture.output(print(h)))))
+})
+
+test_that("lcsfm_homogeneity() names what it cannot test (#178)", {
+  skip_on_cran()
+  d <- lcm_one_class(n = 150)
+  d$z1 <- rnorm(nrow(d))
+  f <- suppressWarnings(lcsfm(y ~ x1, model_name = "LCM", data = d, n_class = 2))
+  fz <- suppressWarnings(lcsfm(y ~ x1 | z1, model_name = "LCM_Z", data = d, n_class = 2))
+  expect_error(lcsfm_homogeneity(fz), "\"LCM_Z\" drives the class probabilities", fixed = TRUE)
+  expect_error(lcsfm_homogeneity(f, B = 5), "`B` must be a single number >= 19", fixed = TRUE)
+  f1 <- f; f1$n_class <- 1
+  expect_error(lcsfm_homogeneity(f1, null = "chisq01"), "no homogeneity to test against")
+  f2 <- f; f2$call <- NULL
+  expect_error(lcsfm_homogeneity(f2, null = "chisq01"), "did not retain its call")
+  f3 <- f; f3$data <- NULL; f3$call$data <- quote(.no_such_data_178)
+  expect_error(lcsfm_homogeneity(f3, null = "chisq01"), "could not be recovered from its call")
+})
