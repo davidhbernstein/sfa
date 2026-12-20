@@ -3,7 +3,7 @@
 \title{Panel Stochastic Frontier Models}
 \description{Function to implement various panel data stochastic frontier estimators}
 \usage{psfm(formula, model_name = c("TRE_Z", "GTRE_Z", "TRE",
-                    "GTRE", "GTRE_FML", "TFE", "TFE_WMLE", "FD",
+                    "GTRE", "GTRE_FML", "TFE", "TFE_WMLE", "TFE_IL", "FD",
                     "GTRE_SEQ1", "GTRE_SEQ2", "SSFE",
                     "PL80", "PL80_MVTN", "BC92", "K1990", "K1990modified",
                     "CSS", "LS", "SSRE", "SSCRE", "KSS"), data,
@@ -17,6 +17,7 @@
                     estimator = c("fiml", "sml", "seq1", "seq2"),
                     collinear_action = c("start_only", "error", "warn_drop"),
                     time = NULL, tfe_lambda_max = 100,
+                    tfe_udist = c("hnormal", "exponential"),
                     keep_objective = FALSE, kss_L = "auto",
                     kss_smooth = "auto", kss_L_max = 7L, mundlak = NULL,
                     sim_type = c("halton", "sobol", "torus", "uniform"),
@@ -38,6 +39,7 @@
   \item{\code{"GTRE_SEQ1"}, \code{"GTRE_SEQ2"}}{two-step/moment-based estimators of the four-component model. Not maximum likelihood: no \code{logLik()}.}
   \item{\code{"TFE"}}{Greene's (2005) true fixed effects. \bold{Changed meaning in 1.1.3}; see \sQuote{Details}.}
   \item{\code{"TFE_WMLE"}}{Chen, Schmidt and Wang's (2014) within maximum-likelihood estimator. Every unit needs at least two observations: the within transformation leaves nothing of a unit observed once, and \code{psfm()} stops naming it.}
+  \item{\code{"TFE_IL"}}{true fixed effects by the integrated likelihood of Bellio and Grassetti (2024): consistent for fixed \eqn{T}, with half-normal or exponential inefficiency (\code{tfe_udist}).}
   \item{\code{"FD"}}{the first-difference estimator of Wang and Ho (2010).}
   \item{\code{"SSFE"}}{Schmidt and Sickles' (1984) fixed-effects estimator, inefficiency read off the firm effects. Not maximum likelihood: no \code{logLik()}.}
   \item{\code{"CSS"}}{Cornwell, Schmidt and Sickles (1990): a firm-specific quadratic in time, so inefficiency varies over time and firms may cross over. Not maximum likelihood: no \code{logLik()}.}
@@ -86,6 +88,7 @@ The older names remain and are unchanged: \code{"GTRE_FML"}, \code{"GTRE_SEQ1"} 
 On an \bold{unbalanced} panel \code{"fiml"} cannot be fitted. If you took the default, \code{psfm()} warns and falls back to \code{"sml"}. If you asked for \code{"fiml"} explicitly it errors.}
   \item{collinear_action}{One of \code{"start_only"} (default), \code{"error"}, or \code{"warn_drop"}. Controls what happens when the \emph{between-individual} design matrix used for starting values is rank deficient. This is checked separately from the pooled design because the two can differ: time dummies, for example, are estimable pooled but collapse onto the intercept once averaged within each unit, which breaks the random-effects initialization. \code{"start_only"} keeps the model you asked for, drops the offending columns from the starting-value regression only, and takes their starts from pooled OLS; \code{"error"} stops and names the columns; \code{"warn_drop"} removes those terms from the model. All three report what was found. Only relevant to the models initialized by a random-effects regression (\code{GTRE}, \code{TRE} and their \code{_Z}/\code{SEQ} variants).}
   \item{time}{Character. Name of a time-period column in \code{data}, used by the error-components frontier models (\code{"PL80"}, \code{"BC92"}, \code{"K1990"}, \code{"K1990modified"}). If \code{NULL} (the default) and \code{data} is a \code{plm::pdata.frame}, its time index is used (from 1.3.0; earlier versions ignored it); otherwise a sequential within-individual time index is built from row order, which assumes \code{data} is sorted chronologically within each individual and has no gaps. Naming a column that \code{data} does not have is an error.}
+  \item{tfe_udist}{The inefficiency distribution of \code{model_name = "TFE_IL"}: \code{"hnormal"} (default) or \code{"exponential"}. Refused for every other model.}
   \item{tfe_lambda_max}{Numeric. Upper bound on \eqn{\lambda = \sigma_u/\sigma_v} when fitting \code{model_name = "TFE"}; ignored by every other model. Defaults to \code{100}, so \eqn{\sigma_v} cannot fall below about 1\% of \eqn{\sigma}. It guards against a degeneracy of Greene's likelihood (see \sQuote{Details}); it is not a convergence tolerance. A fit that pins at the bound warns and should not be read as an estimate of \eqn{\lambda}.}
 \item{keep_objective}{Retain the likelihood closure on the fitted object as \code{$objective}, for every \code{model_name} fit by maximum likelihood: the simulated-ML models \code{"GTRE"}, \code{"TRE"}, \code{"GTRE_Z"} and \code{"TRE_Z"}, and, from 1.3.0, the closed-form likelihoods \code{"GTRE_FML"}, \code{"TFE_WMLE"}, \code{"FD"}, \code{"PL80"}, \code{"PL80_MVTN"}, \code{"BC92"}, \code{"K1990"} and \code{"K1990modified"}. This lets the log-likelihood be evaluated away from the optimum, which profiling requires; \code{\link{sfa_diagnostics}} uses it. \code{FALSE} by default, since the closure captures the data and the draws. From 1.3.0 the closure also accepts \code{per_obs = TRUE}, returning one log-likelihood contribution per \emph{firm} (firms are the independent units), so the score-based tools work on these fits: \code{\link{influence_sfa}}, \code{vcov(type = "bhhh")}, the \pkg{sandwich} methods, \code{\link{TIC}} and \code{\link{vuong}}. Their rows and sandwich standard errors are firm-level, i.e. clustered by firm. The other \code{model_name}s (\code{"TFE"}, \code{"SSFE"}, \code{"SSRE"}, \code{"SSCRE"}, \code{"CSS"}, \code{"LS"}, \code{"KSS"}, \code{"GTRE_SEQ1"} and \code{"GTRE_SEQ2"}) are not fit by maximum likelihood here, so they have no score matrix; for those the argument has no effect and \code{psfm()} warns.}
 \item{kss_L}{\code{"KSS"} only. The dimension \eqn{L} of the factor space. \code{"auto"} (the default) selects it by the Bai and Ng (2002) \eqn{IC_{p2}} criterion; give a whole number of at least 1 to fix it.}
@@ -122,6 +125,7 @@ On an \bold{unbalanced} panel \code{"fiml"} cannot be fitted. If you took the de
  \code{"GTRE_SEQ2"} \tab four components in two steps, moment second stage \tab \eqn{T} is large; inconsistent for fixed \eqn{T} \cr
  \code{"TFE"} \tab Greene's true fixed effects \tab firm effects may correlate with the regressors; long panels \cr
  \code{"TFE_WMLE"} \tab within ML true fixed effects (Chen, Schmidt and Wang 2014) \tab as \code{"TFE"}, on short panels \cr
+ \code{"TFE_IL"} \tab true fixed effects by the integrated likelihood (Bellio and Grassetti 2024) \tab as \code{"TFE_WMLE"}; exponential inefficiency too \cr
  \code{"FD"} \tab first differences (Wang and Ho 2010) \tab fixed effects with inefficiency determinants \cr
  \code{"PL80"} \tab time-invariant inefficiency (Pitt and Lee 1980) \tab inefficiency is constant within a firm \cr
  \code{"BC92"} \tab inefficiency decaying exponentially (Battese and Coelli 1992) \tab inefficiency trends smoothly over time \cr
@@ -253,6 +257,8 @@ Caveats:
   \item \bold{Both problems shrink as \eqn{T} grows.} On short panels \code{"TFE"} pins at the bound; on long ones it converges and \code{tfe_lambda_max} is irrelevant. \code{"TFE_WMLE"} is unaffected by \eqn{T} either way.
 }
 
+\code{"TFE_IL"} is the integrated-likelihood estimator of Bellio and Grassetti (2024). Each \eqn{\alpha_i} is integrated out of the likelihood under a flat measure, \eqn{L_i = \int \prod_t f(y_{it} - \alpha - x_{it}'\beta)\,d\alpha}, which they show is a marginal likelihood free of the incidental parameters, so the estimator is consistent for fixed \eqn{T}. The integral is evaluated by adaptive Gauss-Hermite quadrature (25 nodes) at each firm's mode. With \code{tfe_udist = "hnormal"} (the default) it gives Chen, Schmidt and Wang's estimator, \code{"TFE_WMLE"}, to optimizer precision, in the same \code{(lambda, sig, frontier)} layout. With \code{tfe_udist = "exponential"} the inefficiency is exponential with mean \code{sigu}, the layout is \code{(sigu, sigv, frontier)}, and no within transformation is available. \code{exp_u_hat} is \eqn{E[\exp(-u_{it}) \mid y_i]} under the same flat measure, integrating over \eqn{\alpha_i} rather than plugging in an estimate of it; \code{u_hat} is \eqn{E[u_{it} \mid y_i]}, and \code{r_hat_m} is \eqn{E[\alpha_i \mid y_i]}. Its log-likelihood is that of the data with the intercepts integrated out, comparable across \code{tfe_udist} but not with \code{"TFE"} or \code{"TFE_WMLE"}. \code{psfm_bootstrap()} does not support it.
+
 \code{"FD"} is the first-difference estimator of Wang and Ho (2010), which also removes the fixed effect and lets determinants scale inefficiency.
 }
 
@@ -359,7 +365,7 @@ is: it is another spelling, not a way to add a determinant block to a model
 that has none.
 }
 }
-\references{Filippini and Greene (2016, JPA); Colombi, Kumbhakar, Martini and Vittadini (2014, JPA) on the closed-skew-normal four-component likelihood, with Colombi (2010) and Colombi, Martini and Vittadini (2011) on the two-step estimator used to seed it; Greene (2005, JoE and JPA); Wang and Ho (2010, JoE); Chen, Schmidt and Wang (2014, JoE); Kumbhakar (1990, JoE); Pitt and Lee (1980, JoE); Battese and Coelli (1992, JPA); Battese and Coelli (1988, JoE); Jondrow, Lovell, Materov and Schmidt (1982, JoE); Schmidt and Sickles (1984, JBES); Bai (2009, Econometrica) on the interactive-effects standard errors used by \code{"KSS"}; Moon and Weidner (2015, Econometrica) on overestimating the number of factors}
+\references{Filippini and Greene (2016, JPA); Colombi, Kumbhakar, Martini and Vittadini (2014, JPA) on the closed-skew-normal four-component likelihood, with Colombi (2010) and Colombi, Martini and Vittadini (2011) on the two-step estimator used to seed it; Greene (2005, JoE and JPA); Wang and Ho (2010, JoE); Chen, Schmidt and Wang (2014, JoE); Bellio and Grassetti (2024, JPA) on the integrated likelihood of \code{"TFE_IL"}; Kumbhakar (1990, JoE); Pitt and Lee (1980, JoE); Battese and Coelli (1992, JPA); Battese and Coelli (1988, JoE); Jondrow, Lovell, Materov and Schmidt (1982, JoE); Schmidt and Sickles (1984, JBES); Bai (2009, Econometrica) on the interactive-effects standard errors used by \code{"KSS"}; Moon and Weidner (2015, Econometrica) on overestimating the number of factors}
 \author{David H. Bernstein}
 
 \seealso{\code{\link{sfm}} for cross-sectional models, \code{\link{psfm_bootstrap}} for bootstrap standard errors, \code{\link{data_gen_p}} for simulating panel data with known true parameters, \code{\link{sfareg-methods}} for extracting results, and \code{vignette("sfa_numerical_notes", package = "sfa")} for the measurements behind the caveats above.}
@@ -411,7 +417,7 @@ An object of class \code{"sfareg"} containing components that vary by model. All
 \item{derivatives, optimizer}{The values of those arguments used for the fit.}
 \item{newton}{With \code{optimizer = "newton"} only: a list with \code{starts} (a data frame of each start's \code{objective}, \code{convergence} and \code{iterations}), \code{chosen} (the row reported) and \code{start_points} (one row per start).}
 
-\bold{For TFE and TFE_WMLE models:}
+\bold{For TFE, TFE_WMLE and TFE_IL models:}
 \item{r_hat_m}{Estimated individual-specific fixed effects, named by individual. For \code{"TFE"} these are the maximum-likelihood estimates of \eqn{\alpha_i} directly; for \code{"TFE_WMLE"} they are recovered after estimation from the mean residual plus \eqn{\sqrt{2/\pi}\,\sigma_u}, since the within likelihood does not identify them.}
 \item{exp_u_hat}{Predicted technical efficiency, \eqn{E[\exp(-u)|\epsilon]} (Battese and Coelli, 1988).}
 

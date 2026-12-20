@@ -202,7 +202,7 @@ data_proc <- function(formula, data, model_name, individual = NULL, inefdec) {
   } else {
     FALSE
   }
-  x_vars_vec <- if (model_name %in% c("TFE", "TFE_WMLE", "FD", "SSFE") & intercept == 1) {
+  x_vars_vec <- if (model_name %in% c("TFE", "TFE_WMLE", "TFE_IL", "FD", "SSFE") & intercept == 1) {
     colnames(data_x)[-c(1)]
   } else {
     colnames(data_x)
@@ -220,7 +220,7 @@ data_proc <- function(formula, data, model_name, individual = NULL, inefdec) {
 
   if (length(unlist(form_parts)) > 3) {
     intercept_z <- attr(terms(formula_z, data = data), "intercept")
-    z_vars_vec <- if (model_name %in% c("TFE", "TFE_WMLE", "FD") & intercept_z == 1) {
+    z_vars_vec <- if (model_name %in% c("TFE", "TFE_WMLE", "TFE_IL", "FD") & intercept_z == 1) {
       colnames(data_z)[-c(1)]
     } else {
       colnames(data_z)
@@ -233,7 +233,7 @@ data_proc <- function(formula, data, model_name, individual = NULL, inefdec) {
 
   if (length(unlist(form_parts)) > 4) {
     intercept_zp <- attr(terms(formula_zp), "intercept")
-    zp_vars_vec <- if (model_name %in% c("TFE", "TFE_WMLE", "FD") & intercept_zp == 1) {
+    zp_vars_vec <- if (model_name %in% c("TFE", "TFE_WMLE", "TFE_IL", "FD") & intercept_zp == 1) {
       colnames(data_zp)[-c(1)]
     } else {
       colnames(data_zp)

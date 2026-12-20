@@ -465,7 +465,7 @@ start_panel <- function(formula_x, data, model_name, start_val, intercept, x_var
   plm_tfe <- plm_fd <- NULL
 
   if (isFALSE(is.numeric(start_val))) {
-    if (model_name %in% c("TFE", "TFE_WMLE", "FD")) {
+    if (model_name %in% c("TFE", "TFE_WMLE", "TFE_IL", "FD")) {
       plm_tfe <- plm(formula_x, data, effect = "individual", model = "within")
       plm_fd <- plm(formula_x, data, effect = "individual", model = "pooling")
     } else if (model_name %in% .RE_START_MODELS) {
