@@ -381,6 +381,49 @@
 }
 
 
+## log P(Z <= upper) for Z ~ N(0, I + c 11') as the integral over z of phi(z) prod_t Phi(upper_t - sqrt(c) z),
+## by 10-node Gauss-Legendre on panels doubling out from the log-concave integrand's mode.
+.log_mvn_cdf_rank1_panels <- function(upper, c, gl) {
+  upper <- as.numeric(upper)
+  if (length(upper) == 0L) return(0)
+  if (c < 1e-14) return(sum(pnorm(upper, log.p = TRUE)))
+  sc <- sqrt(c)
+  g <- function(z) stats::dnorm(z, log = TRUE) +
+    if (length(z) == 1L) sum(stats::pnorm(upper - sc * z, log.p = TRUE)) else
+      colSums(matrix(stats::pnorm(outer(upper, sc * z, "-"), log.p = TRUE), nrow = length(upper)))
+  z <- 0
+  for (it in 1:100) {
+    x <- upper - sc * z
+    M <- exp(stats::dnorm(x, log = TRUE) - stats::pnorm(x, log.p = TRUE))
+    g1 <- -z - sc * sum(M)
+    g2 <- -1 - c * sum(.mills_curv(M, x))
+    step <- -g1 / g2
+    g0 <- g(z)
+    while (g(z + step) < g0 - 1e-12 * abs(g0) && abs(step) > 1e-14) step <- step / 2
+    z <- z + step
+    if (abs(step) < 1e-11) break
+  }
+  x <- upper - sc * z
+  s <- 1 / sqrt(1 + c * sum(.mills_curv(exp(stats::dnorm(x, log = TRUE) - stats::pnorm(x, log.p = TRUE)), x)))
+  gz <- g(z)
+  ## Panel edges at z +- s (2^j - 1); each side stops at the first edge 35 log units below the mode.
+  J <- vapply(c(-1, 1), function(sd) {
+    ed <- g(z + sd * s * (2^(1:60) - 1))
+    k <- which(!(ed > gz - 35))
+    if (length(k)) k[1L] else 60L
+  }, 1L)
+  zz <- ww <- NULL
+  for (sd in 1:2) for (j in seq_len(J[sd])) {
+    w <- s * 2^(j - 1)
+    zz <- c(zz, z + c(-1, 1)[sd] * (w - s + w * gl$nodes))
+    ww <- c(ww, w * gl$weights)
+  }
+  L <- g(zz) + log(ww)
+  m <- max(L)
+  m + log(sum(exp(L - m)))
+}
+
+
 ## Helper: log density of the within-transformed disturbance vector for
 ## psfm()'s TFE model (replaces mnormt::dmnorm() for this special case)
 .log_within_mvn_density <- function(eps_star, sigma2) {
