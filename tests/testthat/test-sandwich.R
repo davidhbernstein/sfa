@@ -159,3 +159,15 @@ test_that("estfun() zeroes a score only when BOTH sides are inadmissible", {
   expect_equal(unname(G[, "a"]), rep(0, n))
   expect_true(all(is.finite(G)))
 })
+
+test_that("bread() and estfun() name what a fit lacks (#178)", {
+  f <- .sw_fit(N = 150)$fit
+  g <- f; g$n_units <- NA_real_
+  expect_error(sfa:::bread.sfareg(g), "number of observations is unavailable")
+  g <- f; g$opt$par <- NULL
+  expect_error(sfa:::estfun.sfareg(g), "this fit has no parameter vector")
+  g <- f; g$objective <- function(par, per_obs = FALSE) {
+    if (per_obs) stop("old closure") else 0
+  }
+  expect_error(sfa:::estfun.sfareg(g), "does not return per-observation")
+})
