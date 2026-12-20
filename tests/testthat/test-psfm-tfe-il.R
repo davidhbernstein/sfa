@@ -64,3 +64,25 @@ test_that("a cost fit of -y mirrors the production fit of y", {
   expect_equal(unname(coef(g)), unname(coef(f) * c(1, 1, -1, -1)), tolerance = 1e-5)
   expect_equal(g$exp_u_hat, f$exp_u_hat, tolerance = 1e-5)
 })
+
+test_that("the firm integral stays accurate when sigma_v is small next to sigma_u", {
+  skip_on_cran()
+  ## Gauss-Hermite at the mode was off by up to 7e-4 per firm at lambda near 11 (#188).
+  set.seed(3)
+  gl <- sfa:::.gauss_legendre_01(10L)
+  for (lam in c(10, 50)) {
+    dens <- sfa:::.tfe_il_dens("hnormal", c(lam, 0.85))
+    su <- lam * 0.85 / sqrt(1 + lam^2)
+    gid <- rep(1:5, each = 3)
+    e <- rnorm(15, sd = su / lam) - abs(rnorm(15, sd = su))
+    ll <- sfa:::.tfe_il_loglik(e, gid, 5L, dens, gl)
+    for (i in 1:5) {
+      logf <- function(a) vapply(a, function(aa) sum(dens$lf(e[gid == i] - aa)), 1)
+      m <- optimize(logf, c(-5, 5), maximum = TRUE)
+      br <- sort(unique(c(m$maximum - 10, m$maximum, e[gid == i], m$maximum + 10)))
+      den <- sum(mapply(function(l, r) integrate(function(a) exp(logf(a) - m$objective), l, r,
+        rel.tol = 1e-12, subdivisions = 2000L)$value, head(br, -1), br[-1]))
+      expect_equal(ll[i], log(den) + m$objective, tolerance = 1e-6)
+    }
+  }
+})

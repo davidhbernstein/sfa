@@ -4103,9 +4103,9 @@
 }
 
 ## Per-firm log of the integral over alpha_i of prod_t f(e_it - alpha_i), by
-## adaptive Gauss-Hermite at each firm's mode; with posterior = TRUE also the
+## Gauss-Legendre on panels doubling in width out from each firm's mode; with posterior = TRUE also the
 ## E[exp(-u_it) | y_i], E[u_it | y_i] and E[alpha_i | y_i] that the flat measure implies.
-.tfe_il_loglik <- function(e, gid, N, dens, gh, posterior = FALSE) {
+.tfe_il_loglik <- function(e, gid, N, dens, gl, posterior = FALSE) {
   rs <- function(v) unname(rowsum(v, gid, reorder = FALSE)[, 1])
   h <- function(a) rs(dens$lf(e - a[gid]))
   a <- rs(e) / rs(rep(1, length(e)))
@@ -4128,20 +4128,43 @@
     if (max(abs(step)) < 1e-10) break
   }
   sd_a <- 1 / sqrt(-rs(dens$d2(e - a[gid])))
-  nodes <- lapply(seq_along(gh$nodes), function(k) a + sqrt(2) * sd_a * gh$nodes[k])
-  L <- vapply(seq_along(gh$nodes), function(k)
-    h(nodes[[k]]) + gh$nodes[k]^2 + log(gh$weights[k]), numeric(N))
-  if (!is.matrix(L)) L <- matrix(L, nrow = N)
+  sd_a[!is.finite(sd_a) | sd_a <= 0] <- 1
+  ## Each side ends at the first panel edge 35 log units below the mode (the integrand is log-concave).
+  J <- matrix(60L, N, 2L)
+  for (sd in 1:2) {
+    open <- rep(TRUE, N)
+    for (j in 1:60) {
+      drop <- !(h(a + c(-1, 1)[sd] * sd_a * (2^j - 1)) > ha - 35) & open
+      J[drop, sd] <- j
+      open <- open & !drop
+      if (!any(open)) break
+    }
+  }
+  pos <- list()
+  L <- NULL
+  for (sd in 1:2) for (j in seq_len(max(J[, sd]))) {
+    w <- sd_a * 2^(j - 1)
+    P <- outer(a + c(-1, 1)[sd] * (w - sd_a), c(-1, 1)[sd] * gl$nodes, function(b, x) b + x * w)
+    live <- j <= J[, sd]
+    Lj <- matrix(-Inf, N, length(gl$nodes))
+    ro <- live[gid]
+    E <- e[ro] - P[gid[ro], , drop = FALSE]
+    Lj[live, ] <- unname(rowsum(matrix(dens$lf(E), nrow = sum(ro)), gid[ro], reorder = FALSE)) +
+      outer(log(w[live]), log(gl$weights), "+")
+    L <- cbind(L, Lj)
+    pos[[length(pos) + 1L]] <- P
+  }
+  P <- do.call(cbind, pos)
   mx <- apply(L, 1L, max)
-  ll <- mx + log(rowSums(exp(L - mx))) + log(sqrt(2) * sd_a)
+  ll <- mx + log(rowSums(exp(L - mx)))
   if (!isTRUE(posterior)) return(ll)
   W <- exp(L - mx)
   W <- W / rowSums(W)
   U <- u <- numeric(length(e))
-  for (k in seq_along(gh$nodes)) {
-    pk <- dens$post(e - nodes[[k]][gid])
+  for (k in seq_len(ncol(P))) {
+    pk <- dens$post(e - P[gid, k])
     U <- U + W[gid, k] * .te_battese_coelli(pk$mu, pk$s)
     u <- u + W[gid, k] * .jlms_u(pk$mu, pk$s)
   }
-  list(ll = ll, U = U, u = u, alpha = rowSums(W * do.call(cbind, nodes)))
+  list(ll = ll, U = U, u = u, alpha = rowSums(W * P))
 }

@@ -1684,14 +1684,14 @@ psfm <- function(formula,
     .yt <- as.numeric(data[, y_var])
     .idt <- as.character(data[, individual])
     .gt <- match(.idt, unique(.idt))
-    .gh_il <- .gauss_hermite_nodes(25L)
+    .gl_il <- .gauss_legendre_01(10L)
     .bail <- sqrt(.SFA_CONSTANTS$MAX_VALUE)
     like.il <- function(x, per_obs = FALSE) {
       if (!all(is.finite(x)) || any(x[1:2] <= 0)) {
         return(if (isTRUE(per_obs)) rep(-.bail / N, N) else .bail)
       }
       e <- inefdec_n * (.yt - as.vector(.Xt %*% x[-(1:2)]))
-      ll <- .tfe_il_loglik(e, .gt, N, .tfe_il_dens(tfe_udist, x[1:2]), .gh_il)
+      ll <- .tfe_il_loglik(e, .gt, N, .tfe_il_dens(tfe_udist, x[1:2]), .gl_il)
       if (isTRUE(per_obs)) return(ll)
       ll[!is.finite(ll)] <- -sqrt(.SFA_CONSTANTS$MAX_VALUE / length(x))
       -sum(ll)
@@ -1719,7 +1719,7 @@ psfm <- function(formula,
 
     ## Efficiency: the posterior of u_it given the firm's data under the same flat measure.
     .e_hat <- inefdec_n * (.yt - as.vector(.Xt %*% opt$par[-(1:2)]))
-    .po <- .tfe_il_loglik(.e_hat, .gt, N, .tfe_il_dens(tfe_udist, opt$par[1:2]), .gh_il,
+    .po <- .tfe_il_loglik(.e_hat, .gt, N, .tfe_il_dens(tfe_udist, opt$par[1:2]), .gl_il,
       posterior = TRUE)
     r_hat_m <- inefdec_n * .po$alpha
     names(r_hat_m) <- unique(.idt)
