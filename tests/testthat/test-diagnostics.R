@@ -276,3 +276,18 @@ test_that("sfa_diagnostics does not call a divergence a log-likelihood", {
   dm <- sfa_diagnostics(m)
   expect_equal(dm$convergence$logLik, -m$opt$value)
 })
+
+test_that("rescaling a regressor does not raise the relative gradient", {
+  skip_on_cran()
+  d <- data_gen_cs(N = 300, rand = 7, sig_u = 0.5, sig_v = 0.2, cons = 5,
+    beta1 = 1.5, beta2 = 2, a = 5, mu = 0.1)
+  f1 <- sfm(y_pcs_tn ~ x1 + x2, model_name = "NTN", data = d, keep_objective = TRUE)
+  d$x1 <- d$x1 * 1000
+  f2 <- sfm(y_pcs_tn ~ x1 + x2, model_name = "NTN", data = d, keep_objective = TRUE)
+  g1 <- sfa_diagnostics(f1)$gradient$max_rel
+  g2 <- sfa_diagnostics(f2)
+  ## Was 0.00104 with the unit floor of 1, and a "large for a converged optimum" flag.
+  expect_lt(g2$gradient$max_rel, 1e-4)
+  expect_false(any(grepl("relative gradient", g2$flags)))
+  expect_lt(g1, 1e-4)
+})

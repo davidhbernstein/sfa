@@ -95,8 +95,10 @@ sfa_diagnostics <- function(object, ...) {
     g <- tryCatch(numDeriv::grad(object$objective, opt$par), error = function(e) NULL)
     if (!is.null(g) && all(is.finite(g))) {
       names(g) <- enames
-      ## Scale-free version.
-      rel <- abs(g) * pmax(abs(opt$par), 1) / max(abs(conv$objective), 1, na.rm = TRUE)
+      ## Scale-free version; a coefficient's floor is its unit, not 1, for data in large units.
+      u <- .units(object$objective, length(opt$par))
+      rel <- abs(g) * pmax(abs(opt$par), if (is.null(u)) 1 else u) /
+        max(abs(conv$objective), 1, na.rm = TRUE)
       grad <- list(gradient = g, max_abs = max(abs(g)),
                    relative = stats::setNames(rel, enames), max_rel = max(rel))
     }
