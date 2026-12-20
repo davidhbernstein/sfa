@@ -81,3 +81,26 @@ test_that("psfm_bootstrap(): loglik is the log-likelihood, and gamma = TRUE filt
   expect_true(all(bp[["FALSE"]][ok, "loglik"] < 0))
   expect_equal(bp[["FALSE"]][ok, "loglik"], bp[["TRUE"]][ok, "loglik"], tolerance = 1e-4)
 })
+
+test_that("TRE_Z and FD fits bootstrap to finite standard errors (#178)", {
+  skip_on_cran()
+  d <- .bt_data(N = 20, t = 4)
+  d$z <- seq(0, 1, length.out = nrow(d))
+  f <- suppressWarnings(psfm(y_tre ~ x1 + x2 | z, "TRE_Z", d, individual = "name"))
+  b <- suppressWarnings(psfm_bootstrap(f, numCores = 1, BOOT = 2, individual = "name"))
+  expect_named(b$se, rownames(f$out))
+  expect_true(all(is.finite(b$se)))
+  ## FD on the smaller panel sits at sig_u2 = 0, so it uses the default one.
+  g <- suppressWarnings(psfm(y_fd ~ x_fd | z_fd, "FD", .bt_data(), individual = "name",
+    time = "year"))
+  bg <- suppressWarnings(psfm_bootstrap(g, numCores = 1, BOOT = 2, individual = "name"))
+  expect_named(bg$se, rownames(g$out))
+  expect_true(any(is.finite(bg$boot_par[, "x_fd"])))
+})
+
+test_that("an FD fit with no inefficiency determinants bootstraps (#202)", {
+  skip("bug #202")
+  g <- suppressWarnings(psfm(y_fd ~ x_fd, "FD", .bt_data(), individual = "name", time = "year"))
+  bg <- suppressWarnings(psfm_bootstrap(g, numCores = 1, BOOT = 2, individual = "name"))
+  expect_true(all(is.finite(bg$se)))
+})

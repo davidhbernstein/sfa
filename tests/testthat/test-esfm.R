@@ -192,3 +192,12 @@ test_that("a wrongly skewed exponential sample no longer gets a spurious fit", {
     f$gamma, f$sigma_v, "exponential")), tolerance = 1e-10)
   expect_true(all(f$Efficiency > 0 & f$Efficiency <= 1))
 })
+
+test_that("esfm() refuses a formula it cannot fit, and prints a fit (#178)", {
+  d <- .hms_gen(150, 0.4, 0.2, 178)
+  expect_error(esfm(~ lx1, data = d), "must be a two-sided formula", fixed = TRUE)
+  expect_error(esfm(y ~ lx1 | lx2, data = d), "must not contain a `|` segment", fixed = TRUE)
+  f <- esfm(y ~ lx1 + lx2, data = d)
+  expect_output(print(f), "Extended stochastic frontier", fixed = TRUE)
+  expect_error(TIC(f), "esfm() keeps neither its Hessian", fixed = TRUE)
+})
