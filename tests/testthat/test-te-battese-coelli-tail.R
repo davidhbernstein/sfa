@@ -45,9 +45,12 @@ test_that("the JLMS predictor is accurate far in the left tail", {
   for (mu in c(-1, -0.2)) for (s in 10^-(5:9)) {
     expect_lt(abs(jl(mu, s) / (s^2 / -mu * (1 - 2 * s^2 / mu^2)) - 1), 1e-12)
   }
+  ## At z = -40 the direct form above the switch carries a cancellation error of about z^2 * 1e-16,
+  ## 4e-11 to 1e-10 by platform; the series below it is accurate to 1e-12.
   s <- 0.01
-  ## The direct form is itself off by about 4e-11 at z = -40, so that is the size of the step there.
-  expect_lt(abs(jl(-40 * s * (1 + 1e-12), s) / jl(-40 * s * (1 - 1e-12), s) - 1), 1e-10)
+  r40 <- ref(-0.4, s)
+  expect_lt(abs(jl(-40 * s * (1 + 1e-12), s) / r40 - 1), 1e-12)
+  expect_lt(abs(jl(-40 * s * (1 - 1e-12), s) / r40 - 1), 1e-9)
   z <- c(-39.9, -10, 0, 3)
   expect_identical(jl(z * s, rep(s, 4)),
     pmax(z * s + s * exp(dnorm(z, log = TRUE) - pnorm(z, log.p = TRUE)), 0))
