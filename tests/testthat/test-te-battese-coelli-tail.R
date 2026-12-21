@@ -1,5 +1,5 @@
-## E[exp(-u) | e] stays accurate when z = mu*/sigma* is far in the left tail,
-## where the two log normal CDFs it is built from cancel.
+## E[exp(-u) | e] and E[u | e] stay accurate when z = mu*/sigma* is far in the left tail,
+## where the terms they are built from cancel.
 
 test_that("the Battese-Coelli predictor is accurate far in the left tail", {
   bc <- sfa:::.te_battese_coelli
@@ -28,4 +28,28 @@ test_that("the Battese-Coelli predictor is accurate far in the left tail", {
   expect_equal(v[1], 1 - 1e-14, tolerance = 1e-14)
   expect_identical(v[2:3], c(bc(-1, 0.5), bc(0.5, 0.2)))
   expect_identical(bc(-Inf, 0.3), 1)
+})
+
+test_that("the JLMS predictor is accurate far in the left tail", {
+  jl <- sfa:::.jlms_u
+  ref <- function(mu, s) {
+    w <- s^2 / -mu
+    f <- function(u, k) u^k * exp(dnorm(u, mu, s, log = TRUE) - dnorm(0, mu, s, log = TRUE))
+    integrate(function(u) f(u, 1), 0, 60 * w, rel.tol = 1e-13)$value /
+      integrate(function(u) f(u, 0), 0, 60 * w, rel.tol = 1e-13)$value
+  }
+  for (z in c(-45, -100, -1000)) {
+    expect_lt(abs(jl(z * 0.01, 0.01) / ref(z * 0.01, 0.01) - 1), 1e-11)
+  }
+  ## Deep in the tail E[u] = s^2 / |mu| (1 - 2 s^2 / mu^2 + ...): the old form returned 0 or up to 6e18.
+  for (mu in c(-1, -0.2)) for (s in 10^-(5:9)) {
+    expect_lt(abs(jl(mu, s) / (s^2 / -mu * (1 - 2 * s^2 / mu^2)) - 1), 1e-12)
+  }
+  s <- 0.01
+  ## The direct form is itself off by about 4e-11 at z = -40, so that is the size of the step there.
+  expect_lt(abs(jl(-40 * s * (1 + 1e-12), s) / jl(-40 * s * (1 - 1e-12), s) - 1), 1e-10)
+  z <- c(-39.9, -10, 0, 3)
+  expect_identical(jl(z * s, rep(s, 4)),
+    pmax(z * s + s * exp(dnorm(z, log = TRUE) - pnorm(z, log.p = TRUE)), 0))
+  expect_identical(jl(-Inf, 0.3), 0)
 })
