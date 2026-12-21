@@ -152,6 +152,11 @@ wrong result came without an error or a warning.
   `discrete` argument controls this; `discrete = NULL` restores the
   all-derivative output.
 
+* **`psfm("GTRE_FML")` no longer overstates the likelihood when `sigma_v` is
+  small** (#213). Its fixed 64-node rule did, and could stop a fit at a false
+  `sigma_v = 0` boundary. The rule is kept wherever a 48-node check agrees
+  with it, so ordinary fits are unchanged or move by less than 1e-6.
+
 ### Panel efficiency scores
 
 * **Some panel scores disagreed with their own model.** The GTRE family and
