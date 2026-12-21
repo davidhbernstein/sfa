@@ -12,7 +12,12 @@ test_that(".jlms_u() is finite where the levels ratio was NaN", {
   expect_true(is.nan(mu + sstar * dnorm(z) / pnorm(z)))
   v <- .jlms_u(mu, sstar)
   expect_true(is.finite(v))
-  expect_equal(v, mu + sstar * exp(dnorm(z, log = TRUE) - pnorm(z, log.p = TRUE)), tolerance = 1e-12)
+  ## z is about -42.7, where the log-ratio form is itself off by about 1e-10; check against integrate().
+  w <- sstar^2 / -mu
+  f <- function(u, k) u^k * exp(dnorm(u, mu, sstar, log = TRUE) - dnorm(0, mu, sstar, log = TRUE))
+  ref <- integrate(function(u) f(u, 1), 0, 60 * w, rel.tol = 1e-14)$value /
+    integrate(function(u) f(u, 0), 0, 60 * w, rel.tol = 1e-14)$value
+  expect_equal(v, ref, tolerance = 1e-12)
 })
 
 test_that("zsfm() returns finite efficiencies and posterior probabilities with an extreme residual", {
