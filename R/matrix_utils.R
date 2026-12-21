@@ -857,6 +857,17 @@
   z <- mu_star / sigma_star
   out <- exp(-mu_star + 0.5 * sigma_star^2 +
     pnorm(z - sigma_star, log.p = TRUE) - pnorm(z, log.p = TRUE))
+  ## Below z = -40 the two log-CDFs cancel; there the Mills-ratio series gives the same ratio stably.
+  far <- !is.na(z) & z < -40
+  if (any(far)) {
+    zf <- rep_len(z, length(out))[far]
+    sf <- rep_len(sigma_star, length(out))[far]
+    ser <- function(x) {
+      w <- 1 / (x * x)
+      log1p(w * (-1 + w * (3 + w * (-15 + 105 * w))))
+    }
+    out[far] <- exp(-log1p(-sf / zf) + ser(zf - sf) - ser(zf))
+  }
   pmin(pmax(out, 0), 1)
 }
 
