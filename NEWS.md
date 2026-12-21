@@ -139,6 +139,12 @@ wrong result came without an error or a warning.
 
 * **`moment_range()` used sign-flipped residuals for cost frontiers.**
 
+* **`psfm("TFE_WMLE")` evaluates its likelihood accurately when lambda is
+  large relative to sqrt(T).** Its rank-one normal CDF used a fixed 64-node
+  Gauss-Hermite rule, which lost up to 0.17 log-likelihood per firm there. It
+  now uses adaptive Gauss-Legendre panels. Ordinary fits move by about 1e-6,
+  and fits take about three times as long.
+
 * **`vcov()` on a `selsfm("kts")` fit** returned the scales' variances on the
   log scale.
 
