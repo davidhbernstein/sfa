@@ -17,7 +17,7 @@
     },
     ## Greene's model simulates; Kumbhakar, Tsionas and Sipilainen's ("KTS")
     ## integrates by quadrature, so its `seed` changes nothing.
-    selsfm = if (identical(m, "SEL")) "seed",
+    selsfm = if (identical(m, "SEL") && !identical(object$integration, "closed")) "seed",
     NULL
   )
 }
@@ -41,7 +41,7 @@ simulation_se <- function(object, K = 10, seeds = NULL, quiet = FALSE,
       "\" is not estimated by simulation, so it has no simulation variance. ",
       "This diagnostic applies to sfm(\"NLN\"/\"NW\") with ",
       "integration = \"simulate\", psfm(\"GTRE\"/\"GTRE_Z\"), psfm(\"TRE\"/\"TRE_Z\") ",
-      "with integration = \"simulate\", and selsfm(model_name = \"greene\").",
+      "with integration = \"simulate\", and selsfm(model_name = \"greene\") with its default integration = \"simulate\".",
       call. = FALSE
     )
   }

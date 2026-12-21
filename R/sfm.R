@@ -46,6 +46,7 @@ sfm <- function(formula,
                 cols_boot = 0,
                 rand.cols = NULL,
                 integration = c("quadrature", "simulate"),
+                corner = c("collapsed", "always"),
                 ...) {
   .sfa_reject_dots(match.call(expand.dots = FALSE)$..., "sfm", parent.frame())
   ## call/model_name resolution moved ahead of .check_model_formula_pipes().
@@ -56,6 +57,7 @@ sfm <- function(formula,
   )
   robust <- match.arg(robust)
   estimator <- match.arg(estimator)
+  corner <- match.arg(corner)
   ## Defaults reproduce the previous behaviour exactly.
   z_link <- match.arg(z_link)
   .z_sigma <- if (identical(z_link, "sd")) function(eta) exp(eta) else function(eta) sqrt(exp(eta))
@@ -144,6 +146,20 @@ sfm <- function(formula,
         "undo the restriction being imposed.",
         call. = FALSE
       )
+    }
+  }
+  if (identical(corner, "always")) {
+    .corner_why <- if (het_on) {
+      paste0("heteroskedastic fits (`vhet`, `uhet`, `muhet`, `scaling`), which ",
+        "are fitted by a separate routine that has no sigma_v walk")
+    } else if (estimator != "mle") {
+      paste0("estimator = \"", estimator, "\", which is not maximum likelihood")
+    } else if (robust != "mle") {
+      paste0("robust = \"", robust, "\", whose objective is not the likelihood")
+    }
+    if (!is.null(.corner_why)) {
+      stop("sfm(): corner = \"always\" is not available for ", .corner_why,
+        ". Use the default corner = \"collapsed\".", call. = FALSE)
     }
   }
   if (het_on) {
@@ -1459,14 +1475,65 @@ sfm <- function(formula,
       stationarity <- .sp$info
     }
 
-    ## sigma_v collapsed: the pipeline stops where it first meets the corner.
-    ## Walk sigma_v down from the interior instead and keep the better point.
-    if (robust == "mle" && isFALSE(is.numeric(start_val)) && is.finite(opt$value) &&
-      !.corner_adopted) {
+    ## sigma_v collapsed: walk sigma_v down and keep the better point. With
+    ## corner = "always", an interior fit also gets a probe and a walk.
+    .corner_info <- NULL
+    if (robust == "mle" && (isFALSE(is.numeric(start_val)) || corner == "always") &&
+      is.finite(opt$value) && !.corner_adopted) {
+      .su_of <- if (model_name %in% c("NHN_Z", "NE_Z")) function(p)
+          stats::median(.z_sigma(.Zz %*% p[n_x_vars + 1 + seq_len(n_z_vars)]))
       .sc <- .sv_corner_search(like.fn, opt, model_name,
-        as.matrix(data_i_vars), as.numeric(Y), inefdec_n, lower_bob,
-        if (model_name %in% c("NHN_Z", "NE_Z")) function(p)
-          stats::median(.z_sigma(.Zz %*% p[n_x_vars + 1 + seq_len(n_z_vars)])))
+        as.matrix(data_i_vars), as.numeric(Y), inefdec_n, lower_bob, .su_of)
+      .cl <- if (corner == "always") {
+        .sv_corner_layout(opt$par, model_name, as.matrix(data_i_vars), as.numeric(Y),
+          inefdec_n, .su_of)
+      }
+      if (!is.null(.cl)) {
+        .corner_info <- list(option = "always", interior_loglik = -opt$value,
+          probe_loglik = NA_real_, corner_loglik = NA_real_, walked = FALSE,
+          adopted = FALSE, moved = FALSE, improved = FALSE)
+        if (is.null(.sc) && is.finite(.cl$ratio) && .cl$ratio > 0.02) {
+          .pr <- .sv_corner_probe(like.fn, opt, model_name, as.matrix(data_i_vars),
+            as.numeric(Y), inefdec_n, lower_bob, .su_of)
+          if (!is.null(.pr)) .corner_info$probe_loglik <- -.pr$value
+          .corner_info$walked <- TRUE
+          .sw <- .sv_corner_search(like.fn, opt, model_name,
+            as.matrix(data_i_vars), as.numeric(Y), inefdec_n, lower_bob, .su_of,
+            interior = TRUE)
+          if (!is.null(.pr) && (is.null(.sw) || .pr$value < .sw$value)) .sw <- .pr
+          if (!is.null(.sw) && .sw$value < opt$value - 1e-4) {
+            ## The walk ends with sigma_v free, so it can climb back to a
+            ## higher interior point. Only a point at the corner is one.
+            .clw <- .sv_corner_layout(.sw$par, model_name, as.matrix(data_i_vars),
+              as.numeric(Y), inefdec_n, .su_of)
+            if (.sigma_v_corner(.clw$ratio, 1)) {
+              .sc <- .sw
+              .corner_info$moved <- TRUE
+            } else {
+              ## A better interior optimum: keep it, with its standard errors.
+              opt$par <- .sw$par
+              opt$value <- .sw$value
+              opt$convergence <- 0L
+              opt$message <- "interior optimum reached by the corner = \"always\" walk"
+              if (isTRUE(optHessian)) {
+                opt$hessian <- tryCatch(.hess_u(opt$par, like.fn), error = function(e) NULL)
+                if (is.null(opt$hessian) || !all(is.finite(opt$hessian))) {
+                  opt$hessian <- matrix(NA_real_, length(opt$par), length(opt$par))
+                } else {
+                  .sp2 <- .stationarity_polish(like.fn, opt, lower_bob)
+                  opt <- .sp2$opt
+                  stationarity <- .sp2$info
+                }
+              }
+              .corner_info$improved <- TRUE
+            }
+          }
+        }
+        if (!is.null(.sc)) {
+          .corner_info$corner_loglik <- -.sc$value
+          .corner_info$adopted <- TRUE
+        }
+      }
       if (!is.null(.sc)) {
         ## Not re-run through optim(): its box floors sigma_v at 1e-7, above
         ## the walk's point. At the corner sigma_v has no standard error anyway.
@@ -2113,6 +2180,23 @@ sfm <- function(formula,
     ## Appended after every results block, so no rebuild can drop it.
     if (model_name %in% c("NHN_Z", "NE_Z", "NR")) {
       results$sigma_v_at_bound <- sigma_v_at_bound
+    }
+    if (identical(corner, "always")) {
+      results$corner <- if (!is.null(.corner_info)) .corner_info else
+        list(option = "always", interior_loglik = NA_real_, probe_loglik = NA_real_,
+          corner_loglik = NA_real_, walked = FALSE, adopted = .corner_adopted,
+          moved = FALSE, improved = FALSE)
+      ## Moved from an interior fit to the corner: reported as NR's corner is.
+      if (isTRUE(results$corner$moved)) {
+        .cl2 <- .sv_corner_layout(opt$par, model_name, as.matrix(data_i_vars),
+          as.numeric(Y), inefdec_n, .su_of)
+        .sv_hat <- if (.cl2$is_lam) opt$par[2] / sqrt(1 + opt$par[1]^2) else opt$par[.cl2$i_sv]
+        results$sigma_v_at_bound <- TRUE
+        results$out[, 2:3] <- NA_real_
+        results$std.errors[] <- NA_real_
+        results$t.values[] <- NA_real_
+        .warn_sigma_v_corner(model_name, .sv_hat)
+      }
     }
 
     ## Still not a maximum after the A62 polish, and no boundary flag explains it.

@@ -8,15 +8,22 @@
   H <- (H + t(H)) / 2 ## symmetrize: optim's numeric Hessian is not exactly so
   ev <- eigen(H, symmetric = TRUE)
   vals <- ev$values
-  amin <- min(abs(vals))
-  cond <- if (amin > 0) max(abs(vals)) / amin else Inf
+  .cond <- function(v) {
+    a <- min(abs(v))
+    if (a > 0) max(abs(v)) / a else Inf
+  }
+  ## Condition and flattest direction on the unit-diagonal Hessian, so a change of units cannot move them.
+  sc <- sqrt(abs(diag(H)))
+  sc[!(sc > 0)] <- 1
+  eq <- eigen(H / outer(sc, sc), symmetric = TRUE)
   ## Loadings of the flattest direction: which parameters move together along
   ## the least-curved axis of the likelihood.
-  flat <- ev$vectors[, which.min(abs(vals))]
+  flat <- eq$vectors[, which.min(abs(eq$values))]
   names(flat) <- pnames
   list(
     eigenvalues = stats::setNames(vals, paste0("e", seq_along(vals))),
-    condition = cond,
+    condition = .cond(eq$values),
+    condition_raw = .cond(vals),
     pos_def = all(vals > 0),
     flat_direction = flat[order(-abs(flat))]
   )
@@ -95,8 +102,10 @@ sfa_diagnostics <- function(object, ...) {
     g <- tryCatch(numDeriv::grad(object$objective, opt$par), error = function(e) NULL)
     if (!is.null(g) && all(is.finite(g))) {
       names(g) <- enames
-      ## Scale-free version.
-      rel <- abs(g) * pmax(abs(opt$par), 1) / max(abs(conv$objective), 1, na.rm = TRUE)
+      ## Scale-free version; a coefficient's floor is its unit, not 1, for data in large units.
+      u <- .units(object$objective, length(opt$par))
+      rel <- abs(g) * pmax(abs(opt$par), if (is.null(u)) 1 else u) /
+        max(abs(conv$objective), 1, na.rm = TRUE)
       grad <- list(gradient = g, max_abs = max(abs(g)),
                    relative = stats::setNames(rel, enames), max_rel = max(rel))
     }
@@ -223,7 +232,8 @@ print.sfadiag <- function(x, ...) {
     ## the Hessian of the divergence.
     cat("\nHessian (of the minimised objective)\n")
     cat("  eigenvalues     : ", paste(signif(x$hessian$eigenvalues, 4), collapse = "  "), "\n", sep = "")
-    cat("  condition number: ", format(x$hessian$condition, digits = 5), "\n", sep = "")
+    cat("  condition number: ", format(x$hessian$condition, digits = 5), " (unit diagonal; raw ",
+      format(x$hessian$condition_raw, digits = 5), ")\n", sep = "")
     cat("  positive definite: ", x$hessian$pos_def, "\n", sep = "")
     fd <- x$hessian$flat_direction
     keep <- fd[abs(fd) > 0.1]
@@ -287,7 +297,8 @@ plot.sfareg <- function(x, which = 1:4, n_grid = 41, span = 0.25, ...) {
     ## log = "y" needs a positive range.
     ev <- abs(d$hessian$eigenvalues)
     pos <- is.finite(ev) & ev > 0
-    sub <- sprintf("condition number %.3g", d$hessian$condition)
+    sub <- sprintf("condition number %.3g (unit diagonal; raw %.3g)", d$hessian$condition,
+      d$hessian$condition_raw)
     if (sum(pos) >= 2L) {
       graphics::plot(which(pos), ev[pos],
         log = "y", type = "b", pch = 19, xlab = "eigenvalue (ordered)",
