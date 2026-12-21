@@ -299,7 +299,7 @@ test_that("the condition number and flattest direction do not move with units", 
   a <- sfa_diagnostics(sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d))$hessian
   d$x1 <- d$x1 * 1000
   b <- sfa_diagnostics(sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d))$hessian
-  ## The raw number reads about 2e9 here, beyond the 1e8 flag.
+  ## The raw number reads about 2e9 here, beyond any flag; the unit-diagonal one is below 1e4.
   expect_gt(b$condition_raw, 1e8)
   expect_equal(b$condition, a$condition, tolerance = 1e-3)
   expect_lt(b$condition, 1e4)
@@ -318,4 +318,17 @@ test_that("the unit-diagonal condition still sees a near-duplicate regressor", {
   expect_gt(g$hessian$condition, 1e8)
   expect_true(any(grepl("condition number", g$flags)))
   expect_setequal(names(g$hessian$flat_direction)[1:2], c("x1", "x3"))
+})
+
+test_that("the condition flag fires at a 0.995-correlated regressor and not on an ordinary fit", {
+  skip_on_cran()
+  d <- data_gen_cs(N = 500, rand = 1, sig_u = 0.5, sig_v = 0.2, cons = 5,
+    beta1 = 1.5, beta2 = 2, a = 5, mu = 0.1)
+  a <- sfa_diagnostics(sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d))
+  expect_false(any(grepl("condition number", a$flags)))
+  set.seed(9)
+  d$x3 <- d$x1 + 0.1 * sd(d$x1) * rnorm(nrow(d))
+  g <- sfa_diagnostics(suppressWarnings(sfm(y_pcs ~ x1 + x2 + x3, model_name = "NHN", data = d)))
+  expect_gt(g$hessian$condition, 1e4)
+  expect_true(any(grepl("condition number", g$flags)))
 })
