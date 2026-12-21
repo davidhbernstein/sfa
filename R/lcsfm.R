@@ -391,11 +391,12 @@ lcsfm <- function(formula,
         upper.optim = Lower.Start$upper1_open, maxit.optim = maxit.optim,
         opt.TF = optHessian, method = Method, optHessian = TRUE, verbose = verbose
       )
-      opt <- .polish_fit(like.fn, Opt.Optim$opt, lower_bob, optHessian)
+      opt <- Opt.Optim$opt
       list(start_v = if (isTRUE(optHessian)) opt$par else Opt.Optim$start_v,
            bob1 = Opt.Bobyqa$bob1, opt00 = Opt.Psoptim$opt00, opt = opt)
     }
     start0 <- start_v
+    ## Every run is unpolished; only the run kept is polished, once (#224).
     .fit <- .run_pipe(start_v)
 
     ## A class whose final sigma_u or sigma_v has collapsed to ~0 is restarted
@@ -426,6 +427,10 @@ lcsfm <- function(formula,
           }
         }
       }
+    }
+    if (isTRUE(optHessian)) {
+      .fit$opt <- .polish_fit(like.fn, .fit$opt, lower_bob, optHessian)
+      .fit$start_v <- .fit$opt$par
     }
     start_v <- .fit$start_v
     bob1 <- .fit$bob1
