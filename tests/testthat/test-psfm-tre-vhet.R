@@ -85,3 +85,14 @@ test_that("the TRE posterior gives the same numbers for a scalar sigma_v", {
   b <- sfa:::.tre_posterior_te(e, id, 0.5, rep(0.3, 20), 0.4)
   expect_identical(a, b)
 })
+
+test_that("psfm_bootstrap() refuses TRE and TRE_Z fits with vhet; the sandwich works", {
+  skip_on_cran()
+  d <- .tv_data(N = 30)
+  f <- psfm(y ~ x1, "TRE", data = d, individual = "name", vhet = ~ zv, keep_objective = TRUE)
+  expect_error(psfm_bootstrap(f, numCores = 1, BOOT = 2, individual = "name"), "with `vhet`")
+  v <- vcov(f, type = "sandwich")
+  expect_true(all(is.finite(diag(v))))
+  g <- psfm(y ~ x1 | z, "TRE_Z", data = d, individual = "name", vhet = ~ zv)
+  expect_error(psfm_bootstrap(g, numCores = 1, BOOT = 2, individual = "name"), "with `vhet`")
+})

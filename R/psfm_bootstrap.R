@@ -123,6 +123,16 @@ psfm_bootstrap <- function(psfm_object,
     )
   }
 
+  ## TRE and TRE_Z with `vhet` carry a Zv block in place of sig_v, which the refits below don't read (#184).
+  if (model_name %in% c("TRE", "TRE_Z") && !is.null(psfm_object$vhet)) {
+    stop("psfm_bootstrap() does not support model_name = '", model_name, "' with `vhet`: ",
+      "sigma_v is a function of the vhet variables there, a parameter layout the bootstrap ",
+      "does not refit. For standard errors that need no Hessian, refit with ",
+      "keep_objective = TRUE and use vcov(type = \"sandwich\").",
+      call. = FALSE
+    )
+  }
+
   data <- psfm_object$data
   out <- psfm_object$out
   n_par <- nrow(out)
