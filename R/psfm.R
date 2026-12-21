@@ -1687,9 +1687,8 @@ psfm <- function(formula,
       )
     }
 
-    ## GH nodes for the rank-one CDF shortcut below don't depend on x --
-    ## computed once per model fit rather than once per likelihood eval.
-    gh_tfe <- .gauss_hermite_nodes(64L)
+    ## Gauss-Legendre nodes for the rank-one CDF below, computed once per fit.
+    gl_tfe <- .gauss_legendre_01(10L)
 
     like.tfe <- function(x, per_obs = FALSE) {
       x_x_vec <- x[3:as.numeric(n_x_vars + 2)]
@@ -1715,7 +1714,7 @@ psfm <- function(formula,
         ## l1 and l2 exploit the rank-one/equicorrelated structure of their
         ## covariances rather than inverting them directly.
         log_l1 <- .log_within_mvn_density(eps_t1, x[2] * x[2])
-        log_l2 <- .log_mvn_cdf_rank1(upper = -(lambda_eff / x[2]) * eps_t, c = (lambda_eff * lambda_eff) / t[[i]], gh = gh_tfe)
+        log_l2 <- .log_mvn_cdf_rank1_panels(upper = -(lambda_eff / x[2]) * eps_t, c = (lambda_eff * lambda_eff) / t[[i]], gl = gl_tfe)
 
         prod_vec_n <- log_l1 + log_l2 ## Log likelihood
         return(-prod_vec_n)
