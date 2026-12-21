@@ -19,7 +19,7 @@ determinant gets a discrete change instead, \eqn{E[u \mid z_k = 1] - E[u \mid z_
 }
 \usage{
 marginal_effects(object, average = FALSE, component = c("u", "h"),
-                 discrete = "auto")
+                 discrete = "auto", se = c("none", "delta"), level = 0.95)
 }
 \arguments{
   \item{object}{an object of class \code{"sfareg"} from \code{\link{sfm}}
@@ -47,6 +47,15 @@ marginal_effects(object, average = FALSE, component = c("u", "h"),
     marginal effects. Default \code{FALSE}, which returns the full
     per-observation table with that vector attached as the \code{"average"}
     attribute.}
+  \item{se}{\code{"none"} (the default) reports point estimates only.
+    \code{"delta"} adds delta-method standard errors and Wald intervals,
+    built from \code{vcov(object)} for the variance-block parameters and a
+    numerical Jacobian of the effects. The bounds are not truncated, so an
+    interval for a positive quantity can cross zero. A fit whose covariance is
+    missing for those parameters (for example a fit at a boundary) is refused
+    rather than given an interval.}
+  \item{level}{confidence level of the intervals, a single number strictly
+    between 0 and 1. Used only with \code{se = "delta"}.}
 }
 \details{
 A \eqn{\delta} coefficient is not interpretable on its own: it sits in a log
@@ -175,6 +184,13 @@ Attributes \code{"average"} (the average marginal effects), \code{"link"},
 \code{"factor level"}.
 
 With \code{average = TRUE}, just the named vector of average marginal effects.
+
+With \code{se = "delta"} and \code{average = TRUE}, a data frame with columns
+\code{effect}, \code{estimate}, \code{se}, \code{lower} and \code{upper}, one
+row per effect, and attribute \code{"level"}. With \code{se = "delta"} and
+\code{average = FALSE}, the per-observation data frame above with extra
+attributes \code{"se"}, \code{"lower"} and \code{"upper"} (data frames with
+one column per effect) and \code{"level"}.
 }
 \seealso{
 \code{\link{sfm}}, \code{\link{efficiency_ci}}

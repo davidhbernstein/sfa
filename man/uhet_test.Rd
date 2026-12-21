@@ -42,35 +42,23 @@ paper works through are implemented.
 
 \bold{What the correction buys.} With \eqn{z} independent of \eqn{x} the two
 tests agree, as the theory says they must. With \eqn{z} strongly correlated
-with \eqn{x} (\eqn{\rho = 0.9}) the naive standard error is \bold{52\% too
-large} at \eqn{n = 800} and the naive test's size collapses to \bold{0.000} at
-a nominal 5\%, while the corrected standard error matches the true sampling
-spread to within half a percent (ratio 0.995) and the test retains size 0.032.
-A test that never rejects also has no power against local alternatives.
+with \eqn{x} (\eqn{\rho = 0.9}) the naive standard error is about 50\% too
+large and the naive test's size falls to 0.001 to 0.004 at a nominal 5\%. A
+test that never rejects also has no power against local alternatives.
 
-\bold{A caveat on size.} The corrected test is \emph{conservative} in
-these simulations: on Kim and Schmidt's own base case (scaled exponential,
-\eqn{\sigma_v^2 = \lambda = 1}, \eqn{\rho = 0.5}, 1000 replications) it
-rejects 0.024, 0.036 and 0.028 of the time at \eqn{N = 200, 500, 1000} against
-a nominal 0.05, where the paper reports 0.0495 for its corrected two-step test
-at \eqn{N = 200}. The naive branch reproduces the paper's figure for the
-\emph{uncorrected} test closely (0.023--0.029 against their 0.0237). The
-implementation was checked line by line against equations (5)--(13), the
-first-step scores agree with an analytic half-normal score to
-\eqn{10^{-11}}, \eqn{\hat\gamma} is unbiased and Gaussian (kurtosis 2.92), and
-an oracle test using the true sampling standard deviation has correct size
-(0.045), so the discrepancy is in the variance estimate, not in
-\eqn{\hat\gamma} or the reference distribution: \eqn{cor(|\hat\gamma|, se)}
-is 0.375, which compresses the ratio to a standard deviation of 0.93.
-
-Two candidate explanations were tested and \bold{both refuted}. Replacing the
-robust second-step variance with the homoskedastic one (the difference
-between the paper's \dQuote{OLS} and \dQuote{OLS-H} variants) changes
-nothing (0.023/0.027/0.036 against 0.022/0.036/0.031). Nor does using the
-Hessian information in place of the outer-product one when forming \eqn{r_i}
-(0.020/0.026/0.026). The discrepancy is therefore \bold{unexplained}, not
-merely unverified. \bold{Treat a rejection as meaningful and a non-rejection
-as weak evidence.}
+\bold{Size.} The first-step term needs \eqn{G = E[z \nabla_\psi b']}. Its
+sample analogue carries the same sampling noise in \eqn{z} that drives
+\eqn{\hat\gamma}, so a large \eqn{|\hat\gamma|} came with a large standard
+error and the test under-rejected (0.017 at \eqn{N = 200} on Kim and
+Schmidt's base case: exponential \eqn{u} with mean 1, \eqn{\sigma_v = 1},
+\eqn{\rho = 0.5}). Under the null \eqn{E[\nabla_\psi b \mid x]} is linear in
+the frontier design, so \eqn{G} is formed from the fitted values of that
+regression. In 2,000 replications this gives size 0.050, 0.045 and 0.043 on
+the base case at \eqn{N = 200, 400, 800} (the paper reports 0.0495 at
+\eqn{N = 200}), and 0.045 to 0.061 for a half-normal \eqn{u} with
+\eqn{\rho} up to 0.5. With \eqn{\rho = 0.9} and a half-normal \eqn{u} the
+test is still somewhat conservative (0.024 to 0.047), so read a
+non-rejection there as weak evidence.
 
 Fits sitting on the wrong-skew boundary are refused rather than answered:
 \eqn{\hat u} is then identical for every firm, so there is no estimated
