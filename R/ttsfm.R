@@ -474,7 +474,7 @@ ttsfm <- function(formula,
 
     End.Time <- end.time(Start.Time)
 
-    .tt_warn_convergence(opt, optHessian, model_name)
+    .tt_warn_convergence(opt, optHessian, model_name, fn)
     st_err <- .hessian_se(opt, optHessian)
     ## Natural scale and distinct names; see .tt_report() above.
     RP <- .tt_report(opt$par, st_err, n_x_vars, n_z_vars, n_zp_vars,
@@ -666,7 +666,7 @@ ttsfm <- function(formula,
       }
     }
 
-    .tt_warn_convergence(opt, optHessian, model_name)
+    .tt_warn_convergence(opt, optHessian, model_name, fn)
     st_err <- .hessian_se(opt, optHessian)
     ## Natural scale and distinct names; see .tt_report() above.
     RP <- .tt_report(opt$par, st_err, n_x_vars, n_z_vars, n_zp_vars,
@@ -815,7 +815,7 @@ ttsfm <- function(formula,
 
     End.Time <- end.time(Start.Time)
 
-    .tt_warn_convergence(opt, optHessian, model_name)
+    .tt_warn_convergence(opt, optHessian, model_name, fn)
     st_err <- rep(NA, length(opt$par))
 
     ## The scale parameters are NOT IDENTIFIED by this objective, so they
@@ -912,11 +912,41 @@ ttsfm <- function(formula,
 ## A non-zero code is reported, not a reason to discard the fit: opt.optim()
 ## already rebuilds a FAILED stage 3, and L-BFGS-B returns code 52 at a
 ## discontinuity having improved the objective.
-.tt_warn_convergence <- function(opt, optHessian, model_name) {
+.tt_warn_convergence <- function(opt, optHessian, model_name, fn = NULL) {
   if (optHessian == TRUE && !is.null(opt$convergence) && opt$convergence != 0) {
+    ## Codes 51/52 vary by platform at one optimum (#190): skip a stationary one.
+    if (opt$convergence %in% c(51L, 52L) && !is.null(fn) &&
+      isTRUE(.tt_stationary(fn, opt$par, opt$hessian, opt$value))) {
+      return(invisible(FALSE))
+    }
     warning(sprintf(
       "ttsfm() %s: the final optimizer stage returned a non-zero convergence code (optim() message: \"%s\"). L-BFGS-B reports this whenever its line search meets a discontinuity, usually having improved the objective, so the estimates below are reported rather than discarded. Check them, and consider a different formula, starting values or seed.",
       model_name, if (!is.null(opt$message)) opt$message else "unknown"
     ), call. = FALSE)
   }
+  invisible(TRUE)
+}
+
+## Stationary when a Newton step promises a gain below sqrt(eps) * |objective|
+## (the Newton decrement g' H^-1 g / 2); needs a positive definite Hessian.
+.tt_stationary <- function(fn, par, hess, val) {
+  np <- length(par)
+  if (!np || !all(is.finite(par)) || !is.matrix(hess) || any(dim(hess) != np) ||
+    !all(is.finite(hess)) || length(val) != 1L || !is.finite(val)) {
+    return(FALSE)
+  }
+  u <- .units(fn, np)
+  h <- 1e-5 * pmax(abs(par), if (is.null(u)) 1 else u)
+  f1 <- function(p) {
+    v <- suppressWarnings(tryCatch(fn(p), error = function(e) NA_real_))
+    if (length(v) == 1L && is.numeric(v)) v else NA_real_
+  }
+  g <- vapply(seq_len(np), function(i) {
+    e <- replace(numeric(np), i, h[i])
+    (f1(par + e) - f1(par - e)) / (2 * h[i])
+  }, numeric(1))
+  ch <- tryCatch(chol((hess + t(hess)) / 2), error = function(e) NULL)
+  if (!all(is.finite(g)) || is.null(ch)) return(FALSE)
+  dec <- sum(backsolve(ch, g, transpose = TRUE)^2) / 2
+  is.finite(dec) && dec <= sqrt(.Machine$double.eps) * max(1, abs(val))
 }

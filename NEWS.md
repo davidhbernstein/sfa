@@ -394,6 +394,11 @@ wrong result came without an error or a warning.
   the noise is much narrower than the inefficiency** (they were off by 5% at
   lambda = 30). `gof_test()` uses the same code.
 
+* `uhet_test()`: the corrected two-step test no longer under-rejects. Its
+  first-step term now uses the part of the Jacobian explained by the frontier
+  design. On the Kim and Schmidt base case, size at 5% moves from 0.017 to
+  0.050 at N = 200.
+
 ## New features
 
 ### Heteroskedastic noise beyond `sfm()`
@@ -443,6 +448,21 @@ wrong result came without an error or a warning.
 * **`npsfm()` gains `cores`** for `method = "PSZ"` and `"MY"`, with identical
   estimates. `"MY"` no longer stores n^2 kernel weights.
 
+* `sfm()` gains `corner = c("collapsed", "always")`. With `"always"`, an
+  interior NHN, NE, NU, NGE, TSL, tHN, THT, NHN_Z or NE_Z fit is also compared
+  with the sigma_v -> 0 corner, which replaces it when its log-likelihood is
+  higher; `$corner` records the outcome. A higher point the walk finds away
+  from the corner is kept as an interior fit, with its standard errors
+  (`$corner$improved`). The default is unchanged.
+
+* `selsfm(model_name = "greene", integration = "closed")` maximises Greene's
+  selection likelihood in closed skew-normal form (Lai 2015): exact, with no
+  draws, and about 30 times faster at n = 800. The simulated default is
+  unchanged.
+
+* Faster NGB2 likelihood and log-sum-exp step (NGB2, NLN, NW, `lcsfm()`,
+  `selsfm()`); estimates are unchanged to the last digit.
+
 ### Inference and diagnostics
 
 * **`vcov()` gains `type = "sandwich"` and `type = "clustered"`**, with a
@@ -476,6 +496,15 @@ wrong result came without an error or a warning.
 * **`efficiency()` works on every `lcsfm()` fit**, which now store
   `exp_u_hat` averaged over classes. `"LCM_CN"` stores `jlms` too.
 
+* `efficiency(type = "mode")` works for `"NNAK"` fits, in closed form when the
+  Nakagami shape is at least 1/2. Below 1/2 the posterior is unbounded at zero
+  and the mode is refused.
+
+* `marginal_effects()` gains `se = "delta"` and `level`: delta-method standard
+  errors and Wald intervals for the effects on E(u) and Var(u). The default
+  `se = "none"` is unchanged; fits without a covariance for the variance
+  parameters are refused with the reason.
+
 ### Panel models and data
 
 * **`psfm()` gains `sfm()`'s simulation controls**: `sim_type`,
@@ -503,6 +532,10 @@ wrong result came without an error or a warning.
 
 * **`psfm("BC92")` fits carry `eta`**, the `time` row of `$out`, which
   `print()` and `summary()` now name.
+
+* `psfm("FD", multistart = TRUE)` (or a number of refits) searches the flat
+  (sig_u2, mu, delta) ridge from a grid of starts around the fit and keeps the
+  best optimum; `$multistart` records the starts. Off by default.
 
 ## Bug fixes
 
@@ -609,8 +642,13 @@ wrong result came without an error or a warning.
 ### Efficiency prediction
 
 * **`predict(type = "efficiency", newdata =)` works for cross-section `sfm()`
-  fits**, building the residual from the response in `newdata`. Panels,
+  fits**, building the residual from the response in `newdata`. Other panels,
   `*het` fits, moment estimators and simulated NLN/NW are refused.
+
+* **`predict(type = "efficiency", newdata =)` works for `psfm()` PL80, BC92,
+  K1990 and K1990modified fits**, firm by firm at the fitted parameters. Firms
+  outside the estimation sample, and periods a label-ordered fit never saw, are
+  refused.
 
 * **`efficiency()` answers for the `psfm()` GTRE/TRE family and `esfm()`**,
   as `predict()` did. A new `component` argument selects the transient
@@ -722,6 +760,9 @@ wrong result came without an error or a warning.
 * **The optimizer's credibility check accepted points outside the feasible
   region.**
 
+* `psfm_bootstrap()` runs on a `psfm("FD")` fit with no inefficiency
+  determinants; it stopped with "subscript out of bounds".
+
 ### Messages and reporting
 
 * **Refusals say what to use instead.** A formula with a pipe segment the
@@ -760,6 +801,14 @@ wrong result came without an error or a warning.
 * **Smaller fixes:** `psfm("TFE_WMLE")`'s `r_hat_m` is named by unit;
   `dcomposed()` refuses a non-numeric `x`; "crossproduct" reads
   "cross-product".
+
+* `sfa_diagnostics()` no longer moves with the units of the data: the relative
+  gradient's floor is each parameter's unit, and the condition number and
+  flattest direction come from the unit-diagonal Hessian (the raw number is
+  `hessian$condition_raw`). Estimates are unchanged.
+
+* `ttsfm()` no longer warns about L-BFGS-B code 51 or 52 when the returned
+  point is stationary; that code varied across platforms at the same optimum.
 
 ## Dependencies
 

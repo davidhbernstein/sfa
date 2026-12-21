@@ -276,3 +276,46 @@ test_that("sfa_diagnostics does not call a divergence a log-likelihood", {
   dm <- sfa_diagnostics(m)
   expect_equal(dm$convergence$logLik, -m$opt$value)
 })
+
+test_that("rescaling a regressor does not raise the relative gradient", {
+  skip_on_cran()
+  d <- data_gen_cs(N = 300, rand = 7, sig_u = 0.5, sig_v = 0.2, cons = 5,
+    beta1 = 1.5, beta2 = 2, a = 5, mu = 0.1)
+  f1 <- sfm(y_pcs_tn ~ x1 + x2, model_name = "NTN", data = d, keep_objective = TRUE)
+  d$x1 <- d$x1 * 1000
+  f2 <- sfm(y_pcs_tn ~ x1 + x2, model_name = "NTN", data = d, keep_objective = TRUE)
+  g1 <- sfa_diagnostics(f1)$gradient$max_rel
+  g2 <- sfa_diagnostics(f2)
+  ## Was 0.00104 with the unit floor of 1, and a "large for a converged optimum" flag.
+  expect_lt(g2$gradient$max_rel, 1e-4)
+  expect_false(any(grepl("relative gradient", g2$flags)))
+  expect_lt(g1, 1e-4)
+})
+
+test_that("the condition number and flattest direction do not move with units", {
+  skip_on_cran()
+  d <- data_gen_cs(N = 500, rand = 1, sig_u = 0.5, sig_v = 0.2, cons = 5,
+    beta1 = 1.5, beta2 = 2, a = 5, mu = 0.1)
+  a <- sfa_diagnostics(sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d))$hessian
+  d$x1 <- d$x1 * 1000
+  b <- sfa_diagnostics(sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d))$hessian
+  ## The raw number reads about 2e9 here, beyond the 1e8 flag.
+  expect_gt(b$condition_raw, 1e8)
+  expect_equal(b$condition, a$condition, tolerance = 1e-3)
+  expect_lt(b$condition, 1e4)
+  expect_equal(abs(b$flat_direction[names(a$flat_direction)]), abs(a$flat_direction),
+    tolerance = 1e-3)
+  expect_identical(b$pos_def, a$pos_def)
+})
+
+test_that("the unit-diagonal condition still sees a near-duplicate regressor", {
+  skip_on_cran()
+  d <- data_gen_cs(N = 500, rand = 1, sig_u = 0.5, sig_v = 0.2, cons = 5,
+    beta1 = 1.5, beta2 = 2, a = 5, mu = 0.1)
+  set.seed(9)
+  d$x3 <- d$x1 + 1e-4 * rnorm(nrow(d))
+  g <- sfa_diagnostics(suppressWarnings(sfm(y_pcs ~ x1 + x2 + x3, model_name = "NHN", data = d)))
+  expect_gt(g$hessian$condition, 1e8)
+  expect_true(any(grepl("condition number", g$flags)))
+  expect_setequal(names(g$hessian$flat_direction)[1:2], c("x1", "x3"))
+})
