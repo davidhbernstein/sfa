@@ -47,6 +47,9 @@ sfm <- function(formula,
                 rand.cols = NULL,
                 integration = c("quadrature", "simulate"),
                 corner = c("collapsed", "always"),
+                orientation = c("output", "input"),
+                frontier = c("asis", "translog"),
+                inputs = NULL,
                 ...) {
   .sfa_reject_dots(match.call(expand.dots = FALSE)$..., "sfm", parent.frame())
   ## call/model_name resolution moved ahead of .check_model_formula_pipes().
@@ -58,6 +61,17 @@ sfm <- function(formula,
   robust <- match.arg(robust)
   estimator <- match.arg(estimator)
   corner <- match.arg(corner)
+  ## Input-oriented inefficiency (#187) runs its own path; the default output path is untouched.
+  .frontier_given <- !missing(frontier)
+  orientation <- match.arg(orientation)
+  frontier <- match.arg(frontier)
+  if (identical(orientation, "input")) {
+    return(.sfm_input(call, parent.frame(), model_name, frontier, inputs))
+  }
+  if (.frontier_given || !is.null(inputs)) {
+    stop("sfm(): `frontier` and `inputs` describe input-oriented inefficiency; use them with ",
+      "orientation = \"input\".", call. = FALSE)
+  }
   ## Defaults reproduce the previous behaviour exactly.
   z_link <- match.arg(z_link)
   .z_sigma <- if (identical(z_link, "sd")) function(eta) exp(eta) else function(eta) sqrt(exp(eta))

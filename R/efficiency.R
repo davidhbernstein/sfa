@@ -105,6 +105,17 @@ efficiency <- function(object,
     stop("`object` must be an \"sfareg\" or \"npsfareg\" fit.", call. = FALSE)
   }
   type <- match.arg(type)
+  if (identical(object$orientation, "input")) {
+    if (!isTRUE(logDepVar)) {
+      stop("efficiency(logDepVar = FALSE): an input-oriented fit scores exp(-eta), the share of ",
+        "the inputs a firm needs, which has no level-scale output ratio. Use logDepVar = TRUE.",
+        call. = FALSE)
+    }
+    if (identical(type, "mode") && is.null(object$u_posterior)) {
+      stop("efficiency(type = \"mode\"): a translog input-oriented fit has no closed-form ",
+        "posterior of eta. Use type = \"bc\" or \"jlms\".", call. = FALSE)
+    }
+  }
   .component_given <- !missing(component)
   component <- match.arg(component)
   if (length(logDepVar) != 1L || !is.logical(logDepVar) || is.na(logDepVar)) {
