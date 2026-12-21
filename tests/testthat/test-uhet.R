@@ -160,3 +160,16 @@ test_that("uhet_test() reads z on the rows the fit used when it dropped an NA ro
   r3 <- uhet_test(f, d$z, data = d)
   expect_equal(unname(r3$statistic), unname(r2$statistic), tolerance = 1e-8)
 })
+
+test_that("a z orthogonal to the frontier design gets no first-step correction (#180)", {
+  skip_on_cran()
+  ## G is built from the part of d b / d psi explained by the design, so when z
+  ## is exactly orthogonal to that design the slope's correction is zero.
+  d <- .ks_data(600, 3, rho = 0)
+  W <- cbind(1, d$x1, d$x2)
+  d$z <- as.numeric(qr.resid(qr(W), d$z))
+  f <- sfm(y ~ x1 + x2, model_name = "NHN", data = d, keep_objective = TRUE)
+  t <- uhet_test(f, ~z, data = d)
+  expect_equal(attr(t, "se_corrected"), attr(t, "se_naive"), tolerance = 1e-8)
+  expect_equal(t$statistic[1], t$statistic[2], tolerance = 1e-8)
+})

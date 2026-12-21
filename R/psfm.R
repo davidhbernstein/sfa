@@ -57,6 +57,7 @@ psfm <- function(formula,
                  integration = c("quadrature", "simulate"),
                  derivatives = c("numeric", "autograd"),
                  optimizer = c("pipeline", "newton"),
+                 multistart = FALSE,
                  ...) {
   .sfa_reject_dots(match.call(expand.dots = FALSE)$..., "psfm", parent.frame())
   ## call/model_name resolution moved ahead of .check_model_formula_pipes() --
@@ -238,6 +239,7 @@ psfm <- function(formula,
   ## multistart Newton optimizer they make possible (gap N3). Both opt-in.
   derivatives <- match.arg(derivatives)
   optimizer <- match.arg(optimizer)
+  .ms_k <- .fd_multistart_k(multistart, model_name)
   if (identical(derivatives, "autograd")) {
     if (is.null(.torch_setup)) {
       stop("derivatives = \"autograd\" differentiates the torch evaluator, so it ",
@@ -2300,7 +2302,7 @@ psfm <- function(formula,
         if (is.null(vhet)) 0.000001 else rep(free, n_zv_vars),
         rep(-Inf, n_x_vars + 1), rep(-Inf, length(z_vars)))
     }
-    .fd_lower_ps <- function(differ) {
+    .fd_lower_ps <- function(differ, start_v) {
       c(.SFA_CONSTANTS$MIN_POSITIVE,
         if (is.null(vhet)) {
           .SFA_CONSTANTS$MIN_POSITIVE
@@ -2312,42 +2314,45 @@ psfm <- function(formula,
 
     differ <- 2
 
-    Opt.Bobyqa <- opt.bobyqa(
-      fn = like.fd, start_v = start_v, lower.bobyqa = .fd_lower(-Inf),
-      maxit.bobyqa = maxit.bobyqa, bob.TF = TRUE, verbose = verbose
-    )
-    start_v <- Opt.Bobyqa$start_v
-    start_feval <- Opt.Bobyqa$start_feval
-    bob1 <- Opt.Bobyqa$bob1
+    .fd_pipeline <- function(start_v) {
+      Opt.Bobyqa <- opt.bobyqa(
+        fn = like.fd, start_v = start_v, lower.bobyqa = .fd_lower(-Inf),
+        maxit.bobyqa = maxit.bobyqa, bob.TF = TRUE, verbose = verbose
+      )
+      start_v <- Opt.Bobyqa$start_v
+      bob1 <- Opt.Bobyqa$bob1
 
-    Opt.Psoptim <- opt.psoptim(
-      fn = like.fd, start_v = start_v, lower.psoptim = .fd_lower_ps(differ),
-      rand.psoptim = rand.psoptim,
-      upper.psoptim = c(start_v + differ), maxit.psoptim, psopt.TF = PSopt, verbose = verbose
-    )
-    start_v <- Opt.Psoptim$start_v
-    start_feval <- Opt.Psoptim$start_feval
-    opt00 <- Opt.Psoptim$opt00
+      Opt.Psoptim <- opt.psoptim(
+        fn = like.fd, start_v = start_v, lower.psoptim = .fd_lower_ps(differ, start_v),
+        rand.psoptim = rand.psoptim,
+        upper.psoptim = c(start_v + differ), maxit.psoptim, psopt.TF = PSopt, verbose = verbose
+      )
+      start_v <- Opt.Psoptim$start_v
+      opt00 <- Opt.Psoptim$opt00
 
-    Opt.Optim <- opt.optim(
-      fn = like.fd, start_v = start_v, lower.optim = .fd_lower(-Inf),
-      upper.optim = c(start_v + differ), maxit.optim = maxit.optim, opt.TF = optHessian, method = Method, optHessian = optHessian, verbose = verbose
-    )
-    start_v <- Opt.Optim$start_v
-    start_feval <- Opt.Optim$start_feval
-    opt <- Opt.Optim$opt
+      Opt.Optim <- opt.optim(
+        fn = like.fd, start_v = start_v, lower.optim = .fd_lower(-Inf),
+        upper.optim = c(start_v + differ), maxit.optim = maxit.optim, opt.TF = optHessian, method = Method, optHessian = optHessian, verbose = verbose
+      )
+      start_v <- Opt.Optim$start_v
+      opt <- Opt.Optim$opt
+
+      if (optHessian == FALSE & PSopt == FALSE) opt <- .as_optim(bob1)
+      if (optHessian == FALSE & PSopt == TRUE) opt <- opt00
+      list(opt = opt, start_v = start_v)
+    }
+    .fd_start0 <- start_v
+    .fd_fit <- .fd_pipeline(start_v)
+    .fd_ms <- NULL
+    if (.ms_k > 0L) {
+      .fd_ms <- .fd_multistart(.fd_fit, .fd_pipeline, like.fd, .ms_k, .fd_start0,
+        .Zu, n_zv_vars, n_x_vars)
+      .fd_fit <- .fd_ms$fit
+    }
+    opt <- .fd_fit$opt
+    start_v <- .fd_fit$start_v
 
     End.Time <- end.time(Start.Time)
-
-    if (optHessian == FALSE & PSopt == FALSE) {
-      opt <- .as_optim(bob1)
-      st_err <- rep(NA, length(opt$par))
-    }
-
-    if (optHessian == FALSE & PSopt == TRUE) {
-      opt <- opt00
-      st_err <- rep(NA, length(opt$par))
-    }
 
     ## TE Measurements: ui's
     .nzv <- n_zv_vars
@@ -2431,6 +2436,10 @@ psfm <- function(formula,
     if (isTRUE(keep_objective)) {
       results$objective <- like.fd
       results$n_units <- N
+    }
+    if (!is.null(.fd_ms)) {
+      results$multistart <- list(starts = .fd_ms$starts, chosen = .fd_ms$chosen,
+        start_points = .fd_ms$start_points)
     }
     return(results)
   }
@@ -2943,4 +2952,73 @@ psfm <- function(formula,
   }
   colnames(x) <- value
   x
+}
+
+## psfm(multistart =): 0 for off, else how many grid points to refit from.
+.fd_multistart_k <- function(multistart, model_name) {
+  if (isFALSE(multistart)) return(0L)
+  k <- if (isTRUE(multistart)) 3L else multistart
+  if (!is.numeric(k) || length(k) != 1L || !is.finite(k) || k < 1 || k != round(k)) {
+    stop("psfm(): multistart must be FALSE, TRUE (3 refits) or a positive whole number of refits.",
+      call. = FALSE)
+  }
+  if (!identical(model_name, "FD")) {
+    stop("psfm(): multistart is available for model_name = \"FD\" only, whose likelihood ",
+      "has the flat ridge in (sig_u2, mu, delta) it searches. It is not available for ",
+      "model_name = \"", model_name, "\".", call. = FALSE)
+  }
+  as.integer(k)
+}
+
+## FD multistart: score a grid in (sig_u2, mu, delta) around the fit, refit from
+## the k best points and keep the best of the default fit and the refits.
+.fd_multistart <- function(fit0, pipeline, fn, k, start0, Zu, nzv, nx) {
+  par <- fit0$opt$par
+  i_mu <- 2L + nzv
+  i_d <- i_mu + nx + seq_len(ncol(Zu))
+  s0 <- max(par[1L], start0[1L])
+  sdz <- apply(Zu, 2L, stats::sd)
+  sdz[!is.finite(sdz) | sdz <= 0] <- 1
+  steps <- c(-1, -0.3, 0.3, 1)
+  d_hat <- par[i_d]
+  deltas <- unlist(lapply(seq_along(i_d), function(j) lapply(steps, function(c0) {
+    d <- d_hat
+    d[j] <- c0 / sdz[j]
+    d
+  })), recursive = FALSE)
+  if (length(i_d) > 1L && any(d_hat != 0)) {
+    deltas <- c(deltas, lapply(c(-1, 0.5, 2), function(c0) c0 * d_hat))
+  }
+  pts <- list()
+  for (su2 in c(0.3, 1, 3) * s0) for (mu in c(-1, 0, 0.5) * sqrt(s0)) for (d in deltas) {
+    p <- par
+    p[1L] <- su2
+    p[i_mu] <- mu
+    p[i_d] <- d
+    pts[[length(pts) + 1L]] <- p
+  }
+  g <- vapply(pts, function(p) {
+    v <- tryCatch(fn(p), error = function(e) NA_real_)
+    if (is.finite(v)) v else NA_real_
+  }, numeric(1))
+  sel <- utils::head(order(g, na.last = NA), k)
+  refits <- lapply(pts[sel], function(p) {
+    tryCatch(suppressWarnings(pipeline(p)), error = function(e) NULL)
+  })
+  val <- c(fit0$opt$value, vapply(refits, function(r) {
+    if (is.null(r) || !is.finite(r$opt$value)) NA_real_ else r$opt$value
+  }, numeric(1)))
+  conv <- c(fit0$opt$convergence, vapply(refits, function(r) {
+    if (is.null(r) || is.null(r$opt$convergence)) NA_integer_ else as.integer(r$opt$convergence)
+  }, integer(1)))
+  b <- 1L
+  if (any(!is.na(val[-1L]))) {
+    j <- which.min(val[-1L]) + 1L
+    if (val[j] < val[1L] - 1e-6) b <- j
+  }
+  starts <- data.frame(start = c("default", paste("grid", seq_along(sel))),
+    grid_objective = c(NA_real_, g[sel]), objective = val,
+    convergence = as.integer(conv), chosen = seq_along(val) == b)
+  list(fit = if (b == 1L) fit0 else refits[[b - 1L]], starts = starts, chosen = b,
+    start_points = do.call(rbind, c(list(start0), pts[sel])))
 }

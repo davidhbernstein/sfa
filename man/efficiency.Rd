@@ -15,7 +15,8 @@ efficiency(object, type = c("bc", "jlms", "mode"), logDepVar = TRUE,
 \item{type}{Which predictor of \eqn{u_i} to use. \code{"bc"} (the default) is
   Battese--Coelli, \eqn{E[\exp(-u_i) \mid \varepsilon_i]}; \code{"jlms"} is
   Jondrow \emph{et al.}, \eqn{\exp(-E[u_i \mid \varepsilon_i])}; \code{"mode"}
-  uses the mode of the posterior of \eqn{u_i}.}
+  uses the mode of the posterior of \eqn{u_i} (truncated-normal models and \code{"NNAK"};
+  see \sQuote{Details}).}
 \item{logDepVar}{\code{TRUE} (the default) if the dependent variable is on a
   log scale, so that efficiency is \eqn{\exp(-u_i)}; \code{FALSE} if it is on a
   level scale, giving \eqn{1 - u_i / f(x_i)} for a production frontier and
@@ -45,8 +46,17 @@ observation whose \code{mu_star}, the location of the normal that the posterior
 of \eqn{u} truncates at zero, is negative, typically much of the efficient
 tail. (The posterior mean itself is always positive.) That is a property of the
 predictor rather than a defect: where that location is negative the single most
-likely value really is the boundary. It is available only for the models whose posterior is a truncated
-normal (\code{"NHN"}, \code{"NHN_Z"}, \code{"NE"}, \code{"NTN"}).
+likely value really is the boundary. It is available for the models whose posterior is a truncated
+normal (\code{"NHN"}, \code{"NHN_Z"}, \code{"NE"}, \code{"NTN"}), and for \code{"NNAK"}.
+
+For \code{"NNAK"} with shape \eqn{m} the posterior of \eqn{u} is proportional to
+\eqn{u^{2m-1}\exp(-m u^2/\sigma_u^2 - (\varepsilon + u)^2/(2\sigma_v^2))} on \eqn{u > 0}.
+For \eqn{m \ge 1/2} it has a single peak, at the positive root of
+\eqn{(2m/\sigma_u^2 + 1/\sigma_v^2)u^2 + (\varepsilon/\sigma_v^2)u - (2m - 1) = 0}, so the
+mode is unique and reported in closed form; at \eqn{m = 1/2} it is the half-normal mode. For
+\eqn{m < 1/2} the density is unbounded at \eqn{u = 0}, which makes \eqn{u = 0} the mode of every
+observation even where a second, interior peak exists, so \code{type = "mode"} refuses such a fit.
+With \code{shapehet} the shape, and so this rule, applies observation by observation.
 
 \bold{Which component.} A four-component panel fit has two efficiencies and
 not one: a transient \eqn{u_{it}} that varies within firm and a persistent
