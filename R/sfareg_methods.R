@@ -179,7 +179,7 @@ vcov.sfareg <- function(object, type = c(
         call. = FALSE
       )
     }
-    Hi <- .sfa_solve_equilibrated(H)
+    Hi <- .sfa_free_inverse(object, H)
     if (is.null(Hi)) {
       stop(what, ": the Hessian is singular, so the bread is undefined.",
         bhhh_hint,
@@ -232,6 +232,8 @@ vcov.sfareg <- function(object, type = c(
       meat <- crossprod(Gc) * (M / (M - 1))
     }
     V <- Hi %*% meat %*% Hi
+    fixed <- .sfa_fixed(object, nrow(H))
+    if (length(fixed) < nrow(H)) V[fixed, ] <- V[, fixed] <- NA_real_
     return(.sfa_map_vcov(
       V, attr(G, "par_index"), attr(G, "par_scale"),
       p, nm, what
@@ -287,19 +289,7 @@ vcov.sfareg <- function(object, type = c(
     H <- object$opt$hessian
     ## The other standard errors are conditional on a parameter at its bound,
     ## so the covariance inverts the same block.
-    fixed <- if (is.null(object$par_index) && nrow(H) == p) {
-      which(nm %in% object$se_at_bound)
-    }
-    V <- if (length(fixed) && length(fixed) < p) {
-      free <- .sfa_solve_equilibrated(H[-fixed, -fixed, drop = FALSE])
-      if (!is.null(free)) {
-        full <- matrix(NA_real_, p, p)
-        full[-fixed, -fixed] <- free
-        full
-      }
-    } else {
-      .sfa_solve_equilibrated(H)
-    }
+    V <- .sfa_free_inverse(object, H, fill = NA_real_)
     if (!is.null(V)) {
       V <- tryCatch(
         .sfa_map_vcov(V, object$par_index, object$par_scale, p, nm, "vcov()"),

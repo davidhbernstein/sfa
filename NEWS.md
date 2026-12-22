@@ -676,7 +676,10 @@ wrong result came without an error or a warning.
   on all but very short panels (#210).
 
 * **`vcov()` on a fit with a parameter at its bound** now inverts the Hessian
-  of the free parameters, so it agrees with the standard errors reported.
+  of the free parameters, so it agrees with the standard errors reported. The
+  sandwich and clustered covariances and `influence_sfa()` do the same; the
+  parameter at the bound had distorted their other entries. `bread()` has zeros
+  in its row and column.
 
 * **`efficiency(logDepVar = FALSE)` is refused for models that remove the firm
   effects** (`"TFE"`, `"TFE_WMLE"`, `"FD"`, `"SSFE"`, `"CSS"`, `"LS"`,
