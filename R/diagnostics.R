@@ -156,7 +156,9 @@ sfa_diagnostics <- function(object, ...) {
         "it are not trustworthy."
       ))
     }
-    if (is.finite(hess$condition) && hess$condition > 1e8) {
+    ## Ordinary fits read about 5 to 2,500 on the unit-diagonal Hessian; a regressor that is 0.995
+    ## correlated with another reads about 2e4.
+    if (is.finite(hess$condition) && hess$condition > 1e4) {
       flags <- c(flags, sprintf(
         paste("Hessian condition number is %.3g. The likelihood is nearly flat",
               "along at least one direction; the parameters loading on it are",
