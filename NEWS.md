@@ -162,6 +162,8 @@ wrong result came without an error or a warning.
   small** (#213). Its fixed 64-node rule did, and could stop a fit at a false
   `sigma_v = 0` boundary. The rule is kept wherever a 48-node check agrees
   with it, so ordinary fits are unchanged or move by less than 1e-6.
+  The accuracy check makes a `"GTRE"` fit slower, about 1.7 times in one
+  timing, with the same estimates (#235).
 
 * **Efficiency and inefficiency scores are accurate far in the left tail.**
   `efficiency()`/`exp_u_hat` and `u_hat` lost precision when a residual lay
