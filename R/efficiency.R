@@ -85,7 +85,7 @@
       "no ",
       "persistent efficiency. Only the four-component panel models have one ",
       paste0(
-        "(psfm() \"GTRE\", \"GTRE_FML\", \"GTRE_Z\"); \"TRE\" and ",
+        "(psfm() \"GTRE\" by any estimator, and \"GTRE_Z\"); \"TRE\" and ",
         "\"TRE_Z\" have a "
       ),
       "persistent random effect but no persistent INEFFICIENCY, and every ",
@@ -276,9 +276,9 @@ efficiency <- function(object,
   ## y in levels.
   if (isTRUE(object$model_name %in% .NO_FRONTIER_LEVEL)) {
     stop("efficiency(logDepVar = FALSE): model_name \"", object$model_name,
-      "\" removes the firm effects, so its fitted frontier is the slope part ",
-      "x'b alone and has no level to divide by. Use logDepVar = TRUE, or a ",
-      "model that estimates an intercept, such as \"SSRE\" or \"TRE\".",
+      "\" reports no frontier intercept, so its fitted frontier is the slope ",
+      "part x'b alone and has no level to divide by. Use logDepVar = TRUE, ",
+      "or a model that estimates an intercept, such as \"SSRE\" or \"TRE\".",
       call. = FALSE
     )
   }

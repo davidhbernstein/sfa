@@ -1499,17 +1499,13 @@ psfm <- function(formula,
       sig_v = max(opt$par[1], 1e-8), sig_r = max(opt$par[2], 1e-8),
       sig_h = sig_h_all, na_on_failure = TRUE
     )
-    ## A firm whose posterior system cannot be inverted (gap A36), or whose
-    ## covariance is not positive definite (gap A38), gets NA efficiencies
+    ## A firm whose posterior cannot be computed (gap A36) gets NA efficiencies
     ## rather than taking the whole fit down with it.
     if (length(.te$failed)) {
       warning(sprintf(paste0(
         "psfm(model_name = \"GTRE_Z\"): the efficiency posterior could not ",
-        paste0(
-          "be computed (not invertible, or not positive definite) for ",
-          "firm(s) %s, so their U and H are NA. The parameter estimates "
-        ),
-        "are unaffected."
+        "be computed for firm(s) %s, so their U and H are NA. The parameter ",
+        "estimates are unaffected."
       ), paste(.te$failed, collapse = ", ")), call. = FALSE)
     }
     U <- .te$U
@@ -3041,6 +3037,15 @@ psfm <- function(formula,
     }
     return(results)
   }
+  if (model_name %in% c("GTRE_SEQ1", "GTRE_SEQ2")) {
+    .seq_gid <- match(data[, individual], unique(data[, individual]))
+    ## The frontier's own residual, production-oriented.
+    .seq_resid <- function(b0) {
+      nm <- setdiff(x_vars_vec, "(Intercept)")
+      xb <- as.matrix(data[, nm, drop = FALSE]) %*% beta_hat[nm]
+      inefdec_n * as.numeric(data[, y_var] - (if (is.na(b0)) 0 else b0) - xb)
+    }
+  }
   if (model_name == "GTRE_SEQ1") {
     start_time <- .start_time()
     .gtre_seq_finite_t_warning(N, nrow(data), "GTRE_SEQ1")
@@ -3147,6 +3152,16 @@ psfm <- function(formula,
       "formula", "data", "coefficients", "std.errors", "t.values", "call"
     )
     results$inefdec <- isTRUE(inefdec)
+    .te <- .gtre_seq_te(
+      e = inefdec_n * (as.numeric(epsilon_hat) - exp_u),
+      a = inefdec_n * (as.numeric(alpha_hat) - exp_eta),
+      resid = .seq_resid(beta_0),
+      gid = .seq_gid,
+      sig_u = if (.no_uv) 0 else sigma_u, sig_v = if (.no_uv) 0 else sigma_v,
+      sig_r = if (.no_hr) 0 else sigma_r, sig_h = if (.no_hr) 0 else sigma_h,
+      indiv = unique(as.character(data[, individual]))
+    )
+    results[c("U", "H", "posterior")] <- .te
     return(results)
   }
   if (model_name == "SSFE") {
@@ -3585,6 +3600,15 @@ psfm <- function(formula,
       "formula", "data", "coefficients", "std.errors", "t.values", "call"
     )
     results$inefdec <- isTRUE(inefdec)
+    ## .gtre_two_step() leaves mean-zero series, so step 3 subtracts the means.
+    .te <- .gtre_seq_te(
+      e = inefdec_n * as.numeric(epsilon_hat) - sqrt(2 / pi) * sd_u,
+      a = inefdec_n * as.numeric(alpha_hat) - sqrt(2 / pi) * sd_h,
+      resid = .seq_resid(beta_0),
+      gid = .seq_gid, sig_u = sd_u, sig_v = sd_v, sig_r = sd_r, sig_h = sd_h,
+      indiv = unique(as.character(data[, individual]))
+    )
+    results[c("U", "H", "posterior")] <- .te
     results
   } else {
     stop(paste0(

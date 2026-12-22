@@ -260,7 +260,7 @@ test_that("level-scale scores are refused where fitted() has no level", {
     f <- suppressWarnings(psfm(y ~ x1 + x2, "SSFE",
       data = d, individual = "name", inefdec = ine
     ))
-    expect_error(efficiency(f, logDepVar = FALSE), "removes the firm effects")
+    expect_error(efficiency(f, logDepVar = FALSE), "no frontier intercept")
     expect_true(all(efficiency(f) <= 1))
   }
   f <- suppressWarnings(psfm(y ~ x1 + x2, "SSRE",

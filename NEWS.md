@@ -569,6 +569,11 @@ wrong result came without an error or a warning.
 * **`psfm("BC92")` fits carry `eta`**, the `time` row of `$out`, which
   `print()` and `summary()` now name.
 
+* `psfm("GTRE")` with `estimator = "seq1"` or `"seq2"` returns transient and
+  persistent efficiencies (`$U`, `$H`), by step 3 of Kumbhakar, Lien and
+  Hardaker (2014), so `efficiency()` works on them. `$posterior` holds the
+  predictor of the likelihood routes at the same estimates (#220).
+
 * `psfm("FD", multistart = TRUE)` (or a number of refits) searches the flat
   (sig_u2, mu, delta) ridge from a grid of starts around the fit and keeps the
   best optimum; `$multistart` records the starts. Off by default, and refused
@@ -662,6 +667,11 @@ wrong result came without an error or a warning.
 * **`psfm("GTRE")` gave a persistent scale on the zero boundary a tiny
   standard error**, so `confint()` returned an interval of width 1e-8. The
   scale now has none, and `$se_at_bound` names it (#209).
+
+* **The efficiencies of `"GTRE"` and `"GTRE_Z"` are exact.** They came from a
+  randomized rule for multivariate normal probabilities and were off by up to
+  about 2e-3. They are now one-dimensional integrals, also faster to compute
+  on all but very short panels (#210).
 
 * **`vcov()` on a fit with a parameter at its bound** now inverts the Hessian
   of the free parameters, so it agrees with the standard errors reported.
