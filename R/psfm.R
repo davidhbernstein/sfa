@@ -2800,7 +2800,7 @@ psfm <- function(formula,
         }
 
         eps_h <- diff(exp(eps_h), lag = 1)
-        ## not exactly sure if this is sufficient for cost
+        ## Production-oriented: D(v - h u) for either orientation.
         eps_t <- eps_t * inefdec_n
         SIG <- if (is.null(vhet)) NULL else .fd_dvar(.sv2[.firm_r[[i]]])
         ## One solve, reused by all three quadratic forms.

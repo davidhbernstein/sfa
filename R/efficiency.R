@@ -126,6 +126,11 @@
   )
 }
 
+## Fits whose fitted() leaves the firm effects out: no level-scale ratio.
+.NO_FRONTIER_LEVEL <- c(
+  "TFE", "TFE_WMLE", "FD", "SSFE", "CSS", "LS", "KSS", "GTRE_SEQ1"
+)
+
 efficiency <- function(object,
                        type = c("bc", "jlms", "mode"),
                        logDepVar = TRUE,
@@ -269,6 +274,14 @@ efficiency <- function(object,
   }
 
   ## y in levels.
+  if (isTRUE(object$model_name %in% .NO_FRONTIER_LEVEL)) {
+    stop("efficiency(logDepVar = FALSE): model_name \"", object$model_name,
+      "\" removes the firm effects, so its fitted frontier is the slope part ",
+      "x'b alone and has no level to divide by. Use logDepVar = TRUE, or a ",
+      "model that estimates an intercept, such as \"SSRE\" or \"TRE\".",
+      call. = FALSE
+    )
+  }
   if (identical(object$model_name, "KTS")) .sfa_xb(object, newdata)
   f <- tryCatch(as.numeric(.sfa_xb(object, newdata)$xb),
     error = function(e) NULL

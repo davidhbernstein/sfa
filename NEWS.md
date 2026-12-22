@@ -663,6 +663,14 @@ wrong result came without an error or a warning.
   standard error**, so `confint()` returned an interval of width 1e-8. The
   scale now has none, and `$se_at_bound` names it (#209).
 
+* **`vcov()` on a fit with a parameter at its bound** now inverts the Hessian
+  of the free parameters, so it agrees with the standard errors reported.
+
+* **`efficiency(logDepVar = FALSE)` is refused for models that remove the firm
+  effects** (`"TFE"`, `"TFE_WMLE"`, `"FD"`, `"SSFE"`, `"CSS"`, `"LS"`,
+  `"KSS"`). It divided by the slope part of the frontier alone, which gave
+  wrong scores, often without a warning, in either orientation.
+
 * **`ttsfm()`:** `"TTNLS"` standard errors omitted the residual variance (they
   now equal `lm()`'s without determinants), and `"TTHN"`'s depended on which
   optimizer stage won a tie.
