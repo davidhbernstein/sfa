@@ -14,7 +14,7 @@
 
 test_that("optimHess() is the estimator optim(hessian = TRUE) reports", {
   ## The premise of the fix: at optim()'s own point, optimHess() with default
-  ## control reproduces optim()'s stored Hessian exactly. opt.optim() passes no
+  ## control reproduces optim()'s stored Hessian exactly. .opt_optim() passes no
   ## parscale or ndeps, so the defaults are the ones that matter.
   op <- stats::optim(.a53_par, .a53_nll,
     method = "L-BFGS-B",

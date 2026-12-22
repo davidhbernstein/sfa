@@ -89,8 +89,8 @@ test_that("a non-zero convergence code with an IMPROVED value is kept", {
     v <- sum(p^2)
     if (v < 1.5) v + 40 else v
   }
-  res <- suppressWarnings(opt.optim(
-    fn = fn, start_v = p0, lower.optim = c(-5, -5), upper.optim = c(5, 5),
+  res <- suppressWarnings(.opt_optim(
+    fn = fn, start_v = p0, lower_optim = c(-5, -5), upper_optim = c(5, 5),
     maxit.optim = 100, opt.TF = TRUE, method = "L-BFGS-B",
     optHessian = TRUE, trace = 0, verbose = FALSE
   ))

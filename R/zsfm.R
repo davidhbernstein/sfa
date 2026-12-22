@@ -87,31 +87,31 @@ zsfm <- function(formula,
   }
 
 
-  Start_Cs <- start_cs(
+  starts_cs <- start_cs(
     formula_x, data_orig, x_vars_vec, intercept, model_name,
     n_x_vars, start_val, n_z_vars, z_vars
   )
 
-  beta_0 <- Start_Cs$beta_0
-  beta_0_st <- Start_Cs$beta_0_st
-  beta_hat <- Start_Cs$beta_hat
-  epsilon_hat <- Start_Cs$epsilon_hat
-  lambda <- Start_Cs$lambda
-  lower_bob <- Start_Cs$lower_bob
-  mu <- Start_Cs$mu
-  out <- Start_Cs$out
-  plm_lm <- Start_Cs$plm_lm
-  sigma <- Start_Cs$sigma
-  sigma_u <- Start_Cs$sigma_u
-  sigma_v <- Start_Cs$sigma_v
-  start_v <- Start_Cs$start_v
-  start_v_ne <- Start_Cs$start_v_ne
-  start_v_ng <- Start_Cs$start_v_ng
-  start_v_nhn <- Start_Cs$start_v_nhn
-  start_v_nnak <- Start_Cs$start_v_nnak
-  start_v_nr <- Start_Cs$start_v_nr
-  start_v_ntn <- Start_Cs$start_v_ntn
-  start_v_t <- Start_Cs$start_v_t
+  beta_0 <- starts_cs$beta_0
+  beta_0_st <- starts_cs$beta_0_st
+  beta_hat <- starts_cs$beta_hat
+  epsilon_hat <- starts_cs$epsilon_hat
+  lambda <- starts_cs$lambda
+  lower_bob <- starts_cs$lower_bob
+  mu <- starts_cs$mu
+  out <- starts_cs$out
+  plm_lm <- starts_cs$plm_lm
+  sigma <- starts_cs$sigma
+  sigma_u <- starts_cs$sigma_u
+  sigma_v <- starts_cs$sigma_v
+  start_v <- starts_cs$start_v
+  start_v_ne <- starts_cs$start_v_ne
+  start_v_ng <- starts_cs$start_v_ng
+  start_v_nhn <- starts_cs$start_v_nhn
+  start_v_nnak <- starts_cs$start_v_nnak
+  start_v_nr <- starts_cs$start_v_nr
+  start_v_ntn <- starts_cs$start_v_ntn
+  start_v_t <- starts_cs$start_v_t
 
   DR2 <- data_proc2(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var,
     x_vars_vec,
@@ -174,7 +174,7 @@ zsfm <- function(formula,
 
   if (model_name %in% c("ZISF", "ZISF_Z")) {
     ## `per_obs = TRUE` returns per-observation log-likelihoods (estfun, BHHH).
-    like.fn <- function(x, per_obs = FALSE) {
+    like_fn <- function(x, per_obs = FALSE) {
       ## Width of the sigma_v block; 1 unless `vhet` was given, in which case
       ## every index after it shifts by nzv - 1.
       nzv <- n_zv_vars
@@ -258,10 +258,10 @@ zsfm <- function(formula,
       return(-sum(like[is.finite(like)]))
     }
 
-    .u <- Start_Cs$units
+    .u <- starts_cs$units
     if (!is.null(vhet)) .u <- .splice(.u, .unit_z(Zv))
-    like.fn <- .with_units(like.fn, .u)
-    Start.Time <- start.time()
+    like_fn <- .with_units(like_fn, .u)
+    start_time <- .start_time()
 
     ## Multi-start over the mixing parameter, for the same reason NG has one.
     if (identical(model_name, "ZISF") && isFALSE(is.numeric(start_val))) {
@@ -275,7 +275,7 @@ zsfm <- function(formula,
       .zi_obj <- vapply(.zi_cand, function(z) {
         tryCatch(
           {
-            v <- like.fn(z)
+            v <- like_fn(z)
             if (is.finite(v)) v else Inf
           },
           error = function(e) Inf
@@ -285,7 +285,7 @@ zsfm <- function(formula,
         .zi_fits <- Filter(Negate(is.null), lapply(
           order(.zi_obj)[seq_len(min(3L, sum(is.finite(.zi_obj))))],
           function(i) {
-            tryCatch(suppressWarnings(.optim_u(.zi_cand[[i]], like.fn,
+            tryCatch(suppressWarnings(.optim_u(.zi_cand[[i]], like_fn,
               method = "L-BFGS-B", lower = lower_bob,
               control = list(maxit = 200)
             )), error = function(e) NULL)
@@ -313,7 +313,7 @@ zsfm <- function(formula,
       .zz_obj <- vapply(.zz_cand, function(z) {
         tryCatch(
           {
-            v <- like.fn(z)
+            v <- like_fn(z)
             if (is.finite(v)) v else Inf
           },
           error = function(e) Inf
@@ -323,7 +323,7 @@ zsfm <- function(formula,
         .zz_fits <- Filter(Negate(is.null), lapply(
           order(.zz_obj)[seq_len(min(3L, sum(is.finite(.zz_obj))))],
           function(i) {
-            tryCatch(suppressWarnings(.optim_u(.zz_cand[[i]], like.fn,
+            tryCatch(suppressWarnings(.optim_u(.zz_cand[[i]], like_fn,
               method = "L-BFGS-B", lower = lower_bob,
               control = list(maxit = 200)
             )), error = function(e) NULL)
@@ -339,16 +339,17 @@ zsfm <- function(formula,
       }
     }
 
-    Opt.Bobyqa <- opt.bobyqa(
-      fn = like.fn, start_v = start_v,
-      lower.bobyqa = lower_bob, maxit.bobyqa = maxit.bobyqa, bob.TF = TRUE,
+    opt_bobyqa <- .opt_bobyqa(
+      fn = like_fn, start_v = start_v,
+      lower_bobyqa = lower_bob, maxit.bobyqa = maxit.bobyqa, bob_tf = TRUE,
       verbose = verbose
     )
-    start_v <- Opt.Bobyqa$start_v
-    start_feval <- Opt.Bobyqa$start_feval
-    bob1 <- Opt.Bobyqa$bob1
+    start_v <- opt_bobyqa$start_v
+    start_feval <- opt_bobyqa$start_feval
+    bob1 <- opt_bobyqa$bob1
 
-    ## lower.start() lays its bound vectors out from the HOMOSKEDASTIC parameter
+    ## .lower_start() lays its bound vectors out from the HOMOSKEDASTIC
+    ## parameter
     ## order.
     .ls_het <- function(differ) {
       lo <- start_v - differ
@@ -359,41 +360,41 @@ zsfm <- function(formula,
         upper1_open = replace(up, .i_su, Inf)
       )
     }
-    Lower.Start <- if (is.null(vhet)) {
-      lower.start(start_v, model_name, differ = 1)
+    lower_start <- if (is.null(vhet)) {
+      .lower_start(start_v, model_name, differ = 1)
     } else {
       .ls_het(1)
     }
 
-    Opt.Psoptim <- opt.psoptim(
-      fn = like.fn, start_v, lower.psoptim = Lower.Start$lower1,
+    opt_psoptim <- .opt_psoptim(
+      fn = like_fn, start_v, lower_psoptim = lower_start$lower1,
       rand.psoptim = rand.psoptim,
-      upper.psoptim = Lower.Start$upper1, maxit.psoptim, psopt.TF = PSopt,
+      upper_psoptim = lower_start$upper1, maxit.psoptim, psopt_tf = PSopt,
       rand.order = FALSE, verbose = verbose
     )
-    start_v <- Opt.Psoptim$start_v
-    start_feval <- Opt.Psoptim$start_feval
-    opt00 <- Opt.Psoptim$opt00
+    start_v <- opt_psoptim$start_v
+    start_feval <- opt_psoptim$start_feval
+    opt00 <- opt_psoptim$opt00
 
-    Lower.Start <- if (is.null(vhet)) {
-      lower.start(start_v, model_name, differ = 0.5)
+    lower_start <- if (is.null(vhet)) {
+      .lower_start(start_v, model_name, differ = 0.5)
     } else {
       .ls_het(0.5)
     }
-    Opt.Optim <- opt.optim(
-      fn = like.fn, start_v = start_v, lower.optim = Lower.Start$lower1,
-      upper.optim = Lower.Start$upper1_open, maxit.optim = maxit.optim,
+    opt_optim <- .opt_optim(
+      fn = like_fn, start_v = start_v, lower_optim = lower_start$lower1,
+      upper_optim = lower_start$upper1_open, maxit.optim = maxit.optim,
       opt.TF = optHessian, method = Method, optHessian = TRUE, verbose = verbose
     )
-    start_v <- Opt.Optim$start_v
-    start_feval <- Opt.Optim$start_feval
-    opt <- .polish_fit(like.fn, Opt.Optim$opt, lower_bob, optHessian)
+    start_v <- opt_optim$start_v
+    start_feval <- opt_optim$start_feval
+    opt <- .polish_fit(like_fn, opt_optim$opt, lower_bob, optHessian)
 
     ## The panel89 "ZISF_Z" example stopped 169 log-likelihood units short on
     ## this box, with an uncentred z.
     if (optHessian == TRUE) {
       .ob <- .polish_off_box(
-        opt, Lower.Start, lower_bob, like.fn, maxit.optim,
+        opt, lower_start, lower_bob, like_fn, maxit.optim,
         Method, verbose
       )
       if (!is.null(.ob)) {
@@ -403,7 +404,7 @@ zsfm <- function(formula,
       }
     }
 
-    End.Time <- end.time(Start.Time)
+    end_time <- .end_time(start_time)
     if (optHessian == FALSE & PSopt == FALSE) {
       opt <- .as_optim(bob1)
       st_err <- rep(NA, length(opt$par))
@@ -512,7 +513,7 @@ zsfm <- function(formula,
       results <- list(
         ## Plain vectors: as n x 1 matrices with column name "y" they named
         ## their column "y" in a data.frame().
-        t(out), c(opt), End.Time, start_v, model_name, formula,
+        t(out), c(opt), end_time, start_v, model_name, formula,
         as.numeric(jlms), as.numeric(post.prob),
         out["par", ], out["st_err", ], out["t-val", ], call
       )
@@ -533,7 +534,7 @@ zsfm <- function(formula,
       results$anchor_resid <- .sfa_anchor_resid(data_i_vars, Y)
       ## Optionally retain the objective, so estfun()/vcov(type = "bhhh") and
       ## sfa_diagnostics() can difference it after the fact.
-      if (isTRUE(keep_objective)) results$objective <- like.fn
+      if (isTRUE(keep_objective)) results$objective <- like_fn
       ## With `vhet` given there is no single sigma_v row in out[, "par"] --
       ## those rows are COEFFICIENTS -- so the fitted per-observation scale is
       ## stored rather than left to be rebuilt from the deltas.

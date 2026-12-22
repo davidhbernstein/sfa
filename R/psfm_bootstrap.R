@@ -583,7 +583,7 @@ psfm_bootstrap <- function(psfm_object,
     beta_x_hat <- out[x_rows, 1]
 
     if (gamma_used) {
-      ## gamma = sigma_u^2 / sigma^2 (see start.tfe()'s start_v[1] assignment
+      ## gamma = sigma_u^2 / sigma^2 (see .start_tfe()'s start_v[1] assignment
       ## in starting.values.R) -- invert to sigma_u.
       sig_u_hat <- sqrt(lambda_hat) * sigma_hat
       sig_v_hat <- sigma_hat * sqrt(1 - lambda_hat)

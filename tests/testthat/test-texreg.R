@@ -16,7 +16,7 @@ test_that("extract() produces a texreg object carrying the fit's numbers", {
   skip_if_no_texreg()
   skip_on_cran()
   f <- tex_fit()
-  tr <- extract.sfareg(f)
+  tr <- .extract_sfareg(f)
 
   expect_s4_class(tr, "texreg")
   expect_equal(tr@coef, unname(f$out[, "par"]))
@@ -44,8 +44,8 @@ test_that(paste0(
   skip_if_no_texreg()
   skip_on_cran()
   f <- tex_fit()
-  full <- extract.sfareg(f)
-  slim <- extract.sfareg(f, include.scales = FALSE)
+  full <- .extract_sfareg(f)
+  slim <- .extract_sfareg(f, include.scales = FALSE)
 
   expect_lt(length(slim@coef), length(full@coef))
   expect_true(all(c("x1", "x2") %in% slim@coef.names))
@@ -74,7 +74,7 @@ test_that("a moment-based fit renders without a log-likelihood row", {
     endogenous = ~x2, instruments = ~ w1 + w2,
     data = d, model_name = "C2SLS"
   )
-  tr <- extract.sfareg(f)
+  tr <- .extract_sfareg(f)
   expect_false("Log Likelihood" %in% tr@gof.names)
   expect_false("AIC" %in% tr@gof.names)
   expect_true("Num. obs." %in% tr@gof.names)

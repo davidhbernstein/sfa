@@ -515,7 +515,7 @@
       Ti_own <- pi$Ti_own[[id[rows[1L]]]]
       1 + decay_par[1] * (t_i - Ti_own) + decay_par[2] * (t_i - Ti_own)^2
     } else {
-      .build_Bit(m, t_i, pi$Tref, decay_par)
+      .build_bit(m, t_i, pi$Tref, decay_par)
     }
     S1 <- sum(B_it * e_i)
     S2 <- sum(B_it * B_it)

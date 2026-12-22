@@ -102,9 +102,9 @@
   }
   A0 <- Abar(su0)
   A1 <- Abar(su1)
-  dA <- 1 + A0 - A1
-  dA[abs(dA) < .SFA_CONSTANTS$MIN_POSITIVE] <- .SFA_CONSTANTS$MIN_POSITIVE
-  phi <- pmin(pmax(A0 / dA, 0), 1)
+  d_a <- 1 + A0 - A1
+  d_a[abs(d_a) < .SFA_CONSTANTS$MIN_POSITIVE] <- .SFA_CONSTANTS$MIN_POSITIVE
+  phi <- pmin(pmax(A0 / d_a, 0), 1)
   num <- 0
   den <- 0
   for (j in seq_along(nd$z)) {
@@ -135,7 +135,7 @@
                             maxit.bobyqa, maxit.psoptim, maxit.optim,
                             start_val, PSopt, optHessian, Method, verbose,
                             rand.psoptim, call, data_supplied = NULL) {
-  Start.Time <- Sys.time()
+  start_time <- Sys.time()
   S <- if (isTRUE(inefdec)) 1 else -1
 
   mf_s <- stats::model.frame(selection, data = data, na.action = stats::na.pass)
@@ -210,7 +210,7 @@
   }
   start_v[!is.finite(start_v)] <- 0
 
-  like.fn <- function(th, per_obs = FALSE) {
+  like_fn <- function(th, per_obs = FALSE) {
     ll <- tryCatch(.kts_loglik(th, y, X, X, Z, I, nd, S),
       error = function(e) NULL
     )
@@ -224,32 +224,32 @@
   }
 
   ## delta multiplies u, so it is measured in 1 / the response's unit.
-  like.fn <- .with_units(like.fn, c(
+  like_fn <- .with_units(like_fn, c(
     rep(.unit_beta(X, uy), 2), rep(1, 4),
     .unit_z(Z), 1 / uy
   ))
   lower <- c(rep(-Inf, 2 * k), rep(log(1e-6 * uy), 4), rep(-Inf, m + 1))
-  Opt.Bobyqa <- opt.bobyqa(
-    fn = like.fn, start_v = start_v,
-    lower.bobyqa = lower, maxit.bobyqa = maxit.bobyqa, bob.TF = TRUE,
+  opt_bobyqa <- .opt_bobyqa(
+    fn = like_fn, start_v = start_v,
+    lower_bobyqa = lower, maxit.bobyqa = maxit.bobyqa, bob_tf = TRUE,
     verbose = verbose
   )
-  start_v <- Opt.Bobyqa$start_v
-  L1 <- lower.start(start_v, "NHN", differ = 1)
-  Opt.Ps <- opt.psoptim(
-    fn = like.fn, start_v, lower.psoptim = lower,
-    rand.psoptim = rand.psoptim, upper.psoptim = Inf,
-    maxit.psoptim = maxit.psoptim, psopt.TF = PSopt, rand.order = FALSE,
+  start_v <- opt_bobyqa$start_v
+  L1 <- .lower_start(start_v, "NHN", differ = 1)
+  stages_ps <- .opt_psoptim(
+    fn = like_fn, start_v, lower_psoptim = lower,
+    rand.psoptim = rand.psoptim, upper_psoptim = Inf,
+    maxit.psoptim = maxit.psoptim, psopt_tf = PSopt, rand.order = FALSE,
     verbose = verbose
   )
-  start_v <- Opt.Ps$start_v
-  Opt.Optim <- opt.optim(
-    fn = like.fn, start_v = start_v, lower.optim = lower,
-    upper.optim = Inf, maxit.optim = maxit.optim, opt.TF = optHessian,
+  start_v <- stages_ps$start_v
+  opt_optim <- .opt_optim(
+    fn = like_fn, start_v = start_v, lower_optim = lower,
+    upper_optim = Inf, maxit.optim = maxit.optim, opt.TF = optHessian,
     method = Method, optHessian = TRUE, verbose = verbose
   )
-  opt <- Opt.Optim$opt
-  th <- Opt.Optim$start_v
+  opt <- opt_optim$opt
+  th <- opt_optim$start_v
 
   nm <- c(
     paste0("t0.", colnames(X)), paste0("t1.", colnames(X)),
@@ -272,8 +272,8 @@
 
   jlms <- .kts_jlms(th, y, X, X, Z, I, nd, S)
   results <- list(
-    t(out), c(opt), end.time(Start.Time), start_v, "KTS", frontier, selection,
-    jlms, exp(-jlms), like.fn, n_nodes, length(y), sum(I), S,
+    t(out), c(opt), .end_time(start_time), start_v, "KTS", frontier, selection,
+    jlms, exp(-jlms), like_fn, n_nodes, length(y), sum(I), S,
     out["par", ], out["st_err", ], out["t-val", ], call
   )
   class(results) <- "sfareg"

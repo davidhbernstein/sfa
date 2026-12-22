@@ -60,7 +60,7 @@
 }
 
 ## Generic robust-divergence objective, on the same "negative summed" scale
-## every likelihood in this package's like.fn()/fn() closures uses.
+## every likelihood in this package's like_fn()/fn() closures uses.
 .robust_objective <- function(method = c("mle", "mlqe", "psi", "mdpd"),
                               loglik, c = NULL, power_integral_fn = NULL) {
   method <- match.arg(method)

@@ -125,14 +125,14 @@
   z
 }
 
-## opt.nlminb() -- primary optimization stage.
-opt.nlminb <- function(fn, start_v, lower.nlminb, upper.nlminb = Inf,
-                       gr = NULL, maxit.nlminb = 500, nlminb.TF = TRUE,
-                       verbose = FALSE) {
+## .opt_nlminb() -- primary optimization stage.
+.opt_nlminb <- function(fn, start_v, lower_nlminb, upper_nlminb = Inf,
+                        gr = NULL, maxit.nlminb = 500, nlminb_tf = TRUE,
+                        verbose = FALSE) {
   start_feval <- fn(start_v)
   nlm1 <- NULL
   u <- .units(fn, length(start_v))
-  if (isTRUE(nlminb.TF)) {
+  if (isTRUE(nlminb_tf)) {
     nlm1 <- tryCatch(
       stats::nlminb(
         start = if (is.null(u)) start_v else start_v / u,
@@ -145,8 +145,8 @@ opt.nlminb <- function(fn, start_v, lower.nlminb, upper.nlminb = Inf,
               u) * u
           }
         },
-        lower = if (is.null(u)) lower.nlminb else lower.nlminb / u,
-        upper = if (is.null(u)) upper.nlminb else upper.nlminb / u,
+        lower = if (is.null(u)) lower_nlminb else lower_nlminb / u,
+        upper = if (is.null(u)) upper_nlminb else upper_nlminb / u,
         control = list(
           iter.max = maxit.nlminb,
           eval.max = 2L * maxit.nlminb,
@@ -168,19 +168,19 @@ opt.nlminb <- function(fn, start_v, lower.nlminb, upper.nlminb = Inf,
   return(results)
 }
 
-opt.bobyqa <- function(
-  fn, start_v, lower.bobyqa, upper.bobyqa = Inf,
-  maxit.bobyqa, bob.TF, rhobeg = NA, rhoend = NA, verbose = verbose
+.opt_bobyqa <- function(
+  fn, start_v, lower_bobyqa, upper_bobyqa = Inf,
+  maxit.bobyqa, bob_tf, rhobeg = NA, rhoend = NA, verbose = verbose
 ) {
   u <- .units(fn, length(start_v))
-  lower.bobyqa <- .unit_box(lower.bobyqa, start_v, u)
-  upper.bobyqa <- .unit_box(upper.bobyqa, start_v, u)
-  if (isTRUE(bob.TF == TRUE)) {
+  lower_bobyqa <- .unit_box(lower_bobyqa, start_v, u)
+  upper_bobyqa <- .unit_box(upper_bobyqa, start_v, u)
+  if (isTRUE(bob_tf == TRUE)) {
     ## bobyqa() stops on a start outside its bounds, and a boundary
     ## random-effects start can put a scale below its 1e-7 bound on some
     ## platforms (gap A35). Only coordinates strictly outside are moved.
-    lo_v <- rep_len(lower.bobyqa, length(start_v))
-    up_v <- rep_len(upper.bobyqa, length(start_v))
+    lo_v <- rep_len(lower_bobyqa, length(start_v))
+    up_v <- rep_len(upper_bobyqa, length(start_v))
     below <- is.finite(lo_v) & start_v < lo_v
     above <- is.finite(up_v) & start_v > up_v
     tiny <- if (is.null(u)) rep(1, length(start_v)) else pmin(u, 1)
@@ -189,12 +189,12 @@ opt.bobyqa <- function(
   }
   start_feval <- fn(start_v)
   bob1 <- NULL
-  if (isTRUE(bob.TF == TRUE)) {
+  if (isTRUE(bob_tf == TRUE)) {
     bob1 <- bobyqa(
       par = if (is.null(u)) start_v else start_v / u,
       fn = if (is.null(u)) fn else function(z) fn(z * u),
-      lower = if (is.null(u)) lower.bobyqa else lower.bobyqa / u,
-      upper = if (is.null(u)) upper.bobyqa else upper.bobyqa / u,
+      lower = if (is.null(u)) lower_bobyqa else lower_bobyqa / u,
+      upper = if (is.null(u)) upper_bobyqa else upper_bobyqa / u,
       control = list(
         iprint = if (verbose) 2 else 0,
         maxfun = maxit.bobyqa,
@@ -256,8 +256,8 @@ opt.bobyqa <- function(
 }
 
 ## Stage 3 is a refinement pass over a point stages 1-2 already produced.
-opt.optim <- function(
-  fn, start_v, lower.optim, upper.optim, maxit.optim,
+.opt_optim <- function(
+  fn, start_v, lower_optim, upper_optim, maxit.optim,
   opt.TF, method, optHessian, trace, verbose = verbose,
   gr = NULL, hess_fn = NULL
 ) {
@@ -267,8 +267,8 @@ opt.optim <- function(
   start_feval <- fn(start_v)
   opt <- NULL
   u <- .units(fn, length(start_v))
-  lower.optim <- .unit_box(lower.optim, start_v, u)
-  upper.optim <- .unit_box(upper.optim, start_v, u)
+  lower_optim <- .unit_box(lower_optim, start_v, u)
+  upper_optim <- .unit_box(upper_optim, start_v, u)
   if (isTRUE(opt.TF == TRUE)) {
     np <- length(start_v)
 
@@ -278,8 +278,8 @@ opt.optim <- function(
           par = start_v,
           fn = fn,
           gr = gr,
-          lower = lower.optim,
-          upper = upper.optim,
+          lower = lower_optim,
+          upper = upper_optim,
           hessian = use_hessian && is.null(u),
           method = method,
           control = c(list(
@@ -371,7 +371,7 @@ opt.optim <- function(
     if (!is.null(opt) && is.finite(start_feval) &&
       is.numeric(opt$value) && is.finite(opt$value) &&
       opt$value > start_feval + 1e-10 &&
-      .sfa_point_credible(fn, start_v, start_feval, lower.optim, upper.optim)) {
+      .sfa_point_credible(fn, start_v, start_feval, lower_optim, upper_optim)) {
       h <- if (isTRUE(optHessian) && !is.null(hess_fn)) {
         tryCatch(hess_fn(start_v), error = function(e) NULL)
       } else if (isTRUE(optHessian)) {
@@ -394,19 +394,19 @@ opt.optim <- function(
   return(results)
 }
 
-opt.psoptim <- function(
-  fn, start_v, lower.psoptim, upper.psoptim = NA,
+.opt_psoptim <- function(
+  fn, start_v, lower_psoptim, upper_psoptim = NA,
   maxit.psoptim = maxit.psoptim,
-  psopt.TF, rand.order = TRUE, verbose = verbose,
+  psopt_tf, rand.order = TRUE, verbose = verbose,
   rand.psoptim = rand.psoptim
 ) {
   start_feval <- fn(start_v)
   opt00 <- NULL
   u <- .units(fn, length(start_v))
-  lower.psoptim <- .unit_box(lower.psoptim, start_v, u)
-  upper.psoptim <- .unit_box(upper.psoptim, start_v, u)
+  lower_psoptim <- .unit_box(lower_psoptim, start_v, u)
+  upper_psoptim <- .unit_box(upper_psoptim, start_v, u)
   report <- base::ifelse(verbose, base::ceiling(maxit.psoptim / 10), 0)
-  if (isTRUE(psopt.TF == TRUE)) {
+  if (isTRUE(psopt_tf == TRUE)) {
     if (!is.null(rand.psoptim)) {
       .rng_state <- .rng_snapshot()
       on.exit(.rng_restore(.rng_state), add = TRUE)
@@ -416,8 +416,8 @@ opt.psoptim <- function(
     opt00 <- psoptim(
       par = start_v,
       fn = fn,
-      lower = lower.psoptim,
-      upper = upper.psoptim,
+      lower = lower_psoptim,
+      upper = upper_psoptim,
       control = list(
         trace = if (verbose) {
           1
@@ -558,7 +558,7 @@ opt.psoptim <- function(
 }
 
 ## The final optim() stage of zsfm() and lcsfm() is boxed at +/- `differ`
-## around the previous stage's result (lower.start()). Where that stage stopped
+## around the previous stage's result (.lower_start()). Where that stage stopped
 ## short, a parameter ends on the box and the fit was reported as converged
 ## below its maximum. Polish once more from there within the parameters' own
 ## bounds `lower`, and keep the result only if it is better. A fit that ends
@@ -573,9 +573,9 @@ opt.psoptim <- function(
   if (!any(on_box %in% TRUE)) {
     return(NULL)
   }
-  ob <- opt.optim(
-    fn = fn, start_v = pmax(opt$par, lower), lower.optim = lower,
-    upper.optim = rep(Inf, length(opt$par)), maxit.optim = maxit.optim,
+  ob <- .opt_optim(
+    fn = fn, start_v = pmax(opt$par, lower), lower_optim = lower,
+    upper_optim = rep(Inf, length(opt$par)), maxit.optim = maxit.optim,
     opt.TF = TRUE, method = method, optHessian = TRUE, verbose = verbose
   )
   if (!is.null(ob$opt) && is.finite(ob$opt$value) && ob$opt$value <

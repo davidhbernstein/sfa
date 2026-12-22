@@ -228,7 +228,7 @@
   )
   nll <- .with_units(nll, units)
 
-  Start.Time <- start.time()
+  start_time <- .start_time()
   fit1 <- tryCatch(
     suppressWarnings(.nlminb_u(start_v, nll,
       units = .units(nll, length(start_v)),
@@ -256,7 +256,7 @@
       call. = FALSE
     )
   }
-  End.Time <- end.time(Start.Time)
+  end_time <- .end_time(start_time)
   names(opt$par) <- nms
 
   st_err <- rep(NA_real_, length(opt$par))
@@ -280,7 +280,7 @@
   sig_star <- rep_len(post$sigma_star, length(post$mu_star))
 
   list(
-    out = out, opt = opt, start_v = start_v, total_time = End.Time,
+    out = out, opt = opt, start_v = start_v, total_time = end_time,
     objective = nll, n_blocks = c(beta = n_b, v = n_v, u = n_u, mu = n_m),
     exp_u_hat = .te_battese_coelli(post$mu_star, sig_star),
     u_hat = .jlms_u(post$mu_star, sig_star),

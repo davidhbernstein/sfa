@@ -1,5 +1,6 @@
 ## Gap A57. optim() applies lower/upper for "L-BFGS-B" only, and every
-## opt.optim() call in this package passes bounds that hold the scale parameters
+## .opt_optim() call in this package passes bounds that hold the scale
+## parameters
 ## positive. Before this guard, Method = "BFGS"/"CG"/"Nelder-Mead"/"SANN" made
 ## optim() warn ("bounds can only be used with method L-BFGS-B") and then search
 ## unbounded -- invisible on an interior optimum, and free to take a standard
@@ -27,8 +28,8 @@ test_that(paste0(
   ## The invariant lives here: this function always hands optim() bounds.
   fn <- function(p, ...) sum((p - 1)^2)
   expect_error(
-    opt.optim(fn, c(2, 2),
-      lower.optim = rep(1e-7, 2), upper.optim = rep(10, 2),
+    .opt_optim(fn, c(2, 2),
+      lower_optim = rep(1e-7, 2), upper_optim = rep(10, 2),
       maxit.optim = 10, opt.TF = TRUE, method = "BFGS",
       optHessian = FALSE, trace = 0, verbose = FALSE
     ),
@@ -36,8 +37,8 @@ test_that(paste0(
     fixed = TRUE
   )
   expect_silent(
-    res <- opt.optim(fn, c(2, 2),
-      lower.optim = rep(1e-7, 2), upper.optim = rep(10, 2),
+    res <- .opt_optim(fn, c(2, 2),
+      lower_optim = rep(1e-7, 2), upper_optim = rep(10, 2),
       maxit.optim = 10, opt.TF = TRUE, method = "L-BFGS-B",
       optHessian = FALSE, trace = 0, verbose = FALSE
     )

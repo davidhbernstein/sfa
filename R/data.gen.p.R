@@ -75,12 +75,12 @@ data_gen_p <-
     u_gtre <- rep(0, n)
     h_gtre <- rep(0, N)
     z_gtre <- runif(n, 1, 2)
-    zp_gtreN <- runif(N, 0.5, 1.5)
-    zp_gtre <- rep(zp_gtreN, each = t)
+    zp_gtre_n <- runif(N, 0.5, 1.5)
+    zp_gtre <- rep(zp_gtre_n, each = t)
 
     ## u_it and h_i half-normal error term with z var and cons
     u_gtre <- abs(rnorm(n, 0, sqrt(exp(0.33 + 0.61 * z_gtre))))
-    h_gtre <- abs(rnorm(N, 0, sqrt(exp(0.25 + 0.21 * zp_gtreN))))
+    h_gtre <- abs(rnorm(N, 0, sqrt(exp(0.25 + 0.21 * zp_gtre_n))))
 
     h_z <- rep(h_gtre, each = t)
 
@@ -110,8 +110,8 @@ data_gen_p <-
 
     ## Pitt and Lee (1981) Model III: inefficiency is a T-vector drawn from a
     ## multivariate normal TRUNCATED to the negative orthant.
-    Sig_mvtn <- sig_u^2 * ((1 - rho_mvtn) * diag(t) + rho_mvtn)
-    U_mvtn <- .rtmvn_neg_orthant(N, Sig_mvtn)
+    sig_mvtn <- sig_u^2 * ((1 - rho_mvtn) * diag(t) + rho_mvtn)
+    U_mvtn <- .rtmvn_neg_orthant(N, sig_mvtn)
     u_mvtn <- as.numeric(t(U_mvtn)) ## firm-major, matching the name/year order
     y_pl_mvtn <- cons + beta1 * x1 + beta2 * x2 + v + u_mvtn ## u <= 0 already
 

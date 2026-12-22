@@ -52,7 +52,7 @@ ivsfm <- function(formula,
       call. = FALSE
     )
   }
-  Start.Time <- Sys.time()
+  start_time <- Sys.time()
 
   for (nm in c("formula", "endogenous", "instruments")) {
     if (eval(call("missing", as.name(nm))) || !inherits(get(nm), "formula")) {
@@ -323,7 +323,7 @@ ivsfm <- function(formula,
     jlms <- .jlms_u(mus, sst)
 
     results <- list(
-      t(out), NULL, end.time(Start.Time), par, model_name, formula, endogenous,
+      t(out), NULL, .end_time(start_time), par, model_name, formula, endogenous,
       instruments, jlms, exp(-jlms), Pi_ols, Sxx_ols, b_2sls, wrong_skew, S, n,
       out["par", ], out["st_err", ], out["t-val", ], call
     )
@@ -375,7 +375,7 @@ ivsfm <- function(formula,
   ch0 <- ch0[lower.tri(ch0, diag = TRUE)]
 
   ## `per_obs = TRUE` returns per-observation log-likelihoods (estfun, BHHH).
-  like.core <- function(th, use_full, per_obs = FALSE) {
+  like_core <- function(th, use_full, per_obs = FALSE) {
     ## A refused draw keeps one entry per observation under per_obs; the
     ## scalar barrier would collapse estfun()'s score matrix.
     .bail <- function() {
@@ -445,8 +445,8 @@ ivsfm <- function(formula,
       .unit_beta(Z, v)
     }, numeric(L))), .chol_units[lower.tri(.chol_units, diag = TRUE)])
   })
-  like.fn <- .with_units(
-    function(th, per_obs = FALSE) like.core(th, full, per_obs),
+  like_fn <- .with_units(
+    function(th, per_obs = FALSE) like_core(th, full, per_obs),
     .full_units
   )
 
@@ -455,7 +455,7 @@ ivsfm <- function(formula,
 
   ## IVLIML is seeded from the IVCF solution rather than from t = 0.
   if (full) {
-    like.cf <- .with_units(function(th) like.core(th, FALSE), .base_units)
+    like_cf <- .with_units(function(th) like_core(th, FALSE), .base_units)
     span0 <- pmax(10 * abs(start_v), 10)
     lo0 <- start_v - span0
     up0 <- start_v + span0
@@ -463,14 +463,14 @@ ivsfm <- function(formula,
     up0[c(i_su, i_sv)] <- log(1e4 * uy)
     cf <- tryCatch(
       {
-        b <- opt.bobyqa(
-          fn = like.cf, start_v = start_v, lower.bobyqa = lo0,
-          upper.bobyqa = up0, maxit.bobyqa = maxit.bobyqa, bob.TF = TRUE,
+        b <- .opt_bobyqa(
+          fn = like_cf, start_v = start_v, lower_bobyqa = lo0,
+          upper_bobyqa = up0, maxit.bobyqa = maxit.bobyqa, bob_tf = TRUE,
           rhobeg = NA, rhoend = NA, verbose = FALSE
         )$start_v
-        opt.optim(
-          fn = like.cf, start_v = b, lower.optim = lo0,
-          upper.optim = up0, maxit.optim = maxit.optim, opt.TF = FALSE,
+        .opt_optim(
+          fn = like_cf, start_v = b, lower_optim = lo0,
+          upper_optim = up0, maxit.optim = maxit.optim, opt.TF = FALSE,
           method = Method, optHessian = FALSE, verbose = FALSE
         )$start_v
       },
@@ -479,7 +479,7 @@ ivsfm <- function(formula,
     ## Only accept a seed that is finite and actually better than where we
     ## started; a failed sub-fit must not make the main fit worse than before.
     if (!is.null(cf) && all(is.finite(cf)) &&
-      is.finite(like.cf(cf)) && like.cf(cf) <= like.cf(start_v)) {
+      is.finite(like_cf(cf)) && like_cf(cf) <= like_cf(start_v)) {
       start_v <- cf
     }
     start_v <- c(start_v, as.numeric(Pi_ols), ch0)
@@ -505,14 +505,14 @@ ivsfm <- function(formula,
   lower1[c(i_su, i_sv)] <- log(1e-6 * uy)
   upper1[c(i_su, i_sv)] <- log(1e4 * uy)
 
-  Opt <- .sfa_box_optimize(like.fn, start_v, lower1, upper1,
+  stages <- .sfa_box_optimize(like_fn, start_v, lower1, upper1,
     maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
     maxit.psoptim = maxit.psoptim, PSopt = PSopt, maxit.optim = maxit.optim,
     optHessian = optHessian, Method = Method, verbose = verbose
   )
-  opt <- Opt$opt
-  start_v <- Opt$start_v
-  End.Time <- end.time(Start.Time)
+  opt <- stages$opt
+  start_v <- stages$start_v
+  end_time <- .end_time(start_time)
   st_err <- .hessian_se(opt, optHessian)
 
   ## Report on the scale users think in.
@@ -594,7 +594,7 @@ ivsfm <- function(formula,
   ))
 
   results <- list(
-    t(out), c(opt), End.Time, start_v, model_name, formula, endogenous,
+    t(out), c(opt), end_time, start_v, model_name, formula, endogenous,
     instruments, jlms, exp(-jlms), Pim, tcrossprod(Lc), rho, V_rho, sc, b_2sls,
     wrong_skew, S, n, uhet,
     out["par", ], out["st_err", ], out["t-val", ], call
@@ -627,6 +627,6 @@ ivsfm <- function(formula,
     Jm[(p_rep - m + 1L):p_rep, i_t] <- J_rho
     results$par_scale <- Jm
   }
-  if (isTRUE(keep_objective)) results$objective <- like.fn
+  if (isTRUE(keep_objective)) results$objective <- like_fn
   .sfa_keep_data(results, data_supplied)
 }

@@ -493,7 +493,7 @@ composed_cdf <- function(object, q = NULL, data = NULL, ...) {
     m <- length(qp)
     U <- sp$upper
     sc <- sp$scale
-    hU <- if (is.finite(U)) {
+    h_u <- if (is.finite(U)) {
       sv / pmax(1, -sgn * (qp + s * U) / sv)
     } else {
       rep(
@@ -507,7 +507,7 @@ composed_cdf <- function(object, q = NULL, data = NULL, ...) {
       outer(-s * qp, rep(1, 9L)) + matrix(sv * c(-(4^(3:0)), 0, 4^(0:3)), m, 9L,
         byrow = TRUE
       ),
-      if (is.finite(U)) cbind(U - outer(hU, 4^(0:3)), U)
+      if (is.finite(U)) cbind(U - outer(h_u, 4^(0:3)), U)
     )
     br[!is.finite(br)] <- 0
     br <- pmin(pmax(br, 0), if (is.finite(U)) U else Inf)

@@ -1,4 +1,4 @@
-## A42. opt.optim() computes start_v/start_feval as the better of the point it
+## A42. .opt_optim() computes start_v/start_feval as the better of the point it
 ## was handed and optim()'s own result, but every call site reports `opt`, so
 ## whenever optim() ended above its start the better answer was discarded.
 ## psfm(model_name = "TRE_Z") did this on 14 of 50 simulated fits, by up to

@@ -334,24 +334,25 @@ sfm <- function(formula,
   } else {
     model_name
   }
-  Start_Cs <- start_cs(formula_x, data_orig, x_vars_vec, intercept, start_model,
+  starts_cs <- start_cs(formula_x, data_orig, x_vars_vec, intercept,
+    start_model,
     n_x_vars, start_val, n_z_vars, z_vars,
     inefdec_n = inefdec_n
   )
 
-  beta_0 <- Start_Cs$beta_0
-  beta_0_st <- Start_Cs$beta_0_st
-  beta_hat <- Start_Cs$beta_hat
-  epsilon_hat <- Start_Cs$epsilon_hat
-  lambda <- Start_Cs$lambda
-  lower_bob <- Start_Cs$lower_bob
-  mu <- Start_Cs$mu
-  out <- Start_Cs$out
-  plm_lm <- Start_Cs$plm_lm
-  sigma <- Start_Cs$sigma
-  sigma_u <- Start_Cs$sigma_u
-  sigma_v <- Start_Cs$sigma_v
-  start_v <- Start_Cs$start_v
+  beta_0 <- starts_cs$beta_0
+  beta_0_st <- starts_cs$beta_0_st
+  beta_hat <- starts_cs$beta_hat
+  epsilon_hat <- starts_cs$epsilon_hat
+  lambda <- starts_cs$lambda
+  lower_bob <- starts_cs$lower_bob
+  mu <- starts_cs$mu
+  out <- starts_cs$out
+  plm_lm <- starts_cs$plm_lm
+  sigma <- starts_cs$sigma
+  sigma_u <- starts_cs$sigma_u
+  sigma_v <- starts_cs$sigma_v
+  start_v <- starts_cs$start_v
   ## A supplied start of the wrong length used to fail deep inside the
   ## likelihood with an unrelated message. The het and shapehet paths check
   ## their own lengths below.
@@ -391,7 +392,7 @@ sfm <- function(formula,
   }
 
   ## The shape block is APPENDED, after the frontier coefficients, so the
-  ## existing index arithmetic (betas at 4:(k+3)) is untouched. lower.start()
+  ## existing index arithmetic (betas at 4:(k+3)) is untouched. .lower_start()
   ## already handles any tail beyond the first three parameters.
   Zsh <- NULL
   i_sh <- integer(0)
@@ -430,13 +431,13 @@ sfm <- function(formula,
     out <- cbind(out, matrix(0, nrow = nrow(out), ncol = n_sh))
     colnames(out)[i_sh] <- paste0("shape.", colnames(Zsh))
   }
-  start_v_ne <- Start_Cs$start_v_ne
-  start_v_ng <- Start_Cs$start_v_ng
-  start_v_nhn <- Start_Cs$start_v_nhn
-  start_v_nnak <- Start_Cs$start_v_nnak
-  start_v_nr <- Start_Cs$start_v_nr
-  start_v_ntn <- Start_Cs$start_v_ntn
-  start_v_t <- Start_Cs$start_v_t
+  start_v_ne <- starts_cs$start_v_ne
+  start_v_ng <- starts_cs$start_v_ng
+  start_v_nhn <- starts_cs$start_v_nhn
+  start_v_nnak <- starts_cs$start_v_nnak
+  start_v_nr <- starts_cs$start_v_nr
+  start_v_ntn <- starts_cs$start_v_ntn
+  start_v_t <- starts_cs$start_v_t
 
   DR2 <- data_proc2(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var,
     x_vars_vec,
@@ -568,7 +569,7 @@ sfm <- function(formula,
 
   ## Corrected ordinary least squares, in either of its two moment forms.
   if (estimator %in% c("cols", "acols")) {
-    Start.Time <- start.time()
+    start_time <- .start_time()
     Xc <- as.matrix(data_i_vars)
     Yc <- inefdec_n * as.numeric(Y)
     ## data_i_vars carries make.names()-mangled labels ("X.Intercept."), while
@@ -743,9 +744,9 @@ sfm <- function(formula,
       exp_u_hat <- rep(NA_real_, length(eps_c))
     }
 
-    End.Time <- end.time(Start.Time)
+    end_time <- .end_time(start_time)
     results <- list(
-      t(out), NULL, End.Time, NULL, model_name, formula, exp_u_hat,
+      t(out), NULL, end_time, NULL, model_name, formula, exp_u_hat,
       CF$wrong_skew, CF$moments, boot_mat, estimator,
       out["par", ], out["st_err", ], out["t-val", ], call
     )
@@ -766,7 +767,7 @@ sfm <- function(formula,
 
   ## Moment-constrained maximum likelihood (Zhao and Parmeter 2022).
   if (estimator == "cmle") {
-    Start.Time <- start.time()
+    start_time <- .start_time()
     Xc <- as.matrix(data_i_vars)
     Yc <- inefdec_n * as.numeric(Y)
     icol <- match("(Intercept)", x_vars_vec)
@@ -814,9 +815,9 @@ sfm <- function(formula,
       rep(NA_real_, length(eps_c))
     }
 
-    End.Time <- end.time(Start.Time)
+    end_time <- .end_time(start_time)
     results <- list(
-      t(out), list(value = -MF$loglik, convergence = 0L), End.Time, NULL,
+      t(out), list(value = -MF$loglik, convergence = 0L), end_time, NULL,
       model_name, formula, exp_u_hat, MF$boundary, MF$moments, "cmle",
       out["par", ], out["st_err", ], out["t-val", ], call
     )
@@ -892,7 +893,7 @@ sfm <- function(formula,
     .Zz <- if (model_name %in% c("NE_Z", "NHN_Z")) {
       as.matrix(data.frame(subset(data, select = z_vars)))
     }
-    like.fn <- function(x, per_obs = FALSE) {
+    like_fn <- function(x, per_obs = FALSE) {
       ## The offset is the number of non-beta parameters that precede the
       ## frontier coefficients.
       if (model_name %in% c("NHN", "NE", "NR", "NU", "NGE")) {
@@ -1229,11 +1230,11 @@ sfm <- function(formula,
       return(-sum(like[is.finite(like)]))
     }
 
-    like.fn <- .with_units(like.fn, c(
-      Start_Cs$units,
+    like_fn <- .with_units(like_fn, c(
+      starts_cs$units,
       if (length(i_sh)) .unit_z(Zsh)
     ))
-    Start.Time <- start.time()
+    start_time <- .start_time()
 
     ## NHN_Z/NE_Z: an uncentred z leaves a ridge between the delta intercept
     ## and slope that the bounded scaffold does not climb. Seed it from the
@@ -1258,9 +1259,9 @@ sfm <- function(formula,
           .z_sigma(.p[.nb + 1]), .p[seq_len(.nb)],
           .p[.nb + 1 + seq_len(n_z_vars)]
         )
-        .fc <- tryCatch(like.fn(.cand), error = function(e) NA_real_)
+        .fc <- tryCatch(like_fn(.cand), error = function(e) NA_real_)
         if (length(.cand) == length(start_v) && is.finite(.fc) && .fc <
-          like.fn(start_v)) {
+          like_fn(start_v)) {
           start_v <- .cand
         }
       }
@@ -1295,7 +1296,7 @@ sfm <- function(formula,
       .thn_try <- function(sv) {
         sv <- pmax(sv, lower_bob + 1e-8)
         o <- tryCatch(suppressWarnings(
-          .optim_u(sv, like.fn,
+          .optim_u(sv, like_fn,
             method = "L-BFGS-B", lower = lower_bob,
             control = list(maxit = 300)
           )
@@ -1343,8 +1344,8 @@ sfm <- function(formula,
     ng_starts <- NULL
     ## The objective with its third parameter fixed, units carried along.
     .drop3 <- function(v) {
-      u3 <- .units(like.fn, length(start_v))
-      .with_units(function(p) like.fn(append(p, v, after = 2L)), u3[-3])
+      u3 <- .units(like_fn, length(start_v))
+      .with_units(function(p) like_fn(append(p, v, after = 2L)), u3[-3])
     }
     .ne_ref <- NULL
     ## NTN nests NHN at mu = 0, which is INTERIOR here.
@@ -1459,7 +1460,7 @@ sfm <- function(formula,
       .obj <- vapply(.cand, function(z) {
         tryCatch(
           {
-            v <- like.fn(z)
+            v <- like_fn(z)
             if (is.finite(v)) v else Inf
           },
           error = function(e) Inf
@@ -1486,7 +1487,7 @@ sfm <- function(formula,
         .fits <- Filter(Negate(is.null), lapply(.ord, function(i) {
           tryCatch(
             suppressWarnings(
-              .optim_u(pmin(.cand[[i]], .up_ms), like.fn,
+              .optim_u(pmin(.cand[[i]], .up_ms), like_fn,
                 method = "L-BFGS-B",
                 lower = lower_bob, upper = .up_ms, control = list(maxit = 200)
               )
@@ -1512,50 +1513,50 @@ sfm <- function(formula,
     ## point -- kept so the fit can be checked against it (gap A25).
     .start_ref <- start_v
 
-    Opt.Nlminb <- opt.nlminb(
-      fn = like.fn, start_v = start_v, lower.nlminb = lower_bob,
+    opt_nlminb <- .opt_nlminb(
+      fn = like_fn, start_v = start_v, lower_nlminb = lower_bob,
       gr = grad_fn, maxit.nlminb = maxit.nlminb,
-      nlminb.TF = use.nlminb, verbose = verbose
+      nlminb_tf = use.nlminb, verbose = verbose
     )
-    start_v <- Opt.Nlminb$start_v
-    start_feval <- Opt.Nlminb$start_feval
+    start_v <- opt_nlminb$start_v
+    start_feval <- opt_nlminb$start_feval
 
-    Opt.Bobyqa <- opt.bobyqa(
-      fn = like.fn, start_v = start_v,
-      lower.bobyqa = lower_bob, maxit.bobyqa = maxit.bobyqa,
-      bob.TF = use.bobyqa, verbose = verbose
+    opt_bobyqa <- .opt_bobyqa(
+      fn = like_fn, start_v = start_v,
+      lower_bobyqa = lower_bob, maxit.bobyqa = maxit.bobyqa,
+      bob_tf = use.bobyqa, verbose = verbose
     )
-    start_v <- Opt.Bobyqa$start_v
-    start_feval <- Opt.Bobyqa$start_feval
-    bob1 <- Opt.Bobyqa$bob1
+    start_v <- opt_bobyqa$start_v
+    start_feval <- opt_bobyqa$start_feval
+    bob1 <- opt_bobyqa$bob1
 
-    Lower.Start <- lower.start(start_v, model_name, differ = 1)
+    lower_start <- .lower_start(start_v, model_name, differ = 1)
 
-    Opt.Psoptim <- opt.psoptim(
-      fn = like.fn, start_v, lower.psoptim = Lower.Start$lower1,
+    opt_psoptim <- .opt_psoptim(
+      fn = like_fn, start_v, lower_psoptim = lower_start$lower1,
       rand.psoptim = rand.psoptim,
-      upper.psoptim = Lower.Start$upper1, maxit.psoptim, psopt.TF = PSopt,
+      upper_psoptim = lower_start$upper1, maxit.psoptim, psopt_tf = PSopt,
       rand.order = FALSE, verbose = verbose
     )
-    start_v <- Opt.Psoptim$start_v
-    start_feval <- Opt.Psoptim$start_feval
-    opt00 <- Opt.Psoptim$opt00
+    start_v <- opt_psoptim$start_v
+    start_feval <- opt_psoptim$start_feval
+    opt00 <- opt_psoptim$opt00
 
-    Lower.Start <- lower.start(start_v, model_name, differ = 0.5)
-    Opt.Optim <- opt.optim(
-      fn = like.fn, start_v = start_v, lower.optim = Lower.Start$lower1,
-      upper.optim = Lower.Start$upper1_open, maxit.optim = maxit.optim,
+    lower_start <- .lower_start(start_v, model_name, differ = 0.5)
+    opt_optim <- .opt_optim(
+      fn = like_fn, start_v = start_v, lower_optim = lower_start$lower1,
+      upper_optim = lower_start$upper1_open, maxit.optim = maxit.optim,
       opt.TF = optHessian, method = Method, optHessian = TRUE, verbose = verbose
     )
-    start_v <- Opt.Optim$start_v
-    start_feval <- Opt.Optim$start_feval
-    opt <- Opt.Optim$opt
+    start_v <- opt_optim$start_v
+    start_feval <- opt_optim$start_feval
+    opt <- opt_optim$opt
 
-    End.Time <- end.time(Start.Time)
+    end_time <- .end_time(start_time)
 
     if (optHessian == FALSE & PSopt == FALSE) {
       ## Exactly one of nlminb and bobyqa runs.
-      opt <- .as_optim(if (!is.null(bob1)) bob1 else Opt.Nlminb$nlm1)
+      opt <- .as_optim(if (!is.null(bob1)) bob1 else opt_nlminb$nlm1)
       st_err <- rep(NA, length(opt$par))
     }
 
@@ -1570,13 +1571,13 @@ sfm <- function(formula,
         .start_ref, .ne_ref,
         .nhn_ref
       ))) {
-        .ref_val <- tryCatch(like.fn(.ref), error = function(e) NA_real_)
+        .ref_val <- tryCatch(like_fn(.ref), error = function(e) NA_real_)
         if (is.finite(.ref_val) && (!is.finite(opt$value) || opt$value >
           .ref_val + 1e-6)) {
-          .lr <- lower.start(.ref, model_name, differ = 0.5)
-          .or <- opt.optim(
-            fn = like.fn, start_v = .ref, lower.optim = .lr$lower1,
-            upper.optim = .lr$upper1_open, maxit.optim = maxit.optim,
+          .lr <- .lower_start(.ref, model_name, differ = 0.5)
+          .or <- .opt_optim(
+            fn = like_fn, start_v = .ref, lower_optim = .lr$lower1,
+            upper_optim = .lr$upper1_open, maxit.optim = maxit.optim,
             opt.TF = optHessian,
             method = Method, optHessian = TRUE, verbose = verbose
           )
@@ -1612,7 +1613,7 @@ sfm <- function(formula,
         }
         z <- pmax(z, lower_bob + 1e-10)
         tryCatch(
-          suppressWarnings(stats::optim(z, like.fn,
+          suppressWarnings(stats::optim(z, like_fn,
             method = "L-BFGS-B", lower = lower_bob + 1e-10,
             control = list(maxit = 500)
           )),
@@ -1629,10 +1630,10 @@ sfm <- function(formula,
           numeric(1)
         ))]]
         if (.nb$value < opt$value - 1e-6) {
-          .lr <- lower.start(.nb$par, model_name, differ = 0.5)
-          .or <- opt.optim(
-            fn = like.fn, start_v = .nb$par, lower.optim = .lr$lower1,
-            upper.optim = .lr$upper1_open, maxit.optim = maxit.optim,
+          .lr <- .lower_start(.nb$par, model_name, differ = 0.5)
+          .or <- .opt_optim(
+            fn = like_fn, start_v = .nb$par, lower_optim = .lr$lower1,
+            upper_optim = .lr$upper1_open, maxit.optim = maxit.optim,
             opt.TF = optHessian,
             method = Method, optHessian = TRUE, verbose = verbose
           )
@@ -1653,9 +1654,9 @@ sfm <- function(formula,
       "NTN"
     ) && robust == "mle" && is.finite(opt$value)) {
       .nc <- if (model_name == "NR") {
-        .nr_corner_probe(like.fn, opt$par, as.matrix(data_i_vars), Y, inefdec_n)
+        .nr_corner_probe(like_fn, opt$par, as.matrix(data_i_vars), Y, inefdec_n)
       } else {
-        .ntn_lambda_ladder(like.fn, opt$par,
+        .ntn_lambda_ladder(like_fn, opt$par,
           X = as.matrix(data_i_vars), Y = Y,
           inefdec_n = inefdec_n
         )
@@ -1675,7 +1676,7 @@ sfm <- function(formula,
     stationarity <- NULL
     if (optHessian == TRUE && robust == "mle" && !is.null(opt$hessian) &&
       all(is.finite(opt$hessian)) && !.corner_adopted) {
-      .sp <- .stationarity_polish(like.fn, opt, lower_bob)
+      .sp <- .stationarity_polish(like_fn, opt, lower_bob)
       opt <- .sp$opt
       stationarity <- .sp$info
     }
@@ -1692,7 +1693,7 @@ sfm <- function(formula,
         }
       }
       .sc <- .sv_corner_search(
-        like.fn, opt, model_name,
+        like_fn, opt, model_name,
         as.matrix(data_i_vars), as.numeric(Y), inefdec_n, lower_bob, .su_of
       )
       .cl <- if (corner == "always") {
@@ -1709,12 +1710,12 @@ sfm <- function(formula,
         )
         if (is.null(.sc) && is.finite(.cl$ratio) && .cl$ratio > 0.02) {
           .pr <- .sv_corner_probe(
-            like.fn, opt, model_name, as.matrix(data_i_vars),
+            like_fn, opt, model_name, as.matrix(data_i_vars),
             as.numeric(Y), inefdec_n, lower_bob, .su_of
           )
           if (!is.null(.pr)) .corner_info$probe_loglik <- -.pr$value
           .corner_info$walked <- TRUE
-          .sw <- .sv_corner_search(like.fn, opt, model_name,
+          .sw <- .sv_corner_search(like_fn, opt, model_name,
             as.matrix(data_i_vars), as.numeric(Y), inefdec_n, lower_bob, .su_of,
             interior = TRUE
           )
@@ -1742,7 +1743,7 @@ sfm <- function(formula,
                 "= \"always\" walk"
               )
               if (isTRUE(optHessian)) {
-                opt$hessian <- tryCatch(.hess_u(opt$par, like.fn),
+                opt$hessian <- tryCatch(.hess_u(opt$par, like_fn),
                   error = function(e) NULL
                 )
                 if (is.null(opt$hessian) || !all(is.finite(opt$hessian))) {
@@ -1751,7 +1752,7 @@ sfm <- function(formula,
                     length(opt$par)
                   )
                 } else {
-                  .sp2 <- .stationarity_polish(like.fn, opt, lower_bob)
+                  .sp2 <- .stationarity_polish(like_fn, opt, lower_bob)
                   opt <- .sp2$opt
                   stationarity <- .sp2$info
                 }
@@ -1773,13 +1774,13 @@ sfm <- function(formula,
         opt$convergence <- 0L
         opt$message <- "sigma_v -> 0 corner, reached by a walk in sigma_v"
         if (isTRUE(optHessian)) {
-          opt$hessian <- tryCatch(.hess_u(opt$par, like.fn),
+          opt$hessian <- tryCatch(.hess_u(opt$par, like_fn),
             error = function(e) NULL
           )
           if (is.null(opt$hessian) || !all(is.finite(opt$hessian))) {
             opt$hessian <- matrix(NA_real_, length(opt$par), length(opt$par))
           } else {
-            .sp2 <- .stationarity_polish(like.fn, opt, lower_bob)
+            .sp2 <- .stationarity_polish(like_fn, opt, lower_bob)
             opt <- .sp2$opt
             stationarity <- .sp2$info
           }
@@ -1796,14 +1797,14 @@ sfm <- function(formula,
         rep(NA, length(opt$par))
       } else {
         .se_bound <- .hessian_stencil_at_bound(opt$par, lower_bob,
-          units = .units(like.fn, length(opt$par))
+          units = .units(like_fn, length(opt$par))
         )
         .free <- which(!.se_bound)
         se <- rep(NA_real_, length(opt$par))
         vc <- tryCatch(
           suppressWarnings(.solve_hessian(
             opt$hessian[.free, .free, drop = FALSE],
-            .units(like.fn, length(opt$par))[.free]
+            .units(like_fn, length(opt$par))[.free]
           )),
           error = function(e) NULL
         )
@@ -1890,16 +1891,16 @@ sfm <- function(formula,
       sigu2 <- sig_u^2
       sigv2 <- sig_v^2
       sig2 <- sigv2 + sigu2
-      mu.star <- (sigv2 * mu - sigu2 * (eps_hat)) / sig2
-      sig.star <- sig_u * sig_v / sqrt(sig2)
+      mu_st <- (sigv2 * mu - sigu2 * (eps_hat)) / sig2
+      sig_st <- sig_u * sig_v / sqrt(sig2)
 
-      med_u_hat <- exp(-mu.star + sig.star * qnorm(0.5 * pnorm(mu.star /
-        sig.star)))
+      med_u_hat <- exp(-mu_st + sig_st * qnorm(0.5 * pnorm(mu_st /
+        sig_st)))
       med_u_hat <- pmax(med_u_hat, 0)
       med_u_hat <- pmin(med_u_hat, 1)
-      u_post <- list(mu_star = mu.star, sigma_star = rep_len(
-        sig.star,
-        length(mu.star)
+      u_post <- list(mu_star = mu_st, sigma_star = rep_len(
+        sig_st,
+        length(mu_st)
       ))
     }
 
@@ -2293,7 +2294,7 @@ sfm <- function(formula,
         )
       }
       results <- list(
-        t(out), c(opt), End.Time, start_v, model_name, formula, exp_u_hat,
+        t(out), c(opt), end_time, start_v, model_name, formula, exp_u_hat,
         med_u_hat,
         out["par", ], out["st_err", ], out["t-val", ], call, robust,
         robust_c_report
@@ -2309,7 +2310,7 @@ sfm <- function(formula,
 
     if (model_name %in% c("NHN_Z", "NR", "NNAK")) {
       results <- list(
-        t(out), c(opt), End.Time, start_v, model_name, formula, exp_u_hat,
+        t(out), c(opt), end_time, start_v, model_name, formula, exp_u_hat,
         out["par", ], out["st_err", ], out["t-val", ], call
       )
       class(results) <- "sfareg"
@@ -2328,7 +2329,7 @@ sfm <- function(formula,
     ## whether the fit lands at the optimum or in the sigma_u = 0 corner.
     if (model_name == "NG") {
       results <- list(
-        t(out), c(opt), End.Time, start_v, model_name, formula, exp_u_hat,
+        t(out), c(opt), end_time, start_v, model_name, formula, exp_u_hat,
         ng_starts,
         out["par", ], out["st_err", ], out["t-val", ], call
       )
@@ -2348,7 +2349,7 @@ sfm <- function(formula,
       "NGB2"
     )) {
       results <- list(
-        t(out), c(opt), End.Time, start_v, model_name, formula, exp_u_hat,
+        t(out), c(opt), end_time, start_v, model_name, formula, exp_u_hat,
         u_hat,
         out["par", ], out["st_err", ], out["t-val", ], call
       )
@@ -2401,7 +2402,7 @@ sfm <- function(formula,
     ## diagnostic.
     if (model_name == "tHN") {
       results <- list(
-        t(out), c(opt), End.Time, start_v, model_name, formula, exp_u_hat,
+        t(out), c(opt), end_time, start_v, model_name, formula, exp_u_hat,
         u_hat,
         thn_sigma_u_at_bound, thn_nu_unidentified, thn_starts,
         out["par", ], out["st_err", ], out["t-val", ], call
@@ -2420,7 +2421,7 @@ sfm <- function(formula,
     ## exp(-u) given the residual (Tancredi 2002, section 2.2).
     if (model_name == "THT") {
       results <- list(
-        t(out), c(opt), End.Time, start_v, model_name, formula, exp_u_hat,
+        t(out), c(opt), end_time, start_v, model_name, formula, exp_u_hat,
         u_hat, sd_exp_u_hat,
         out["par", ], out["st_err", ], out["t-val", ], call
       )
@@ -2439,7 +2440,7 @@ sfm <- function(formula,
       "NTN", "NU", "NGE", "NLN", "NW", "THT", "tHN", "TSL", "NGB2"
     ))) {
       results <- list(
-        t(out), c(opt), End.Time, start_v, model_name, formula,
+        t(out), c(opt), end_time, start_v, model_name, formula,
         out["par", ], out["st_err", ], out["t-val", ], call
       )
       class(results) <- "sfareg"
@@ -2466,8 +2467,8 @@ sfm <- function(formula,
 
     ## Optionally retain the objective, so sfa_diagnostics() can profile the
     ## likelihood and difference it for a gradient after the fact.
-    if (isTRUE(keep_objective) && exists("like.fn", inherits = FALSE)) {
-      results$objective <- like.fn
+    if (isTRUE(keep_objective) && exists("like_fn", inherits = FALSE)) {
+      results$objective <- like_fn
     }
     ## The weights the objective multiplied in, so vcov(type = "bhhh") can
     ## form sum(w s s') from the weighted scores estfun() returns.

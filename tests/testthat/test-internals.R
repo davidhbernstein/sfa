@@ -177,20 +177,20 @@ test_that(".gsum sums by group independently of row order and label ordering", {
 
 test_that(".build_Bit gives the documented time paths", {
   t_i <- 1:5
-  expect_equal(.build_Bit("PL80", t_i), rep(1, 5))
+  expect_equal(.build_bit("PL80", t_i), rep(1, 5))
   expect_equal(
-    .build_Bit("BC92", t_i, Tref = 5, decay_par = 0.1),
+    .build_bit("BC92", t_i, Tref = 5, decay_par = 0.1),
     exp(-0.1 * (t_i - 5))
   )
   expect_equal(
-    .build_Bit("K1990", t_i, decay_par = c(0.1, 0.02)),
+    .build_bit("K1990", t_i, decay_par = c(0.1, 0.02)),
     1 / (1 + exp(0.1 * t_i + 0.02 * t_i^2))
   )
   expect_equal(
-    .build_Bit("K1990modified", t_i, decay_par = c(0.1, 0.02)),
+    .build_bit("K1990modified", t_i, decay_par = c(0.1, 0.02)),
     1 + 0.1 * (t_i - 5) + 0.02 * (t_i - 5)^2
   )
-  expect_error(.build_Bit("nope", t_i), "Unknown decay model_name")
+  expect_error(.build_bit("nope", t_i), "Unknown decay model_name")
 })
 
 test_that(".tfe_alpha_profile solves the same problem as a nested optimize()", {
@@ -291,15 +291,15 @@ test_that(paste0(
 
 ## Gap A35. bobyqa() refuses a start outside its bounds, and a boundary
 ## random-effects start put TRE's sigma_r below its 1e-7 bound on the CI
-## platforms. opt.bobyqa() now moves only such coordinates just inside.
+## platforms. .opt_bobyqa() now moves only such coordinates just inside.
 test_that(paste0(
   "opt.bobyqa() fits from a start below its lower bound and ",
   "leaves valid starts alone"
 ), {
   fn <- function(x) sum((x - c(1, 2))^2)
-  r <- opt.bobyqa(fn,
-    start_v = c(-1e-9, 2), lower.bobyqa = c(0, -Inf),
-    maxit.bobyqa = 500, bob.TF = TRUE, verbose = FALSE
+  r <- .opt_bobyqa(fn,
+    start_v = c(-1e-9, 2), lower_bobyqa = c(0, -Inf),
+    maxit.bobyqa = 500, bob_tf = TRUE, verbose = FALSE
   )
   expect_equal(r$start_v, c(1, 2), tolerance = 1e-4)
   seen <- NULL
@@ -307,9 +307,9 @@ test_that(paste0(
     if (is.null(seen)) seen <<- x
     sum((x - c(1, 2))^2)
   }
-  opt.bobyqa(g,
-    start_v = c(0.5, 1.5), lower.bobyqa = c(0, -Inf),
-    maxit.bobyqa = 500, bob.TF = TRUE, verbose = FALSE
+  .opt_bobyqa(g,
+    start_v = c(0.5, 1.5), lower_bobyqa = c(0, -Inf),
+    maxit.bobyqa = 500, bob_tf = TRUE, verbose = FALSE
   )
   expect_identical(seen, c(0.5, 1.5))
 })

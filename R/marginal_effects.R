@@ -233,8 +233,8 @@ marginal_effects <- function(object, average = FALSE, component = c("u", "h"),
     ## Chain rule through BOTH designs.
     dmu <- .sfa_me_delta_by_name(object[["mu_spec"]], nm)
     ## lambda'(a) = -lambda (lambda + a), so dE/dmu    = 1 - lambda.
-    dE_dmu <- g
-    dE_dsig <- lam + a * lam * (lam + a)
+    d_e_dmu <- g
+    d_e_dsig <- lam + a * lam * (lam + a)
     gp <- lam * (lam + a) * (2 * lam + a) - lam
     me_e <- matrix(0, length(sigma_u), length(nm), dimnames = list(NULL, nm))
     me_v <- me_e
@@ -242,7 +242,7 @@ marginal_effects <- function(object, average = FALSE, component = c("u", "h"),
       ds <- half * d[[k]] * sigma_u
       dm <- dmu[[k]]
       da <- dm / sigma_u - a * half * d[[k]]
-      me_e[, k] <- dE_dmu * dm + dE_dsig * ds
+      me_e[, k] <- d_e_dmu * dm + d_e_dsig * ds
       me_v[, k] <- 2 * sigma_u * ds * g + sigma_u^2 * gp * da
     }
   } else {

@@ -30,7 +30,7 @@ selsfm <- function(selection,
   model_name <- match.arg(model_name)
   integration <- match.arg(integration)
   sim_type <- match.arg(sim_type)
-  Start.Time <- Sys.time()
+  start_time <- Sys.time()
 
   if (missing(selection) || !inherits(selection, "formula")) {
     stop("selsfm(): `selection` must be a two-sided formula, e.g. d ~ z1 + z2.",
@@ -220,7 +220,7 @@ selsfm <- function(selection,
       )
     }
 
-    absU <- abs(stats::qnorm(.sml_draws(
+    abs_u <- abs(stats::qnorm(.sml_draws(
       n_units = n_sel, n_draws = R, dim = 1L, sim_type = sim_type,
       antithetics = antithetics, seed = seed
     )[[1L]]))
@@ -256,7 +256,7 @@ selsfm <- function(selection,
   cz <- .SFA_CONSTANTS
   ## `per_obs = TRUE` returns the vector of per-observation log-likelihood
   ## contributions.
-  like.fn <- function(theta, per_obs = FALSE) {
+  like_fn <- function(theta, per_obs = FALSE) {
     ## A refused draw has to keep its shape under per_obs: returning the
     ## scalar barrier would hand estfun() a length-1 "score" and silently
     ## collapse the matrix.
@@ -289,7 +289,7 @@ selsfm <- function(selection,
       return(-sum(ll_i))
     }
     ## v_ir, one column per draw.
-    v <- r0 + S * su * absU
+    v <- r0 + S * su * abs_u
     root <- sqrt(1 - rho^2)
 
     log_dens <- -0.5 * (v / sv)^2 - log(sv) - cz$LOG_SQRT_2PI
@@ -310,21 +310,21 @@ selsfm <- function(selection,
   }
 
   ## ---- three-stage minimizer ----------------------------------------------
-  ## Bounds are built here rather than through lower.start(), whose layout is
+  ## Bounds are built here rather than through .lower_start(), whose layout is
   ## keyed to model_name; rho is the only parameter with a natural box.
   b_span <- pmax(10 * abs(b0), 10)
   lower1 <- c(1e-6, 1e-6, -0.995, b0 - b_span)
   upper1 <- c(max(10 * su0, 10), max(10 * sv0, 10), 0.995, b0 + b_span)
 
-  like.fn <- .with_units(like.fn, c(uy, uy, 1, .unit_beta(X, uy)))
-  Opt <- .sfa_box_optimize(like.fn, start_v, lower1, upper1,
+  like_fn <- .with_units(like_fn, c(uy, uy, 1, .unit_beta(X, uy)))
+  stages <- .sfa_box_optimize(like_fn, start_v, lower1, upper1,
     maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
     maxit.psoptim = maxit.psoptim, PSopt = PSopt, maxit.optim = maxit.optim,
     optHessian = optHessian, Method = Method, verbose = verbose
   )
-  opt <- Opt$opt
-  start_v <- Opt$start_v
-  End.Time <- end.time(Start.Time)
+  opt <- stages$opt
+  start_v <- stages$start_v
+  end_time <- .end_time(start_time)
   st_err <- .hessian_se(opt, optHessian)
 
   ## Both scales enter through abs(), so their sign is not identified.
@@ -360,7 +360,7 @@ selsfm <- function(selection,
   jlms <- .post$u
   eff <- exp(-jlms)
   results <- list(
-    t(out), c(opt), End.Time, start_v, "SEL", frontier, selection, jlms, eff,
+    t(out), c(opt), end_time, start_v, "SEL", frontier, selection, jlms, eff,
     alpha_hat, probit, R, sim_type, n_sel, length(d_num), S, n_sel,
     out["par", ], out["st_err", ], out["t-val", ], call
   )
@@ -381,7 +381,7 @@ selsfm <- function(selection,
   if (!is.null(.sm)) results$se_unresolved <- .sm
   ## Optionally retain the objective for estfun()/vcov(type = "bhhh").
   results$used_rows <- f_rows
-  if (isTRUE(keep_objective)) results$objective <- like.fn
+  if (isTRUE(keep_objective)) results$objective <- like_fn
   ## `nobs` is the SELECTED count, not the rows supplied.
   .sfa_keep_data(results, data_supplied)
 }

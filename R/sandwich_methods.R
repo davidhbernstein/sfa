@@ -14,8 +14,8 @@ bread.sfareg <- function(x, ...) {
   if (!is.null(H)) {
     Hi <- .sfa_solve_equilibrated(H)
     if (!is.null(Hi)) {
-      nmE <- .sfa_est_names(x)
-      dimnames(Hi) <- list(nmE, nmE)
+      nm_e <- .sfa_est_names(x)
+      dimnames(Hi) <- list(nm_e, nm_e)
       return(Hi * n)
     }
   }

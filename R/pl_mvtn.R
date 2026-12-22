@@ -221,19 +221,19 @@
 .pl_mvtn_scores <- function(MU, r, q) {
   Tn <- ncol(MU)
   v <- r + q
-  lP <- .equi_log_orthant(MU, r, q)
+  l_p <- .equi_log_orthant(MU, r, q)
   BC <- U <- matrix(NA_real_, nrow(MU), Tn)
   qc <- q * r / v
   LF <- matrix(NA_real_, nrow(MU), Tn)
   for (t in seq_len(Tn)) {
     sh <- MU + q
     sh[, t] <- sh[, t] + r # mu + Q e_t
-    BC[, t] <- exp(MU[, t] + v / 2 + .equi_log_orthant(sh, r, q) - lP)
+    BC[, t] <- exp(MU[, t] + v / 2 + .equi_log_orthant(sh, r, q) - l_p)
     Mc <- MU[, -t, drop = FALSE] - (q / v) * MU[, t]
     LF[, t] <- dnorm(0, MU[, t], sqrt(v), log = TRUE) + .equi_log_orthant(
       Mc, r,
       qc
-    ) - lP
+    ) - l_p
   }
   FP <- exp(LF) # F_s / Pr
   Ew <- MU - (r * FP + q * rowSums(FP))
@@ -269,15 +269,15 @@
   if (is.null(pr)) {
     return(.bail())
   }
-  logP0 <- .equi_log_orthant(rep(0, BigT), pr$a, pr$b)
-  if (!is.finite(logP0)) {
+  log_p0 <- .equi_log_orthant(rep(0, BigT), pr$a, pr$b)
+  if (!is.finite(log_p0)) {
     return(.bail())
   }
 
   Qi <- pr$Q
   s2 <- sig_v^2
   const <- -(BigT / 2) * log(2 * pi) - BigT * log(sig_v) -
-    0.5 * pr$logdet_Sig + 0.5 * pr$logdet_Q - logP0
+    0.5 * pr$logdet_Sig + 0.5 * pr$logdet_Q - log_p0
 
   ## u <= 0 is PL's sign convention, i.e. inefficiency SUBTRACTS from a
   ## production frontier. inefdec_n flips it for a cost frontier.
@@ -287,8 +287,8 @@
   QE <- E %*% Qi # Q symmetric
   MU <- QE / s2
   quad <- rowSums(E^2) / s2 - rowSums(E * QE) / s2^2
-  lP <- .equi_log_orthant(MU, pr$r_Q, pr$q_Q)
-  ll_i <- const - 0.5 * quad + lP
+  l_p <- .equi_log_orthant(MU, pr$r_Q, pr$q_Q)
+  ll_i <- const - 0.5 * quad + l_p
   if (any(!is.finite(ll_i))) {
     if (!isTRUE(per_obs)) {
       return(.PL_MVTN_PEN())
@@ -377,7 +377,7 @@
     c(rep(sqrt(max(0.5 * s2, 1e-3 * min(uy, 1)^2)), 2), 0.3, b0)
   }
 
-  Start.Time <- start.time()
+  start_time <- .start_time()
   np <- length(start_v)
   lower <- c(rep(1e-3 * min(uy, 1), 2), -1 / (BigT - 1) + 0.02, rep(
     -Inf,
@@ -424,7 +424,7 @@
       control = list(maxit = 1L)
     )
   }
-  total_time <- start.time() - Start.Time
+  total_time <- .start_time() - start_time
 
   par_names <- c("sigv", "sigu", "rho", xn)
   out <- matrix(NA_real_, 3, np, dimnames = list(

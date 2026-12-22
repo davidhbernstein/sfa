@@ -46,32 +46,32 @@
   lambda <- sigma_u / sigma_v
   z <- e / sigma
   lphi <- dnorm(z, log = TRUE)
-  lPhi <- pnorm(-lambda * z, log.p = TRUE)
+  l_phi <- pnorm(-lambda * z, log.p = TRUE)
   lphil <- dnorm(lambda * z, log = TRUE)
   ls <- log(sigma)
   l2 <- log(2)
 
   A <- .signed_logsumexp(
-    list(log(abs(z)) + lPhi, log(lambda) + lphil),
+    list(log(abs(z)) + l_phi, log(lambda) + lphil),
     list(sign(z), rep(1, length(z)))
   )
   B <- .signed_logsumexp(
     list(
-      log(abs(1 - z^2)) + lPhi,
+      log(abs(1 - z^2)) + l_phi,
       log(lambda * (2 + lambda^2)) + log(abs(z)) + lphil
     ),
     list(sign(1 - z^2), -sign(z))
   )
 
   k2 <- l2 - ls
-  lT1 <- log(2 * abs(c - 1)) + (c - 2) * k2 + log(4) - 4 * ls +
-    c * lphi + (c - 2) * lPhi + 2 * A$log
-  lT2 <- l2 + (c - 1) * k2 + l2 - 3 * ls + c * lphi + (c - 1) * lPhi + B$log
-  lT3 <- (2 * c - 2) * k2 + log(4) - 4 * ls + 2 * c * lphi +
-    (2 * c - 2) * lPhi + 2 * A$log
+  l_t1 <- log(2 * abs(c - 1)) + (c - 2) * k2 + log(4) - 4 * ls +
+    c * lphi + (c - 2) * l_phi + 2 * A$log
+  l_t2 <- l2 + (c - 1) * k2 + l2 - 3 * ls + c * lphi + (c - 1) * l_phi + B$log
+  l_t3 <- (2 * c - 2) * k2 + log(4) - 4 * ls + 2 * c * lphi +
+    (2 * c - 2) * l_phi + 2 * A$log
 
   tot <- .signed_logsumexp(
-    list(lT1, lT2, lT3),
+    list(l_t1, l_t2, l_t3),
     list(rep(sign(c - 1), length(z)), -B$sign, rep(1, length(z)))
   )
   mean(tot$sign * exp(tot$log))

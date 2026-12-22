@@ -396,7 +396,7 @@ start_cs <- function(
     ## Order is (sigma_u, sigma_v), NOT (sigma_v, sigma_u): start_v_t above is
     ## built as c.
     colnames(out) <- c("sigu", "sigv", "a", c(names(plm_lm$coefficients)))
-    ## 2.05 on the df for the same reason as in lower.start(): below 2 the
+    ## 2.05 on the df for the same reason as in .lower_start(): below 2 the
     ## skew-t has no variance, and below 1 no mean at all.
     lower_bob <- c(rep(.Machine$double.eps, 2), 2.05, rep(-Inf, n_x_vars))
   }
@@ -665,7 +665,7 @@ start_panel <- function(
   return(results)
 }
 
-start.tfe <- function(
+.start_tfe <- function(
   formula_x, data, model_name, start_val, intercept,
   x_vars_vec, gamma, individual, N, y_var, n_x_vars,
   inefdec_n = 1
@@ -749,7 +749,7 @@ start.tfe <- function(
   return(results)
 }
 
-lower.start <- function(start_v, model_name, differ) {
+.lower_start <- function(start_v, model_name, differ) {
   if (model_name == "TRE") {
     lower1 <- c(rep(.0000001, 3), start_v[-c(1:3)] - differ)
   }
@@ -817,12 +817,12 @@ lower.start <- function(start_v, model_name, differ) {
   return(results)
 }
 
-start.time <- function() {
+.start_time <- function() {
   start_time <- Sys.time()
   return(start_time)
 }
 
-end.time <- function(start_time) {
+.end_time <- function(start_time) {
   end_time <- Sys.time()
   total_time <- end_time - start_time
   return(total_time)

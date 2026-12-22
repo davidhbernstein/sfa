@@ -71,7 +71,7 @@ test_that(paste0(
   ## opt$value is the PENALISED objective; the plain log-likelihood is carried
   ## separately so logLik() cannot silently report a penalised number.
   ##
-  ## like.fn returns -(L + P), so -opt$value is L + P and the plain
+  ## like_fn returns -(L + P), so -opt$value is L + P and the plain
   ## log-likelihood is -opt$value MINUS P. This used to be stored as
   ## -opt$value + P, i.e. L + 2P, which put the "unpenalised" figure further
   ## from L than the penalised objective it was meant to correct -- and the

@@ -22,12 +22,12 @@
 ## never compared to anything is a guess.
 .spec_jacobian <- function(m2, m3, m4, g1u, g2u, g2v) {
   R <- (abs(m3)^(2 / 3) / m2) * g1u^(-2 / 3)
-  dR_dm2 <- -R / m2
-  dR_dm3 <- (2 / 3) * R / m3
-  dG_dR <- 2 * g2v * (1 - R) - 2 * g2u * R
+  d_r_dm2 <- -R / m2
+  d_r_dm3 <- (2 / 3) * R / m3
+  d_g_d_r <- 2 * g2v * (1 - R) - 2 * g2u * R
   c(
-    m2 = -2 * m4 / m2^3 + dG_dR * dR_dm2,
-    m3 = dG_dR * dR_dm3,
+    m2 = -2 * m4 / m2^3 + d_g_d_r * d_r_dm2,
+    m3 = d_g_d_r * d_r_dm3,
     m4 = 1 / m2^2
   )
 }
@@ -155,8 +155,8 @@ spec_test <- function(object,
 
   J <- .spec_jacobian(m2, m3, m4, g1u, g2u, g2v)
   S <- .spec_moment_vcov(m)
-  vG <- as.numeric(t(J) %*% S %*% J) / n
-  stat <- if (is.finite(vG) && vG > 0) gg$Gamma / sqrt(vG) else NA_real_
+  v_g <- as.numeric(t(J) %*% S %*% J) / n
+  stat <- if (is.finite(v_g) && v_g > 0) gg$Gamma / sqrt(v_g) else NA_real_
 
   boot <- NULL
   if (identical(null, "asymptotic") || isTRUE(type2)) {
@@ -209,7 +209,7 @@ spec_test <- function(object,
       "the assumed pair of distributions is not ",
       "consistent with the residuals"
     ),
-    Gamma = gg$Gamma, se = sqrt(vG),
+    Gamma = gg$Gamma, se = sqrt(v_g),
     R = gg$R, skewness = g1, excess_kurtosis = gg$g2,
     noise = noise, inefficiency = inefficiency,
     g1u = g1u, g2u = g2u, g2v = g2v,

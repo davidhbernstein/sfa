@@ -7,12 +7,12 @@
 fq <- function(p) sum((p - c(1, -2))^2) + 5 # minimum 5 at (1, -2)
 
 test_that("opt.nlminb(): off is a no-op, on reaches the optimum it reports", {
-  off <- opt.nlminb(fq, c(0, 0), lower.nlminb = -Inf, nlminb.TF = FALSE)
+  off <- .opt_nlminb(fq, c(0, 0), lower_nlminb = -Inf, nlminb_tf = FALSE)
   expect_identical(off$start_v, c(0, 0))
   expect_identical(off$start_feval, fq(c(0, 0)))
   expect_null(off$nlm1)
 
-  on <- opt.nlminb(fq, c(0, 0), lower.nlminb = -Inf, nlminb.TF = TRUE)
+  on <- .opt_nlminb(fq, c(0, 0), lower_nlminb = -Inf, nlminb_tf = TRUE)
   expect_equal(on$start_v, c(1, -2), tolerance = 1e-6)
   ## The reported value is the objective AT the reported point.
   expect_equal(on$start_feval, fq(on$start_v))
@@ -23,25 +23,25 @@ test_that("opt.nlminb(): an objective that fails keeps the start", {
   ## nlminb() stops on a non-finite value; the stage must cost the stage, not
   ## the fit.
   fbad <- function(p) if (identical(p, c(0, 0))) 3 else NA_real_
-  r <- suppressWarnings(opt.nlminb(fbad, c(0, 0),
-    lower.nlminb = -Inf,
-    nlminb.TF = TRUE
+  r <- suppressWarnings(.opt_nlminb(fbad, c(0, 0),
+    lower_nlminb = -Inf,
+    nlminb_tf = TRUE
   ))
   expect_identical(r$start_v, c(0, 0))
   expect_identical(r$start_feval, 3)
 })
 
 test_that("opt.bobyqa(): off is a no-op; on never returns a worse point", {
-  off <- opt.bobyqa(fq, c(0, 0),
-    lower.bobyqa = c(-5, -5), upper.bobyqa = c(5, 5),
-    maxit.bobyqa = 200, bob.TF = FALSE, verbose = FALSE
+  off <- .opt_bobyqa(fq, c(0, 0),
+    lower_bobyqa = c(-5, -5), upper_bobyqa = c(5, 5),
+    maxit.bobyqa = 200, bob_tf = FALSE, verbose = FALSE
   )
   expect_identical(off$start_v, c(0, 0))
   expect_null(off$bob1)
 
-  on <- opt.bobyqa(fq, c(0, 0),
-    lower.bobyqa = c(-5, -5), upper.bobyqa = c(5, 5),
-    maxit.bobyqa = 2000, bob.TF = TRUE, rhobeg = 0.5, rhoend = 1e-8,
+  on <- .opt_bobyqa(fq, c(0, 0),
+    lower_bobyqa = c(-5, -5), upper_bobyqa = c(5, 5),
+    maxit.bobyqa = 2000, bob_tf = TRUE, rhobeg = 0.5, rhoend = 1e-8,
     verbose = FALSE
   )
   expect_equal(on$start_v, c(1, -2), tolerance = 1e-5)
@@ -55,9 +55,9 @@ test_that(paste0(
 ), {
   ## bobyqa() itself stops on such a start. Only the offending coordinate
   ## moves, and only by a relative 1e-6.
-  r <- opt.bobyqa(fq, c(-1e-9, 0),
-    lower.bobyqa = c(1e-7, -5), upper.bobyqa = c(5, 5),
-    maxit.bobyqa = 2000, bob.TF = TRUE, rhobeg = 0.5, rhoend = 1e-8,
+  r <- .opt_bobyqa(fq, c(-1e-9, 0),
+    lower_bobyqa = c(1e-7, -5), upper_bobyqa = c(5, 5),
+    maxit.bobyqa = 2000, bob_tf = TRUE, rhobeg = 0.5, rhoend = 1e-8,
     verbose = FALSE
   )
   expect_true(all(r$start_v >= c(1e-7, -5)))
@@ -68,9 +68,9 @@ test_that(paste0(
   "opt.psoptim(): off is a no-op; a seeded run is ",
   "reproducible and leaves the caller's stream"
 ), {
-  off <- opt.psoptim(fq, c(0, 0),
-    lower.psoptim = c(-5, -5), upper.psoptim = c(5, 5),
-    maxit.psoptim = 20, psopt.TF = FALSE, verbose = FALSE, rand.psoptim = 1
+  off <- .opt_psoptim(fq, c(0, 0),
+    lower_psoptim = c(-5, -5), upper_psoptim = c(5, 5),
+    maxit.psoptim = 20, psopt_tf = FALSE, verbose = FALSE, rand.psoptim = 1
   )
   expect_identical(off$start_v, c(0, 0))
   expect_null(off$opt00)
@@ -78,9 +78,9 @@ test_that(paste0(
   set.seed(42)
   s0 <- .Random.seed
   run <- function() {
-    opt.psoptim(fq, c(0, 0),
-      lower.psoptim = c(-5, -5),
-      upper.psoptim = c(5, 5), maxit.psoptim = 30, psopt.TF = TRUE,
+    .opt_psoptim(fq, c(0, 0),
+      lower_psoptim = c(-5, -5),
+      upper_psoptim = c(5, 5), maxit.psoptim = 30, psopt_tf = TRUE,
       rand.order = FALSE, verbose = FALSE, rand.psoptim = 7
     )
   }

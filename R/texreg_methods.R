@@ -20,13 +20,13 @@
     grepl(paste0("^(", paste(.sfa_var_prefixes, collapse = "|"), ")\\."), nm)
 }
 
-extract.sfareg <- function(model,
-                           include.scales = TRUE,
-                           include.loglik = TRUE,
-                           include.aic = TRUE,
-                           include.bic = TRUE,
-                           include.nobs = TRUE,
-                           ...) {
+.extract_sfareg <- function(model,
+                            include.scales = TRUE,
+                            include_loglik = TRUE,
+                            include_aic = TRUE,
+                            include_bic = TRUE,
+                            include_nobs = TRUE,
+                            ...) {
   if (!requireNamespace("texreg", quietly = TRUE)) {
     stop("extract(): the texreg package is required.", call. = FALSE)
   }
@@ -71,12 +71,12 @@ extract.sfareg <- function(model,
   ll <- suppressWarnings(tryCatch(as.numeric(stats::logLik(model)),
     error = function(e) NA_real_
   ))
-  if (isTRUE(include.loglik) && is.finite(ll)) {
+  if (isTRUE(include_loglik) && is.finite(ll)) {
     gof <- c(gof, ll)
     gof.names <- c(gof.names, "Log Likelihood")
     gof.decimal <- c(gof.decimal, TRUE)
   }
-  if (isTRUE(include.aic) && is.finite(ll)) {
+  if (isTRUE(include_aic) && is.finite(ll)) {
     a <- suppressWarnings(tryCatch(stats::AIC(model),
       error = function(e) NA_real_
     ))
@@ -86,7 +86,7 @@ extract.sfareg <- function(model,
       gof.decimal <- c(gof.decimal, TRUE)
     }
   }
-  if (isTRUE(include.bic) && is.finite(ll)) {
+  if (isTRUE(include_bic) && is.finite(ll)) {
     b <- suppressWarnings(tryCatch(stats::BIC(model),
       error = function(e) NA_real_
     ))
@@ -96,7 +96,7 @@ extract.sfareg <- function(model,
       gof.decimal <- c(gof.decimal, TRUE)
     }
   }
-  if (isTRUE(include.nobs)) {
+  if (isTRUE(include_nobs)) {
     n <- suppressWarnings(tryCatch(stats::nobs(model),
       error = function(e) NA_integer_
     ))

@@ -124,7 +124,7 @@ lcsfm_homogeneity <- function(object, null = c("bootstrap", "chisq01"),
   }
   stat <- obs$stat
   fit_1 <- obs$f1
-  fit_J <- obs$fJ
+  fit_j <- obs$fJ
 
   boot <- NULL
   n_ok <- NA_integer_
@@ -199,12 +199,12 @@ lcsfm_homogeneity <- function(object, null = c("bootstrap", "chisq01"),
     null = null, B = if (identical(null, "bootstrap")) B else NA_integer_,
     boot_ok = n_ok, boot = boot,
     penalty_c = c,
-    logLik_penalised_J = -fit_J$opt$value,
-    logLik_unpenalised_J = fit_J$logLik_unpenalised,
-    penalty_at_max = fit_J$penalty,
+    logLik_penalised_J = -fit_j$opt$value,
+    logLik_unpenalised_J = fit_j$logLik_unpenalised,
+    penalty_at_max = fit_j$penalty,
     logLik_1 = -fit_1$opt$value,
     n_class = J,
-    class_prob = fit_J$class_prob,
+    class_prob = fit_j$class_prob,
     level = level,
     reject = isTRUE(p < level),
     provisional = identical(null, "chisq01") && !.restricted,

@@ -111,9 +111,9 @@ test_that("GTRE_Z's predictor uses the likelihood's firm-mean sigma_h (A101)", {
   ## fits are scored at exactly P: comparing two real fits instead asserted
   ## that the optimizer took the same path on both, which on Linux it did not.
   ns <- asNamespace("sfa")
-  orig <- get("opt.bobyqa", envir = ns)
-  on.exit(assignInNamespace("opt.bobyqa", orig, ns = "sfa"), add = TRUE)
-  assignInNamespace("opt.bobyqa", function(fn, start_v, ...) {
+  orig <- get(".opt_bobyqa", envir = ns)
+  on.exit(assignInNamespace(".opt_bobyqa", orig, ns = "sfa"), add = TRUE)
+  assignInNamespace(".opt_bobyqa", function(fn, start_v, ...) {
     f0 <- fn(start_v)
     list(
       start_v = start_v, start_feval = f0,

@@ -29,7 +29,7 @@ methods::setOldClass(c("esfm", "sfareg"))
     tryCatch(
       methods::setMethod(texreg::extract,
         signature = "sfareg",
-        definition = function(model, ...) extract.sfareg(model, ...)
+        definition = function(model, ...) .extract_sfareg(model, ...)
       ),
       error = function(e) NULL
     )

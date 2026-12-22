@@ -100,8 +100,8 @@ test_that("include.scales = FALSE drops the heteroskedasticity coefficients", {
   ## The fit really does carry a Zv block, or the test proves nothing.
   expect_true(any(grepl("^Zv\\.", rownames(h$out))))
 
-  body_with <- extract.sfareg(h)@coef.names
-  body_without <- extract.sfareg(h, include.scales = FALSE)@coef.names
+  body_with <- .extract_sfareg(h)@coef.names
+  body_without <- .extract_sfareg(h, include.scales = FALSE)@coef.names
   expect_true(any(grepl("^Z", body_with)))
   expect_false(any(grepl("^Z", body_without)))
   ## and the frontier survives either way

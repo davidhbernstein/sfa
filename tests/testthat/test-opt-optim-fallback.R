@@ -1,4 +1,4 @@
-## opt.optim()'s third-stage guard (I12).
+## .opt_optim()'s third-stage guard (I12).
 ##
 ## Stage 3 is a polish pass over a point stages 1-2 already produced. Before
 ## this guard it could throw "non-finite value supplied by optim" straight out
@@ -7,7 +7,7 @@
 ## (data_gen_cs, y_pcs_nak) while optim formed the numerical Hessian. Those
 ## rates are measurements, not assertions -- which seeds fail is a
 ## platform-specific optimizer path and is deliberately not tested. What IS
-## asserted is the property the guard provides: opt.optim() always returns an
+## asserted is the property the guard provides: .opt_optim() always returns an
 ## optim-shaped result, never an error.
 
 ## Two bounds wide enough that L-BFGS-B has room to move off the start.
@@ -16,8 +16,8 @@ hi <- c(5, 5)
 p0 <- c(1, 1)
 
 call_stage3 <- function(fn, opt.TF = TRUE, optHessian = TRUE) {
-  opt.optim(
-    fn = fn, start_v = p0, lower.optim = lo, upper.optim = hi,
+  .opt_optim(
+    fn = fn, start_v = p0, lower_optim = lo, upper_optim = hi,
     maxit.optim = 100, opt.TF = opt.TF, method = "L-BFGS-B",
     optHessian = optHessian, trace = 0, verbose = FALSE
   )

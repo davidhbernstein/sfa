@@ -303,8 +303,8 @@ data_conform <- function(formula, data, na.action, method = "qr",
                          model = TRUE, x = FALSE, y = FALSE, qr = TRUE,
                          singular.ok = TRUE,
                          contrasts = NULL, offset, ...) {
-  ret.x <- x
-  ret.y <- y
+  ret_x <- x
+  ret_y <- y
   cl <- match.call()
   mf <- match.call(expand.dots = FALSE)
   m <- match(c(

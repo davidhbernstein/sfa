@@ -35,7 +35,7 @@
 }
 
 ## Bai and Ng (2002) IC_p2 for the number of factors.
-.kss_select_L <- function(R, G_full, L_max) {
+.kss_select_l <- function(R, G_full, L_max) {
   n <- nrow(R)
   Tn <- ncol(R)
   nt <- n * Tn
@@ -155,7 +155,7 @@
     G_full <- ev$vectors[, seq_len(L_hard), drop = FALSE]
 
     ## Score the criterion on the RAW residuals.
-    if (identical(kss_L, "auto")) L <- .kss_select_L(R, G_full, L_auto_cap)
+    if (identical(kss_L, "auto")) L <- .kss_select_l(R, G_full, L_auto_cap)
     L <- max(1L, min(as.integer(L), L_hard))
     G <- G_full[, seq_len(L), drop = FALSE]
 

@@ -89,14 +89,14 @@
 .ginv <- function(X, tol = sqrt(.Machine$double.eps)) {
   if (!is.matrix(X)) X <- as.matrix(X)
   Xsvd <- svd(X)
-  Positive <- Xsvd$d > max(tol * Xsvd$d[1L], 0)
-  if (all(Positive)) {
+  positive <- Xsvd$d > max(tol * Xsvd$d[1L], 0)
+  if (all(positive)) {
     Xsvd$v %*% (1 / Xsvd$d * t(Xsvd$u))
-  } else if (!any(Positive)) {
+  } else if (!any(positive)) {
     array(0, dim(X)[2L:1L])
   } else {
-    Xsvd$v[, Positive, drop = FALSE] %*% ((1 / Xsvd$d[Positive]) * t(Xsvd$u[,
-      Positive,
+    Xsvd$v[, positive, drop = FALSE] %*% ((1 / Xsvd$d[positive]) * t(Xsvd$u[,
+      positive,
       drop = FALSE
     ]))
   }
@@ -126,7 +126,7 @@
   is.finite(lower) & (par - lower) <= 2 * ndeps
 }
 
-## solve(), in the parameters' units where opt.optim() recorded any, so that
+## solve(), in the parameters' units where .opt_optim() recorded any, so that
 ## very different units alone do not make a Hessian look singular.
 .solve_hessian <- function(h, units = attr(h, "units")) {
   if (is.null(units)) {
@@ -508,34 +508,34 @@
   start_v <- c(s0, s0, mean(y))
   lower_v <- c(.SFA_CONSTANTS$MIN_POSITIVE, .SFA_CONSTANTS$MIN_POSITIVE, -Inf)
 
-  Opt.Bobyqa <- opt.bobyqa(
-    fn = like_fn, start_v = start_v, lower.bobyqa = lower_v,
-    maxit.bobyqa = maxit.bobyqa, bob.TF = TRUE, verbose = verbose
+  opt_bobyqa <- .opt_bobyqa(
+    fn = like_fn, start_v = start_v, lower_bobyqa = lower_v,
+    maxit.bobyqa = maxit.bobyqa, bob_tf = TRUE, verbose = verbose
   )
-  start_v <- Opt.Bobyqa$start_v
+  start_v <- opt_bobyqa$start_v
 
   differ <- 2
-  Opt.Psoptim <- opt.psoptim(
-    fn = like_fn, start_v, lower.psoptim = c(lower_v[1:2], start_v[3] - differ),
-    upper.psoptim = c(start_v[1:2] + differ, start_v[3] + differ),
-    maxit.psoptim = maxit.psoptim, psopt.TF = PSopt, verbose = verbose
+  opt_psoptim <- .opt_psoptim(
+    fn = like_fn, start_v, lower_psoptim = c(lower_v[1:2], start_v[3] - differ),
+    upper_psoptim = c(start_v[1:2] + differ, start_v[3] + differ),
+    maxit.psoptim = maxit.psoptim, psopt_tf = PSopt, verbose = verbose
   )
-  start_v <- Opt.Psoptim$start_v
+  start_v <- opt_psoptim$start_v
 
-  Opt.Optim <- opt.optim(
-    fn = like_fn, start_v = start_v, lower.optim = lower_v,
-    upper.optim = rep(Inf, 3),
+  opt_optim <- .opt_optim(
+    fn = like_fn, start_v = start_v, lower_optim = lower_v,
+    upper_optim = rep(Inf, 3),
     maxit.optim = maxit.optim, opt.TF = TRUE, method = "L-BFGS-B",
     optHessian = TRUE, verbose = verbose
   )
-  opt <- Opt.Optim$opt
+  opt <- opt_optim$opt
   list(par = opt$par, hessian = opt$hessian, value = opt$value)
 }
 
 
 ## Helper: time-decay pattern B_it for psfm()'s error-components-frontier
 ## models (PL80/BC92/K1990/K1990modified), y_it = x_it'beta + v_it - B_it*u_i.
-.build_Bit <- function(
+.build_bit <- function(
   model_name, t_i, Tref = NA_real_,
   decay_par = numeric(0)
 ) {
@@ -1187,12 +1187,12 @@
   sigma_star <- rep_len(sigma_star, n)
 
   alpha <- 1 - level
-  log_A <- pnorm(mu_star / sigma_star, log.p = TRUE)
+  log_a <- pnorm(mu_star / sigma_star, log.p = TRUE)
 
   lower <- mu_star + sigma_star *
-    qnorm(log(1 - alpha / 2) + log_A, lower.tail = FALSE, log.p = TRUE)
+    qnorm(log(1 - alpha / 2) + log_a, lower.tail = FALSE, log.p = TRUE)
   upper <- mu_star + sigma_star *
-    qnorm(log(alpha / 2) + log_A, lower.tail = FALSE, log.p = TRUE)
+    qnorm(log(alpha / 2) + log_a, lower.tail = FALSE, log.p = TRUE)
 
   ## u is non-negative by construction; only rounding can push the lower bound
   ## below zero, and the ordering can only invert the same way.
@@ -1362,40 +1362,40 @@
                                ridge_mult = 10,
                                max_tries = 8,
                                name = "posterior system") {
-  invVEE <- .safe_inverse(VEE_i,
+  inv_vee <- .safe_inverse(VEE_i,
     base_ridge = base_ridge,
     ridge_mult = ridge_mult,
     max_tries  = max_tries,
     name       = "VEE_i"
   )
 
-  invSIG <- .safe_inverse(SIG_i,
+  inv_sig <- .safe_inverse(SIG_i,
     base_ridge = base_ridge,
     ridge_mult = ridge_mult,
     max_tries  = max_tries,
     name       = "SIG_i"
   )
 
-  K <- .safe_symmetrize(invVEE$value + t(A_i) %*% invSIG$value %*% A_i)
+  K <- .safe_symmetrize(inv_vee$value + t(A_i) %*% inv_sig$value %*% A_i)
 
-  invK <- .safe_inverse(K,
+  inv_k <- .safe_inverse(K,
     base_ridge = base_ridge,
     ridge_mult = ridge_mult,
     max_tries  = max_tries,
     name       = name
   )
 
-  ARR <- invK$value %*% t(A_i) %*% invSIG$value
+  ARR <- inv_k$value %*% t(A_i) %*% inv_sig$value
 
   list(
-    LAM = .tmv_sigma(.safe_symmetrize(invK$value), name = name),
+    LAM = .tmv_sigma(.safe_symmetrize(inv_k$value), name = name),
     ARR = ARR,
-    invVEE_method = invVEE$method,
-    invSIG_method = invSIG$method,
-    invK_method = invK$method,
-    ridge_VEE = invVEE$ridge,
-    ridge_SIG = invSIG$ridge,
-    ridge_K = invK$ridge
+    invVEE_method = inv_vee$method,
+    invSIG_method = inv_sig$method,
+    invK_method = inv_k$method,
+    ridge_VEE = inv_vee$ridge,
+    ridge_SIG = inv_sig$ridge,
+    ridge_K = inv_k$ridge
   )
 }
 
@@ -2488,17 +2488,17 @@
   V <- diag(c(s2h, rep(s2u, BigT)))
   Sigma <- sig_v^2 * EyeT + sig_r^2 * tcrossprod(OneT)
   Sig <- a * EyeT + b * tcrossprod(OneT)
-  Sigma_i <- tryCatch(solve(Sigma), error = function(err) NULL)
-  if (is.null(Sigma_i)) {
+  sigma_i <- tryCatch(solve(Sigma), error = function(err) NULL)
+  if (is.null(sigma_i)) {
     return(NULL)
   }
   ## Guard this the same way as solve(Sigma) directly above.
-  Sig_i <- tryCatch(solve(Sig), error = function(err) NULL)
-  if (is.null(Sig_i)) {
+  sig_i <- tryCatch(solve(Sig), error = function(err) NULL)
+  if (is.null(sig_i)) {
     return(NULL)
   }
-  Lambda <- V - V %*% t(A) %*% Sig_i %*% A %*% V
-  R <- Lambda %*% t(A) %*% Sigma_i
+  lambda_ratio <- V - V %*% t(A) %*% sig_i %*% A %*% V
+  R <- lambda_ratio %*% t(A) %*% sigma_i
 
   list(
     Sig = .safe_symmetrize(Sig), R = R, w = w, D = D,
@@ -3037,14 +3037,14 @@
   a <- abs(z)
   K <- 2L * ceiling(max(z^2 / 2 + sqrt(z^4 / 4 + p * z^2) + 12 * a + 12 *
     sqrt(p) + 60) / 2)
-  lT0 <- (p / 2 - 1) * log(2) + lgamma(p / 2)
-  lT1 <- ifelse(a > 0, log(pmax(
+  l_t0 <- (p / 2 - 1) * log(2) + lgamma(p / 2)
+  l_t1 <- ifelse(a > 0, log(pmax(
     a,
     1e-300
   )) + (p - 1) / 2 * log(2) + lgamma((p + 1) / 2), -Inf)
-  m <- pmax(lT0, lT1)
-  se <- exp(lT0 - m)
-  so <- exp(lT1 - m)
+  m <- pmax(l_t0, l_t1)
+  se <- exp(l_t0 - m)
+  so <- exp(l_t1 - m)
   te <- se
   to <- so
   z2 <- a^2
@@ -3086,7 +3086,7 @@
 ## so subtract int t^(p-1) e^(-zt) dt = Gamma(p) z^-p exactly and integrate the
 ## remainder J, whose left tail decays at rate p + 2.
 .pcf_subtract <- function(p, z) {
-  lA <- lgamma(p) - p * log(z)
+  l_a <- lgamma(p) - p * log(z)
   kfun <- function(S) p * S - z * exp(S) + log(-expm1(-exp(2 * S) / 2))
   s <- log((p + 1) / z)
   curv <- function(s) {
@@ -3100,8 +3100,8 @@
     s <- s - pmax(pmin(d$g1 / d$g2, 2), -2)
   }
   sig <- 1 / sqrt(pmax(-curv(s)$g2, 1e-3))
-  lJ <- .pcf_trap(kfun, s, sig)
-  -z^2 / 4 - lgamma(p) + lA + log1p(-exp(lJ - lA))
+  l_j <- .pcf_trap(kfun, s, sig)
+  -z^2 / 4 - lgamma(p) + l_a + log1p(-exp(l_j - l_a))
 }
 
 
@@ -3234,22 +3234,22 @@
   ## Proposal A: the quantiles of u. The SAME nodes for every observation, so
   ## f_U is evaluated m times and not n*m times -- which is most of the cost,
   ## since .gb2_ld() carries an lbeta and a log1pexp.
-  uAv <- .gb2_q(gl$nodes, sigma_u, nu, psi, tau)
-  laAv <- .gb2_ld(uAv, sigma_u, nu, psi, tau)
-  uA <- matrix(rep(uAv, each = n), n, m)
-  laA <- matrix(rep(laAv, each = n), n, m)
+  u_av <- .gb2_q(gl$nodes, sigma_u, nu, psi, tau)
+  la_av <- .gb2_ld(u_av, sigma_u, nu, psi, tau)
+  u_a <- matrix(rep(u_av, each = n), n, m)
+  la_a <- matrix(rep(la_av, each = n), n, m)
 
   ## Proposal B. log1p() once per node, not once per cell (#191).
-  lC <- stats::pnorm(e / sigma_v, lower.tail = FALSE, log.p = TRUE)
-  Tm <- stats::qnorm(lC + matrix(rep(log1p(-gl$nodes), each = n), n, m),
+  l_c <- stats::pnorm(e / sigma_v, lower.tail = FALSE, log.p = TRUE)
+  Tm <- stats::qnorm(l_c + matrix(rep(log1p(-gl$nodes), each = n), n, m),
     lower.tail = FALSE, log.p = TRUE
   )
-  uB <- sigma_v * Tm - e
+  u_b <- sigma_v * Tm - e
 
-  u <- cbind(uA, uB)
-  la <- cbind(laA, .gb2_ld(uB, sigma_u, nu, psi, tau)) # log a(u) = log f_U
+  u <- cbind(u_a, u_b)
+  la <- cbind(la_a, .gb2_ld(u_b, sigma_u, nu, psi, tau)) # log a(u) = log f_U
   lphi <- stats::dnorm(e + u, 0, sigma_v, log = TRUE)
-  lb <- lphi - lC # log b(u)
+  lb <- lphi - l_c # log b(u)
   ## log[a phi / (a + b)] = la + lphi - logsumexp(la, lb)
   mx <- pmax(la, lb)
   lterm <- la + lphi - (mx + log1p(exp(-abs(la - lb))))
@@ -3736,7 +3736,7 @@
 
 ## NR: the likelihood with sigma_v fixed near zero, maximized over sigma_u and
 ## beta from a start with every residual on or below the frontier (A27).
-.nr_corner_probe <- function(like.fn, par, X, Y, inefdec_n) {
+.nr_corner_probe <- function(like_fn, par, X, Y, inefdec_n) {
   sv0 <- 1e-6 * par[2]
   b <- par[-(1:2)]
   j <- which(apply(X, 2, function(x) all(x == x[1])))[1]
@@ -3745,9 +3745,9 @@
     b[j] <- b[j] + inefdec_n * max(e)
   }
   o <- tryCatch(
-    .nlminb_u(c(par[2], b), function(th) like.fn(c(sv0, th)),
+    .nlminb_u(c(par[2], b), function(th) like_fn(c(sv0, th)),
       lower = c(1e-8, rep(-Inf, length(b))), units = .units(
-        like.fn,
+        like_fn,
         length(par)
       )[-1]
     ),
@@ -3972,7 +3972,7 @@
 ## NTN: profile lambda upward from the fit, at fixed lambda (A59). Each rung
 ## starts from the last rung, the fit, and (given X, Y) the fit moved onto the
 ## deterministic frontier, and keeps the best; a failed start skips, not stops.
-.ntn_lambda_ladder <- function(like.fn, par, mults = 10^seq(1, 11, by = 2),
+.ntn_lambda_ladder <- function(like_fn, par, mults = 10^seq(1, 11, by = 2),
                                X = NULL, Y = NULL, inefdec_n = 1) {
   q0 <- par[-1]
   lower <- c(1e-8, rep(-Inf, length(q0) - 1))
@@ -3990,7 +3990,7 @@
     for (k in 1:3) {
       o <- tryCatch(
         .nlminb_u(start, g, lower = lower, units = .units(
-          like.fn,
+          like_fn,
           length(par)
         )[-1]),
         error = function(e) NULL
@@ -4004,7 +4004,7 @@
   q <- q0
   best <- NULL
   for (lam in par[1] * mults) {
-    g <- function(th) like.fn(c(lam, th))
+    g <- function(th) like_fn(c(lam, th))
     cands <- lapply(c(list(q), starts0), climb, g = g)
     cands <- Filter(Negate(is.null), cands)
     if (!length(cands)) next
@@ -4243,7 +4243,7 @@
 
 
 ## GTRE_SEQ1/GTRE_SEQ2 are LARGE-T estimators.
-.gtre_seq_finiteT_warning <- function(N, n, model_name) {
+.gtre_seq_finite_t_warning <- function(N, n, model_name) {
   Tbar <- if (is.finite(N) && N > 0) n / N else NA_real_
   warning(
     model_name, " is a large-T estimator and is not consistent for fixed T.\n",
@@ -4741,19 +4741,19 @@
   PSopt, maxit.optim, optHessian, Method,
   verbose
 ) {
-  bob <- opt.bobyqa(
-    fn = fn, start_v = start_v, lower.bobyqa = lower(start_v, NULL),
-    maxit.bobyqa = maxit.bobyqa, bob.TF = TRUE, verbose = verbose
+  bob <- .opt_bobyqa(
+    fn = fn, start_v = start_v, lower_bobyqa = lower(start_v, NULL),
+    maxit.bobyqa = maxit.bobyqa, bob_tf = TRUE, verbose = verbose
   )
   s <- bob$start_v
-  pso <- opt.psoptim(
-    fn = fn, s, lower.psoptim = lower(s, 10), upper.psoptim = c(s + 10),
+  pso <- .opt_psoptim(
+    fn = fn, s, lower_psoptim = lower(s, 10), upper_psoptim = c(s + 10),
     rand.psoptim = rand.psoptim, maxit.psoptim = maxit.psoptim,
-    psopt.TF = PSopt, verbose = verbose
+    psopt_tf = PSopt, verbose = verbose
   )
   s <- pso$start_v
-  fin <- opt.optim(
-    fn = fn, start_v = s, lower.optim = lower(s, 1), upper.optim = c(s + 1),
+  fin <- .opt_optim(
+    fn = fn, start_v = s, lower_optim = lower(s, 1), upper_optim = c(s + 1),
     maxit.optim = maxit.optim, opt.TF = optHessian, method = Method,
     optHessian = optHessian, verbose = verbose
   )
@@ -4840,18 +4840,18 @@
   maxit.psoptim, PSopt, maxit.optim, optHessian,
   Method, verbose
 ) {
-  bob <- opt.bobyqa(
-    fn = fn, start_v = start_v, lower.bobyqa = lower, upper.bobyqa = upper,
-    maxit.bobyqa = maxit.bobyqa, bob.TF = TRUE, rhobeg = NA, rhoend = NA,
+  bob <- .opt_bobyqa(
+    fn = fn, start_v = start_v, lower_bobyqa = lower, upper_bobyqa = upper,
+    maxit.bobyqa = maxit.bobyqa, bob_tf = TRUE, rhobeg = NA, rhoend = NA,
     verbose = verbose
   )
-  pso <- opt.psoptim(
-    fn = fn, bob$start_v, lower.psoptim = lower, upper.psoptim = upper,
+  pso <- .opt_psoptim(
+    fn = fn, bob$start_v, lower_psoptim = lower, upper_psoptim = upper,
     rand.psoptim = rand.psoptim, maxit.psoptim = maxit.psoptim,
-    psopt.TF = PSopt, rand.order = FALSE, verbose = verbose
+    psopt_tf = PSopt, rand.order = FALSE, verbose = verbose
   )
-  fin <- opt.optim(
-    fn = fn, start_v = pso$start_v, lower.optim = lower, upper.optim = upper,
+  fin <- .opt_optim(
+    fn = fn, start_v = pso$start_v, lower_optim = lower, upper_optim = upper,
     maxit.optim = maxit.optim, opt.TF = optHessian, method = Method,
     optHessian = TRUE, verbose = verbose
   )

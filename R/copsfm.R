@@ -463,12 +463,12 @@
 
 ## Nodes and log weights for the integral over u, per observation.
 .cop_quad <- function(eps, S, su, sv, av, udist, vdist, copula, cpar,
-                      tol = 1e-10, uA = .cop_u_at_lev(su, udist), m = 8L) {
+                      tol = 1e-10, u_a = .cop_u_at_lev(su, udist), m = 8L) {
   n <- length(eps)
   L <- .COP_LEV
   nl <- length(L)
-  vB <- .cop_v_at_lev(sv, av, vdist)
-  UB <- outer(-eps, S * vB, "+")
+  v_b <- .cop_v_at_lev(sv, av, vdist)
+  UB <- outer(-eps, S * v_b, "+")
   ## Where the noise at u = 0 is already past the last level, its density
   ## falls by about one log unit per unit of log-odds, so the same steps are
   ## taken from where it starts.
@@ -484,7 +484,7 @@
     ) - eps[far]
   }
   UB <- cbind(UB, UR)
-  BR <- cbind(matrix(uA, n, nl, byrow = TRUE), UB)
+  BR <- cbind(matrix(u_a, n, nl, byrow = TRUE), UB)
   Aval <- cbind(matrix(L, n, nl, byrow = TRUE), matrix(NA_real_, n, ncol(UB)))
   Bval <- cbind(matrix(NA_real_, n, nl), matrix(L, n, nl, byrow = TRUE), RL)
   pos <- is.finite(UB) & UB > 0
@@ -533,7 +533,7 @@
   A2 <- Aval[, j2, drop = FALSE]
   B1 <- Bval[, j1, drop = FALSE]
   B2 <- Bval[, j2, drop = FALSE]
-  dAB <- abs(A2 - A1) + abs(B2 - B1)
+  d_ab <- abs(A2 - A1) + abs(B2 - B1)
   ## A copula ridge lies along A = B or A = -B; a piece that crosses one can
   ## hide a peak that neither end shows.
   cross <- (A1 - B1) * (A2 - B2) <= 0 | (A1 + B1) * (A2 + B2) <= 0 |
@@ -548,7 +548,7 @@
     dn <- dn - pmin(d, 0)
   }
   lam <- abs(sc[, j2, drop = FALSE] - sc[, j1, drop = FALSE]) +
-    2 * pmin(up, dn) + dAB * .cop_kappa(copula, cpar) * cross
+    2 * pmin(up, dn) + d_ab * .cop_kappa(copula, cpar) * cross
   lam[!is.finite(lam)] <- 80
   score <- pmax(sc[, j1, drop = FALSE], sc[, j2, drop = FALSE]) + log(wd)
   score[!ok] <- -Inf
@@ -556,13 +556,13 @@
   ## of F_U, so a single piece each.
   nfin <- rowSums(fin)
   b1 <- BR[, 1L]
-  bL <- BR[cbind(seq_len(n), nfin)]
-  sL <- sc[cbind(seq_len(n), nfin)]
-  hL <- pmin(
-    if (identical(udist, "exponential")) rep_len(su, n) else su^2 / bL,
+  b_l <- BR[cbind(seq_len(n), nfin)]
+  s_l <- sc[cbind(seq_len(n), nfin)]
+  h_l <- pmin(
+    if (identical(udist, "exponential")) rep_len(su, n) else su^2 / b_l,
     sv
   )
-  M <- pmax(apply(score, 1L, max), sc[, 1L], sL + log(hL / bL))
+  M <- pmax(apply(score, 1L, max), sc[, 1L], s_l + log(h_l / b_l))
   M[!is.finite(M)] <- 0
   ## Prune, then cut.
   rowk <- (seq_along(score) - 1L) %% n + 1L
@@ -606,8 +606,8 @@
   Uh <- outer(b1, gl$nodes)
   LWh <- log(outer(b1, gl$weights))
   tt <- gl$nodes / (1 - gl$nodes)
-  Ut <- bL + outer(hL, tt)
-  LWt <- log(outer(hL, gl$weights / (1 - gl$nodes)^2))
+  Ut <- b_l + outer(h_l, tt)
+  LWt <- log(outer(h_l, gl$weights / (1 - gl$nodes)^2))
   list(
     U = c(as.vector(U), as.vector(Uh), as.vector(Ut)),
     LW = c(as.vector(LW), as.vector(LWh), as.vector(LWt)),
@@ -618,10 +618,10 @@
 ## log f_eps by .cop_quad(); with `parts = TRUE`, also the nodes and their
 ## normalized weights, for the efficiency predictors.
 .cop_log_dens <- function(eps, S, su, sv, av, udist, vdist, copula, cpar,
-                          tol = 1e-10, uA = .cop_u_at_lev(su, udist),
+                          tol = 1e-10, u_a = .cop_u_at_lev(su, udist),
                           parts = FALSE) {
   n <- length(eps)
-  q <- .cop_quad(eps, S, su, sv, av, udist, vdist, copula, cpar, tol, uA)
+  q <- .cop_quad(eps, S, su, sv, av, udist, vdist, copula, cpar, tol, u_a)
   if (is.null(q)) {
     return(NULL)
   }
@@ -670,7 +670,7 @@ copsfm <- function(formula,
   vdist <- match.arg(vdist)
   .cop_warn_family(copula)
   has_cop <- !identical(copula, "independent")
-  Start.Time <- Sys.time()
+  start_time <- Sys.time()
   cz <- .SFA_CONSTANTS
 
   if (missing(formula) || !inherits(
@@ -717,11 +717,11 @@ copsfm <- function(formula,
   ## observation (.cop_quad(), A74). n_nodes sets the target error in log f:
   ## 1e-10 at the default 128, tenfold looser or tighter per 32 nodes.
   q_tol <- min(max(1e-10 * 10^((128 - n_nodes) / 32), 1e-14), 1e-6)
-  cA <- .cop_u_at_lev(1, udist)
+  c_a <- .cop_u_at_lev(1, udist)
   .log_dens <- function(eps, su, sv, av, cpar, parts = FALSE) {
     out <- .cop_log_dens(eps, S, su, sv, av, udist, vdist,
       if (has_cop) copula else "independent", cpar, q_tol,
-      uA = su * cA,
+      u_a = su * c_a,
       parts = parts
     )
     if (is.null(out)) {
@@ -810,7 +810,7 @@ copsfm <- function(formula,
   .PEN <- 1e12
 
   ## `per_obs = TRUE` returns per-observation log-likelihoods (estfun, BHHH).
-  like.fn <- function(th, per_obs = FALSE) {
+  like_fn <- function(th, per_obs = FALSE) {
     ## A refused draw must keep its length under per_obs; the scalar barrier
     ## would collapse estfun()'s matrix to a single row.
     .bail <- function() if (isTRUE(per_obs)) rep(-.PEN / n, n) else .PEN
@@ -839,36 +839,36 @@ copsfm <- function(formula,
     -sum(ll)
   }
 
-  like.fn <- .with_units(
-    like.fn,
+  like_fn <- .with_units(
+    like_fn,
     c(.unit_beta(X, uy), rep(1, length(start_v) - k))
   )
-  Opt.Bobyqa <- opt.bobyqa(
-    fn = like.fn, start_v = start_v,
-    lower.bobyqa = lower1, upper.bobyqa = upper1,
-    maxit.bobyqa = maxit.bobyqa, bob.TF = TRUE, rhobeg = NA, rhoend = NA,
+  opt_bobyqa <- .opt_bobyqa(
+    fn = like_fn, start_v = start_v,
+    lower_bobyqa = lower1, upper_bobyqa = upper1,
+    maxit.bobyqa = maxit.bobyqa, bob_tf = TRUE, rhobeg = NA, rhoend = NA,
     verbose = verbose
   )
-  start_v <- Opt.Bobyqa$start_v
-  bob1 <- Opt.Bobyqa$bob1
+  start_v <- opt_bobyqa$start_v
+  bob1 <- opt_bobyqa$bob1
 
-  Opt.Psoptim <- opt.psoptim(
-    fn = like.fn, start_v,
-    lower.psoptim = lower1, rand.psoptim = rand.psoptim,
-    upper.psoptim = upper1, maxit.psoptim, psopt.TF = PSopt,
+  opt_psoptim <- .opt_psoptim(
+    fn = like_fn, start_v,
+    lower_psoptim = lower1, rand.psoptim = rand.psoptim,
+    upper_psoptim = upper1, maxit.psoptim, psopt_tf = PSopt,
     rand.order = FALSE, verbose = verbose
   )
-  start_v <- Opt.Psoptim$start_v
-  opt00 <- Opt.Psoptim$opt00
+  start_v <- opt_psoptim$start_v
+  opt00 <- opt_psoptim$opt00
 
-  Opt.Optim <- opt.optim(
-    fn = like.fn, start_v = start_v,
-    lower.optim = lower1, upper.optim = upper1, maxit.optim = maxit.optim,
+  opt_optim <- .opt_optim(
+    fn = like_fn, start_v = start_v,
+    lower_optim = lower1, upper_optim = upper1, maxit.optim = maxit.optim,
     opt.TF = optHessian, method = Method, optHessian = TRUE, verbose = verbose
   )
-  start_v <- Opt.Optim$start_v
-  opt <- Opt.Optim$opt
-  End.Time <- end.time(Start.Time)
+  start_v <- opt_optim$start_v
+  opt <- opt_optim$opt
+  end_time <- .end_time(start_time)
 
   if (optHessian == FALSE & PSopt == FALSE) {
     opt <- .as_optim(bob1)
@@ -939,7 +939,7 @@ copsfm <- function(formula,
   exp_u_hat <- as.numeric(rowsum(qp$w * exp(-qp$U), qp$row, reorder = TRUE))
 
   results <- list(
-    t(out), c(opt), End.Time, start_v, "COP", formula, copula, cpar,
+    t(out), c(opt), end_time, start_v, "COP", formula, copula, cpar,
     udist, vdist, av, jlms, exp(-jlms), exp_u_hat, S, n, as.integer(n_nodes),
     out["par", ], out["st_err", ], out["t-val", ], call
   )
@@ -965,6 +965,6 @@ copsfm <- function(formula,
     if (!is.na(i_av)) av else NULL,
     if (has_cop) 1 else NULL
   )
-  if (isTRUE(keep_objective)) results$objective <- like.fn
+  if (isTRUE(keep_objective)) results$objective <- like_fn
   .sfa_keep_data(results, data_supplied)
 }
