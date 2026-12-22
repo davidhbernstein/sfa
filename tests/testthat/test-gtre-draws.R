@@ -31,7 +31,7 @@ test_that("the vectorized and loop likelihoods agree", {
   ## other. This is that test.
   d <- data_gen_p(t = 6, N = 40, rand = 7, sig_u = 1, sig_v = 0.3, sig_r = 0.2,
                   sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5)
-  pd <- plm::pdata.frame(d, index = c("name", "year"))
+  pd <- plm::pdata.frame(as.data.frame(d), index = c("name", "year"))
   on.exit(options(sfa.gtre_vectorized = FALSE), add = TRUE)
 
   for (m in c("GTRE", "TRE")) {
@@ -57,7 +57,7 @@ test_that("the vectorized TRE likelihood follows the orientation (cost)", {
   ## the vectorized path did not, and disagreed by ~0.2 per firm on cost fits.
   d <- data_gen_p(t = 5, N = 30, rand = 7, sig_u = 1, sig_v = 0.3, sig_r = 0.2,
                   sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5)
-  pd <- plm::pdata.frame(d, index = c("name", "year"))
+  pd <- plm::pdata.frame(as.data.frame(d), index = c("name", "year"))
   pd$y_tre <- -pd$y_tre
   on.exit(options(sfa.gtre_vectorized = FALSE), add = TRUE)
   options(sfa.gtre_vectorized = FALSE)
