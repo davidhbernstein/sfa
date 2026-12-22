@@ -284,7 +284,22 @@ vcov.sfareg <- function(object, type = c(
   }
 
   if (!is.null(object$opt) && !is.null(object$opt$hessian)) {
-    V <- .sfa_solve_equilibrated(object$opt$hessian)
+    H <- object$opt$hessian
+    ## The other standard errors are conditional on a parameter at its bound,
+    ## so the covariance inverts the same block.
+    fixed <- if (is.null(object$par_index) && nrow(H) == p) {
+      which(nm %in% object$se_at_bound)
+    }
+    V <- if (length(fixed) && length(fixed) < p) {
+      free <- .sfa_solve_equilibrated(H[-fixed, -fixed, drop = FALSE])
+      if (!is.null(free)) {
+        full <- matrix(NA_real_, p, p)
+        full[-fixed, -fixed] <- free
+        full
+      }
+    } else {
+      .sfa_solve_equilibrated(H)
+    }
     if (!is.null(V)) {
       V <- tryCatch(
         .sfa_map_vcov(V, object$par_index, object$par_scale, p, nm, "vcov()"),
