@@ -46,8 +46,10 @@ lcsfm <- function(formula,
 
   ## A determinant block may be written as a pipe segment or as a named
   ## argument.
-  formula <- .sfa_splice_het_formula(formula, model_name, list(classhet = classhet),
-                                     "lcsfm")
+  formula <- .sfa_splice_het_formula(
+    formula, model_name, list(classhet = classhet),
+    "lcsfm"
+  )
   .check_model_formula_pipes(formula, model_name)
   .check_optim_method(Method)
 
@@ -62,30 +64,26 @@ lcsfm <- function(formula,
   data_x <- DR1$data_x
   intercept <- DR1$intercept
   inefdec_n <- DR1$inefdec_n
-  inefdec_TF <- DR1$inefdec_TF
   x_vars_vec <- DR1$x_vars_vec
   n_x_vars <- DR1$n_x_vars
-  x_vars <- DR1$x_vars
-  x_x_vec <- DR1$x_x_vec
   fancy_vars <- DR1$fancy_vars
   fancy_vars_z <- DR1$fancy_vars_z
   n_z_vars <- DR1$n_z_vars
   N <- DR1$N
   data_z <- DR1$data_z
   if (length(unlist(form_parts)) > 3) {
-    formula_z <- DR1$formula_z
-    intercept_z <- DR1$intercept_z
     n_z_vars <- DR1$n_z_vars
     z_vars <- DR1$z_vars
-    z_vars_vec <- DR1$z_vars_vec
-    z_z_vec <- DR1$z_z_vec
   }
 
-  Start_Cs <- start_cs(formula_x, data_orig, x_vars_vec, intercept, model_name, n_x_vars, start_val, n_z_vars, z_vars, n_class = n_class)
+  starts_cs <- start_cs(formula_x, data_orig, x_vars_vec, intercept, model_name,
+    n_x_vars, start_val, n_z_vars, z_vars,
+    n_class = n_class
+  )
 
-  lower_bob <- Start_Cs$lower_bob
-  out <- Start_Cs$out
-  start_v <- Start_Cs$start_v
+  lower_bob <- starts_cs$lower_bob
+  out <- starts_cs$out
+  start_v <- starts_cs$start_v
   ## A wrong length used to stop inside the optimizer with "length(lower) == n
   ## is not TRUE".
   if (isTRUE(is.numeric(start_val)) &&
@@ -97,16 +95,21 @@ lcsfm <- function(formula,
     )
   }
 
-  DR2 <- data_proc2(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var, x_vars_vec, halton_num = NA, individual = NA, N, model_name, rand.gtre = NULL)
+  DR2 <- data_proc2(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var,
+    x_vars_vec,
+    halton_num = NA, individual = NA, N, model_name, rand.gtre = NULL
+  )
 
   data <- DR2$data
   Y <- DR2$Y
   data_i_vars <- DR2$data_i_vars
 
-  ## Latent class frontier (Greene 2005; Orea and Kumbhakar 2004; Caudill 2003): J
-  ## technologies, class unobserved, log L_i = log sum_j P(j | q_i) f_j(eps_ij). "LCM"
-  ## fixes the class probabilities, "LCM_Z" models them. See notes/code_history/lcsfm.md.
-  if (length(penalty_c) != 1L || !is.numeric(penalty_c) || !is.finite(penalty_c) ||
+  ## Latent class frontier (Greene 2005; Orea and Kumbhakar 2004; Caudill 2003):
+  ## J technologies, class unobserved, log L_i = log sum_j P(j | q_i)
+  ## f_j(eps_ij). "LCM" fixes the class probabilities, "LCM_Z" models them. The
+  ## note is the file notes/code_history/lcsfm.md.
+  if (length(penalty_c) != 1L || !is.numeric(penalty_c) ||
+    !is.finite(penalty_c) ||
     penalty_c < 0) {
     stop("lcsfm(): `penalty_c` must be a single finite number >= 0.",
       call. = FALSE
@@ -138,7 +141,8 @@ lcsfm <- function(formula,
       for (j in seq_len(J)) {
         sig <- sqrt(sigv[j]^2 + sigu^2)
         lam <- sigu / sigv[j]
-        z2 <- pmin(pmax(-eps * lam / sig,
+        z2 <- pmin(pmax(
+          -eps * lam / sig,
           .SFA_CONSTANTS$CLIP_Z1_LOWER
         ), .SFA_CONSTANTS$CLIP_Z1_UPPER)
         lf[, j] <- log(2) - log(sig) +
@@ -155,7 +159,8 @@ lcsfm <- function(formula,
       eta <- matrix(0, nrow = length(Y), ncol = J)
       if (J > 1L) {
         for (j in seq_len(J - 1L)) {
-          eta[, j] <- pmin(pmax(x[d0 + j],
+          eta[, j] <- pmin(pmax(
+            x[d0 + j],
             -.SFA_CONSTANTS$EXP_CLIP_UPPER
           ), .SFA_CONSTANTS$EXP_CLIP_UPPER)
         }
@@ -164,46 +169,50 @@ lcsfm <- function(formula,
     }
 
     .cn_penalty <- function(x) {
-      if (!isTRUE(penalty_c > 0)) return(0)
+      if (!isTRUE(penalty_c > 0)) {
+        return(0)
+      }
       penalty_c * (J * log(J) + sum(.cn_logpi(x)[1L, ]))
     }
 
-    like.fn <- function(x, per_obs = FALSE) {
+    like_fn <- function(x, per_obs = FALSE) {
       like <- .log_row_sum_exp(.cn_logpi(x) + .cn_logf(x))
       like[!is.finite(like)] <- -.SFA_CONSTANTS$NONFINITE_PENALTY / length(like)
-      if (isTRUE(per_obs)) return(like)
+      if (isTRUE(per_obs)) {
+        return(like)
+      }
       -(sum(like[is.finite(like)]) + .cn_penalty(x))
     }
 
-    like.fn <- .with_units(like.fn, Start_Cs$units)
-    Start.Time <- start.time()
-    Opt.Bobyqa <- opt.bobyqa(
-      fn = like.fn, start_v = start_v, lower.bobyqa = lower_bob,
-      maxit.bobyqa = maxit.bobyqa, bob.TF = TRUE, verbose = verbose
+    like_fn <- .with_units(like_fn, starts_cs$units)
+    start_time <- .start_time()
+    opt_bobyqa <- .opt_bobyqa(
+      fn = like_fn, start_v = start_v, lower_bobyqa = lower_bob,
+      maxit.bobyqa = maxit.bobyqa, bob_tf = TRUE, verbose = verbose
     )
-    start_v <- Opt.Bobyqa$start_v
-    bob1 <- Opt.Bobyqa$bob1
+    start_v <- opt_bobyqa$start_v
+    bob1 <- opt_bobyqa$bob1
 
     attr(start_v, "lcm_pos") <- .lcm_pos
-    Lower.Start <- lower.start(start_v, "LCM", differ = 1)
-    Opt.Psoptim <- opt.psoptim(
-      fn = like.fn, start_v, lower.psoptim = Lower.Start$lower1,
-      rand.psoptim = rand.psoptim, upper.psoptim = Lower.Start$upper1,
-      maxit.psoptim, psopt.TF = PSopt, rand.order = FALSE, verbose = verbose
+    lower_start <- .lower_start(start_v, "LCM", differ = 1)
+    opt_psoptim <- .opt_psoptim(
+      fn = like_fn, start_v, lower_psoptim = lower_start$lower1,
+      rand.psoptim = rand.psoptim, upper_psoptim = lower_start$upper1,
+      maxit.psoptim, psopt_tf = PSopt, rand.order = FALSE, verbose = verbose
     )
-    start_v <- Opt.Psoptim$start_v
-    opt00 <- Opt.Psoptim$opt00
+    start_v <- opt_psoptim$start_v
+    opt00 <- opt_psoptim$opt00
 
     attr(start_v, "lcm_pos") <- .lcm_pos
-    Lower.Start <- lower.start(start_v, "LCM", differ = 0.5)
-    Opt.Optim <- opt.optim(
-      fn = like.fn, start_v = start_v, lower.optim = Lower.Start$lower1,
-      upper.optim = Lower.Start$upper1_open, maxit.optim = maxit.optim,
+    lower_start <- .lower_start(start_v, "LCM", differ = 0.5)
+    opt_optim <- .opt_optim(
+      fn = like_fn, start_v = start_v, lower_optim = lower_start$lower1,
+      upper_optim = lower_start$upper1_open, maxit.optim = maxit.optim,
       opt.TF = optHessian, method = Method, optHessian = TRUE, verbose = verbose
     )
-    start_v <- Opt.Optim$start_v
-    opt <- Opt.Optim$opt
-    End.Time <- end.time(Start.Time)
+    start_v <- opt_optim$start_v
+    opt <- opt_optim$opt
+    end_time <- .end_time(start_time)
 
     ## Without the final stage there is no optim() result; keep the stage that
     ## did run, as the LCM/LCM_Z block below does (gap A52).
@@ -232,7 +241,8 @@ lcsfm <- function(formula,
 
     ## suppressWarnings() above discards R's own "NaNs produced".
     .sm <- if (optHessian == TRUE) {
-      .se_missing_report(out["st_err", ], colnames(out), opt$hessian,
+      .se_missing_report(
+        out["st_err", ], colnames(out), opt$hessian,
         paste0("lcsfm(model_name = \"", model_name, "\"): ")
       )
     } else {
@@ -253,7 +263,8 @@ lcsfm <- function(formula,
     ## component-probability-weighted mixtures of the closed forms.
     sigv_cn <- pmax(abs(start_v[seq_len(J)]), .SFA_CONSTANTS$MIN_POSITIVE)
     sigu_cn <- max(abs(start_v[J + 1L]), .SFA_CONSTANTS$MIN_POSITIVE)
-    eps_cn <- as.numeric(inefdec_n * (Y - Xm %*% start_v[(J + 2L):(J + 1L + n_b)]))
+    eps_cn <- as.numeric(inefdec_n * (Y - Xm %*% start_v[(J + 2L):(J + 1L +
+      n_b)]))
     jlms_class <- bc_class <- matrix(0, nrow = length(Y), ncol = J)
     for (j in seq_len(J)) {
       ss <- sigv_cn[j]^2 + sigu_cn^2
@@ -264,9 +275,9 @@ lcsfm <- function(formula,
     }
 
     results <- list(
-      t(out), c(opt), End.Time, start_v, model_name, formula, post, J,
+      t(out), c(opt), end_time, start_v, model_name, formula, post, J,
       ## MINUS .pen, not plus -- see the identical correction in the
-      ## LCM/LCM_Z block below. like.fn returns -(L + P), so -opt$value is
+      ## LCM/LCM_Z block below. like_fn returns -(L + P), so -opt$value is
       ## L + P and the plain log-likelihood is -opt$value - P.
       class_prob, .pen, -opt$value - .pen, penalty_c,
       out["par", ], out["st_err", ], out["t-val", ], call
@@ -287,7 +298,7 @@ lcsfm <- function(formula,
     ## Rows actually used, not rows supplied: bread() scales by this.
     results$nobs <- length(as.numeric(Y))
     ## Optionally retain the objective.
-    if (isTRUE(keep_objective)) results$objective <- like.fn
+    if (isTRUE(keep_objective)) results$objective <- like_fn
     return(.sfa_keep_data(results, data_supplied))
   }
 
@@ -302,7 +313,8 @@ lcsfm <- function(formula,
     }
     n_q <- ncol(Qm)
     ## Which entries of the parameter vector are scales, and so bounded below
-    ## by zero. lower.start() reads this off the attribute rather than by index,
+    ## by zero. .lower_start() reads this off the attribute rather than by
+    ## index,
     ## because the layout depends on J and on the number of regressors.
     .lcm_pos <- c(
       rep(c(TRUE, TRUE, rep(FALSE, n_x_vars)), J),
@@ -322,7 +334,8 @@ lcsfm <- function(formula,
         sig <- sqrt(sigv^2 + sigu^2)
         lam <- sigu / sigv
         eps <- inefdec_n * (Y - Xm %*% b_j)
-        z2 <- pmin(pmax(-eps * lam / sig,
+        z2 <- pmin(pmax(
+          -eps * lam / sig,
           .SFA_CONSTANTS$CLIP_Z1_LOWER
         ), .SFA_CONSTANTS$CLIP_Z1_UPPER)
         ## log.p / log = TRUE rather than log(pnorm(.))
@@ -340,7 +353,8 @@ lcsfm <- function(formula,
         d0 <- J * blk
         for (j in seq_len(J - 1L)) {
           d_j <- x[(d0 + (j - 1L) * n_q + 1L):(d0 + j * n_q)]
-          eta[, j] <- pmin(pmax(Qm %*% d_j,
+          eta[, j] <- pmin(pmax(
+            Qm %*% d_j,
             -.SFA_CONSTANTS$EXP_CLIP_UPPER
           ), .SFA_CONSTANTS$EXP_CLIP_UPPER)
         }
@@ -348,58 +362,68 @@ lcsfm <- function(formula,
       eta - .log_row_sum_exp(eta)
     }
 
-    ## Chen et al. (2001)'s penalty c log(J^J prod p_j), for L3's modified LR test: keeps
-    ## every class probability off 0 and 1, and is exactly 0 at equal probabilities. "LCM" only.
+    ## Chen et al. (2001)'s penalty c log(J^J prod p_j), for L3's modified LR
+    ## test: keeps every class probability off 0 and 1, and is exactly 0 at
+    ## equal probabilities. "LCM" only.
     .lcm_penalty <- function(x) {
-      if (!isTRUE(penalty_c > 0)) return(0)
+      if (!isTRUE(penalty_c > 0)) {
+        return(0)
+      }
       lp <- .lcm_logpi(x)[1L, ]
       penalty_c * (J * log(J) + sum(lp))
     }
 
-    like.fn <- function(x, per_obs = FALSE) {
+    like_fn <- function(x, per_obs = FALSE) {
       like <- .log_row_sum_exp(.lcm_logpi(x) + .lcm_logf(x))
       like[!is.finite(like)] <- -.SFA_CONSTANTS$NONFINITE_PENALTY / length(like)
-      if (isTRUE(per_obs)) return(like)
+      if (isTRUE(per_obs)) {
+        return(like)
+      }
       -(sum(like[is.finite(like)]) + .lcm_penalty(x))
     }
 
-    like.fn <- .with_units(like.fn, Start_Cs$units)
-    Start.Time <- start.time()
+    like_fn <- .with_units(like_fn, starts_cs$units)
+    start_time <- .start_time()
 
     ## The three-stage pipeline from one start, as a function so the boundary
     ## restart below can rerun it.
     .run_pipe <- function(sv) {
-      Opt.Bobyqa <- opt.bobyqa(
-        fn = like.fn, start_v = sv, lower.bobyqa = lower_bob,
-        maxit.bobyqa = maxit.bobyqa, bob.TF = TRUE, verbose = verbose
+      opt_bobyqa <- .opt_bobyqa(
+        fn = like_fn, start_v = sv, lower_bobyqa = lower_bob,
+        maxit.bobyqa = maxit.bobyqa, bob_tf = TRUE, verbose = verbose
       )
-      sv <- Opt.Bobyqa$start_v
-      ## lower.start() needs the block structure back; the optimizer stages return
-      ## a bare numeric and drop attributes, so re-attach it at each call.
+      sv <- opt_bobyqa$start_v
+      ## .lower_start() needs the block structure back; the optimizer stages
+      ## return a bare numeric and drop attributes, so re-attach it at each
+      ## call.
       attr(sv, "lcm_pos") <- .lcm_pos
-      Lower.Start <- lower.start(sv, model_name, differ = 1)
-      Opt.Psoptim <- opt.psoptim(
-        fn = like.fn, sv, lower.psoptim = Lower.Start$lower1,
-        rand.psoptim = rand.psoptim, upper.psoptim = Lower.Start$upper1,
-        maxit.psoptim, psopt.TF = PSopt, rand.order = FALSE, verbose = verbose
+      lower_start <- .lower_start(sv, model_name, differ = 1)
+      opt_psoptim <- .opt_psoptim(
+        fn = like_fn, sv, lower_psoptim = lower_start$lower1,
+        rand.psoptim = rand.psoptim, upper_psoptim = lower_start$upper1,
+        maxit.psoptim, psopt_tf = PSopt, rand.order = FALSE, verbose = verbose
       )
-      sv <- Opt.Psoptim$start_v
+      sv <- opt_psoptim$start_v
       attr(sv, "lcm_pos") <- .lcm_pos
-      Lower.Start <- lower.start(sv, model_name, differ = 0.5)
-      Opt.Optim <- opt.optim(
-        fn = like.fn, start_v = sv, lower.optim = Lower.Start$lower1,
-        upper.optim = Lower.Start$upper1_open, maxit.optim = maxit.optim,
-        opt.TF = optHessian, method = Method, optHessian = TRUE, verbose = verbose
+      lower_start <- .lower_start(sv, model_name, differ = 0.5)
+      opt_optim <- .opt_optim(
+        fn = like_fn, start_v = sv, lower_optim = lower_start$lower1,
+        upper_optim = lower_start$upper1_open, maxit.optim = maxit.optim,
+        opt.TF = optHessian, method = Method, optHessian = TRUE,
+        verbose = verbose
       )
-      opt <- Opt.Optim$opt
-      list(start_v = if (isTRUE(optHessian)) opt$par else Opt.Optim$start_v,
-           bob1 = Opt.Bobyqa$bob1, opt00 = Opt.Psoptim$opt00, opt = opt)
+      opt <- opt_optim$opt
+      list(
+        start_v = if (isTRUE(optHessian)) opt$par else opt_optim$start_v,
+        bob1 = opt_bobyqa$bob1, opt00 = opt_psoptim$opt00, opt = opt
+      )
     }
     start0 <- start_v
-    ## The first fit is polished as before; restarts run unpolished and only the best is polished (#224).
+    ## The first fit is polished as before; restarts run unpolished and only
+    ## the best is polished (#224).
     .pol <- function(r) {
       if (isTRUE(optHessian)) {
-        r$opt <- .polish_fit(like.fn, r$opt, lower_bob, optHessian)
+        r$opt <- .polish_fit(like_fn, r$opt, lower_bob, optHessian)
         r$start_v <- r$opt$par
       }
       r
@@ -415,7 +439,7 @@ lcsfm <- function(formula,
         min(sc) < 0.02 * sqrt(sum(sc^2))
       }, logical(1))
       if (any(.col)) {
-        .best_f <- like.fn(.x)
+        .best_f <- like_fn(.x)
         .best_r <- NULL
         .best_rf <- Inf
         for (k in 1:3) {
@@ -426,10 +450,11 @@ lcsfm <- function(formula,
             z[ii] <- switch(k,
               rep(sqrt(sum(sc^2) / 2), 2), # split the composed scale evenly
               abs(start0[ii]), # this class's default start
-              rev(sc)) # swap sigma_v and sigma_u
+              rev(sc)
+            ) # swap sigma_v and sigma_u
           }
           r <- tryCatch(.run_pipe(z), error = function(e) NULL)
-          f <- if (is.null(r)) Inf else like.fn(r$start_v)
+          f <- if (is.null(r)) Inf else like_fn(r$start_v)
           if (is.finite(f) && f < .best_rf) {
             .best_r <- r
             .best_rf <- f
@@ -437,7 +462,7 @@ lcsfm <- function(formula,
         }
         if (!is.null(.best_r)) {
           .best_r <- .pol(.best_r)
-          f <- like.fn(.best_r$start_v)
+          f <- like_fn(.best_r$start_v)
           if (is.finite(f) && f < .best_f) .fit <- .best_r
         }
       }
@@ -447,13 +472,13 @@ lcsfm <- function(formula,
     opt00 <- .fit$opt00
     opt <- .fit$opt
 
-    End.Time <- end.time(Start.Time)
+    end_time <- .end_time(start_time)
 
-    if (optHessian == FALSE & PSopt == FALSE) {
+    if (optHessian == FALSE && PSopt == FALSE) {
       opt <- .as_optim(bob1)
       st_err <- rep(NA, length(opt$par))
     }
-    if (optHessian == FALSE & PSopt == TRUE) {
+    if (optHessian == FALSE && PSopt == TRUE) {
       opt <- opt00
       st_err <- rep(NA, length(opt$par))
     }
@@ -481,7 +506,8 @@ lcsfm <- function(formula,
 
     ## As above: the only signal was the warning suppressWarnings() ate (A65).
     .sm <- if (optHessian == TRUE) {
-      .se_missing_report(out["st_err", ], colnames(out), opt$hessian,
+      .se_missing_report(
+        out["st_err", ], colnames(out), opt$hessian,
         paste0("lcsfm(model_name = \"", model_name, "\"): ")
       )
     } else {
@@ -489,8 +515,9 @@ lcsfm <- function(formula,
     }
     if (!is.null(.sm)) warning(.sm$message, call. = FALSE)
 
-    ## Posterior class probabilities P(j | i), which weight the class-conditional JLMS
-    ## scores: the firm's frontier is uncertain, so no single modal-class score is reported.
+    ## Posterior class probabilities P(j | i), which weight the
+    ## class-conditional JLMS scores: the firm's frontier is uncertain, so no
+    ## single modal-class score is reported.
     lf <- .lcm_logf(opt$par)
     lpi <- .lcm_logpi(opt$par)
     log_f <- .log_row_sum_exp(lpi + lf)
@@ -507,7 +534,6 @@ lcsfm <- function(formula,
       sigsq <- sigv^2 + sigu^2
       mustar <- -eps * sigu^2 / sigsq
       sigstar <- sqrt(sigu^2 * sigv^2 / sigsq)
-      zz <- mustar / sigstar
       jlms_class[, j] <- .jlms_u(mustar, sigstar)
       bc_class[, j] <- .te_battese_coelli(mustar, sigstar)
     }
@@ -524,7 +550,7 @@ lcsfm <- function(formula,
     ## With penalty_c > 0 the optimizer maximised the MODIFIED likelihood.
     .pen <- .lcm_penalty(opt$par)
     results <- list(
-      t(out), c(opt), End.Time, start_v, model_name, formula, jlms, post.prob,
+      t(out), c(opt), end_time, start_v, model_name, formula, jlms, post.prob,
       jlms_class, class_assign, class_prob, J,
       ## MINUS .pen, not plus.
       .pen, -opt$value - .pen, penalty_c,
@@ -545,7 +571,7 @@ lcsfm <- function(formula,
     ## Rows actually used, not rows supplied: bread() scales by this.
     results$nobs <- length(as.numeric(Y))
     ## Optionally retain the objective.
-    if (isTRUE(keep_objective)) results$objective <- like.fn
+    if (isTRUE(keep_objective)) results$objective <- like_fn
     return(.sfa_keep_data(results, data_supplied))
   }
 

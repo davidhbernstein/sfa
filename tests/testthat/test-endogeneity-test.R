@@ -4,7 +4,9 @@
 
 mk_iv <- function(n = 800, rho = 0.6, seed = 9) {
   set.seed(seed)
-  z <- stats::rnorm(n); x1 <- stats::rnorm(n); eps <- stats::rnorm(n)
+  z <- stats::rnorm(n)
+  x1 <- stats::rnorm(n)
+  eps <- stats::rnorm(n)
   x2 <- z + eps
   v <- rho * eps + sqrt(1 - rho^2) * stats::rnorm(n)
   u <- abs(stats::rnorm(n))
@@ -17,7 +19,8 @@ test_that("the rho -> t Jacobian is the one the code claims", {
   ## them, so they are checked against a numerical derivative.
   for (tt in list(c(0.7), c(0.4, -1.2), c(0, 0, 0), c(3, 0.1, -2))) {
     f <- function(t) t / sqrt(1 + sum(t^2))
-    s <- sqrt(1 + sum(tt^2)); r <- tt / s
+    s <- sqrt(1 + sum(tt^2))
+    r <- tt / s
     J <- (diag(length(tt)) - tcrossprod(r)) / s
     expect_equal(J, numDeriv::jacobian(f, tt), tolerance = 1e-7)
   }
@@ -29,8 +32,10 @@ test_that("the rho -> t Jacobian is the one the code claims", {
 test_that("ivsfm() now reports a standard error for rho", {
   skip_on_cran()
   d <- mk_iv()
-  f <- suppressWarnings(ivsfm(y ~ x1 + x2, endogenous = ~x2, instruments = ~z,
-    data = d, model_name = "IVLIML"))
+  f <- suppressWarnings(ivsfm(y ~ x1 + x2,
+    endogenous = ~x2, instruments = ~z,
+    data = d, model_name = "IVLIML"
+  ))
   expect_true(is.finite(f$out["rho_x2", "st_err"]))
   expect_gt(f$out["rho_x2", "st_err"], 0)
   ## and it recovers the truth it was given
@@ -44,23 +49,30 @@ test_that("ivsfm() now reports a standard error for rho", {
 test_that("with one endogenous regressor the Wald statistic is the squared t", {
   skip_on_cran()
   d <- mk_iv()
-  f <- suppressWarnings(ivsfm(y ~ x1 + x2, endogenous = ~x2, instruments = ~z,
-    data = d, model_name = "IVLIML"))
+  f <- suppressWarnings(ivsfm(y ~ x1 + x2,
+    endogenous = ~x2, instruments = ~z,
+    data = d, model_name = "IVLIML"
+  ))
   tt <- endogeneity_test(f)
   expect_s3_class(tt, "sfa_endog_test")
   expect_equal(unname(tt$statistic), unname(f$out["rho_x2", "t-val"])^2,
-    tolerance = 1e-8)
+    tolerance = 1e-8
+  )
   expect_identical(unname(tt$parameter), 1L)
-  expect_equal(tt$p.value,
-    stats::pchisq(unname(tt$statistic), 1, lower.tail = FALSE))
+  expect_equal(
+    tt$p.value,
+    stats::pchisq(unname(tt$statistic), 1, lower.tail = FALSE)
+  )
   expect_output(print(tt), "Wald test for endogeneity")
 })
 
 test_that("it refuses fits that carry no correction parameter", {
   skip_on_cran()
   d <- mk_iv()
-  f <- suppressWarnings(ivsfm(y ~ x1 + x2, endogenous = ~x2, instruments = ~z,
-    data = d, model_name = "C2SLS"))
+  f <- suppressWarnings(ivsfm(y ~ x1 + x2,
+    endogenous = ~x2, instruments = ~z,
+    data = d, model_name = "C2SLS"
+  ))
   expect_error(endogeneity_test(f), "C2SLS")
   g <- suppressWarnings(sfm(y ~ x1 + x2, data = d, model_name = "NHN"))
   expect_error(endogeneity_test(g), "IVLIML")
@@ -75,26 +87,39 @@ test_that("it is correctly sized under exogeneity and powerful under it", {
   pv <- function(rho, R) {
     vapply(seq_len(R), function(r) {
       d <- mk_iv(n = 600, rho = rho, seed = 1000 + r)
-      f <- try(suppressWarnings(ivsfm(y ~ x1 + x2, endogenous = ~x2,
-        instruments = ~z, data = d, model_name = "IVCF")), silent = TRUE)
-      if (inherits(f, "try-error")) return(NA_real_)
+      f <- try(suppressWarnings(ivsfm(y ~ x1 + x2,
+        endogenous = ~x2,
+        instruments = ~z, data = d, model_name = "IVCF"
+      )), silent = TRUE)
+      if (inherits(f, "try-error")) {
+        return(NA_real_)
+      }
       t2 <- try(endogeneity_test(f), silent = TRUE)
       if (inherits(t2, "try-error")) NA_real_ else t2$p.value
     }, numeric(1))
   }
-  p0 <- pv(0, 60); p0 <- p0[is.finite(p0)]
-  p8 <- pv(0.8, 20); p8 <- p8[is.finite(p8)]
+  p0 <- pv(0, 60)
+  p0 <- p0[is.finite(p0)]
+  p8 <- pv(0.8, 20)
+  p8 <- p8[is.finite(p8)]
   expect_gt(length(p0), 50)
-  expect_lt(mean(p0 < 0.05), 0.25)   # size: loose, 60 replications
-  expect_equal(mean(p8 < 0.05), 1)   # power at rho = 0.8 is 1.000
+  expect_lt(mean(p0 < 0.05), 0.25) # size: loose, 60 replications
+  expect_equal(mean(p8 < 0.05), 1) # power at rho = 0.8 is 1.000
 })
 
-test_that("endogeneity_test() refuses a covariance for rho it cannot use (#178)", {
+test_that(paste0(
+  "endogeneity_test() refuses a covariance for rho it cannot ",
+  "use (#178)"
+), {
   skip_on_cran()
-  f <- suppressWarnings(ivsfm(y ~ x1 + x2, endogenous = ~x2, instruments = ~z,
-    data = mk_iv(n = 300), model_name = "IVLIML"))
-  g <- f; g$vcov_rho[] <- NA_real_
+  f <- suppressWarnings(ivsfm(y ~ x1 + x2,
+    endogenous = ~x2, instruments = ~z,
+    data = mk_iv(n = 300), model_name = "IVLIML"
+  ))
+  g <- f
+  g$vcov_rho[] <- NA_real_
   expect_error(endogeneity_test(g), "no usable covariance for rho")
-  g <- f; g$vcov_rho[] <- 0
+  g <- f
+  g$vcov_rho[] <- 0
   expect_error(endogeneity_test(g), "covariance of rho is singular")
 })

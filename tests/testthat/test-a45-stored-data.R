@@ -13,7 +13,10 @@ a45_data <- function() {
   d
 }
 
-test_that("methods work on a fit whose data is local to another function (A45)", {
+test_that(paste0(
+  "methods work on a fit whose data is local to another ",
+  "function (A45)"
+), {
   frm <- y ~ x1 + x2
   fit_away <- function(fitter) {
     local_only_a45 <- a45_data()
@@ -36,7 +39,9 @@ test_that("methods work on a fit whose data is local to another function (A45)",
   }
   away <- fit_away(fits$sfm)
   here <- suppressWarnings(fits$sfm(frm, d))
-  expect_equal(efficiency(away, logDepVar = FALSE), efficiency(here, logDepVar = FALSE))
+  expect_equal(efficiency(away, logDepVar = FALSE), efficiency(here,
+    logDepVar = FALSE
+  ))
 })
 
 test_that(".sfa_keep_data() never replaces data a branch stored itself", {

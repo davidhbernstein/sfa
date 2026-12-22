@@ -2,7 +2,9 @@
 
 wt_data <- function(seed = 3, n = 600, het = FALSE) {
   set.seed(seed)
-  x1 <- rnorm(n); x2 <- rnorm(n); z <- rnorm(n)
+  x1 <- rnorm(n)
+  x2 <- rnorm(n)
+  z <- rnorm(n)
   su <- if (het) exp(-0.2 + 0.3 * z) else 0.8
   y <- 1 + 0.5 * x1 + 0.5 * x2 + rnorm(n, 0, 0.3) - abs(rnorm(n, 0, su))
   data.frame(y = y, x1 = x1, x2 = x2, z = z)
@@ -28,7 +30,10 @@ test_that("a weight of 2 is the same as including the row twice", {
   w <- c(rep(2, 100), rep(1, n - 100))
 
   a <- sfm(y ~ x1 + x2, model_name = "NHN", data = dup)
-  b <- sfm(y ~ x1 + x2, model_name = "NHN", data = d, weights = w, wscale = FALSE)
+  b <- sfm(y ~ x1 + x2,
+    model_name = "NHN", data = d, weights = w,
+    wscale = FALSE
+  )
   expect_equal(unname(a$out[, "par"]), unname(b$out[, "par"]), tolerance = 1e-3)
 })
 
@@ -37,7 +42,8 @@ test_that("the same holds on the heteroskedastic path", {
   d <- wt_data(het = TRUE)
   n <- nrow(d)
   a <- sfm(y ~ x1 + x2, model_name = "NHN", data = d, uhet = ~z)
-  b <- sfm(y ~ x1 + x2, model_name = "NHN", data = d, uhet = ~z,
+  b <- sfm(y ~ x1 + x2,
+    model_name = "NHN", data = d, uhet = ~z,
     weights = rep(1, n)
   )
   expect_equal(a$out[, "par"], b$out[, "par"], tolerance = 1e-6)
@@ -45,18 +51,27 @@ test_that("the same holds on the heteroskedastic path", {
   dup <- d[c(seq_len(n), seq_len(100)), ]
   w <- c(rep(2, 100), rep(1, n - 100))
   c1 <- sfm(y ~ x1 + x2, model_name = "NHN", data = dup, uhet = ~z)
-  c2 <- sfm(y ~ x1 + x2, model_name = "NHN", data = d, uhet = ~z,
+  c2 <- sfm(y ~ x1 + x2,
+    model_name = "NHN", data = d, uhet = ~z,
     weights = w, wscale = FALSE
   )
-  expect_equal(unname(c1$out[, "par"]), unname(c2$out[, "par"]), tolerance = 1e-3)
+  expect_equal(unname(c1$out[, "par"]), unname(c2$out[, "par"]),
+    tolerance = 1e-3
+  )
 })
 
 test_that("wscale rescales the objective without moving the estimates", {
   skip_on_cran()
   d <- wt_data()
   w <- runif(nrow(d), 0.5, 2)
-  a <- sfm(y ~ x1 + x2, model_name = "NHN", data = d, weights = w, wscale = TRUE)
-  b <- sfm(y ~ x1 + x2, model_name = "NHN", data = d, weights = w, wscale = FALSE)
+  a <- sfm(y ~ x1 + x2,
+    model_name = "NHN", data = d, weights = w,
+    wscale = TRUE
+  )
+  b <- sfm(y ~ x1 + x2,
+    model_name = "NHN", data = d, weights = w,
+    wscale = FALSE
+  )
   ## A common factor on the log-likelihood cannot move the argmax.
   expect_equal(unname(a$out[, "par"]), unname(b$out[, "par"]), tolerance = 1e-4)
   ## But it does move the log-likelihood itself, which is the point of it.
@@ -71,7 +86,10 @@ test_that("bad weights are refused rather than recycled", {
     "has length 5 but 300 observations"
   )
   expect_error(
-    sfm(y ~ x1 + x2, model_name = "NHN", data = d, weights = c(-1, rep(1, n - 1))),
+    sfm(y ~ x1 + x2, model_name = "NHN", data = d, weights = c(-1, rep(
+      1,
+      n - 1
+    ))),
     "must be non-negative"
   )
   expect_error(
@@ -79,19 +97,27 @@ test_that("bad weights are refused rather than recycled", {
     "cannot all be zero"
   )
   expect_error(
-    sfm(y ~ x1 + x2, model_name = "NHN", data = d, weights = c(NA, rep(1, n - 1))),
+    sfm(y ~ x1 + x2, model_name = "NHN", data = d, weights = c(NA, rep(
+      1,
+      n - 1
+    ))),
     "must all be finite"
   )
   ## The robust divergences reweight observations themselves; a second set of
   ## weights on top makes neither interpretable.
   expect_error(
-    sfm(y ~ x1 + x2, model_name = "NHN", data = d, weights = rep(1, n),
-      robust = "mdpd"),
+    sfm(y ~ x1 + x2,
+      model_name = "NHN", data = d, weights = rep(1, n),
+      robust = "mdpd"
+    ),
     "cannot be combined with a robust"
   )
 })
 
-test_that("vcov(type = 'bhhh') on a frequency-weighted sfm() fit matches the replicated rows", {
+test_that(paste0(
+  "vcov(type = 'bhhh') on a frequency-weighted sfm() fit ",
+  "matches the replicated rows"
+), {
   skip_on_cran()
   set.seed(11)
   n <- 200
@@ -104,8 +130,10 @@ test_that("vcov(type = 'bhhh') on a frequency-weighted sfm() fit matches the rep
     list(f = y ~ x1 + x2, m = "NHN"),
     list(f = y ~ x1 + x2 | z, m = "NHN_Z")
   )) {
-    a <- sfm(spec$f, model_name = spec$m, data = d, weights = w,
-      wscale = FALSE, keep_objective = TRUE)
+    a <- sfm(spec$f,
+      model_name = spec$m, data = d, weights = w,
+      wscale = FALSE, keep_objective = TRUE
+    )
     b <- sfm(spec$f, model_name = spec$m, data = dr, keep_objective = TRUE)
     ## The two fits maximise the same function, so they agree to optimizer
     ## tolerance; the OPG at either point must then agree too.

@@ -4,7 +4,10 @@
 scal_data <- function(seed = 11, n = 1500, su = 0.8, mu = 0.6,
                       d = c(0.5, -0.3), sv = 0.3) {
   set.seed(seed)
-  x1 <- rnorm(n); x2 <- rnorm(n); z1 <- rnorm(n); z2 <- rnorm(n)
+  x1 <- rnorm(n)
+  x2 <- rnorm(n)
+  z1 <- rnorm(n)
+  z2 <- rnorm(n)
   ## The covariates scale a COMMON draw: one h multiplies u*, so sigma_u and
   ## the pre-truncation mean move together and the shape is held fixed.
   h <- exp(d[1] * z1 + d[2] * z2)
@@ -20,7 +23,7 @@ test_that("the scaling coefficients and the common draw are both recovered", {
   p <- f$out[, "par"]
 
   expect_true(all(c("scale.z1", "scale.z2", "Zu.(Intercept)", "Zmu.(Intercept)")
-    %in% rownames(f$out)))
+  %in% rownames(f$out)))
   expect_equal(unname(p[["scale.z1"]]), 0.5, tolerance = 0.15)
   expect_equal(unname(p[["scale.z2"]]), -0.3, tolerance = 0.15)
   ## sigma_u of the common draw, on the log link.
@@ -38,11 +41,17 @@ test_that("scaling imposes ONE factor, so it is not the same fit as uhet", {
   ## uhet lets sigma_u vary while mu stays fixed; scaling moves both together.
   ## The restriction costs parameters, so the unrestricted fit cannot have the
   ## lower log-likelihood -- and the two are genuinely different models.
-  expect_false(isTRUE(all.equal(unname(a$out[, "par"]), unname(b$out[, "par"]))))
+  expect_false(isTRUE(all.equal(
+    unname(a$out[, "par"]),
+    unname(b$out[, "par"])
+  )))
   expect_gte(length(b$coefficients), length(a$coefficients) - 1L)
 })
 
-test_that("scaling is refused where it would add nothing or contradict itself", {
+test_that(paste0(
+  "scaling is refused where it would add nothing or ",
+  "contradict itself"
+), {
   d <- scal_data(n = 300)
 
   ## For a half-normal u, h(z)*|N(0,s^2)| IS |N(0,(h s)^2)|. Offering `scaling`
