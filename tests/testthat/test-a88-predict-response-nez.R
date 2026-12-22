@@ -5,12 +5,16 @@
 .a88_data <- function() {
   set.seed(3)
   n <- 300
-  x <- rnorm(n); z <- rnorm(n)
+  x <- rnorm(n)
+  z <- rnorm(n)
   u <- rexp(n, 1 / exp(-0.7 + 0.5 * z))
   data.frame(y = 1 + 0.5 * x + rnorm(n, 0, 0.3) - u, x = x, z = z)
 }
 
-test_that("NE_Z's scores are the posterior moments at the fit's own parameters", {
+test_that(paste0(
+  "NE_Z's scores are the posterior moments at the fit's own ",
+  "parameters"
+), {
   d <- .a88_data()
   f <- suppressWarnings(sfm(y ~ x | z, data = d, model_name = "NE_Z"))
   p <- f$out[, "par"]
@@ -22,7 +26,9 @@ test_that("NE_Z's scores are the posterior moments at the fit's own parameters",
     k <- function(u) dnorm(e[i] + u, 0, sv) * dexp(u, 1 / su[i])
     den <- integrate(k, 0, Inf, rel.tol = 1e-12)$value
     eu <- integrate(function(u) u * k(u), 0, Inf, rel.tol = 1e-12)$value / den
-    te <- integrate(function(u) exp(-u) * k(u), 0, Inf, rel.tol = 1e-12)$value / den
+    te <- integrate(function(u) exp(-u) * k(u), 0, Inf,
+      rel.tol = 1e-12
+    )$value / den
     expect_equal(f$u_hat[i], eu, tolerance = 1e-8)
     expect_equal(f$exp_u_hat[i], te, tolerance = 1e-8)
   }
@@ -36,11 +42,17 @@ test_that("predict(type = 'response') shifts the frontier by E[u | e]", {
     fm <- if (m == "NE_Z") y ~ x | z else y ~ x
     f <- suppressWarnings(sfm(fm, data = d, model_name = m))
     u <- -log(efficiency(f, type = "jlms"))
-    expect_equal(as.numeric(predict(f, type = "response")), as.numeric(fitted(f) - u))
+    expect_equal(
+      as.numeric(predict(f, type = "response")),
+      as.numeric(fitted(f) - u)
+    )
   }
 })
 
-test_that("a fit storing only the Battese-Coelli score is refused, not approximated", {
+test_that(paste0(
+  "a fit storing only the Battese-Coelli score is refused, ",
+  "not approximated"
+), {
   d <- .a88_data()
   f <- suppressWarnings(sfm(y ~ x, data = d, model_name = "NHN"))
   f$u_hat <- f$jlms <- f$u_posterior <- NULL

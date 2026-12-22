@@ -13,7 +13,9 @@
 ## Insert new terms into the FIRST pipe segment, leaving any variance segments
 ## untouched.
 .add_to_frontier <- function(formula, new_terms) {
-  if (!length(new_terms)) return(formula)
+  if (!length(new_terms)) {
+    return(formula)
+  }
   s <- paste(deparse(formula), collapse = " ")
   lhs <- sub("~.*$", "", s)
   rhs <- sub("^[^~]*~", "", s)
@@ -33,7 +35,10 @@
 ## `rows` (logical, one per row of `data`) restricts the means to the rows the
 ## fit will keep; the other rows get NA and are dropped with the rest of their
 ## row.
-.mundlak_augment <- function(data, id, vars, prefix = "mbar_", X = NULL, rows = NULL) {
+.mundlak_augment <- function(
+  data, id, vars, prefix = "mbar_", X = NULL,
+  rows = NULL
+) {
   keep <- character(0)
   dropped <- character(0)
   if (is.null(rows)) rows <- rep(TRUE, nrow(data))
@@ -45,7 +50,11 @@
     }
     x <- as.numeric(x)
     m <- rep(NA_real_, length(x))
-    m[rows] <- stats::ave(x[rows], id[rows], FUN = function(z) mean(z, na.rm = TRUE))
+    m[rows] <- stats::ave(x[rows], id[rows], FUN = function(z) {
+      mean(z,
+        na.rm = TRUE
+      )
+    })
     if (isTRUE(all.equal(m[rows], x[rows]))) {
       dropped <- c(dropped, v)
       next
@@ -60,17 +69,25 @@
 ## The rows complete in every segment of `formula`, as data_proc() keeps them;
 ## NULL (all rows) if that cannot be worked out here.
 .mundlak_sample <- function(formula, data) {
-  tryCatch({
-    pf <- .parse_pipe_formula(formula)
-    fx <- .expand_dot(pf$formula_x, data)
-    dd <- .add_response_column(fx, data, pf$y_var)
-    segs <- c(list(fx), if (!is.null(pf$formula_z)) list(pf$formula_z),
-      if (!is.null(pf$formula_zp)) list(pf$formula_zp))
-    ok <- Reduce(`&`, lapply(segs, function(f) {
-      stats::complete.cases(stats::model.frame(f, data = dd, na.action = stats::na.pass))
-    }))
-    if (length(ok) == nrow(data) && any(ok)) ok else NULL
-  }, error = function(e) NULL)
+  tryCatch(
+    {
+      pf <- .parse_pipe_formula(formula)
+      fx <- .expand_dot(pf$formula_x, data)
+      dd <- .add_response_column(fx, data, pf$y_var)
+      segs <- c(
+        list(fx), if (!is.null(pf$formula_z)) list(pf$formula_z),
+        if (!is.null(pf$formula_zp)) list(pf$formula_zp)
+      )
+      ok <- Reduce(`&`, lapply(segs, function(f) {
+        stats::complete.cases(stats::model.frame(f,
+          data = dd,
+          na.action = stats::na.pass
+        ))
+      }))
+      if (length(ok) == nrow(data) && any(ok)) ok else NULL
+    },
+    error = function(e) NULL
+  )
 }
 
 ## The whole transform: returns the widened formula and data, or the originals
@@ -114,7 +131,9 @@
     s <- paste(deparse(formula), collapse = " ")
     rhs <- strsplit(sub("^[^~]*~", "", s), "|", fixed = TRUE)[[1L]][1L]
   }
-  tt <- stats::terms(stats::as.formula(paste("~", rhs), env = environment(formula)))
+  tt <- stats::terms(stats::as.formula(paste("~", rhs),
+    env = environment(formula)
+  ))
   attr(tt, "intercept") <- 1L
   mf <- stats::model.frame(tt, as.data.frame(data), na.action = stats::na.pass)
   X <- stats::model.matrix(tt, mf)
@@ -151,12 +170,14 @@
     )
   }
   if (length(aug$dropped) && isTRUE(verbose)) {
-    message("mundlak: no mean added for ", paste(aug$dropped, collapse = ", "),
+    message(
+      "mundlak: no mean added for ", paste(aug$dropped, collapse = ", "),
       " (constant within firm, or not numeric)."
     )
   }
   if (length(coll) && isTRUE(verbose)) {
-    message("mundlak: no mean added for ", paste(coll, collapse = ", "),
+    message(
+      "mundlak: no mean added for ", paste(coll, collapse = ", "),
       " (collinear with the intercept, the frontier's regressors, or the ",
       "other means)."
     )
@@ -178,11 +199,14 @@
 .mundlak_collinear <- function(formula, data, aug, rows, X) {
   s <- paste(deparse(formula), collapse = " ")
   rhs1 <- strsplit(sub("^[^~]*~", "", s), "|", fixed = TRUE)[[1L]][1L]
-  tf <- stats::terms(stats::as.formula(paste("~", rhs1), env = environment(formula)))
+  tf <- stats::terms(stats::as.formula(paste("~", rhs1),
+    env = environment(formula)
+  ))
   attr(tf, "intercept") <- 1L
   Xf <- tryCatch(
     stats::model.matrix(tf, stats::model.frame(tf, as.data.frame(data),
-      na.action = stats::na.pass)),
+      na.action = stats::na.pass
+    )),
     error = function(e) NULL
   )
   if (is.null(Xf) || nrow(Xf) != nrow(data)) {

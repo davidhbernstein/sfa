@@ -72,7 +72,10 @@ test_that("NTN cannot beat OLS at the lambda floor (#55)", {
     d <- gen(cs$seed)
     fo <- stats::as.formula(paste(cs$col, "~ x1 + x2"))
     ll_ols <- as.numeric(stats::logLik(stats::lm(fo, data = d)))
-    f <- suppressWarnings(sfm(fo, data = d, model_name = "NTN", keep_objective = TRUE))
+    f <- suppressWarnings(sfm(fo,
+      data = d, model_name = "NTN",
+      keep_objective = TRUE
+    ))
     ols <- stats::lm(fo, data = d)
     sig <- stats::sd(stats::resid(ols))
     for (lam in c(1e-5, 1e-6, 1e-7)) {
@@ -136,12 +139,14 @@ test_that("NTN with mu > 0 at the floor still takes the direct path (#55)", {
         (1 / (2 * sig^2)) * (-eps - mu)^2 +
         stats::pnorm(((mu / lam) - eps * lam) / sig, log.p = TRUE) -
         stats::pnorm((mu / sig) * sqrt(1 + lam^(-2)), log.p = TRUE))
-      expect_equal(-f$objective(c(lam, sig, mu, beta)), direct, tolerance = 1e-12)
+      expect_equal(-f$objective(c(lam, sig, mu, beta)), direct,
+        tolerance = 1e-12
+      )
     }
   }
 })
 
-## Issue #55, defect 2: NTN at mu = 0 IS NHN with the same (lambda, sigma), and
+## Issue 55, defect 2: NTN at mu = 0 IS NHN with the same (lambda, sigma), and
 ## mu = 0 is interior -- start_cs() bounds only lambda and sigma below, leaving
 ## mu free -- so NTN's maximum cannot lie below NHN's. It did, by up to 15.9.
 ## sfm() now checks the finished fit against a mu = 0 fit and polishes from it,
@@ -193,7 +198,10 @@ test_that("the mu = 0 reference is a real NHN fit, not just a start (#55)", {
   d <- gen(1018875)
   fo <- y_pcs_ge ~ x1 + x2
   nhn <- suppressWarnings(sfm(fo, data = d, model_name = "NHN"))
-  f <- suppressWarnings(sfm(fo, data = d, model_name = "NTN", keep_objective = TRUE))
+  f <- suppressWarnings(sfm(fo,
+    data = d, model_name = "NTN",
+    keep_objective = TRUE
+  ))
   p_nhn <- nhn$out[, "par"]
   lifted <- c(p_nhn[["lambda"]], p_nhn[["sigma"]], 0, unname(p_nhn[3:5]))
   expect_equal(-f$objective(lifted), as.numeric(stats::logLik(nhn)),
@@ -210,16 +218,23 @@ test_that("the mu = 0 reference copes with every NTN parameter layout (#55)", {
   d$z1 <- d$z
   d$z2 <- d$zp
   expect_equal(nrow(suppressWarnings(sfm(y_pcs_ge ~ x1 + x2,
-    data = d, model_name = "NTN"))$out), 6L)
+    data = d, model_name = "NTN"
+  ))$out), 6L)
   expect_equal(nrow(suppressWarnings(sfm(y_pcs_ge ~ x1 + x2,
-    data = d, model_name = "NTN", uhet = ~z1))$out), 7L)
+    data = d, model_name = "NTN", uhet = ~z1
+  ))$out), 7L)
   expect_equal(nrow(suppressWarnings(sfm(y_pcs_ge ~ x1 + x2,
-    data = d, model_name = "NTN", muhet = ~z1))$out), 7L)
+    data = d, model_name = "NTN", muhet = ~z1
+  ))$out), 7L)
   expect_equal(nrow(suppressWarnings(sfm(y_pcs_ge ~ x1 + x2,
-    data = d, model_name = "NTN", uhet = ~z1, muhet = ~z2))$out), 8L)
+    data = d, model_name = "NTN", uhet = ~z1, muhet = ~z2
+  ))$out), 8L)
   expect_equal(nrow(suppressWarnings(sfm(y_pcs_ge ~ 0 + x1 + x2,
-    data = d, model_name = "NTN"))$out), 5L)
+    data = d, model_name = "NTN"
+  ))$out), 5L)
   ## A numeric start_val skips the reference entirely, as it does for NG.
-  expect_equal(nrow(suppressWarnings(sfm(y_pcs_ge ~ x1 + x2, data = d,
-    model_name = "NTN", start_val = c(1.5, 2, 0, 0.5, 0.5, 0.5)))$out), 6L)
+  expect_equal(nrow(suppressWarnings(sfm(y_pcs_ge ~ x1 + x2,
+    data = d,
+    model_name = "NTN", start_val = c(1.5, 2, 0, 0.5, 0.5, 0.5)
+  ))$out), 6L)
 })

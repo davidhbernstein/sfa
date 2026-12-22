@@ -11,9 +11,15 @@
   data.frame(x = x, y_prod = 5 + 2 * x + v - u, y_cost = 5 + 2 * x + v + u)
 }
 
-test_that("level-scale efficiency of a cost frontier is f / (f + u), in (0, 1]", {
+test_that(paste0(
+  "level-scale efficiency of a cost frontier is f / (f + u), ",
+  "in (0, 1]"
+), {
   d <- .lvl_data()
-  fc <- suppressWarnings(sfm(y_cost ~ x, model_name = "NHN", data = d, inefdec = FALSE))
+  fc <- suppressWarnings(sfm(y_cost ~ x,
+    model_name = "NHN", data = d,
+    inefdec = FALSE
+  ))
   f <- fitted(fc)
   u <- -log(efficiency(fc, type = "jlms"))
   te <- efficiency(fc, type = "jlms", logDepVar = FALSE)
@@ -29,17 +35,31 @@ test_that("the production frontier is unchanged: 1 - u / f", {
   expect_equal(efficiency(fp, type = "jlms", logDepVar = FALSE), 1 - u / f)
 })
 
-test_that("inefdec passed as a variable is read, and an unreadable one is refused", {
+test_that(paste0(
+  "inefdec passed as a variable is read, and an unreadable ",
+  "one is refused"
+), {
   d <- .lvl_data()
   flag <- FALSE
-  fc <- suppressWarnings(sfm(y_cost ~ x, model_name = "NHN", data = d, inefdec = FALSE))
-  fv <- suppressWarnings(sfm(y_cost ~ x, model_name = "NHN", data = d, inefdec = flag))
-  expect_equal(efficiency(fv, logDepVar = FALSE), efficiency(fc, logDepVar = FALSE))
+  fc <- suppressWarnings(sfm(y_cost ~ x,
+    model_name = "NHN", data = d,
+    inefdec = FALSE
+  ))
+  fv <- suppressWarnings(sfm(y_cost ~ x,
+    model_name = "NHN", data = d,
+    inefdec = flag
+  ))
+  expect_equal(efficiency(fv, logDepVar = FALSE), efficiency(fc,
+    logDepVar = FALSE
+  ))
   expect_equal(predict(fv, type = "response"), predict(fc, type = "response"))
   ## A cost frontier's prediction adds inefficiency to the frontier: E[u | e],
   ## the u that efficiency(type = "jlms") reports (A88).
   u <- -log(efficiency(fc, type = "jlms"))
-  expect_equal(as.numeric(predict(fc, type = "response")), as.numeric(fitted(fc) + u))
+  expect_equal(
+    as.numeric(predict(fc, type = "response")),
+    as.numeric(fitted(fc) + u)
+  )
 
   fx <- fv
   ## A67 made every fit record its orientation, so the field has to be dropped

@@ -1,7 +1,8 @@
 ## Wang, Amsler and Schmidt (2011) goodness-of-fit tests.
 
 .gof_data <- function(N, seed = 5) {
-  as.data.frame(data_gen_cs(N = N, rand = seed, sig_u = 1, sig_v = 0.5,
+  as.data.frame(data_gen_cs(
+    N = N, rand = seed, sig_u = 1, sig_v = 0.5,
     cons = 0.5, beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1
   ))
 }
@@ -36,7 +37,8 @@ test_that("gof_test() validates its inputs", {
   expect_error(gof_test(f, data = d, cells = 500), "cells")
   expect_error(gof_test(structure(list(), class = "lm")), "sfareg")
   ## too many parameters for too few cells leaves no degrees of freedom
-  expect_error(gof_test(f, data = d, test = "chisq", null = "asymptotic", cells = 3),
+  expect_error(
+    gof_test(f, data = d, test = "chisq", null = "asymptotic", cells = 3),
     "degrees of freedom"
   )
 })
@@ -45,7 +47,10 @@ test_that("the asymptotic branch refuses to invent a KS p-value", {
   skip_on_cran()
   d <- .gof_data(300)
   f <- sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d)
-  expect_warning(g <- gof_test(f, data = d, null = "asymptotic"), "no valid asymptotic")
+  expect_warning(g <- gof_test(f, data = d, null = "asymptotic"), paste0(
+    "no valid ",
+    "asymptotic"
+  ))
   expect_true(is.na(g$p.value[g$test == "ks"]))
   expect_true(is.finite(g$p.value[g$test == "chisq"]))
   expect_match(attr(g, "note"), "rejects too often")
@@ -82,10 +87,14 @@ test_that("misspecification is detected once n is large enough", {
   ## draw at n = 300 therefore says nothing either way, so this asserts only
   ## the large-n half, where the answer is not a coin flip.
   d20 <- .gof_data(2000)
-  p20 <- composed_cdf(sfm(y_pcs_e ~ x1 + x2, model_name = "NHN", data = d20), data = d20)
+  p20 <- composed_cdf(sfm(y_pcs_e ~ x1 + x2, model_name = "NHN", data = d20),
+    data = d20
+  )
   expect_lt(suppressWarnings(stats::ks.test(p20, "punif")$p.value), 0.05)
   ## and the correctly specified fit on the SAME data is not flagged
-  p20ok <- composed_cdf(sfm(y_pcs_e ~ x1 + x2, model_name = "NE", data = d20), data = d20)
+  p20ok <- composed_cdf(sfm(y_pcs_e ~ x1 + x2, model_name = "NE", data = d20),
+    data = d20
+  )
   expect_gt(suppressWarnings(stats::ks.test(p20ok, "punif")$p.value), 0.10)
 })
 
@@ -98,7 +107,10 @@ test_that("gof_test() bootstraps a COLS half-normal fit instead of crashing", {
   expect_true(all(r$B > 0))
 })
 
-test_that("gof_test() refits with the fit's own estimator, robust divergence and weights", {
+test_that(paste0(
+  "gof_test() refits with the fit's own estimator, robust ",
+  "divergence and weights"
+), {
   skip_on_cran()
   d <- .rpdt_cs()
   w <- seq(0.5, 1.5, length.out = nrow(d))
@@ -123,6 +135,8 @@ test_that("gof_test() refuses a fit with variance determinants clearly", {
   skip_on_cran()
   d <- .rpdt_cs()
   fu <- suppressWarnings(sfm(y ~ x1, model_name = "NHN", data = d, uhet = ~z))
-  expect_error(gof_test(fu, test = "chisq", null = "asymptotic"),
-    "homoskedastic fits only")
+  expect_error(
+    gof_test(fu, test = "chisq", null = "asymptotic"),
+    "homoskedastic fits only"
+  )
 })

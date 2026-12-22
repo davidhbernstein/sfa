@@ -1,10 +1,14 @@
 ## bread() and estfun(), which are all `sandwich` needs to work on these fits.
 
 .sw_fit <- function(N = 400) {
-  d <- data_gen_cs(N = N, rand = 1, sig_u = 0.8, sig_v = 0.3, cons = 0.5,
-                   beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1)
-  list(fit = sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d,
-                 keep_objective = TRUE), data = d)
+  d <- data_gen_cs(
+    N = N, rand = 1, sig_u = 0.8, sig_v = 0.3, cons = 0.5,
+    beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1
+  )
+  list(fit = sfm(y_pcs ~ x1 + x2,
+    model_name = "NHN", data = d,
+    keep_objective = TRUE
+  ), data = d)
 }
 
 test_that("estfun agrees with the ANALYTIC gradient", {
@@ -44,7 +48,10 @@ test_that("the scores vanish at the optimum, which is what makes them scores", {
 ## holds here and is asserted here, but it is NOT general: for ttsfm(),
 ## copsfm(), ivsfm() and psfm()'s PL80 family the two scales differ and
 ## bread() is deliberately not vcov() * n. See test-vcov-types.R.
-test_that("bread is n times the covariance on a fit that reports what it estimates", {
+test_that(paste0(
+  "bread is n times the covariance on a fit that reports ",
+  "what it estimates"
+), {
   skip_on_cran()
   o <- .sw_fit(N = 200)
   expect_equal(sfa:::bread.sfareg(o$fit), vcov(o$fit) * nobs(o$fit))
@@ -71,14 +78,18 @@ test_that("sandwich and vcovCL produce usable covariances", {
 
 test_that("it refuses fits it cannot build scores for", {
   skip_on_cran()
-  d <- data_gen_cs(N = 150, rand = 1, sig_u = 0.8, sig_v = 0.3, cons = 0.5,
-                   beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1)
+  d <- data_gen_cs(
+    N = 150, rand = 1, sig_u = 0.8, sig_v = 0.3, cons = 0.5,
+    beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1
+  )
   ## keep_objective defaults to FALSE, so there is no likelihood to difference.
   f0 <- sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d)
   expect_error(sfa:::estfun.sfareg(f0), "keep_objective")
   ## The robust divergences do not maximise a log-likelihood at all.
-  fr <- sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d,
-            robust = "mdpd", keep_objective = TRUE)
+  fr <- sfm(y_pcs ~ x1 + x2,
+    model_name = "NHN", data = d,
+    robust = "mdpd", keep_objective = TRUE
+  )
   expect_error(sfa:::estfun.sfareg(fr), "do not maximise a log-likelihood")
 })
 
@@ -95,7 +106,11 @@ test_that("the sandwich methods are REGISTERED, not merely defined", {
   ## it is the only check that survives load_all(): a dispatch test here would
   ## pass whether or not the directive is present.
   ns <- readLines(system.file("NAMESPACE", package = "sfa"), warn = FALSE)
-  if (!length(ns)) ns <- readLines(testthat::test_path("..", "..", "NAMESPACE"), warn = FALSE)
+  if (!length(ns)) {
+    ns <- readLines(testthat::test_path("..", "..", "NAMESPACE"),
+      warn = FALSE
+    )
+  }
   ns <- paste(ns, collapse = "\n")
 
   expect_match(ns, "S3method\\(sandwich::bread, *sfareg\\)")
@@ -118,7 +133,14 @@ test_that("estfun() does not difference against a bail penalty", {
   ## Ordinary at and below theta[1] == 1, inadmissible above it: what a fit
   ## resting on an upper bound looks like to a two-sided difference.
   ll <- function(theta, per_obs = FALSE) {
-    v <- if (theta[1] > 1) rep(-pen / n, n) else seq_len(n) * theta[1] + theta[2]
+    v <- if (theta[1] > 1) {
+      rep(
+        -pen / n,
+        n
+      )
+    } else {
+      seq_len(n) * theta[1] + theta[2]
+    }
     if (isTRUE(per_obs)) v else -sum(v)
   }
   fit <- structure(list(
@@ -146,7 +168,14 @@ test_that("estfun() zeroes a score only when BOTH sides are inadmissible", {
   ## Admissible only exactly at theta[1] == 1 -- an isolated feasible point,
   ## so neither one-sided difference exists either.
   ll <- function(theta, per_obs = FALSE) {
-    v <- if (abs(theta[1] - 1) > 1e-12) rep(-pen / n, n) else seq_len(n) + theta[2]
+    v <- if (abs(theta[1] - 1) > 1e-12) {
+      rep(
+        -pen / n,
+        n
+      )
+    } else {
+      seq_len(n) + theta[2]
+    }
     if (isTRUE(per_obs)) v else -sum(v)
   }
   fit <- structure(list(
@@ -162,11 +191,14 @@ test_that("estfun() zeroes a score only when BOTH sides are inadmissible", {
 
 test_that("bread() and estfun() name what a fit lacks (#178)", {
   f <- .sw_fit(N = 150)$fit
-  g <- f; g$n_units <- NA_real_
+  g <- f
+  g$n_units <- NA_real_
   expect_error(sfa:::bread.sfareg(g), "number of observations is unavailable")
-  g <- f; g$opt$par <- NULL
+  g <- f
+  g$opt$par <- NULL
   expect_error(sfa:::estfun.sfareg(g), "this fit has no parameter vector")
-  g <- f; g$objective <- function(par, per_obs = FALSE) {
+  g <- f
+  g$objective <- function(par, per_obs = FALSE) {
     if (per_obs) stop("old closure") else 0
   }
   expect_error(sfa:::estfun.sfareg(g), "does not return per-observation")

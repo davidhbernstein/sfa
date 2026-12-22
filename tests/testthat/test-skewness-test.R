@@ -8,16 +8,18 @@ test_that("D'Agostino matches the reference implementation exactly", {
   ## tests" otherwise, and CI fails the build on a WARNING.
   ##
   ## To re-derive, with moments installed:
+  # nolint start: commented_code_linter.
   ##   set.seed(3)
   ##   for (nn in c(30, 60, 200, 1000)) {
   ##     e <- rnorm(nn) - abs(rnorm(nn, 0, 1.2))
   ##     print(moments::agostino.test(e))
   ##   }
+  # nolint end
   golden <- list(
-    `30`   = c(z =  0.019343441854767732, p = 0.98456712881362896),
-    `60`   = c(z = -1.7750652500210233,   p = 0.075887113954654195),
-    `200`  = c(z = -0.79578274891458356,  p = 0.42615832035494572),
-    `1000` = c(z = -3.733951714321849,    p = 0.00018849864797365612)
+    `30`   = c(z = 0.019343441854767732, p = 0.98456712881362896),
+    `60`   = c(z = -1.7750652500210233, p = 0.075887113954654195),
+    `200`  = c(z = -0.79578274891458356, p = 0.42615832035494572),
+    `1000` = c(z = -3.733951714321849, p = 0.00018849864797365612)
   )
   set.seed(3)
   for (nn in c(30, 60, 200, 1000)) {
@@ -25,7 +27,8 @@ test_that("D'Agostino matches the reference implementation exactly", {
     mine <- skewness_test(e, test = "agostino", alternative = "two.sided")
     g <- golden[[as.character(nn)]]
     expect_equal(unname(mine$statistic), unname(g[["z"]]),
-      tolerance = 1e-10, info = paste("n =", nn))
+      tolerance = 1e-10, info = paste("n =", nn)
+    )
     expect_equal(mine$p.value, unname(g[["p"]]), tolerance = 1e-10)
   }
 })
@@ -34,10 +37,12 @@ test_that("Coelli's M3T is the statistic it claims to be", {
   set.seed(5)
   e <- rnorm(300) - abs(rnorm(300))
   ec <- e - mean(e)
-  m2 <- mean(ec^2); m3 <- mean(ec^3)
+  m2 <- mean(ec^2)
+  m3 <- mean(ec^3)
   z <- skewness_test(e, test = "coelli", alternative = "two.sided")
   expect_equal(unname(z$statistic), m3 / sqrt(6 * m2^3 / length(e)),
-    tolerance = 1e-12)
+    tolerance = 1e-12
+  )
   expect_equal(unname(z$estimate), m3 / m2^1.5, tolerance = 1e-12)
 })
 
@@ -55,7 +60,10 @@ test_that("both tests hold their nominal size on symmetric residuals", {
       pa[i] <- skewness_test(e, "agostino", alternative = "less")$p.value
       pc[i] <- skewness_test(e, "coelli", alternative = "less")$p.value
     }
-    expect_lt(abs(mean(pa < 0.05) - 0.05), 0.03, label = paste("agostino n =", nn))
+    expect_lt(abs(mean(pa < 0.05) - 0.05), 0.03, label = paste(
+      "agostino n =",
+      nn
+    ))
     ## Coelli is allowed to be conservative but not anti-conservative.
     expect_lt(mean(pc < 0.05), 0.09)
   }
@@ -80,8 +88,10 @@ test_that("it detects the direction of skew", {
 test_that("it reads an sfareg fit, and agrees with the fit's own diagnosis", {
   skip_on_cran()
   for (r in c(1, 4)) {
-    d <- data_gen_cs(N = 100, rand = r, sig_u = 0.3, sig_v = 0.4, cons = 0.5,
-                     beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1)
+    d <- data_gen_cs(
+      N = 100, rand = r, sig_u = 0.3, sig_v = 0.4, cons = 0.5,
+      beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1
+    )
     f <- suppressWarnings(sfm(y_pcs_e ~ x1 + x2, model_name = "NE", data = d))
     tt <- skewness_test(f)
     expect_s3_class(tt, "htest")
@@ -98,7 +108,10 @@ test_that("it refuses what it cannot compute", {
   expect_error(skewness_test(rep(1, 50)), "zero variance")
 })
 
-test_that("test = \"robust\" equals the normal-theory test under normal noise", {
+test_that(paste0(
+  "test = \"robust\" equals the normal-theory test under ",
+  "normal noise"
+), {
   ## The influence-function variance estimates 6 m2^3 when the noise is normal,
   ## so on a large normal sample the two statistics are close.
   set.seed(11)
@@ -118,11 +131,13 @@ test_that("test = \"robust\" matches a hand-coded sandwich", {
   X <- cbind(1, x)
   n <- length(e)
   ## Mean only: psi = e^3 - m3 - 3 m2 e.
-  m2 <- mean(e^2); m3 <- mean(e^3)
+  m2 <- mean(e^2)
+  m3 <- mean(e^3)
   psi <- e^3 - m3 - 3 * m2 * e
   z0 <- sqrt(n) * m3 / sqrt(mean(psi^2))
   expect_equal(unname(skewness_test(e, test = "robust")$statistic), z0,
-    tolerance = 1e-10)
+    tolerance = 1e-10
+  )
   ## With the regressors: h = x'(X'X/n)^{-1} E[e^2 x].
   h <- as.numeric(X %*% solve(crossprod(X) / n, colMeans(e^2 * X)))
   psi <- e^3 - m3 - 3 * h * e
@@ -140,11 +155,16 @@ test_that("test = \"robust\" on a fit uses the fit's regressors", {
   r <- skewness_test(f, test = "robust")
   X <- cbind(1, d$x1, d$x2)
   expect_equal(unname(r$statistic),
-    sfa:::.skew_robust(f$ols_residuals, X)$stat, tolerance = 1e-10)
+    sfa:::.skew_robust(f$ols_residuals, X)$stat,
+    tolerance = 1e-10
+  )
   expect_identical(r$wrong_skew, f$wrong_skew)
 })
 
-test_that("test = \"robust\" holds its size under heavy-tailed and heteroskedastic noise", {
+test_that(paste0(
+  "test = \"robust\" holds its size under heavy-tailed and ",
+  "heteroskedastic noise"
+), {
   skip_on_cran()
   ## The normal-theory tests over-reject here (about 0.25 under Laplace noise
   ## and 0.3 under heteroskedastic noise at n = 400, measured); the robust one
