@@ -16,8 +16,10 @@ cs_a52 <- function() cs_small(N = 200, rand = 1)
 test_that(".as_optim() gives optim()'s names to nlminb and bobyqa results", {
   fn <- function(p) sum((p - c(1, 2))^2) + 3
   nl <- stats::nlminb(c(0, 0), fn)
-  bq <- minqa::bobyqa(c(0, 0), fn, lower = c(-5, -5), upper = c(5, 5),
-    control = list(rhobeg = 0.5, rhoend = 1e-8))
+  bq <- minqa::bobyqa(c(0, 0), fn,
+    lower = c(-5, -5), upper = c(5, 5),
+    control = list(rhobeg = 0.5, rhoend = 1e-8)
+  )
 
   a <- .as_optim(nl)
   expect_identical(a$value, nl$objective)
@@ -40,13 +42,23 @@ test_that(".as_optim() gives optim()'s names to nlminb and bobyqa results", {
   expect_null(.as_optim(NULL))
 })
 
-test_that("sfm()'s nlminb models fit, and report the likelihood at their estimate", {
+test_that(paste0(
+  "sfm()'s nlminb models fit, and report the likelihood at ",
+  "their estimate"
+), {
   skip_on_cran()
   d <- cs_a52()
   for (m in c("NHN", "NE", "NTN", "NU")) {
-    y <- switch(m, NHN = "y_pcs", NE = "y_pcs_e", NTN = "y_pcs_tn", NU = "y_pcs_u")
-    f <- sfm(stats::as.formula(paste(y, "~ x1 + x2")), model_name = m, data = d,
-      optHessian = FALSE)
+    y <- switch(m,
+      NHN = "y_pcs",
+      NE = "y_pcs_e",
+      NTN = "y_pcs_tn",
+      NU = "y_pcs_u"
+    )
+    f <- sfm(stats::as.formula(paste(y, "~ x1 + x2")),
+      model_name = m, data = d,
+      optHessian = FALSE
+    )
     expect_true(is.finite(as.numeric(logLik(f))), info = m)
     expect_true(all(is.finite(f$out[, "par"])), info = m)
   }
@@ -70,10 +82,13 @@ test_that("sfm()'s bobyqa models no longer lose the log-likelihood", {
 
   ## And it is the likelihood at the reported estimate, through the fit's own
   ## objective: -value is the log-likelihood of the point in out[, "par"].
-  f2 <- sfm(y_pcs_g ~ x1 + x2, model_name = "NG", data = d, optHessian = FALSE,
-    keep_objective = TRUE)
+  f2 <- sfm(y_pcs_g ~ x1 + x2,
+    model_name = "NG", data = d, optHessian = FALSE,
+    keep_objective = TRUE
+  )
   expect_equal(as.numeric(logLik(f2)), -f2$objective(f2$out[, "par"]),
-    tolerance = 1e-8)
+    tolerance = 1e-8
+  )
 })
 
 test_that("lcsfm() fits all three models without the final stage", {

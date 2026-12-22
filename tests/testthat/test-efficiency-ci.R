@@ -50,7 +50,10 @@ test_that("a wider level gives a wider interval, and level is validated", {
   expect_error(hs(0, 1, level = NA_real_), "strictly between 0 and 1")
 })
 
-test_that("efficiency_ci brackets the point predictor for every supported model", {
+test_that(paste0(
+  "efficiency_ci brackets the point predictor for every ",
+  "supported model"
+), {
   skip_on_cran()
   d <- cs_small(N = 200)
   fits <- list(
@@ -61,8 +64,10 @@ test_that("efficiency_ci brackets the point predictor for every supported model"
   for (nm in names(fits)) {
     ci <- efficiency_ci(fits[[nm]], level = 0.90)
     expect_equal(nrow(ci), nrow(d), info = nm)
-    expect_named(ci, c("u_lower", "u_hat", "u_upper",
-                       "te_lower", "te_hat", "te_upper"))
+    expect_named(ci, c(
+      "u_lower", "u_hat", "u_upper",
+      "te_lower", "te_hat", "te_upper"
+    ))
     expect_equal(attr(ci, "level"), 0.90)
     ## The JLMS predictor is the posterior MEAN, so it lies inside the
     ## posterior interval -- this is what ties the new output to the old one.
@@ -102,8 +107,9 @@ test_that("NHN_Z gets a per-observation posterior scale", {
   sig_u <- if (identical(zs$link, "sd")) exp(eta) else sqrt(exp(eta))
   sig_v <- unname(coef(fit)[["sigma_v"]])
   expect_equal(fit$u_posterior$sigma_star,
-               sig_u * sig_v / sqrt(sig_u^2 + sig_v^2),
-               tolerance = 1e-8)
+    sig_u * sig_v / sqrt(sig_u^2 + sig_v^2),
+    tolerance = 1e-8
+  )
   ## A recycled scalar would only survive that if sigma_u were itself
   ## constant, so pin that it is not.
   expect_gt(stats::sd(sig_u), 0)
@@ -113,7 +119,10 @@ test_that("type selects the columns returned", {
   skip_on_cran()
   fit <- sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = cs_small(N = 150))
   expect_named(efficiency_ci(fit, type = "u"), c("u_lower", "u_hat", "u_upper"))
-  expect_named(efficiency_ci(fit, type = "te"), c("te_lower", "te_hat", "te_upper"))
+  expect_named(efficiency_ci(fit, type = "te"), c(
+    "te_lower", "te_hat",
+    "te_upper"
+  ))
 })
 
 test_that("models without a truncated-normal posterior are refused by name", {

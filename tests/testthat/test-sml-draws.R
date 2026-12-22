@@ -12,11 +12,20 @@
 
 test_that("the default reproduces the previous construction byte for byte", {
   for (cfg in list(c(500, 100), c(377, 213), c(120, 64))) {
-    n <- cfg[1]; Ns <- cfg[2]
-    hseq <- randtoolbox::halton(n * Ns + 1000, 1, start = 1, normal = FALSE)[-c(1:1000)]
-    old <- matrix(pmin(pmax(hseq, 1e-6), 1 - 1e-6), nrow = n, ncol = Ns, byrow = TRUE)
-    new <- sfa:::.sml_draws(n, Ns, dim = 1L, sim_type = "halton",
-                            antithetics = FALSE, burn = 1000, clamp = 1e-6)[[1]]
+    n <- cfg[1]
+    Ns <- cfg[2]
+    hseq <- randtoolbox::halton(n * Ns + 1000, 1,
+      start = 1,
+      normal = FALSE
+    )[-c(1:1000)]
+    old <- matrix(pmin(pmax(hseq, 1e-6), 1 - 1e-6),
+      nrow = n, ncol = Ns,
+      byrow = TRUE
+    )
+    new <- sfa:::.sml_draws(n, Ns,
+      dim = 1L, sim_type = "halton",
+      antithetics = FALSE, burn = 1000, clamp = 1e-6
+    )[[1]]
     expect_identical(old, new, info = paste(n, Ns))
   }
 })
@@ -38,7 +47,7 @@ test_that("every unit gets a contiguous block, not a strided subsequence", {
 
 test_that("burn-in is applied and draws stay strictly inside (0, 1)", {
   no_burn <- sfa:::.sml_draws(10, 20, sim_type = "halton", burn = 0)[[1]]
-  burned  <- sfa:::.sml_draws(10, 20, sim_type = "halton", burn = 1000)[[1]]
+  burned <- sfa:::.sml_draws(10, 20, sim_type = "halton", burn = 1000)[[1]]
   expect_false(isTRUE(all.equal(no_burn, burned)))
   for (M in list(no_burn, burned)) {
     expect_true(all(M > 0 & M < 1))
@@ -61,8 +70,9 @@ test_that("antithetics are exact mirrors and preserve the requested count", {
 })
 
 test_that("each sequence type runs and gives distinct, valid draws", {
-  got <- lapply(c("halton", "sobol", "torus", "uniform"), function(st)
-    sfa:::.sml_draws(30, 40, sim_type = st, seed = 7)[[1]])
+  got <- lapply(c("halton", "sobol", "torus", "uniform"), function(st) {
+    sfa:::.sml_draws(30, 40, sim_type = st, seed = 7)[[1]]
+  })
   names(got) <- c("halton", "sobol", "torus", "uniform")
   for (nm in names(got)) {
     expect_equal(dim(got[[nm]]), c(30L, 40L), info = nm)
@@ -74,7 +84,10 @@ test_that("each sequence type runs and gives distinct, valid draws", {
   expect_false(isTRUE(all.equal(got$halton, got$uniform)))
 })
 
-test_that("multiple dimensions come back as separate, uncorrelated-enough blocks", {
+test_that(paste0(
+  "multiple dimensions come back as separate, ",
+  "uncorrelated-enough blocks"
+), {
   ## Portability contract for psfm(), which integrates in 2 dimensions: the
   ## constructor must return one matrix per dimension, each blocked by unit.
   D <- sfa:::.sml_draws(50, 60, dim = 2L, sim_type = "halton")
@@ -87,7 +100,8 @@ test_that("multiple dimensions come back as separate, uncorrelated-enough blocks
 })
 
 test_that("a seed makes the draws reproducible and restores the RNG stream", {
-  set.seed(123); before <- runif(1)
+  set.seed(123)
+  before <- runif(1)
   set.seed(123)
   a <- sfa:::.sml_draws(10, 10, sim_type = "uniform", seed = 42)[[1]]
   after <- runif(1)
@@ -100,16 +114,23 @@ test_that("a seed makes the draws reproducible and restores the RNG stream", {
 test_that("sfm exposes the options and its default is unchanged", {
   skip_on_cran()
   d <- cs_small(N = 250)
-  base <- suppressWarnings(sfm(y_pcs_ln ~ x1 + x2, model_name = "NLN", data = d,
-                               integration = "simulate"))
-  same <- suppressWarnings(sfm(y_pcs_ln ~ x1 + x2, model_name = "NLN", data = d,
-                               integration = "simulate",
-                               sim_type = "halton", antithetics = FALSE))
+  base <- suppressWarnings(sfm(y_pcs_ln ~ x1 + x2,
+    model_name = "NLN", data = d,
+    integration = "simulate"
+  ))
+  same <- suppressWarnings(sfm(y_pcs_ln ~ x1 + x2,
+    model_name = "NLN", data = d,
+    integration = "simulate",
+    sim_type = "halton", antithetics = FALSE
+  ))
   expect_equal(coef(base), coef(same), tolerance = 1e-10)
 
   ## A different scheme must actually change the fit, or the argument is inert.
-  alt <- suppressWarnings(sfm(y_pcs_ln ~ x1 + x2, model_name = "NLN", data = d,
-                              integration = "simulate", sim_type = "sobol", sim_scrambling = 1L, sim_seed = 5))
+  alt <- suppressWarnings(sfm(y_pcs_ln ~ x1 + x2,
+    model_name = "NLN", data = d,
+    integration = "simulate", sim_type = "sobol", sim_scrambling = 1L,
+    sim_seed = 5
+  ))
   expect_false(isTRUE(all.equal(unname(coef(base)), unname(coef(alt)))))
   expect_true(all(is.finite(coef(alt))))
 })
@@ -119,13 +140,20 @@ test_that("bad simulation arguments are rejected", {
   ## A NULL or NA size must say so, not fall through to a comparison error.
   expect_error(sfa:::.sml_draws(10, 10, dim = NULL), "single positive")
   expect_error(sfa:::.sml_draws(NA, 10), "single positive")
-  expect_error(sfa:::.sml_draws(10, 10, sim_type = "sausage"), "should be one of")
+  expect_error(sfa:::.sml_draws(10, 10, sim_type = "sausage"), paste0(
+    "should be ",
+    "one of"
+  ))
   skip_on_cran()
   d <- cs_small(N = 120)
-  expect_error(sfm(y_pcs_ln ~ x1 + x2, model_name = "NLN", data = d, antithetics = "yes"),
-               "TRUE or FALSE")
-  expect_error(sfm(y_pcs_ln ~ x1 + x2, model_name = "NLN", data = d, sim_burn = -1),
-               "non-negative")
+  expect_error(
+    sfm(y_pcs_ln ~ x1 + x2, model_name = "NLN", data = d, antithetics = "yes"),
+    "TRUE or FALSE"
+  )
+  expect_error(
+    sfm(y_pcs_ln ~ x1 + x2, model_name = "NLN", data = d, sim_burn = -1),
+    "non-negative"
+  )
 })
 
 ## A trustworthy reference for the composed density. integrate(f, 0, Inf) is
@@ -160,11 +188,13 @@ test_that("the reference itself is sound where naive quadrature is not", {
     M <- max(lg[is.finite(lg)])
     w <- exp(lg - M)
     w[!is.finite(w)] <- 0
-    M + log(diff(range(u)) / (length(u) - 1) * (sum(w) - 0.5 * (w[1] + w[length(u)])))
+    M + log(diff(range(u)) / (length(u) - 1) * (sum(w) - 0.5 * (w[1] +
+      w[length(u)])))
   }
   naive <- function(e, sv) {
     log(integrate(function(u) dweibull(u, 1.5, 1) * dnorm((e + u) / sv) / sv,
-      0, Inf, rel.tol = 1e-10, subdivisions = 2000L
+      0, Inf,
+      rel.tol = 1e-10, subdivisions = 2000L
     )$value)
   }
   for (e in c(-4.7, -3.5)) {
@@ -183,14 +213,29 @@ test_that("the density/quantile helpers select the right distribution", {
   ## produce a plausible-looking fit.
   u <- c(1e-8, 0.1, 0.5, 1, 3, 10, 200)
   p <- c(1e-6, 0.01, 0.25, 0.5, 0.75, 0.99, 1 - 1e-6)
-  expect_equal(sfa:::.nsml_ldens("NW", 0.8, 1.5)(u), dweibull(u, shape = 1.5, scale = 0.8, log = TRUE))
-  expect_equal(sfa:::.nsml_qdens("NW", 0.8, 1.5)(p), qweibull(p, shape = 1.5, scale = 0.8))
-  expect_equal(sfa:::.nsml_ldens("NLN", 0.8, -0.5)(u), dlnorm(u, meanlog = -0.5, sdlog = 0.8, log = TRUE))
-  expect_equal(sfa:::.nsml_qdens("NLN", 0.8, -0.5)(p), qlnorm(p, meanlog = -0.5, sdlog = 0.8))
+  expect_equal(sfa:::.nsml_ldens("NW", 0.8, 1.5)(u), dweibull(u,
+    shape = 1.5,
+    scale = 0.8, log = TRUE
+  ))
+  expect_equal(sfa:::.nsml_qdens("NW", 0.8, 1.5)(p), qweibull(p,
+    shape = 1.5,
+    scale = 0.8
+  ))
+  expect_equal(sfa:::.nsml_ldens("NLN", 0.8, -0.5)(u), dlnorm(u,
+    meanlog = -0.5,
+    sdlog = 0.8, log = TRUE
+  ))
+  expect_equal(sfa:::.nsml_qdens("NLN", 0.8, -0.5)(p), qlnorm(p,
+    meanlog = -0.5,
+    sdlog = 0.8
+  ))
   ## Third argument is the Weibull SHAPE and the lognormal MEANLOG, which are
   ## not interchangeable: transposing them must change the answer.
   expect_false(isTRUE(all.equal(
-    sfa:::.nsml_ldens("NW", 0.8, 1.5)(u), dweibull(u, shape = 0.8, scale = 1.5, log = TRUE)
+    sfa:::.nsml_ldens("NW", 0.8, 1.5)(u), dweibull(u,
+      shape = 0.8, scale = 1.5,
+      log = TRUE
+    )
   )))
 })
 
@@ -201,7 +246,10 @@ test_that(".sml_mis stays accurate whichever density is the narrow one", {
   set.seed(11)
   n <- 200L
   eps <- rnorm(n, 0, 0.3) - (-log(1 - runif(n)))^(1 / 1.5)
-  Fi <- sfa:::.sml_draws(n, 200L, 1L, sim_type = "halton", burn = 1000, clamp = 1e-6)[[1]]
+  Fi <- sfa:::.sml_draws(n, 200L, 1L,
+    sim_type = "halton", burn = 1000,
+    clamp = 1e-6
+  )[[1]]
 
   cells <- list(
     truth    = c(sv = 0.3, su = 1.0, k = 1.5),
@@ -214,19 +262,26 @@ test_that(".sml_mis stays accurate whichever density is the narrow one", {
     p <- cells[[nm]]
     ld <- sfa:::.nsml_ldens("NW", p[["su"]], p[["k"]])
     exact <- vapply(eps, ref_composed, numeric(1), sv = p[["sv"]], ldens = ld)
-    got <- sfa:::.sml_mis(eps, p[["sv"]], Fi, ld,
+    got <- sfa:::.sml_mis(
+      eps, p[["sv"]], Fi, ld,
       sfa:::.nsml_qdens("NW", p[["su"]], p[["k"]])
     )
     expect_true(got$ok, info = nm)
     ## Total error over the sample, which is what the optimizer actually sees.
     ## Measured range at this configuration is 0.12 to 7.05.
-    expect_lt(abs(sum(got$ldens - exact)), 10, label = paste("total error,", nm))
+    expect_lt(abs(sum(got$ldens - exact)), 10, label = paste(
+      "total error,",
+      nm
+    ))
     ## And no single observation may dominate. Measured range 0.008 to 2.37.
     expect_lt(max(abs(got$ldens - exact)), 4, label = paste("worst obs,", nm))
   }
 })
 
-test_that("the two-proposal estimator is never badly wrong, unlike either alone", {
+test_that(paste0(
+  "the two-proposal estimator is never badly wrong, unlike ",
+  "either alone"
+), {
   ## The property is robustness, NOT universal dominance: in a cell that suits
   ## one proposal, that proposal alone is a little better than the hedge. What
   ## must never happen is the large error a single proposal shows off its own
@@ -234,10 +289,15 @@ test_that("the two-proposal estimator is never badly wrong, unlike either alone"
   set.seed(11)
   n <- 200L
   eps <- rnorm(n, 0, 0.3) - (-log(1 - runif(n)))^(1 / 1.5)
-  Fi <- sfa:::.sml_draws(n, 200L, 1L, sim_type = "halton", burn = 1000, clamp = 1e-6)[[1]]
+  Fi <- sfa:::.sml_draws(n, 200L, 1L,
+    sim_type = "halton", burn = 1000,
+    clamp = 1e-6
+  )[[1]]
   lmean <- function(lw) {
     m <- max(lw)
-    if (!is.finite(m)) return(-Inf)
+    if (!is.finite(m)) {
+      return(-Inf)
+    }
     m + log(mean(exp(lw - m)))
   }
   only_noise <- function(e, sv, ld, Fi) {
@@ -259,8 +319,18 @@ test_that("the two-proposal estimator is never badly wrong, unlike either alone"
     qd <- sfa:::.nsml_qdens("NW", p[["su"]], p[["k"]])
     exact <- vapply(eps, ref_composed, numeric(1), sv = p[["sv"]], ldens = ld)
     e_mis <- abs(sum(sfa:::.sml_mis(eps, p[["sv"]], Fi, ld, qd)$ldens - exact))
-    e_n <- abs(sum(vapply(seq_len(n), function(j) only_noise(eps[j], p[["sv"]], ld, Fi[j, ]), numeric(1)) - exact))
-    e_i <- abs(sum(vapply(seq_len(n), function(j) only_ineff(eps[j], p[["sv"]], qd, Fi[j, ]), numeric(1)) - exact))
+    e_n <- abs(sum(vapply(seq_len(n), function(j) {
+      only_noise(
+        eps[j], p[["sv"]],
+        ld, Fi[j, ]
+      )
+    }, numeric(1)) - exact))
+    e_i <- abs(sum(vapply(seq_len(n), function(j) {
+      only_ineff(
+        eps[j], p[["sv"]],
+        qd, Fi[j, ]
+      )
+    }, numeric(1)) - exact))
     ## Never more than a fraction of a log-likelihood unit behind whichever
     ## proposal suits the cell. Measured worst gap 0.204, at the truth.
     expect_lt(e_mis, min(e_n, e_i) + 0.5, label = paste("hedging cost,", nm))
@@ -280,8 +350,18 @@ test_that("the two-proposal estimator is never badly wrong, unlike either alone"
     ld <- sfa:::.nsml_ldens("NW", p[["su"]], p[["k"]])
     qd <- sfa:::.nsml_qdens("NW", p[["su"]], p[["k"]])
     exact <- vapply(eps, ref_composed, numeric(1), sv = p[["sv"]], ldens = ld)
-    e_n <- abs(sum(vapply(seq_len(n), function(j) only_noise(eps[j], p[["sv"]], ld, Fi[j, ]), numeric(1)) - exact))
-    e_i <- abs(sum(vapply(seq_len(n), function(j) only_ineff(eps[j], p[["sv"]], qd, Fi[j, ]), numeric(1)) - exact))
+    e_n <- abs(sum(vapply(seq_len(n), function(j) {
+      only_noise(
+        eps[j], p[["sv"]],
+        ld, Fi[j, ]
+      )
+    }, numeric(1)) - exact))
+    e_i <- abs(sum(vapply(seq_len(n), function(j) {
+      only_ineff(
+        eps[j], p[["sv"]],
+        qd, Fi[j, ]
+      )
+    }, numeric(1)) - exact))
     which.max(c(e_n, e_i))
   }, numeric(1))
   expect_equal(unname(fails), c(1, 2))
@@ -293,16 +373,25 @@ test_that("a non-finite draw is survivable, not fatal", {
   set.seed(5)
   n <- 40L
   eps <- rnorm(n, 0, 0.3) - rweibull(n, 1.5, 1)
-  Fi <- sfa:::.sml_draws(n, 40L, 1L, sim_type = "halton", burn = 1000, clamp = 1e-6)[[1]]
-  bad <- sfa:::.sml_mis(eps, 0.3, Fi,
+  Fi <- sfa:::.sml_draws(n, 40L, 1L,
+    sim_type = "halton", burn = 1000,
+    clamp = 1e-6
+  )[[1]]
+  bad <- sfa:::.sml_mis(
+    eps, 0.3, Fi,
     sfa:::.nsml_ldens("NW", 1, 1.5),
-    function(p) { q <- qweibull(p, 1.5, 1); q[1] <- Inf; q }
+    function(p) {
+      q <- qweibull(p, 1.5, 1)
+      q[1] <- Inf
+      q
+    }
   )
   expect_false(bad$ok)
   expect_false(is.null(bad$w))
   expect_true(all(is.finite(sfa:::.sml_mis_mean(bad, bad$u)[-1])))
   ## A clean call reports ok.
-  good <- sfa:::.sml_mis(eps, 0.3, Fi, sfa:::.nsml_ldens("NW", 1, 1.5),
+  good <- sfa:::.sml_mis(
+    eps, 0.3, Fi, sfa:::.nsml_ldens("NW", 1, 1.5),
     sfa:::.nsml_qdens("NW", 1, 1.5)
   )
   expect_true(good$ok)
@@ -314,11 +403,17 @@ test_that("the posterior mean uses the same weights as the density", {
   set.seed(3)
   n <- 120L
   eps <- rnorm(n, 0, 0.3) - rweibull(n, 1.5, 1)
-  Fi <- sfa:::.sml_draws(n, 200L, 1L, sim_type = "halton", burn = 1000, clamp = 1e-6)[[1]]
-  mis <- sfa:::.sml_mis(eps, 0.3, Fi, sfa:::.nsml_ldens("NW", 1, 1.5),
+  Fi <- sfa:::.sml_draws(n, 200L, 1L,
+    sim_type = "halton", burn = 1000,
+    clamp = 1e-6
+  )[[1]]
+  mis <- sfa:::.sml_mis(
+    eps, 0.3, Fi, sfa:::.nsml_ldens("NW", 1, 1.5),
     sfa:::.nsml_qdens("NW", 1, 1.5)
   )
-  expect_equal(sfa:::.sml_mis_mean(mis, matrix(1, n, ncol(mis$u))), rep(1, n), tolerance = 1e-12)
+  expect_equal(sfa:::.sml_mis_mean(mis, matrix(1, n, ncol(mis$u))), rep(1, n),
+    tolerance = 1e-12
+  )
   ## E[u|eps] must be positive and E[exp(-u)|eps] must be a valid efficiency.
   eu <- sfa:::.sml_mis_mean(mis, mis$u)
   ee <- sfa:::.sml_mis_mean(mis, exp(-mis$u))
@@ -334,10 +429,14 @@ test_that("NW and NLN share one draw rule, and NW's is far below its old one", {
   ## NW's rule before the change of variable was max(400, ceiling(8*sqrt(n))).
   skip_on_cran()
   d <- cs_small(N = 400)
-  fw <- suppressWarnings(sfm(y_pcs_wb ~ x1 + x2, model_name = "NW", data = d,
-                             integration = "simulate"))
-  fl <- suppressWarnings(sfm(y_pcs_ln ~ x1 + x2, model_name = "NLN", data = d,
-                             integration = "simulate"))
+  fw <- suppressWarnings(sfm(y_pcs_wb ~ x1 + x2,
+    model_name = "NW", data = d,
+    integration = "simulate"
+  ))
+  fl <- suppressWarnings(sfm(y_pcs_ln ~ x1 + x2,
+    model_name = "NLN", data = d,
+    integration = "simulate"
+  ))
   expect_true(all(is.finite(coef(fw))))
   expect_true(all(is.finite(coef(fl))))
   ## Efficiency predictions stay in range under the substitution.

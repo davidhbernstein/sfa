@@ -39,8 +39,10 @@ test_that("the te_hat fallback is Battese-Coelli, not exp(-JLMS)", {
   mu <- c(-1.0, -0.4, 0.0, 0.3, 0.8, 1.5, 2.0)
   s <- c(0.5, 0.7, 0.4, 0.9, 0.6, 1.0, 0.8)
   obj <- structure(
-    list(model_name = "NHN",
-         u_posterior = list(mu_star = mu, sigma_star = s)),
+    list(
+      model_name = "NHN",
+      u_posterior = list(mu_star = mu, sigma_star = s)
+    ),
     class = "sfareg"
   )
   te <- efficiency_ci(obj)$te_hat
