@@ -11,3 +11,4 @@
 ^research$
 ^\.git-rewrite$
 ^faq$
+^\.lintr$

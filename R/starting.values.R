@@ -1,5 +1,8 @@
-start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_x_vars, start_val, n_z_vars, z_vars, n_class = 1,
-                     inefdec_n = 1) {
+start_cs <- function(
+  formula_x, data_orig, x_vars_vec, intercept, model_name,
+  n_x_vars, start_val, n_z_vars, z_vars, n_class = 1,
+  inefdec_n = 1
+) {
   plm_lm <- lm(formula_x, data_orig)
   beta_hat <- if (isTRUE(intercept == 0)) {
     plm_lm$coefficients[x_vars_vec]
@@ -40,8 +43,16 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
     unname(c(lambda, sigma, mu * uy, beta_0, beta_hat))
   }
   ## THT's third parameter is the degrees of freedom of the skew-t.
-  .exkurt <- mean((epsilon_hat - mean(epsilon_hat))^4) / stats::var(epsilon_hat)^2 - 3
-  a_start <- if (is.finite(.exkurt) && .exkurt > 0.2) min(max(4 + 6 / .exkurt, 3), 30) else 10
+  .exkurt <- mean((epsilon_hat - mean(epsilon_hat))^4) /
+    stats::var(epsilon_hat)^2 - 3
+  a_start <- if (is.finite(.exkurt) && .exkurt > 0.2) {
+    min(max(
+      4 + 6 / .exkurt,
+      3
+    ), 30)
+  } else {
+    10
+  }
   start_v_t <- if (is.na(beta_0_st)) {
     unname(c(sigma_u, sigma_v, a_start, beta_hat))
   } else {
@@ -63,11 +74,14 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
   .moment_start <- local({
     mm <- tryCatch(stats::model.matrix(plm_lm), error = function(e) NULL)
     yy <- tryCatch(stats::model.response(stats::model.frame(plm_lm)),
-                   error = function(e) NULL)
+      error = function(e) NULL
+    )
     if (is.null(mm) || is.null(yy)) {
       NULL
     } else {
-      cf <- tryCatch(.cols_fit(inefdec_n * yy, mm, "NHN", intercept_col = NA), error = function(e) NULL)
+      cf <- tryCatch(.cols_fit(inefdec_n * yy, mm, "NHN", intercept_col = NA),
+        error = function(e) NULL
+      )
       if (is.null(cf) || isTRUE(cf$wrong_skew) ||
         !is.finite(cf$sigma_u) || !is.finite(cf$sigma_v) ||
         cf$sigma_u <= 0 || cf$sigma_v <= 0) {
@@ -83,16 +97,22 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
   .tsl_start <- local({
     mm <- tryCatch(stats::model.matrix(plm_lm), error = function(e) NULL)
     yy <- tryCatch(stats::model.response(stats::model.frame(plm_lm)),
-                   error = function(e) NULL)
+      error = function(e) NULL
+    )
     if (is.null(mm) || is.null(yy)) {
       NULL
     } else {
-      cf <- tryCatch(.cols_fit(inefdec_n * yy, mm, "NE", intercept_col = NA), error = function(e) NULL)
-      if (is.null(cf) || isTRUE(cf$wrong_skew) || !is.finite(cf$sigma_u) || cf$sigma_u <= 0) {
+      cf <- tryCatch(.cols_fit(inefdec_n * yy, mm, "NE", intercept_col = NA),
+        error = function(e) NULL
+      )
+      if (is.null(cf) || isTRUE(cf$wrong_skew) || !is.finite(cf$sigma_u) ||
+        cf$sigma_u <= 0) {
         NULL
       } else {
-        sv_tsl <- sqrt(max(abs(unname(cf$moments[["m2"]]) - cf$sigma_u^2),
-                           .SFA_CONSTANTS$MIN_POSITIVE))
+        sv_tsl <- sqrt(max(
+          abs(unname(cf$moments[["m2"]]) - cf$sigma_u^2),
+          .SFA_CONSTANTS$MIN_POSITIVE
+        ))
         list(sigma_u = cf$sigma_u, sigma_v = sv_tsl, eu = cf$eu)
       }
     }
@@ -102,8 +122,10 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
     if (is.na(beta_0_st)) {
       unname(c(.tsl_start$sigma_v, .tsl_start$sigma_u, 1, beta_hat))
     } else {
-      unname(c(.tsl_start$sigma_v, .tsl_start$sigma_u, 1,
-               beta_0_st + inefdec_n * .tsl_start$eu, beta_hat))
+      unname(c(
+        .tsl_start$sigma_v, .tsl_start$sigma_u, 1,
+        beta_0_st + inefdec_n * .tsl_start$eu, beta_hat
+      ))
     }
   } else if (is.na(beta_0_st)) {
     unname(c(sigma_v, sigma_u, 1, beta_hat))
@@ -116,8 +138,10 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
     if (is.na(beta_0_st)) {
       unname(c(.moment_start$sigma_v, .moment_start$sigma_u, 0.5, beta_hat))
     } else {
-      unname(c(.moment_start$sigma_v, .moment_start$sigma_u, 0.5,
-               beta_0_st + inefdec_n * .moment_start$eu, beta_hat))
+      unname(c(
+        .moment_start$sigma_v, .moment_start$sigma_u, 0.5,
+        beta_0_st + inefdec_n * .moment_start$eu, beta_hat
+      ))
     }
   } else if (is.na(beta_0_st)) {
     unname(c(sigma_v, sigma_u, 0.5, beta_hat))
@@ -166,9 +190,14 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
     start_v <- start_v_nez
     out <- matrix(0, nrow = 3, ncol = length(start_v))
     ## The z segment parameterises sigma_u and carries its OWN intercept.
-    colnames(out) <- c("sigma_v", c(names(plm_lm$coefficients)),
-                       paste0("Zu.", z_vars))
-    lower_bob <- c(.Machine$double.eps, rep(-.Machine$double.xmax^.1, length(start_v[-c(1)])))
+    colnames(out) <- c(
+      "sigma_v", c(names(plm_lm$coefficients)),
+      paste0("Zu.", z_vars)
+    )
+    lower_bob <- c(.Machine$double.eps, rep(
+      -.Machine$double.xmax^.1,
+      length(start_v[-c(1)])
+    ))
   }
   ## LATENT CLASS.
   if (identical(model_name, "LCM_CN")) {
@@ -199,7 +228,10 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
     .J <- max(2L, as.integer(n_class))
     X_lc <- stats::model.matrix(plm_lm)
     e_lc <- as.numeric(epsilon_hat)
-    qs <- stats::quantile(e_lc, probs = seq(0, 1, length.out = .J + 1L), names = FALSE)
+    qs <- stats::quantile(e_lc,
+      probs = seq(0, 1, length.out = .J + 1L),
+      names = FALSE
+    )
     ## Ties in the residuals can collapse a break; jitter the interior breaks
     ## apart rather than letting cut() drop a class.
     qs <- sort(unique(qs))
@@ -207,7 +239,8 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
       ## Degenerate residual distribution: fall back to an even split of the
       ## ranks, which always yields J non-empty groups.
       cut(rank(e_lc, ties.method = "first"),
-        breaks = .J, labels = FALSE, include.lowest = TRUE)
+        breaks = .J, labels = FALSE, include.lowest = TRUE
+      )
     } else {
       cut(e_lc, breaks = qs, labels = FALSE, include.lowest = TRUE)
     }
@@ -218,12 +251,20 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
     .blocks <- lapply(seq_len(.J), function(j) {
       ok <- which(grp == j)
       b_j <- tryCatch(
-        stats::lm.fit(X_lc[ok, , drop = FALSE], plm_lm$model[[1L]][ok])$coefficients,
+        stats::lm.fit(
+          X_lc[ok, , drop = FALSE],
+          plm_lm$model[[1L]][ok]
+        )$coefficients,
         error = function(e) plm_lm$coefficients
       )
       b_j[!is.finite(b_j)] <- plm_lm$coefficients[!is.finite(b_j)]
       s_j <- stats::sd(e_lc[ok])
-      if (!is.finite(s_j) || s_j <= 0) s_j <- max(stats::sd(e_lc), 1e-3 * min(uy, 1))
+      if (!is.finite(s_j) || s_j <= 0) {
+        s_j <- max(
+          stats::sd(e_lc),
+          1e-3 * min(uy, 1)
+        )
+      }
       c(s_j / sqrt(1 + .lam0^2), s_j * .lam0 / sqrt(1 + .lam0^2), unname(b_j))
     })
     ## Class J is the reference, so only J-1 blocks of logit coefficients are
@@ -263,8 +304,10 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
     start_v <- start_v_zisfz
     out <- matrix(0, nrow = 3, ncol = length(start_v))
     ## Same collision as NHN_Z/NE_Z above (gap A80).
-    colnames(out) <- c("sigv", "sigu", c(names(plm_lm$coefficients)),
-                       paste0("Zgamma.", z_vars))
+    colnames(out) <- c(
+      "sigv", "sigu", c(names(plm_lm$coefficients)),
+      paste0("Zgamma.", z_vars)
+    )
     lower_bob <- c(rep(.Machine$double.eps, 2), rep(-Inf, n_x_vars + n_z_vars))
   }
   ## "NB" is estimated by corrected OLS only.
@@ -322,14 +365,19 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
       unname(c(sv_st, su_st, 30, 2, 1, beta_0, beta_hat))
     }
     out <- matrix(0, nrow = 3, ncol = length(start_v))
-    colnames(out) <- c("sigv", "sigu", "nu", "psi", "tau",
-      c(names(plm_lm$coefficients)))
+    colnames(out) <- c(
+      "sigv", "sigu", "nu", "psi", "tau",
+      c(names(plm_lm$coefficients))
+    )
     lower_bob <- c(rep(.Machine$double.eps, 5), rep(-Inf, n_x_vars))
   }
   if (model_name %in% c("NU", "NGE")) {
     s_eps <- stats::sd(epsilon_hat)
     sv_st <- max(0.5 * s_eps, 1e-3 * min(uy, 1))
-    su_st <- max(if (model_name == "NU") 2 * s_eps else s_eps, 1e-3 * min(uy, 1))
+    su_st <- max(if (model_name == "NU") 2 * s_eps else s_eps, 1e-3 * min(
+      uy,
+      1
+    ))
     start_v <- if (is.na(beta_0_st)) {
       unname(c(sv_st, su_st, beta_hat))
     } else {
@@ -348,7 +396,7 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
     ## Order is (sigma_u, sigma_v), NOT (sigma_v, sigma_u): start_v_t above is
     ## built as c.
     colnames(out) <- c("sigu", "sigv", "a", c(names(plm_lm$coefficients)))
-    ## 2.05 on the df for the same reason as in lower.start(): below 2 the
+    ## 2.05 on the df for the same reason as in .lower_start(): below 2 the
     ## skew-t has no variance, and below 1 no mean at all.
     lower_bob <- c(rep(.Machine$double.eps, 2), 2.05, rep(-Inf, n_x_vars))
   }
@@ -401,8 +449,10 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
     start_v <- start_val
   }
 
-  units <- .start_cs_units(colnames(out), model_name, plm_lm, uy,
-    if (isTRUE(n_z_vars > 0)) z_vars, data_orig)
+  units <- .start_cs_units(
+    colnames(out), model_name, plm_lm, uy,
+    if (isTRUE(n_z_vars > 0)) z_vars, data_orig
+  )
   rownames(out) <- c("par", "st_err", "t-val")
 
   results <- list(
@@ -413,28 +463,33 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
   )
 
   names(results) <- c(
-    "plm_lm", "beta_hat", "epsilon_hat", "beta_0_st", "sigma_u", "sigma_v", "mu",
+    "plm_lm", "beta_hat", "epsilon_hat", "beta_0_st", "sigma_u", "sigma_v",
+    "mu",
     "beta_0", "lambda", "sigma", "start_v_ntn", "start_v_ng", "start_v_nnak",
-    "start_v_t", "start_v_ne", "start_v_nr", "start_v_nhn", "start_v_tsl", "start_v", "out",
+    "start_v_t", "start_v_ne", "start_v_nr", "start_v_nhn", "start_v_tsl",
+    "start_v", "out",
     "lower_bob", "units"
   )
 
-  return(results)
+  results
 }
 
 ## One unit per entry of start_cs()'s parameter vector (see .with_units()):
 ## scales in the response's, frontier coefficients by regressor, the rest 1.
 .start_cs_units <- function(nms, model_name, plm_lm, uy, z_vars, data) {
   u <- rep(1, length(nms))
-  scale_nm <- c("sigma_v", "sigv", if (model_name != "NLN") "sigu", "sigma", "theta",
-    if (model_name == "NTN") "mu")
+  scale_nm <- c(
+    "sigma_v", "sigv", if (model_name != "NLN") "sigu", "sigma", "theta",
+    if (model_name == "NTN") "mu"
+  )
   base <- sub("_class[0-9]+$", "", nms)
   X <- stats::model.matrix(plm_lm)
   k <- ncol(X)
   ub <- .unit_beta(X, uy)
   ## The frontier block(s), found by position: a regressor may be called "mu".
-  hit <- which(vapply(seq_len(max(length(nms) - k + 1L, 0L)), function(i)
-    identical(base[i:(i + k - 1L)], colnames(X)), logical(1)))
+  hit <- which(vapply(seq_len(max(length(nms) - k + 1L, 0L)), function(i) {
+    identical(base[i:(i + k - 1L)], colnames(X))
+  }, logical(1)))
   in_b <- integer(0)
   for (i in hit) {
     u[i:(i + k - 1L)] <- ub
@@ -453,13 +508,21 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
 
 ## Models whose starting values come from the random-effects plm() fit below.
 ## See notes/code_history/starting.values.md ("RE start regression scope").
-.RE_START_MODELS <- c("TRE_Z", "GTRE_Z", "TRE", "GTRE", "GTRE_FML", "GTRE_SEQ1", "GTRE_SEQ2")
+.RE_START_MODELS <- c(
+  "TRE_Z", "GTRE_Z", "TRE", "GTRE", "GTRE_FML", "GTRE_SEQ1",
+  "GTRE_SEQ2"
+)
 
-start_panel <- function(formula_x, data, model_name, start_val, intercept, x_vars_vec,
-                        individual = NULL, collinear_chk = NULL, inefdec_n = 1) {
+start_panel <- function(
+  formula_x, data, model_name, start_val, intercept,
+  x_vars_vec,
+  individual = NULL, collinear_chk = NULL,
+  inefdec_n = 1
+) {
   sfa_eps <- sfa_alp <- exp_eta <- exp_u <- sigma_v <- sigma_u <-
     sigma_r <- sigma_h <- beta_0 <- lambda <- sigma <- start_v <- out <-
-    plm_gtre <- beta_hat <- alpha_hat <- epsilon_hat <- beta_0_st <- beta_se <- NULL
+    plm_gtre <- beta_hat <- alpha_hat <- epsilon_hat <- beta_0_st <- beta_se <-
+    NULL
   beta_se_named <- NULL
 
   plm_tfe <- plm_fd <- NULL
@@ -476,7 +539,9 @@ start_panel <- function(formula_x, data, model_name, start_val, intercept, x_var
       start_map <- NULL
       if (!is.null(collinear_chk) && length(collinear_chk$between_drop)) {
         if (!isTRUE(collinear_chk$already_warned)) {
-          warning(.collinearity_message(collinear_chk, "start_only"), call. = FALSE)
+          warning(.collinearity_message(collinear_chk, "start_only"),
+            call. = FALSE
+          )
         }
         rd <- .re_start_design(formula_x, data, collinear_chk$between_drop)
         if (!is.null(rd)) {
@@ -486,15 +551,28 @@ start_panel <- function(formula_x, data, model_name, start_val, intercept, x_var
         }
       }
 
-      plm_gtre <- plm(formula_start, data_start, effect = "individual", model = "random")
+      plm_gtre <- plm(formula_start, data_start,
+        effect = "individual",
+        model = "random"
+      )
       beta_hat_raw <- if (isTRUE(intercept == 0)) {
         plm(formula_start, data_start, effect = "individual")$coefficients
       } else {
         plm_gtre$coefficients[-c(1)]
       }
-      if (!is.null(start_map)) beta_hat_raw <- .remap_start_names(beta_hat_raw, start_map)
+      if (!is.null(start_map)) {
+        beta_hat_raw <- .remap_start_names(
+          beta_hat_raw,
+          start_map
+        )
+      }
       ## Re-expand to the FULL requested coefficient vector.
-      beta_target <- if (isTRUE(intercept == 0)) x_vars_vec else x_vars_vec[x_vars_vec != "(Intercept)"]
+      beta_target <- if (isTRUE(intercept ==
+        0)) {
+        x_vars_vec
+      } else {
+        x_vars_vec[x_vars_vec != "(Intercept)"]
+      }
       beta_hat <- .expand_start_beta(beta_hat_raw, beta_target, formula_x, data)
       alpha_hat <- ranef(plm_gtre)
       epsilon_hat <- plm_gtre$residuals
@@ -507,9 +585,13 @@ start_panel <- function(formula_x, data, model_name, start_val, intercept, x_var
       ## Named copy, so SEQ1/SEQ2 can align SEs to the REQUESTED columns even
       ## when the starting-value regression was reduced.
       beta_se_named <- stats::setNames(
-        summary(plm_gtre)$coefficients[, 2], rownames(summary(plm_gtre)$coefficients)
+        summary(plm_gtre)$coefficients[, 2],
+        rownames(summary(plm_gtre)$coefficients)
       )
-      if (!is.null(start_map)) beta_se_named <- .remap_start_names(beta_se_named, start_map)
+      if (!is.null(start_map)) {
+        beta_se_named <-
+          .remap_start_names(beta_se_named, start_map)
+      }
     }
   }
 
@@ -517,11 +599,15 @@ start_panel <- function(formula_x, data, model_name, start_val, intercept, x_var
     start_v <- start_val
   }
 
-  if (isFALSE(is.numeric(start_val)) & model_name %in% .RE_START_MODELS) {
+  if (isFALSE(is.numeric(start_val)) && model_name %in% .RE_START_MODELS) {
     ## Starting variance components from the GTRE_SEQ1 decomposition, oriented
     ## (A108).
-    fit_eps_st <- .fit_nhn_intercept(as.numeric(epsilon_hat), inefdec_n = inefdec_n)
-    fit_alp_st <- .fit_nhn_intercept(as.numeric(alpha_hat), inefdec_n = inefdec_n)
+    fit_eps_st <- .fit_nhn_intercept(as.numeric(epsilon_hat),
+      inefdec_n = inefdec_n
+    )
+    fit_alp_st <- .fit_nhn_intercept(as.numeric(alpha_hat),
+      inefdec_n = inefdec_n
+    )
     sigma_v <- fit_eps_st$par[1]
     sigma_u <- fit_eps_st$par[2]
     sigma_r <- fit_alp_st$par[1]
@@ -548,13 +634,13 @@ start_panel <- function(formula_x, data, model_name, start_val, intercept, x_var
 
       out <- matrix(0, nrow = 3, ncol = length(start_v))
       rownames(out) <- c("par", "st_err", "t-val")
-      if (model_name == "TRE" & isTRUE(is.numeric(start_val))) {
+      if (model_name == "TRE" && isTRUE(is.numeric(start_val))) {
         colnames(out) <- c("lambda", "sig", "sig_r", x_vars_vec)
       } else {
         colnames(out) <- c("lambda", "sig", "sig_r", "sig_h", x_vars_vec)
       }
 
-      if (model_name == "TRE" & isFALSE(is.numeric(start_val))) {
+      if (model_name == "TRE" && isFALSE(is.numeric(start_val))) {
         out <- out[, -c(4)]
         start_v <- start_v[-c(4)]
       }
@@ -564,25 +650,33 @@ start_panel <- function(formula_x, data, model_name, start_val, intercept, x_var
   results <- list(
     sfa_eps, sfa_alp, exp_eta, exp_u, sigma_v, sigma_u, sigma_r,
     sigma_h, beta_0, lambda, sigma, start_v, out,
-    plm_gtre, beta_hat, alpha_hat, epsilon_hat, beta_0_st, beta_se, beta_se_named,
+    plm_gtre, beta_hat, alpha_hat, epsilon_hat, beta_0_st, beta_se,
+    beta_se_named,
     plm_tfe, plm_fd
   )
 
   names(results) <- c(
     "sfa_eps", "sfa_alp", "exp_eta", "exp_u", "sigma_v", "sigma_u", "sigma_r",
     "sigma_h", "beta_0", "lambda", "sigma", "start_v", "out",
-    "plm_gtre", "beta_hat", "alpha_hat", "epsilon_hat", "beta_0_st", "beta_se", "beta_se_named",
+    "plm_gtre", "beta_hat", "alpha_hat", "epsilon_hat", "beta_0_st", "beta_se",
+    "beta_se_named",
     "plm_tfe", "plm_fd"
   )
-  return(results)
+  results
 }
 
-start.tfe <- function(formula_x, data, model_name, start_val, intercept, x_vars_vec, gamma, individual, N, y_var, n_x_vars,
-                      inefdec_n = 1) {
+.start_tfe <- function(
+  formula_x, data, model_name, start_val, intercept,
+  x_vars_vec, gamma, individual, N, y_var, n_x_vars,
+  inefdec_n = 1
+) {
   ## `index = individual` is REQUIRED here and must not be dropped. The
   ## muffling below is narrow and conditional; see notes/code_history/.
   plm_tfe <- .quiet_time_index(
-    plm(formula_x, data, effect = "individual", model = "within", index = individual),
+    plm(formula_x, data,
+      effect = "individual", model = "within",
+      index = individual
+    ),
     formula_x
   )
   if (isTRUE(is.numeric(start_val))) {
@@ -590,12 +684,10 @@ start.tfe <- function(formula_x, data, model_name, start_val, intercept, x_vars_
   } else {
     beta_hat <- plm_tfe$coefficients[c(x_vars_vec)]
     epsilon_hat <- plm_tfe$residuals
-    beta_se <- as.data.frame(summary(plm_tfe)[1])$coefficients.Std..Error[-c(1)]
     ## Fitted on the production-oriented residuals: a cost frontier's
     ## residuals are skewed the other way, and pcs_c() on them starts lambda
     ## near 0, where the TFE fit then stays.
     sfa_eps <- pcs_c(Y = inefdec_n * as.numeric(epsilon_hat))[[1]]$par
-    exp_u <- sfa_eps[3]
     sigma_v <- sqrt(sfa_eps[2]^2 / (1 + sfa_eps[1]^2))
     sigma_u <- sigma_v * sfa_eps[1]
     lambda <- sigma_u / sigma_v
@@ -619,7 +711,8 @@ start.tfe <- function(formula_x, data, model_name, start_val, intercept, x_vars_
 
   indiv <- noquote(as.vector(unique(data[, c(individual)])))
   t <- rep(0, N)
-  data_i <- Y <- eps <- data_i_vars <- data_i_vars_dm <- one_t <- I_t <- one_t1 <- I_t1 <- as.list(rep(0, N))
+  data_i <- Y <- eps <- data_i_vars <- data_i_vars_dm <- one_t <- I_t <-
+    one_t1 <- I_t1 <- as.list(rep(0, N))
 
   .firm_r <- .firm_rows(data[, c(individual)], indiv)
   for (ii in seq_len(N)) {
@@ -647,13 +740,14 @@ start.tfe <- function(formula_x, data, model_name, start_val, intercept, x_vars_
     eps, indiv, out, start_v
   )
   names(results) <- c(
-    "upper", "I_t1", "one_t1", "I_t", "one_t", "data_i_vars", "data_i_vars_dm", "Y", "t", "data_i",
+    "upper", "I_t1", "one_t1", "I_t", "one_t", "data_i_vars", "data_i_vars_dm",
+    "Y", "t", "data_i",
     "eps", "indiv", "out", "start_v"
   )
-  return(results)
+  results
 }
 
-lower.start <- function(start_v, model_name, differ) {
+.lower_start <- function(start_v, model_name, differ) {
   if (model_name == "TRE") {
     lower1 <- c(rep(.0000001, 3), start_v[-c(1:3)] - differ)
   }
@@ -681,7 +775,10 @@ lower.start <- function(start_v, model_name, differ) {
   }
   ## NLN's third parameter is a meanlog and is genuinely unbounded below.
   if (model_name == "NLN") {
-    lower1 <- c(rep(.0000001, 2), start_v[3] - differ, start_v[-c(1:3)] - differ)
+    lower1 <- c(
+      rep(.0000001, 2), start_v[3] - differ,
+      start_v[-c(1:3)] - differ
+    )
   }
   ## LCM's layout is variable-length, so the positivity pattern is derived from
   ## the block structure recorded on start_v rather than hard-coded by index.
@@ -690,12 +787,16 @@ lower.start <- function(start_v, model_name, differ) {
     pos <- attr(start_v, "lcm_pos")
     if (is.null(pos)) {
       stop("lower.start(): LCM start_v is missing its `lcm_pos` attribute.",
-        call. = FALSE)
+        call. = FALSE
+      )
     }
     lower1 <- ifelse(pos, .0000001, start_v - differ)
   }
   if (model_name %in% c("ZISF")) {
-    lower1 <- c(start_v[1] - differ, rep(.0000001, 2), start_v[-c(1:3)] - differ)
+    lower1 <- c(
+      start_v[1] - differ, rep(.0000001, 2),
+      start_v[-c(1:3)] - differ
+    )
   }
   if (model_name %in% c("ZISF_Z")) {
     lower1 <- c(rep(.0000001, 2), start_v[-c(1:2)] - differ)
@@ -711,16 +812,16 @@ lower.start <- function(start_v, model_name, differ) {
 
   results <- list(upper1, lower1, upper1_open)
   names(results) <- c("upper1", "lower1", "upper1_open")
-  return(results)
+  results
 }
 
-start.time <- function() {
+.start_time <- function() {
   start_time <- Sys.time()
-  return(start_time)
+  start_time
 }
 
-end.time <- function(start_time) {
+.end_time <- function(start_time) {
   end_time <- Sys.time()
   total_time <- end_time - start_time
-  return(total_time)
+  total_time
 }

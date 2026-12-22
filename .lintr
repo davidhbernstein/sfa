@@ -1,0 +1,35 @@
+linters: linters_with_defaults(
+    # Layout is styler's (tidyverse_style); CI checks it with
+    # styler::style_pkg(dry = "fail"), so lintr does not second-guess indents.
+    indentation_linter = NULL,
+    object_name_linter = object_name_linter(
+      styles = c("snake_case", "symbols", "SNAKE_CASE"),
+      regexes = c(
+        # Matrix and scalar notation from the papers: X, Zv, B_it, SIGi.
+        math = "^[.]?[A-Z][A-Za-z0-9]{0,4}(_[A-Za-z0-9]{1,8})*$",
+        # Arguments of exported functions, kept for compatibility.
+        api = paste0(
+          "^(maxit[.](bobyqa|psoptim|optim|nlminb)|rand[.](psoptim|gtre|cols|order)",
+          "|optHessian|PSopt|Method|numCores|BOOT|logDepVar|use[.](bobyqa|nlminb)",
+          "|bw[.]sel|prior[.]fit|kss_L|kss_L_max|opt[.]TF)$"
+        ),
+        # Names fixed by base R, texreg, or elements of returned objects.
+        fixed = paste0(
+          "^([.]Random[.]seed|lower[.]tail|na[.]action|rel[.]tol|singular[.]ok",
+          "|include[.]scales|gof[.](names|decimal)|post[.]prob",
+          "|Ee(u|mu|w|mw|wmu|umw)[.]cond|sigmaSq(_hr|_uv)?|logdet_(Q|Sig)",
+          "|fJ|lF|H_available|inefdec_TF)$"
+        )
+      )
+    )
+  )
+exclusions: c(
+    list("vignettes", "inst"),
+    # Test helpers call testthat functions that only exist once it is attached.
+    sapply(
+      list.files("tests/testthat", pattern = "[.]R$", full.names = TRUE),
+      function(f) list(object_usage_linter = Inf),
+      simplify = FALSE
+    )
+  )
+encoding: "UTF-8"

@@ -16,7 +16,9 @@
     }
     return(.TT_PENALTY)
   }
-  if (isTRUE(per_obs)) return(ll)
+  if (isTRUE(per_obs)) {
+    return(ll)
+  }
   -sum(ll)
 }
 
@@ -30,14 +32,17 @@
   ## Grouping only pays when the groups are large.
   if (length(ru) > 0.5 * n) {
     return(mapply(function(xx, yy, rr) {
-      mnormt::pmnorm(c(xx, yy), mean = c(0, 0),
-        varcov = matrix(c(1, rr, rr, 1), 2, 2))
+      mnormt::pmnorm(c(xx, yy),
+        mean = c(0, 0),
+        varcov = matrix(c(1, rr, rr, 1), 2, 2)
+      )
     }, xvec, yvec, rhovec))
   }
   out <- numeric(n)
   for (r in ru) {
     i <- which(rhovec == r)
-    out[i] <- mnormt::pmnorm(cbind(xvec[i], yvec[i]), mean = c(0, 0),
+    out[i] <- mnormt::pmnorm(cbind(xvec[i], yvec[i]),
+      mean = c(0, 0),
       varcov = matrix(c(1, r, r, 1), 2, 2)
     )
   }
@@ -46,29 +51,48 @@
 
 
 ## Keep whichever optimizer stage actually attained the lowest objective.
-.tt_best_stage <- function(fn, cands, model_name, verbose = FALSE, optHessian = TRUE) {
-  cands <- Filter(function(z) !is.null(z) && !is.null(z$par) && all(is.finite(z$par)), cands)
-  if (!length(cands)) return(NULL)
+.tt_best_stage <- function(
+  fn, cands, model_name, verbose = FALSE,
+  optHessian = TRUE
+) {
+  cands <- Filter(function(z) {
+    !is.null(z) && !is.null(z$par) &&
+      all(is.finite(z$par))
+  }, cands)
+  if (!length(cands)) {
+    return(NULL)
+  }
   vals <- vapply(cands, function(z) {
     v <- suppressWarnings(tryCatch(fn(z$par), error = function(e) NA_real_))
     if (is.null(v) || length(v) != 1L || !is.finite(v)) NA_real_ else v
   }, numeric(1))
-  if (all(is.na(vals))) return(NULL)
+  if (all(is.na(vals))) {
+    return(NULL)
+  }
   k <- which.min(vals)
   ## optim() is the stage the chain ends on and the one with an exact Hessian.
   ko <- match("optim", names(cands))
   if (!is.na(ko) && !is.na(vals[[ko]]) && k != ko &&
-    vals[[k]] >= vals[[ko]] - sqrt(.Machine$double.eps) * max(1, abs(vals[[ko]]))) {
+    vals[[k]] >= vals[[ko]] - sqrt(.Machine$double.eps) * max(
+      1,
+      abs(vals[[ko]])
+    )) {
     k <- ko
   }
   if (isTRUE(verbose)) {
-    message(sprintf("ttsfm() %s: stage objectives %s; keeping %s.", model_name,
-      paste(sprintf("%s = %.4f", names(cands), vals), collapse = ", "), names(cands)[k]))
+    message(sprintf(
+      "ttsfm() %s: stage objectives %s; keeping %s.", model_name,
+      paste(sprintf("%s = %.4f", names(cands), vals), collapse = ", "),
+      names(cands)[k]
+    ))
   }
   ## Stages 1 and 2 return their OWN shapes, not optim()'s.
-  list(opt = .tt_as_optim(cands[[k]], fn, vals[[k]], names(cands)[k], optHessian,
-                          ref = if (!is.na(ko)) cands[[ko]]),
-       which = names(cands)[k], values = vals)
+  list(
+    opt = .tt_as_optim(cands[[k]], fn, vals[[k]], names(cands)[k], optHessian,
+      ref = if (!is.na(ko)) cands[[ko]]
+    ),
+    which = names(cands)[k], values = vals
+  )
 }
 
 ## Put a non-optim stage into optim()'s shape.
@@ -91,7 +115,10 @@
     ## below is about optim(), which is not what is being reported here.
     convergence = 0L,
     message = sprintf(
-      "the stage-3 optim() result was not the best of the three stages; the %s result is reported",
+      paste0(
+        "the stage-3 optim() result was not the best of the three ",
+        "stages; the %s result is reported"
+      ),
       stage
     ),
     hessian = h
@@ -145,7 +172,8 @@
 
   list(
     par = p2, se = s2, tval = p2 / s2, jac = jac,
-    names = c(x_vars_vec,
+    names = c(
+      x_vars_vec,
       if (hom_v) "sigma_v" else paste0("Zv.", zv_names),
       if (hom_u) "sigma_u" else paste0("Zu.", z_vars),
       if (hom_w) "sigma_w" else paste0("Zw.", zp_vars)
@@ -196,7 +224,14 @@ ttsfm <- function(formula,
   }
   ## Scale the variance-determinant predictor sits on.
   z_link <- match.arg(z_link)
-  .z_sigma <- if (identical(z_link, "sd")) function(eta) exp(eta) else function(eta) sqrt(exp(eta))
+  .z_sigma <- if (identical(
+    z_link,
+    "sd"
+  )) {
+    function(eta) exp(eta)
+  } else {
+    function(eta) sqrt(exp(eta))
+  }
 
   ## HETEROSKEDASTIC NOISE.
   if (!is.null(vhet)) {
@@ -226,8 +261,10 @@ ttsfm <- function(formula,
 
   ## A determinant block may be written as a pipe segment or as a named
   ## argument.
-  formula <- .sfa_splice_het_formula(formula, model_name, list(uhet = uhet, whet = whet),
-                                     "ttsfm")
+  formula <- .sfa_splice_het_formula(
+    formula, model_name, list(uhet = uhet, whet = whet),
+    "ttsfm"
+  )
   .check_model_formula_pipes(formula, model_name)
   .check_optim_method(Method)
 
@@ -254,32 +291,20 @@ ttsfm <- function(formula,
   model_name <- DR1$model_name
   data_x <- DR1$data_x
   intercept <- DR1$intercept
-  inefdec_n <- DR1$inefdec_n
-  inefdec_TF <- DR1$inefdec_TF
   x_vars_vec <- DR1$x_vars_vec
   n_x_vars <- DR1$n_x_vars
-  x_vars <- DR1$x_vars
-  x_x_vec <- DR1$x_x_vec
   fancy_vars <- DR1$fancy_vars
   fancy_vars_z <- DR1$fancy_vars_z
   n_z_vars <- DR1$n_z_vars
   N <- DR1$N
   data_z <- DR1$data_z
   if (length(unlist(form_parts)) > 3) {
-    formula_z <- DR1$formula_z
-    intercept_z <- DR1$intercept_z
     n_z_vars <- DR1$n_z_vars
     z_vars <- DR1$z_vars
-    z_vars_vec <- DR1$z_vars_vec
-    z_z_vec <- DR1$z_z_vec
   }
   if (length(unlist(form_parts)) > 4) { ## might need to incorporate this above
-    formula_zp <- DR1$formula_zp
-    intercept_zp <- DR1$intercept_zp
     n_zp_vars <- DR1$n_zp_vars
     zp_vars <- DR1$zp_vars
-    zp_vars_vec <- DR1$zp_vars_vec
-    zp_zp_vec <- DR1$zp_zp_vec
   }
 
 
@@ -303,8 +328,11 @@ ttsfm <- function(formula,
   ## sigv as exp(p[nr + 1]).
   sigma_v <- log(0.2 * uy)
 
-  DR2 <- data_proc2(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var, x_vars_vec, halton_num = NA, individual = NA, N, model_name, rand.gtre = NULL,
-    fancy_vars_zp = DR1$fancy_vars_zp, data_zp = DR1$data_zp)
+  DR2 <- data_proc2(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var,
+    x_vars_vec,
+    halton_num = NA, individual = NA, N, model_name, rand.gtre = NULL,
+    fancy_vars_zp = DR1$fancy_vars_zp, data_zp = DR1$data_zp
+  )
 
   data <- DR2$data
   Y <- DR2$Y
@@ -349,7 +377,10 @@ ttsfm <- function(formula,
     .n_par <- n_x_vars + ncol(Zv) + length(z_vars) + length(zp_vars)
     if (length(start_val) != .n_par || any(!is.finite(start_val))) {
       stop("ttsfm(): `start_val` must be ", .n_par, " finite numbers in the ",
-        "optimizer's order (frontier, log sigma_v or the Zv. block, the sigma_u ",
+        paste0(
+          "optimizer's order (frontier, log sigma_v or the Zv. block, ",
+          "the sigma_u "
+        ),
         "block, the sigma_w block); it has length ", length(start_val), ".",
         call. = FALSE
       )
@@ -363,8 +394,10 @@ ttsfm <- function(formula,
     }
   }
 
-  .tt_units <- c(.unit_beta(data_i_vars, uy), .unit_z(Zv), .unit_z(data_z_vars),
-    .unit_z(data_zp_vars))
+  .tt_units <- c(
+    .unit_beta(data_i_vars, uy), .unit_z(Zv), .unit_z(data_z_vars),
+    .unit_z(data_zp_vars)
+  )
 
   ## Output label matrix
   out <- matrix(0, nrow = 3, ncol = length(start_v))
@@ -377,11 +410,12 @@ ttsfm <- function(formula,
 
 
   ## The rest of TTNE and TTHN, which report identically.
-  .finish <- function(fn, out, opt, RP, End.Time, start_v, metrics) {
+  .finish <- function(fn, out, opt, RP, end_time, start_v, metrics) {
     ## A fit that could not report a standard error used to say nothing about
     ## it, however long it had taken to get there (A53).
     .sm <- if (optHessian == TRUE) {
-      .se_missing_report(out["st_err", ], colnames(out), opt$hessian,
+      .se_missing_report(
+        out["st_err", ], colnames(out), opt$hessian,
         paste0("ttsfm(model_name = \"", model_name, "\"): ")
       )
     } else {
@@ -389,9 +423,15 @@ ttsfm <- function(formula,
     }
     if (!is.null(.sm)) warning(.sm$message, call. = FALSE)
 
-    results <- list(t(out), c(opt), End.Time, start_v, model_name, formula, out["par", ], out["st_err", ], out["t-val", ], metrics, call)
+    results <- list(
+      t(out), c(opt), end_time, start_v, model_name, formula,
+      out["par", ], out["st_err", ], out["t-val", ], metrics, call
+    )
     class(results) <- "sfareg"
-    names(results) <- c("out", "opt", "total_time", "start_v", "model_name", "formula", "coefficients", "std.errors", "t.values", "metrics", "call")
+    names(results) <- c(
+      "out", "opt", "total_time", "start_v", "model_name",
+      "formula", "coefficients", "std.errors", "t.values", "metrics", "call"
+    )
     results$inefdec <- isTRUE(inefdec)
     results$z_link <- z_link
     ## Appended, not rebuilt: re-listing eleven values against eleven names to
@@ -408,11 +448,12 @@ ttsfm <- function(formula,
       if (length(used_rows) == results$nobs) results$used_rows <- used_rows
       results$sigma_v <- as.numeric(
         .tt_sigv(opt$par[n_x_vars + seq_len(n_zv_vars)],
-                 clip = identical(model_name, "TTHN"))
+          clip = identical(model_name, "TTHN")
+        )
       )
     }
     if (isTRUE(keep_objective)) results$objective <- fn
-    return(.sfa_keep_data(results, data_supplied))
+    .sfa_keep_data(results, data_supplied)
   }
 
   if (model_name == "TTNE") {
@@ -427,7 +468,6 @@ ttsfm <- function(formula,
       sigu <- .z_sigma((data_z_vars %*% p[nr + nzv + seq_len(nzu)]))
       sigw <- .z_sigma((data_zp_vars %*% p[nr + nzv + nzu + seq_len(nzw)]))
 
-      # if (sigv<= 1e-6){stop("Variance too small")}
 
       ## Numerical safety (added to fix a real "non-finite value supplied by
       ## optim" error reported from the TTNE example).
@@ -450,29 +490,38 @@ ttsfm <- function(formula,
       l2 <- pnorm(b, log.p = TRUE) + a
       .b1 <- which(!is.finite(alpha) | abs(alpha) > 50)
       .b2 <- which(!is.finite(a) | abs(a) > 50)
-      if (length(.b1)) l1[.b1] <- .log_exp_phi(as.numeric(e)[.b1], rep_len(sigv, length(e))[.b1],
-        rep_len(as.numeric(1 / sigu), length(e))[.b1])
-      if (length(.b2)) l2[.b2] <- .log_exp_phi(-as.numeric(e)[.b2], rep_len(sigv, length(e))[.b2],
-        rep_len(as.numeric(1 / sigw), length(e))[.b2])
+      if (length(.b1)) {
+        l1[.b1] <- .log_exp_phi(
+          as.numeric(e)[.b1], rep_len(sigv, length(e))[.b1],
+          rep_len(as.numeric(1 / sigu), length(e))[.b1]
+        )
+      }
+      if (length(.b2)) {
+        l2[.b2] <- .log_exp_phi(
+          -as.numeric(e)[.b2], rep_len(sigv, length(e))[.b2],
+          rep_len(as.numeric(1 / sigw), length(e))[.b2]
+        )
+      }
       ll <- -log(denom) + pmax(l1, l2) + log1p(exp(-abs(l1 - l2)))
 
       ## NOTE: fn is passed to minimizers (bobyqa/psoptim/optim all minimize
       ## by default, see opts.R -- none of them flip the sign).
-      return(.tt_objective(ll, per_obs))
+      .tt_objective(ll, per_obs)
     }
 
-    Start.Time <- start.time()
+    start_time <- .start_time()
 
     fn <- .with_units(fn, .tt_units)
-    Opt <- .tt_optimize(fn, start_v, formula, n_x_vars, n_z_vars, n_zp_vars, n_zv_vars,
+    stages <- .tt_optimize(fn, start_v, formula, n_x_vars, n_z_vars, n_zp_vars,
+      n_zv_vars,
       maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
       maxit.psoptim = maxit.psoptim, PSopt = PSopt, maxit.optim = maxit.optim,
       optHessian = optHessian, Method = Method, verbose = verbose
     )
-    opt <- Opt$opt
-    start_v <- Opt$start_v
+    opt <- stages$opt
+    start_v <- stages$start_v
 
-    End.Time <- end.time(Start.Time)
+    end_time <- .end_time(start_time)
 
     .tt_warn_convergence(opt, optHessian, model_name, fn)
     st_err <- .hessian_se(opt, optHessian)
@@ -488,87 +537,93 @@ ttsfm <- function(formula,
     out[3, ] <- t_val
 
     ## metrics
-    metrics.ne <- function(p, e = NULL, y = Y, xx = data_i_vars, zu = data_z_vars, zw = data_zp_vars, alphahat = NULL) {
+    metrics_ne <- function(p, e = NULL, y = Y, xx = data_i_vars,
+                           zu = data_z_vars, zw = data_zp_vars,
+                           alphahat = NULL) {
       if (is.null(e)) {
         nr <- ncol(xx) ## Calculate number of regressors in regression
         nzu <- ncol(zu) ## Calculate number of determinants for u component
         nzw <- ncol(zw) ## Calculate number of determinants for w component
 
-        ep.hat <- y - xx %*% p[1:nr]
+        ep_hat <- y - xx %*% p[1:nr]
 
         if (!is.null(alphahat)) {
           ## Was `alpha.hat` (an undefined global -- flagged by R CMD check's
           ## "no visible binding for global variable" NOTE).
-          ep.hat <- y - xx %*% p[1:nr] - alphahat
+          ep_hat <- y - xx %*% p[1:nr] - alphahat
         }
 
 
         nzv <- n_zv_vars
-        sig.v <- .tt_sigv(p[nr + seq_len(nzv)])
-        sig.u <- .z_sigma((zu %*% p[nr + nzv + seq_len(nzu)]))
-        sig.w <- .z_sigma((zw %*% p[nr + nzv + nzu + seq_len(nzw)]))
+        sig_v <- .tt_sigv(p[nr + seq_len(nzv)])
+        sig_u <- .z_sigma((zu %*% p[nr + nzv + seq_len(nzu)]))
+        sig_w <- .z_sigma((zw %*% p[nr + nzv + nzu + seq_len(nzw)]))
       } else {
-        ep.hat <- e
+        ep_hat <- e
 
-        sig.v <- exp(p[1])
-        sig.u <- exp(p[2])
-        sig.w <- exp(p[3])
+        sig_v <- exp(p[1])
+        sig_u <- exp(p[2])
+        sig_w <- exp(p[3])
 
         ## Have to correct for the shift in our residuals to begin with
-        ep.hat <- e - sig.u + sig.w
+        ep_hat <- e - sig_u + sig_w
       }
       ## Use 8.23 and 8.26 to construct metrics
       ## Setup necessary parameters needed.
-      lambda <- 1 / sig.w + 1 / sig.u
-      a1 <- sig.v^2 / (2 * sig.u^2) + ep.hat / sig.u
-      b1 <- -(ep.hat / sig.v + sig.v / sig.u)
-      a2 <- sig.v^2 / (2 * sig.w^2) - ep.hat / sig.w
-      b2 <- ep.hat / sig.v - sig.v / sig.w
+      lambda <- 1 / sig_w + 1 / sig_u
+      a1 <- sig_v^2 / (2 * sig_u^2) + ep_hat / sig_u
+      b1 <- -(ep_hat / sig_v + sig_v / sig_u)
+      a2 <- sig_v^2 / (2 * sig_w^2) - ep_hat / sig_w
+      b2 <- ep_hat / sig_v - sig_v / sig_w
       chi1 <- pnorm(b2) + exp(a1 - a2) * pnorm(b1)
       chi2 <- exp(a2 - a1) * chi1
 
       Eew.cond <- (lambda / (chi2 * (lambda - 1))) * (pnorm(b1) +
-        exp(0.5 * ((b2 + sig.v)^2 - b1^2)) * pnorm(b2 + sig.v))
+        exp(0.5 * ((b2 + sig_v)^2 - b1^2)) * pnorm(b2 + sig_v))
 
       Eemw.cond <- (lambda / (chi2 * (1 + lambda))) * (pnorm(b1) +
-        exp(a2 - a1 - b2 * sig.v + 0.5 * sig.v^2) * pnorm(b2 - sig.v))
+        exp(a2 - a1 - b2 * sig_v + 0.5 * sig_v^2) * pnorm(b2 - sig_v))
 
       Eeu.cond <- (lambda / (chi1 * (lambda - 1))) * (pnorm(b2) +
-        exp(0.5 * ((b1 + sig.v)^2 - b2^2)) * pnorm(b1 + sig.v))
+        exp(0.5 * ((b1 + sig_v)^2 - b2^2)) * pnorm(b1 + sig_v))
 
       Eemu.cond <- (lambda / (chi1 * (1 + lambda))) * (pnorm(b2) +
-        exp(a1 - a2 - b1 * sig.v + 0.5 * sig.v^2) * pnorm(b1 - sig.v))
+        exp(a1 - a2 - b1 * sig_v + 0.5 * sig_v^2) * pnorm(b1 - sig_v))
 
-      Eewmu.cond <- (exp((1 + sig.u) * (a1 + sig.v^2 / 2 / sig.u)) * pnorm(b1 - sig.v) +
-        exp((1 - sig.w) * (a2 - sig.v^2 / 2 / sig.w)) *
-          pnorm(b2 + sig.v)) / (exp(a1) * pnorm(b1) +
+      Eewmu.cond <- (exp((1 + sig_u) * (a1 + sig_v^2 / 2 / sig_u)) * pnorm(b1 -
+        sig_v) +
+        exp((1 - sig_w) * (a2 - sig_v^2 / 2 / sig_w)) *
+          pnorm(b2 + sig_v)) / (exp(a1) * pnorm(b1) +
         exp(a2) * pnorm(b2))
 
-      Eeumw.cond <- (exp((1 - sig.u) * (a1 - sig.v^2 / 2 / sig.u)) * pnorm(b1 + sig.v) +
-        exp((1 + sig.w) * (a2 + sig.v^2 / 2 / sig.w)) *
-          pnorm(b2 - sig.v)) / (exp(a1) * pnorm(b1) +
+      Eeumw.cond <- (exp((1 - sig_u) * (a1 - sig_v^2 / 2 / sig_u)) * pnorm(b1 +
+        sig_v) +
+        exp((1 + sig_w) * (a2 + sig_v^2 / 2 / sig_w)) *
+          pnorm(b2 - sig_v)) / (exp(a1) * pnorm(b1) +
         exp(a2) * pnorm(b2))
 
       ## Now calculate the M1 and M2 metrics (these are information deficiency
       ## relative to the actual price) and M5 and M6 metrics.
-      M1.ne <- 1 - Eemw.cond
-      M2.ne <- Eeu.cond - 1
+      m1_ne <- 1 - Eemw.cond
+      m2_ne <- Eeu.cond - 1
 
-      M5.ne <- Eew.cond - 1
-      M6.ne <- 1 - Eemu.cond
+      m5_ne <- Eew.cond - 1
+      m6_ne <- 1 - Eemu.cond
 
-      M7.ne <- Eewmu.cond - 1
-      M10.ne <- 1 - Eeumw.cond
+      m7_ne <- Eewmu.cond - 1
+      m10_ne <- 1 - Eeumw.cond
 
-      return(list(
-        M1 = M1.ne, M2 = M2.ne, M5 = M5.ne, M6 = M6.ne, M7 = M7.ne, M10 = M10.ne, Eew.cond = Eew.cond, Eemw.cond = Eemw.cond,
-        Eeu.cond = Eeu.cond, Eemu.cond = Eemu.cond, Eewmu.cond = Eewmu.cond, Eeumw.cond = Eeumw.cond
-      ))
+      list(
+        M1 = m1_ne, M2 = m2_ne, M5 = m5_ne, M6 = m6_ne, M7 = m7_ne,
+        M10 = m10_ne, Eew.cond = Eew.cond, Eemw.cond = Eemw.cond,
+        Eeu.cond = Eeu.cond, Eemu.cond = Eemu.cond, Eewmu.cond = Eewmu.cond,
+        Eeumw.cond = Eeumw.cond
+      )
     }
 
-    metric.ne.res <- metrics.ne(p = opt$par)
+    metric_ne_res <- metrics_ne(p = opt$par)
 
-    return(.finish(fn, out, opt, RP, End.Time, start_v, metric.ne.res))
+    .finish(fn, out, opt, RP, end_time, start_v, metric_ne_res)
   } else if (model_name == "TTHN") {
     ## Normal - Half Normal - Half Normal two-tier stochastic frontier.
     fn <- function(p, per_obs = FALSE) {
@@ -581,7 +636,10 @@ ttsfm <- function(formula,
       nzv <- n_zv_vars ## width of the sigma_v block; 1 unless `vhet` was given
       sigv <- .tt_sigv(p[nr + seq_len(nzv)], clip = TRUE)
       sigu <- .z_sigma(pmin((data_z_vars %*% p[nr + nzv + seq_len(nzu)]), ec))
-      sigw <- .z_sigma(pmin((data_zp_vars %*% p[nr + nzv + nzu + seq_len(nzw)]), ec))
+      sigw <- .z_sigma(pmin(
+        (data_zp_vars %*% p[nr + nzv + nzu + seq_len(nzw)]),
+        ec
+      ))
 
       ## Numerical safety, same rationale as the analogous fix in the TTNE
       ## branch above: theta1/theta2/omega1/omega2 below divide by sigv.
@@ -599,8 +657,14 @@ ttsfm <- function(formula,
       lambda1 <- (theta2 / theta1) * sqrt(1 + theta1^2 + theta2^2)
       lambda2 <- (theta1 / theta2) * sqrt(1 + theta1^2 + theta2^2)
 
-      rho1 <- pmin(pmax(lambda1 / sqrt(1 + lambda1^2), -.TT_RHO_MAX), .TT_RHO_MAX)
-      rho2 <- pmin(pmax(-lambda2 / sqrt(1 + lambda2^2), -.TT_RHO_MAX), .TT_RHO_MAX)
+      rho1 <- pmin(
+        pmax(lambda1 / sqrt(1 + lambda1^2), -.TT_RHO_MAX),
+        .TT_RHO_MAX
+      )
+      rho2 <- pmin(
+        pmax(-lambda2 / sqrt(1 + lambda2^2), -.TT_RHO_MAX),
+        .TT_RHO_MAX
+      )
 
       x1 <- e / omega1
       x2 <- e / omega2
@@ -625,7 +689,9 @@ ttsfm <- function(formula,
       dtol <- 8 * .Machine$double.eps * pmax(abs(PP$p1), abs(PP$p2))
       if (any(!is.finite(D)) || any(D <= pmax(dtol, .Machine$double.xmin))) {
         ## Refuse the draw, but keep one entry per observation under per_obs.
-        if (isTRUE(per_obs)) return(rep(-.TT_PENALTY / length(D), length(D)))
+        if (isTRUE(per_obs)) {
+          return(rep(-.TT_PENALTY / length(D), length(D)))
+        }
         return(.TT_PENALTY)
       }
 
@@ -633,35 +699,61 @@ ttsfm <- function(formula,
 
       ## Same minimizer-sign convention as the TTNE branch above: return the
       ## NEGATIVE summed log-likelihood (bobyqa/psoptim/optim all minimize fn).
-      return(.tt_objective(ll, per_obs))
+      .tt_objective(ll, per_obs)
     }
 
-    Start.Time <- start.time()
+    start_time <- .start_time()
 
     fn <- .with_units(fn, .tt_units)
-    Opt <- .tt_optimize(fn, start_v, formula, n_x_vars, n_z_vars, n_zp_vars, n_zv_vars,
+    stages <- .tt_optimize(fn, start_v, formula, n_x_vars, n_z_vars, n_zp_vars,
+      n_zv_vars,
       maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
       maxit.psoptim = maxit.psoptim, PSopt = PSopt, maxit.optim = maxit.optim,
       optHessian = optHessian, Method = Method, verbose = verbose
     )
-    opt <- Opt$opt
-    start_v <- Opt$start_v
+    opt <- stages$opt
+    start_v <- stages$start_v
 
-    End.Time <- end.time(Start.Time)
+    end_time <- .end_time(start_time)
 
     ## Stage comparison. Only when the full chain ran -- the two branches above
     ## deliberately return an earlier stage when the later ones were switched
     ## off, and that is a request, not an accident.
     if (optHessian == TRUE) {
-      .bs <- .tt_best_stage(fn, list(bobyqa = Opt$bob1, psoptim = Opt$opt00, optim = opt),
-                            model_name, verbose = verbose, optHessian = optHessian)
+      .bs <- .tt_best_stage(fn, list(
+        bobyqa = stages$bob1, psoptim = stages$opt00,
+        optim = opt
+      ),
+      model_name,
+      verbose = verbose, optHessian = optHessian
+      )
       if (!is.null(.bs) && !identical(.bs$which, "optim")) {
         warning(sprintf(
-          "ttsfm() %s: the final optimizer stage did not attain the best objective: %s reached %.10g against optim()'s %s, so the %s result is returned instead. The TTHN log-likelihood has a nearly flat direction in sigma_v (see ?ttsfm), and a later stage can travel along it without improving.",
+          paste0(
+            "ttsfm() %s: the final optimizer stage did not attain the ",
+            paste0(
+              "best objective: %s reached %.10g against optim()'s %s, ",
+              paste0(
+                "so the %s result is returned instead. The TTHN ",
+                paste0(
+                  "log-likelihood has a nearly flat direction in ",
+                  paste0(
+                    "sigma_v (see ?ttsfm), and a later stage can ",
+                    "travel along it without improving."
+                  )
+                )
+              )
+            )
+          ),
           model_name, .bs$which, .bs$values[[.bs$which]],
-          if ("optim" %in% names(.bs$values) && is.finite(.bs$values[["optim"]]))
-            sprintf("%.10g", .bs$values[["optim"]]) else "a non-finite value",
-          .bs$which), call. = FALSE)
+          if ("optim" %in% names(.bs$values) &&
+            is.finite(.bs$values[["optim"]])) {
+            sprintf("%.10g", .bs$values[["optim"]])
+          } else {
+            "a non-finite value"
+          },
+          .bs$which
+        ), call. = FALSE)
         opt <- .bs$opt
       }
     }
@@ -681,28 +773,29 @@ ttsfm <- function(formula,
 
     ## Information-deficiency metrics, generalized to a parameter-vector input
     ## the same way metrics.ne() above is.
-    metrics.hn <- function(p, e = NULL, y = Y, xx = data_i_vars, zu = data_z_vars, zw = data_zp_vars) {
+    metrics_hn <- function(p, e = NULL, y = Y, xx = data_i_vars,
+                           zu = data_z_vars, zw = data_zp_vars) {
       nr <- ncol(xx)
       nzu <- ncol(zu)
       nzw <- ncol(zw)
 
       if (is.null(e)) {
-        ep.hat <- y - xx %*% p[1:nr]
+        ep_hat <- y - xx %*% p[1:nr]
       } else {
-        ep.hat <- e
+        ep_hat <- e
       }
 
       nzv <- n_zv_vars
-      sig.v <- .tt_sigv(p[nr + seq_len(nzv)])
+      sig_v <- .tt_sigv(p[nr + seq_len(nzv)])
       ## Offset by the sigma_v block's WIDTH, as fn() and metrics.ne() are
       ## (gap A89): with `vhet` the block is nzv slots, and positions fixed
       ## at nr + 2 built sigma_u from a Zv. coefficient.
-      sig.u <- .z_sigma((zu %*% p[nr + nzv + seq_len(nzu)]))
-      sig.w <- .z_sigma((zw %*% p[nr + nzv + nzu + seq_len(nzw)]))
+      sig_u <- .z_sigma((zu %*% p[nr + nzv + seq_len(nzu)]))
+      sig_w <- .z_sigma((zw %*% p[nr + nzv + nzu + seq_len(nzw)]))
 
-      theta1 <- sig.w / sig.v
-      theta2 <- sig.u / sig.v
-      s <- sqrt(sig.v^2 + sig.u^2 + sig.w^2)
+      theta1 <- sig_w / sig_v
+      theta2 <- sig_u / sig_v
+      s <- sqrt(sig_v^2 + sig_u^2 + sig_w^2)
       omega1 <- s * sqrt(1 + theta2^2) / theta1
       omega2 <- s * sqrt(1 + theta1^2) / theta2
       lambda1 <- (theta2 / theta1) * sqrt(1 + theta1^2 + theta2^2)
@@ -722,37 +815,57 @@ ttsfm <- function(formula,
       ## Each of these was being computed twice -- Di differenced the same two
       ## terms F1i and F2i are built from -- so the branch paid for six passes
       ## over the data where two suffice.
-      .b1 <- .biv2(ep.hat / omega1, 0, rho1)
-      .b2 <- .biv2(ep.hat / omega2, 0, rho2)
+      .b1 <- .biv2(ep_hat / omega1, 0, rho1)
+      .b2 <- .biv2(ep_hat / omega2, 0, rho2)
       Di <- .b1 - .b2
       F1i <- 2 * .b1
       F2i <- 2 * .b2
 
-      s1 <- sqrt(sig.v^2 + sig.w^2)
-      s2 <- sqrt(sig.v^2 + sig.u^2)
+      s1 <- sqrt(sig_v^2 + sig_w^2)
+      s2 <- sqrt(sig_v^2 + sig_u^2)
 
-      omega.w <- sig.w * s2 / s
-      omega.u <- sig.u * s1 / s
+      omega_w <- sig_w * s2 / s
+      omega_u <- sig_u * s1 / s
 
-      rho.uw <- -sig.w * sig.u / s1 / s2
+      rho_uw <- -sig_w * sig_u / s1 / s2
 
-      Eew.cond <- 2 * (F1i - F2i)^(-1) * exp(0.5 * omega.w^2 + (omega.w / omega1) * ep.hat) *
-        (pnorm(-(ep.hat - sig.w^2) / omega2) - .biv2(-(ep.hat - sig.w^2) / omega2, -(omega.w + (ep.hat / omega1)), rho.uw))
+      Eew.cond <- 2 * (F1i - F2i)^(-1) * exp(0.5 * omega_w^2 + (omega_w /
+        omega1) * ep_hat) *
+        (pnorm(-(ep_hat - sig_w^2) / omega2) - .biv2(-(ep_hat - sig_w^2) /
+          omega2, -(omega_w + (ep_hat / omega1)), rho_uw))
 
-      Eemw.cond <- 2 * (F1i - F2i)^(-1) * exp(0.5 * omega.w^2 - (omega.w / omega1) * ep.hat) *
-        (pnorm(-(ep.hat + sig.w^2) / omega2) - .biv2(-(ep.hat + sig.w^2) / omega2, (omega.w - (ep.hat / omega1)), rho.uw))
+      Eemw.cond <- 2 * (F1i - F2i)^(-1) * exp(0.5 * omega_w^2 - (omega_w /
+        omega1) * ep_hat) *
+        (pnorm(-(ep_hat + sig_w^2) / omega2) - .biv2(-(ep_hat + sig_w^2) /
+          omega2, (omega_w - (ep_hat / omega1)), rho_uw))
 
-      Eeu.cond <- 2 * (F1i - F2i)^(-1) * exp(0.5 * omega.u^2 - (omega.u / omega2) * ep.hat) *
-        (pnorm((ep.hat + sig.u^2) / omega1) - .biv2((ep.hat + sig.u^2) / omega1, ((ep.hat / omega2) - omega.u), rho.uw))
+      Eeu.cond <- 2 * (F1i - F2i)^(-1) * exp(0.5 * omega_u^2 - (omega_u /
+        omega2) * ep_hat) *
+        (pnorm((ep_hat + sig_u^2) / omega1) - .biv2(
+          (ep_hat + sig_u^2) / omega1,
+          ((ep_hat / omega2) - omega_u), rho_uw
+        ))
 
-      Eemu.cond <- 2 * (F1i - F2i)^(-1) * exp(0.5 * omega.u^2 + (omega.u / omega2) * ep.hat) *
-        (pnorm((ep.hat - sig.u^2) / omega1) - .biv2((ep.hat - sig.u^2) / omega1, ((ep.hat / omega2) + omega.u), rho.uw))
+      Eemu.cond <- 2 * (F1i - F2i)^(-1) * exp(0.5 * omega_u^2 + (omega_u /
+        omega2) * ep_hat) *
+        (pnorm((ep_hat - sig_u^2) / omega1) - .biv2(
+          (ep_hat - sig_u^2) / omega1,
+          ((ep_hat / omega2) + omega_u), rho_uw
+        ))
 
-      Eewmu.cond <- exp(((sig.w^2 + sig.u^2) / s^2) * (ep.hat + 0.5 * sig.v^2)) *
-        (.biv2((ep.hat + sig.v^2) / omega1, 0, rho1) - .biv2((ep.hat + sig.v^2) / omega2, 0, rho2)) / Di
+      Eewmu.cond <- exp(((sig_w^2 + sig_u^2) / s^2) * (ep_hat + 0.5 * sig_v^
+        2)) *
+        (.biv2(
+          (ep_hat + sig_v^2) / omega1, 0,
+          rho1
+        ) - .biv2((ep_hat + sig_v^2) / omega2, 0, rho2)) / Di
 
-      Eeumw.cond <- exp(((sig.w^2 + sig.u^2) / s^2) * (0.5 * sig.v^2 - ep.hat)) *
-        (.biv2((ep.hat - sig.v^2) / omega1, 0, rho1) - .biv2((ep.hat - sig.v^2) / omega2, 0, rho2)) / Di
+      Eeumw.cond <- exp(((sig_w^2 + sig_u^2) / s^2) * (0.5 * sig_v^2 -
+        ep_hat)) *
+        (.biv2(
+          (ep_hat - sig_v^2) / omega1, 0,
+          rho1
+        ) - .biv2((ep_hat - sig_v^2) / omega2, 0, rho2)) / Di
 
       M1 <- 1 - Eemw.cond
       M2 <- Eeu.cond - 1
@@ -762,14 +875,16 @@ ttsfm <- function(formula,
       M10 <- 1 - Eeumw.cond
 
       list(
-        M1 = M1, M2 = M2, M5 = M5, M6 = M6, M7 = M7, M10 = M10, Eew.cond = Eew.cond, Eemw.cond = Eemw.cond,
-        Eeu.cond = Eeu.cond, Eemu.cond = Eemu.cond, Eewmu.cond = Eewmu.cond, Eeumw.cond = Eeumw.cond
+        M1 = M1, M2 = M2, M5 = M5, M6 = M6, M7 = M7, M10 = M10,
+        Eew.cond = Eew.cond, Eemw.cond = Eemw.cond,
+        Eeu.cond = Eeu.cond, Eemu.cond = Eemu.cond, Eewmu.cond = Eewmu.cond,
+        Eeumw.cond = Eeumw.cond
       )
     }
 
-    metric.hn.res <- tryCatch(metrics.hn(p = opt$par), error = function(e) NULL)
+    metric_hn_res <- tryCatch(metrics_hn(p = opt$par), error = function(e) NULL)
 
-    return(.finish(fn, out, opt, RP, End.Time, start_v, metric.hn.res))
+    .finish(fn, out, opt, RP, end_time, start_v, metric_hn_res)
   } else if (model_name == "TTNLS") {
     ## Two-tier stochastic frontier via nonlinear least squares.
     fn <- function(p, per_obs = FALSE) {
@@ -799,21 +914,22 @@ ttsfm <- function(formula,
       ss[is.infinite(ss)] <- sqrt(.Machine$double.xmax / length(ss))
       ss[is.nan(ss)] <- sqrt(.Machine$double.xmax / length(ss))
 
-      return(sum(ss))
+      sum(ss)
     }
 
-    Start.Time <- start.time()
+    start_time <- .start_time()
 
     fn <- .with_units(fn, .tt_units)
-    Opt <- .tt_optimize(fn, start_v, formula, n_x_vars, n_z_vars, n_zp_vars, n_zv_vars,
+    stages <- .tt_optimize(fn, start_v, formula, n_x_vars, n_z_vars, n_zp_vars,
+      n_zv_vars,
       maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
       maxit.psoptim = maxit.psoptim, PSopt = PSopt, maxit.optim = maxit.optim,
       optHessian = optHessian, Method = Method, verbose = verbose
     )
-    opt <- Opt$opt
-    start_v <- Opt$start_v
+    opt <- stages$opt
+    start_v <- stages$start_v
 
-    End.Time <- end.time(Start.Time)
+    end_time <- .end_time(start_time)
 
     .tt_warn_convergence(opt, optHessian, model_name, fn)
     st_err <- rep(NA, length(opt$par))
@@ -829,18 +945,30 @@ ttsfm <- function(formula,
         H_b <- opt$hessian[1:n_x_vars, 1:n_x_vars, drop = FALSE]
         df_res <- length(as.numeric(Y)) - n_x_vars
         s2 <- if (df_res > 0) as.numeric(opt$value) / df_res else NA_real_
-        st_err[1:n_x_vars] <- tryCatch(suppressWarnings(sqrt(diag(2 * s2 * solve(H_b)))),
+        st_err[1:n_x_vars] <- tryCatch(
+          suppressWarnings(sqrt(diag(2 * s2 *
+            solve(H_b)))),
           error = function(e) rep(NA_real_, n_x_vars)
         )
       }
     }
 
     if (any(is.finite(opt$par[nls_unident]))) {
-      warning("ttsfm(model_name = \"TTNLS\"): nonlinear least squares identifies the ",
-        "frontier slopes and the composite (intercept + sigma_w - sigma_u) only. ",
+      warning("ttsfm(model_name = \"TTNLS\"): nonlinear least squares ",
+        "identifies the ",
+        paste0(
+          "frontier slopes and the composite (intercept + sigma_w - ",
+          "sigma_u) only. "
+        ),
         "sigma_v, sigma_u and sigma_w are not separately identified by the ",
-        "sum-of-squares objective and are returned as NA; the reported intercept ",
-        "absorbs sigma_w - sigma_u. Use model_name = \"TTNE\" or \"TTHN\" if the ",
+        paste0(
+          "sum-of-squares objective and are returned as NA; the ",
+          "reported intercept "
+        ),
+        paste0(
+          "absorbs sigma_w - sigma_u. Use model_name = \"TTNE\" or ",
+          "\"TTHN\" if the "
+        ),
         "individual scales are needed.",
         call. = FALSE
       )
@@ -861,66 +989,101 @@ ttsfm <- function(formula,
 
     ## Information-deficiency metrics: unlike TTNE/TTHN these are direct
     ## functions of sigma_u/sigma_w only, not conditional on epsilon.
-    metrics.nls <- function(p, zu = data_z_vars, zw = data_zp_vars) {
+    metrics_nls <- function(p, zu = data_z_vars, zw = data_zp_vars) {
       nr <- ncol(data_i_vars)
       nzu <- ncol(zu)
       nzw <- ncol(zw)
-      sig.u <- .z_sigma(zu %*% p[(nr + 2):(nr + nzu + 1)])
-      sig.w <- .z_sigma(zw %*% p[(nr + nzu + 2):(nr + nzu + nzw + 1)])
+      sig_u <- .z_sigma(zu %*% p[(nr + 2):(nr + nzu + 1)])
+      sig_w <- .z_sigma(zw %*% p[(nr + nzu + 2):(nr + nzu + nzw + 1)])
 
       list(
-        M1  = 1 - exp(-sig.w),
-        M2  = exp(sig.u) - 1,
-        M5  = exp(sig.w) - 1,
-        M6  = 1 - exp(-sig.u),
-        M7  = exp(sig.w - sig.u) - 1,
-        M10 = 1 - exp(sig.u - sig.w)
+        M1  = 1 - exp(-sig_w),
+        M2  = exp(sig_u) - 1,
+        M5  = exp(sig_w) - 1,
+        M6  = 1 - exp(-sig_u),
+        M7  = exp(sig_w - sig_u) - 1,
+        M10 = 1 - exp(sig_u - sig_w)
       )
     }
 
-    metric.nls.res <- tryCatch(metrics.nls(p = opt$par), error = function(e) NULL)
+    metric_nls_res <- tryCatch(metrics_nls(p = opt$par),
+      error = function(e) NULL
+    )
 
-    results <- list(t(out), c(opt), End.Time, start_v, model_name, formula, out["par", ], out["st_err", ], out["t-val", ], metric.nls.res, call)
+    results <- list(
+      t(out), c(opt), end_time, start_v, model_name, formula,
+      out["par", ], out["st_err", ], out["t-val", ], metric_nls_res, call
+    )
     class(results) <- "sfareg"
-    names(results) <- c("out", "opt", "total_time", "start_v", "model_name", "formula", "coefficients", "std.errors", "t.values", "metrics", "call")
+    names(results) <- c(
+      "out", "opt", "total_time", "start_v", "model_name",
+      "formula", "coefficients", "std.errors", "t.values", "metrics", "call"
+    )
     results$inefdec <- isTRUE(inefdec)
     results$z_link <- z_link
     results$nobs <- length(as.numeric(Y))
     results$anchor_resid <- .sfa_anchor_resid(data_i_vars, Y)
-    return(.sfa_keep_data(results, data_supplied))
+    .sfa_keep_data(results, data_supplied)
   } else {
     stop(paste0(
-      "model_name '", model_name, "' is a recognized choice for ttsfm() but has no implementation branch. ",
+      "model_name '", model_name, "' is a recognized choice for ttsfm() but ",
+      "has no implementation branch. ",
       "Valid, implemented options are: 'TTNE', 'TTHN', 'TTNLS'."
     ), call. = FALSE)
   }
 }
 
 ## The three optimizer stages of every ttsfm() model. Each slot outside the
-## sigma_v block takes the window [min(those slots) - differ, start_v[j] + differ].
-.tt_optimize <- function(fn, start_v, formula, n_x_vars, n_z_vars, n_zp_vars, n_zv_vars, ...) {
+## sigma_v block takes the window [min(those slots) - differ, start_v[j] +
+## differ].
+.tt_optimize <- function(
+  fn, start_v, formula, n_x_vars, n_z_vars, n_zp_vars,
+  n_zv_vars, ...
+) {
   prep <- list(n_x_vars = n_x_vars, n_z_vars = n_z_vars, n_zp_vars = n_zp_vars)
   iv <- n_x_vars + seq_len(n_zv_vars)
   .sfa_staged_optimize(fn, start_v, lower = function(s, differ) {
     ## .generate_sfa_bounds() leads with two slots for sigma_v and sigma_r.
     base <- .generate_sfa_bounds(formula, prep,
-      inf_sub = if (is.null(differ)) -Inf else min(s[-iv]) - differ)[-c(1:2)]
-    append(base, if (is.null(differ)) rep(-Inf, n_zv_vars) else s[iv] - differ, after = n_x_vars)
+      inf_sub = if (is.null(differ)) -Inf else min(s[-iv]) - differ
+    )[-c(1:2)]
+    append(base, if (is.null(differ)) rep(-Inf, n_zv_vars) else s[iv] - differ,
+      after = n_x_vars
+    )
   }, ...)
 }
 
-## A non-zero code is reported, not a reason to discard the fit: opt.optim()
+## A non-zero code is reported, not a reason to discard the fit: .opt_optim()
 ## already rebuilds a FAILED stage 3, and L-BFGS-B returns code 52 at a
 ## discontinuity having improved the objective.
 .tt_warn_convergence <- function(opt, optHessian, model_name, fn = NULL) {
   if (optHessian == TRUE && !is.null(opt$convergence) && opt$convergence != 0) {
-    ## Codes 51/52 vary by platform at one optimum (#190): skip a stationary one.
+    ## Codes 51/52 vary by platform at one optimum (#190): skip a stationary
+    ## one.
     if (opt$convergence %in% c(51L, 52L) && !is.null(fn) &&
       isTRUE(.tt_stationary(fn, opt$par, opt$hessian, opt$value))) {
       return(invisible(FALSE))
     }
     warning(sprintf(
-      "ttsfm() %s: the final optimizer stage returned a non-zero convergence code (optim() message: \"%s\"). L-BFGS-B reports this whenever its line search meets a discontinuity, usually having improved the objective, so the estimates below are reported rather than discarded. Check them, and consider a different formula, starting values or seed.",
+      paste0(
+        "ttsfm() %s: the final optimizer stage returned a non-zero ",
+        paste0(
+          "convergence code (optim() message: \"%s\"). L-BFGS-B ",
+          paste0(
+            "reports this whenever its line search meets a ",
+            paste0(
+              "discontinuity, usually having improved the objective, ",
+              paste0(
+                "so the estimates below are reported rather than ",
+                paste0(
+                  "discarded. Check them, and consider a different ",
+                  "formula, starting values or seed."
+                )
+              )
+            )
+          )
+        )
+      ),
       model_name, if (!is.null(opt$message)) opt$message else "unknown"
     ), call. = FALSE)
   }
@@ -946,7 +1109,9 @@ ttsfm <- function(formula,
     (f1(par + e) - f1(par - e)) / (2 * h[i])
   }, numeric(1))
   ch <- tryCatch(chol((hess + t(hess)) / 2), error = function(e) NULL)
-  if (!all(is.finite(g)) || is.null(ch)) return(FALSE)
+  if (!all(is.finite(g)) || is.null(ch)) {
+    return(FALSE)
+  }
   dec <- sum(backsolve(ch, g, transpose = TRUE)^2) / 2
   is.finite(dec) && dec <= sqrt(.Machine$double.eps) * max(1, abs(val))
 }

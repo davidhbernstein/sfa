@@ -28,31 +28,31 @@
 
 ## model_name -> the response column and formula that identifies it.
 .sfm_specs <- list(
-  NHN = "y_pcs ~ x1 + x2",        NHN_Z = "y_pcs_z ~ x1 + x2 | z",
-  NE = "y_pcs_e ~ x1 + x2",       NE_Z  = "y_pcs_ez ~ x1 + x2 | z",
-  NR = "y_pcs_r ~ x1 + x2",       THT   = "y_pcs_t ~ x1 + x2",
-  NTN = "y_pcs_tn ~ x1 + x2",     NG    = "y_pcs_g ~ x1 + x2",
-  NNAK = "y_pcs_nak ~ x1 + x2",   NU    = "y_pcs_u ~ x1 + x2",
-  NGE = "y_pcs_ge ~ x1 + x2",     NLN   = "y_pcs_ln ~ x1 + x2",
-  NW = "y_pcs_wb ~ x1 + x2",      tHN   = "y_pcs_thn ~ x1 + x2",
-  TSL = "y_pcs_tsl ~ x1 + x2",    NGB2  = "y_pcs ~ x1 + x2",
+  NHN = "y_pcs ~ x1 + x2", NHN_Z = "y_pcs_z ~ x1 + x2 | z",
+  NE = "y_pcs_e ~ x1 + x2", NE_Z = "y_pcs_ez ~ x1 + x2 | z",
+  NR = "y_pcs_r ~ x1 + x2", THT = "y_pcs_t ~ x1 + x2",
+  NTN = "y_pcs_tn ~ x1 + x2", NG = "y_pcs_g ~ x1 + x2",
+  NNAK = "y_pcs_nak ~ x1 + x2", NU = "y_pcs_u ~ x1 + x2",
+  NGE = "y_pcs_ge ~ x1 + x2", NLN = "y_pcs_ln ~ x1 + x2",
+  NW = "y_pcs_wb ~ x1 + x2", tHN = "y_pcs_thn ~ x1 + x2",
+  TSL = "y_pcs_tsl ~ x1 + x2", NGB2 = "y_pcs ~ x1 + x2",
   ## NB refuses to fit continuous data by design; its refusal is tested in
   ## test-nb.R. There is no fitted object here to check a layout on.
   NB = NA_character_
 )
 
 .psfm_specs <- list(
-  TFE = "y_tfe ~ x1_w + x2_w",        TFE_WMLE = "y_tfe ~ x1_w + x2_w",
+  TFE = "y_tfe ~ x1_w + x2_w", TFE_WMLE = "y_tfe ~ x1_w + x2_w",
   TFE_IL = "y_tfe ~ x1_w + x2_w",
-  SSFE = "y_ssfe ~ x1 + x2",          FD = "y_fd ~ x_fd | z_fd",
-  TRE = "y_tre ~ x1 + x2",            GTRE = "y_gtre ~ x1 + x2",
-  GTRE_FML = "y_gtre ~ x1 + x2",      PL80 = "y_ssfe ~ x1 + x2",
-  PL80_MVTN = "y_pl_mvtn ~ x1 + x2",  BC92 = "y_bc92 ~ x1 + x2",
-  K1990 = "y_bc92 ~ x1 + x2",         K1990modified = "y_bc92 ~ x1 + x2",
+  SSFE = "y_ssfe ~ x1 + x2", FD = "y_fd ~ x_fd | z_fd",
+  TRE = "y_tre ~ x1 + x2", GTRE = "y_gtre ~ x1 + x2",
+  GTRE_FML = "y_gtre ~ x1 + x2", PL80 = "y_ssfe ~ x1 + x2",
+  PL80_MVTN = "y_pl_mvtn ~ x1 + x2", BC92 = "y_bc92 ~ x1 + x2",
+  K1990 = "y_bc92 ~ x1 + x2", K1990modified = "y_bc92 ~ x1 + x2",
   TRE_Z = "y_tre_z ~ x1 + x2 | z_gtre", GTRE_Z = "y_gtre_z ~ x1 + x2 | z_gtre",
-  GTRE_SEQ1 = "y_gtre ~ x1 + x2",     GTRE_SEQ2 = "y_gtre ~ x1 + x2",
-  SSRE = "y_ssfe ~ x1 + x2",          SSCRE = "y_ssfe ~ x1 + x2",
-  CSS = "y_ssfe ~ x1 + x2",           LS = "y_ssfe ~ x1 + x2",
+  GTRE_SEQ1 = "y_gtre ~ x1 + x2", GTRE_SEQ2 = "y_gtre ~ x1 + x2",
+  SSRE = "y_ssfe ~ x1 + x2", SSCRE = "y_ssfe ~ x1 + x2",
+  CSS = "y_ssfe ~ x1 + x2", LS = "y_ssfe ~ x1 + x2",
   KSS = "y_ssfe ~ x1 + x2"
 )
 
@@ -82,8 +82,10 @@ test_that("every psfm() model returns the documented p x 3 layout", {
   dp <- panel_small(t = 6, N = 50)
   for (m in names(.psfm_specs)) {
     extra <- if (identical(m, "GTRE")) ", estimator = 'sml'" else ""
-    code <- sprintf("psfm(%s, model_name = '%s', data = dp, individual = 'name'%s)",
-      .psfm_specs[[m]], m, extra)
+    code <- sprintf(
+      "psfm(%s, model_name = '%s', data = dp, individual = 'name'%s)",
+      .psfm_specs[[m]], m, extra
+    )
     fit <- suppressWarnings(eval(parse(text = code)[[1]]))
     .contract(fit, paste("psfm", m))
   }
@@ -93,17 +95,23 @@ test_that("the remaining entry points return the documented p x 3 layout", {
   skip_on_cran()
   d <- as.data.frame(cs_small(N = 300))
   .contract(suppressWarnings(
-    zsfm(y_zisf ~ x1 + x2, model_name = "ZISF", data = d)), "zsfm ZISF")
+    zsfm(y_zisf ~ x1 + x2, model_name = "ZISF", data = d)
+  ), "zsfm ZISF")
   .contract(suppressWarnings(
-    zsfm(y_zisf_z ~ x1 + x2 | z, model_name = "ZISF_Z", data = d)), "zsfm ZISF_Z")
+    zsfm(y_zisf_z ~ x1 + x2 | z, model_name = "ZISF_Z", data = d)
+  ), "zsfm ZISF_Z")
   .contract(suppressWarnings(
-    lcsfm(y_pcs ~ x1 + x2, model_name = "LCM", data = d)), "lcsfm LCM")
+    lcsfm(y_pcs ~ x1 + x2, model_name = "LCM", data = d)
+  ), "lcsfm LCM")
   .contract(suppressWarnings(
-    lcsfm(y_pcs ~ x1 + x2 | z, model_name = "LCM_Z", data = d)), "lcsfm LCM_Z")
+    lcsfm(y_pcs ~ x1 + x2 | z, model_name = "LCM_Z", data = d)
+  ), "lcsfm LCM_Z")
   .contract(suppressWarnings(
-    lcsfm(y_pcs ~ x1 + x2, model_name = "LCM_CN", data = d)), "lcsfm LCM_CN")
+    lcsfm(y_pcs ~ x1 + x2, model_name = "LCM_CN", data = d)
+  ), "lcsfm LCM_CN")
   for (m in c("TTNE", "TTHN", "TTNLS")) {
     .contract(suppressWarnings(
-      ttsfm(y_ttne ~ x1 + x2, model_name = m, data = d)), paste("ttsfm", m))
+      ttsfm(y_ttne ~ x1 + x2, model_name = m, data = d)
+    ), paste("ttsfm", m))
   }
 })

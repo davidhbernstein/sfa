@@ -1,0 +1,45 @@
+# Tidyverse style. lintr enforces the tidyverse_style rules that are not layout
+# (names, line length, T/F, seq_along, unused locals, ...); styler, the style
+# guide's own formatter, enforces the layout. Both are pinned so that a new
+# release changing their defaults cannot fail this job on unchanged code;
+# move the pins deliberately and restyle in the same pull request.
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+name: lint
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: lintr@3.4.0, styler@1.11.0, local::.
+          needs: lint
+
+      - name: lintr
+        run: |
+          lints <- lintr::lint_package()
+          print(lints)
+          if (length(lints) > 0L) quit(status = 1L)
+        shell: Rscript {0}
+
+      - name: styler
+        run: |
+          styler::style_pkg(
+            style = styler::tidyverse_style, filetype = "R",
+            exclude_dirs = c("inst", "vignettes"), dry = "fail"
+          )
+        shell: Rscript {0}
