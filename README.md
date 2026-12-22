@@ -22,7 +22,8 @@ whether the chosen specification is defensible; see
 Written by David H. Bernstein, Christopher F. Parmeter and Alexander D. Stead.
 
 Common questions, about installation, panel data, convergence, standard errors
-and efficiency scores, are answered in the [FAQ (PDF)](faq/sfa_faq.pdf). For a
+and efficiency scores, are answered in the
+[FAQ (PDF)](https://github.com/davidhbernstein/sfa/blob/main/faq/sfa_faq.pdf). For a
 first analysis from start to finish, see `vignette("getting_started")`.
 
 ## Installation
@@ -40,7 +41,7 @@ The development version from GitHub:
 remotes::install_github("davidhbernstein/sfa")
 ```
 
-The development version here is ahead of CRAN; see [`NEWS.md`](NEWS.md) for what
+The development version here is ahead of CRAN; see [`NEWS.md`](https://github.com/davidhbernstein/sfa/blob/main/NEWS.md) for what
 has changed, including one deliberate breaking change to `psfm(model_name = "TFE")`.
 
 ## Quick start
