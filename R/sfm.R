@@ -62,7 +62,8 @@ sfm <- function(formula,
   robust <- match.arg(robust)
   estimator <- match.arg(estimator)
   corner <- match.arg(corner)
-  ## Input-oriented inefficiency (#187) runs its own path; the default output path is untouched.
+  ## Input-oriented inefficiency (#187) runs its own path; the default output
+  ## path is untouched.
   .frontier_given <- !missing(frontier)
   orientation <- match.arg(orientation)
   frontier <- match.arg(frontier)
@@ -70,8 +71,10 @@ sfm <- function(formula,
     return(.sfm_input(call, parent.frame(), model_name, frontier, inputs))
   }
   if (.frontier_given || !is.null(inputs)) {
-    stop("sfm(): `frontier` and `inputs` describe input-oriented inefficiency; use them with ",
-      "orientation = \"input\".", call. = FALSE)
+    stop("sfm(): `frontier` and `inputs` describe input-oriented ",
+      "inefficiency; use them with orientation = \"input\".",
+      call. = FALSE
+    )
   }
   ## Defaults reproduce the previous behaviour exactly.
   z_link <- match.arg(z_link)
