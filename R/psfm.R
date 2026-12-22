@@ -76,20 +76,22 @@ psfm <- function(formula,
     }
   }
 
-  ## HETEROSKEDASTIC NOISE, for "FD" only.
+  ## HETEROSKEDASTIC NOISE, for "FD", and for "TRE"/"TRE_Z" by quadrature.
   if (!is.null(vhet)) {
     if (!inherits(vhet, "formula")) {
       stop("psfm(): `vhet` must be a one-sided formula, e.g. ~ z1 + z2.",
         call. = FALSE
       )
     }
-    if (!identical(model_name, "FD")) {
-      stop("psfm(): `vhet` is implemented for model_name \"FD\" only, not ",
-        dQuote(model_name), ". The first-difference likelihood carries the ",
-        "noise as a covariance matrix that can be built from per-observation ",
-        "variances; the simulated-ML families have no closed form once the ",
-        "noise varies within a firm, and the moment-based and fixed-effects ",
-        "estimators have no sigma_v in an objective at all.",
+    if (!model_name %in% c("FD", "TRE", "TRE_Z")) {
+      stop("psfm(): `vhet` is implemented for model_name \"FD\", \"TRE\" and ",
+        "\"TRE_Z\" only, not ", dQuote(model_name), ". The first-difference ",
+        "likelihood carries the noise as a covariance matrix built from ",
+        "per-observation variances, and TRE's exact likelihood is a one-dimensional ",
+        "integral whose integrand takes them directly; the simulated-ML families ",
+        "have no closed form once the noise varies within a firm, and the ",
+        "moment-based and fixed-effects estimators have no sigma_v in an ",
+        "objective at all.",
         call. = FALSE
       )
     }
@@ -207,6 +209,13 @@ psfm <- function(formula,
     .gauss_hermite_nodes(24L)
   } else {
     NULL
+  }
+  if (!is.null(vhet) && model_name %in% c("TRE", "TRE_Z") && is.null(.gh_quad)) {
+    stop("psfm(): `vhet` with model_name ", dQuote(model_name), " needs the exact ",
+      "likelihood, integration = \"quadrature\" (the default). The simulated ",
+      "likelihood is not implemented with per-observation noise.",
+      call. = FALSE
+    )
   }
 
   ## Optional torch evaluator for the stacked simulated likelihood (GTRE by
@@ -676,6 +685,94 @@ psfm <- function(formula,
     data_i_vars <- DR2$data_i_vars
   }
 
+  ## TRE with `vhet`: the exact likelihood with sigma_v per observation (#184).
+  ## Layout (sigu, Zv block, sigr, beta), the Zv block on log(sigma_v^2) as in "FD".
+  if (model_name == "TRE" && !is.null(vhet)) {
+    Zv <- .het_design(vhet, data, "vhet", caller = "psfm")
+    nzv <- ncol(Zv)
+    .yt <- as.numeric(data[, y_var])
+    .Xt <- as.matrix(data[, x_vars_vec, drop = FALSE])
+    .idt <- data[, individual]
+    .gt <- match(.idt, unique(.idt))
+    .sv_of <- function(d) sqrt(exp(pmin(as.numeric(Zv %*% d), .SFA_CONSTANTS$EXP_CLIP_UPPER)))
+    .bi <- nzv + 2L + seq_len(n_x_vars)
+    if (isTRUE(is.numeric(start_val))) {
+      start_v <- start_val
+    } else {
+      .su0 <- start_v[1] * start_v[2] / sqrt(1 + start_v[1]^2)
+      start_v <- unname(c(.su0, .het_block_start(Zv, .su0 / start_v[1], "var"), start_v[3],
+        start_v[-(1:3)]))
+    }
+    if (length(start_v) != 2L + nzv + n_x_vars) {
+      stop("psfm(): `start_val` for \"TRE\" with `vhet` needs ", 2L + nzv + n_x_vars,
+        " values (sigu, the ", nzv, " Zv coefficients, sigr, then the frontier), not ",
+        length(start_v), ".", call. = FALSE)
+    }
+    out <- matrix(0, nrow = 3, ncol = length(start_v))
+    rownames(out) <- c("par", "st_err", "t-val")
+    .out_cols(out) <- c("sigu", paste0("Zv.", colnames(Zv)), "sigr", colnames(data_x))
+
+    fn <- .tre_quad_objective(
+      unpack = function(x) {
+        sv <- .sv_of(x[1L + seq_len(nzv)])
+        list(beta = x[.bi], lam = x[1] / sv, sig = sqrt(x[1]^2 + sv^2), sig_r = x[nzv + 2L])
+      },
+      positive = 1L, y = .yt, X = .Xt, gid = .gt, N = N, inefdec_n = inefdec_n, gh = .gh_quad,
+      bail = sqrt(.SFA_CONSTANTS$MAX_VALUE),
+      cap = function(x) sqrt(.SFA_CONSTANTS$MAX_VALUE / length(x))
+    )
+    fn <- .with_units(fn, c(.uy, .unit_z(Zv), .uy, .ub))
+    .lo_fix <- c(.SFA_CONSTANTS$MIN_POSITIVE, rep(-Inf, nzv), .SFA_CONSTANTS$MIN_POSITIVE,
+      rep(-Inf, n_x_vars))
+    .run_tre_v <- function(sv) {
+      .sfa_staged_optimize(fn, sv,
+        lower = function(s, differ) {
+          if (is.null(differ)) return(.lo_fix)
+          pmax(.lo_fix, c(-Inf, s[1L + seq_len(nzv)] - differ, -Inf, s[.bi] - differ))
+        },
+        maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
+        maxit.psoptim = maxit.psoptim, PSopt = PSopt, maxit.optim = maxit.optim,
+        optHessian = optHessian, Method = Method, verbose = verbose
+      )
+    }
+    Start.Time <- start.time()
+    start0 <- start_v
+    Opt <- .run_tre_v(start_v)
+    ## sigma_r collapsed to 0: restart off the boundary (A113).
+    if (isFALSE(is.numeric(start_val))) {
+      .rs <- .tre_sigr_restart(Opt$opt, fn, .run_tre_v, idx = nzv + 2L, ref = abs(Opt$opt$par[1]),
+        cands = c(abs(start0[nzv + 2L]), 0.5 * abs(Opt$opt$par[1]), abs(Opt$opt$par[1])))
+      if (!is.null(.rs)) Opt <- .rs
+    }
+    opt <- Opt$opt
+    start_v <- Opt$start_v
+    End.Time <- end.time(Start.Time)
+
+    .ft <- .psfm_fill_out(out, opt, optHessian, model_name, unusable = .hessian_unusable(opt$hessian),
+      lower = .lo_fix, units = .units(fn, length(opt$par)))
+    out <- .ft$out
+    .sm <- .ft$sm
+
+    ## The TRE posterior with each observation's own sigma_v.
+    .sv_hat <- .sv_of(opt$par[1L + seq_len(nzv)])
+    eps_hat <- inefdec_n * (.yt - as.vector(.Xt %*% opt$par[.bi]))
+    .te <- .tre_posterior_te(eps_hat, .idt, opt$par[1], .sv_hat, opt$par[nzv + 2L])
+
+    results <- .psfm_re_results(out, opt, data, End.Time, start_v, model_name, formula,
+      U = .te$U, call = call)
+    results$inefdec <- isTRUE(inefdec)
+    results$u_hat <- .te$u
+    results$vhet <- vhet
+    results$sigma_v <- .sv_hat
+    if (!is.null(.sm)) results$se_unresolved <- .sm
+    if (!is.null(.ft$se_at_bound)) results$se_at_bound <- .ft$se_at_bound
+    results$integration <- integration
+    if (isTRUE(keep_objective)) {
+      results$objective <- fn
+      results$n_units <- N
+    }
+    return(results)
+  }
   if (model_name %in% c("GTRE", "TRE")) {
     R <- DR2$R
     R_H <- DR2$R_H
@@ -1268,6 +1365,102 @@ psfm <- function(formula,
 
     if (isTRUE(keep_objective)) results$objective <- fn
     if (isTRUE(keep_objective)) results$n_units <- N
+    return(results)
+  }
+  ## TRE_Z with `vhet` (#184): layout (Zv block, sigr, beta, z), the Zv block in
+  ## "TRE_Z"'s sigv slot, on log(sigma_v^2) like the z block.
+  if (model_name == "TRE_Z" && !is.null(vhet)) {
+    .Zu <- .make_var_design(data, z_vars)
+    Zv <- .het_design(vhet, data, "vhet", caller = "psfm")
+    nzv <- ncol(Zv)
+    .yt <- as.numeric(data[, y_var])
+    .Xt <- as.matrix(data[, x_vars_vec, drop = FALSE])
+    .Zt <- .Zu
+    .idt <- data[, individual]
+    .gt <- match(.idt, unique(.idt))
+    .sv_of <- function(d) sqrt(exp(pmin(as.numeric(Zv %*% d), .SFA_CONSTANTS$EXP_CLIP_UPPER)))
+    .ri <- nzv + 1L
+    .bi <- nzv + 1L + seq_len(n_x_vars)
+    .zi <- nzv + 1L + n_x_vars + seq_len(n_z_vars)
+    if (isTRUE(is.numeric(start_val))) {
+      start_v <- start_val
+    } else {
+      start_v <- unname(c(.het_block_start(Zv, sigma_v, "var"), sigma_r,
+        if (!is.na(beta_0_st)) beta_0, beta_hat, .delta0(.Zu, 2 * log(.uy))))
+    }
+    if (length(start_v) != 1L + nzv + n_x_vars + n_z_vars) {
+      stop("psfm(): `start_val` for \"TRE_Z\" with `vhet` needs ",
+        1L + nzv + n_x_vars + n_z_vars, " values (the ", nzv, " Zv coefficients, sigr, ",
+        "the frontier, then the z block), not ", length(start_v), ".", call. = FALSE)
+    }
+    out <- matrix(0, nrow = 3, ncol = length(start_v))
+    rownames(out) <- c("par", "st_err", "t-val")
+    .out_cols(out) <- c(paste0("Zv.", colnames(Zv)), "sigr", colnames(data_x), z_vars)
+
+    fn <- .tre_quad_objective(
+      unpack = function(x) {
+        sv <- .sv_of(x[seq_len(nzv)])
+        su <- sqrt(exp(as.vector(.Zt %*% x[.zi])))
+        list(beta = x[.bi], lam = su / sv, sig = sqrt(sv^2 + su^2), sig_r = x[.ri])
+      },
+      positive = .ri, y = .yt, X = .Xt, gid = .gt, N = N, inefdec_n = inefdec_n, gh = .gh_quad,
+      bail = (.SFA_CONSTANTS$MAX_VALUE)^.1, cap = function(x) (.SFA_CONSTANTS$MAX_VALUE)^.1
+    )
+    fn <- .with_units(fn, c(.unit_z(Zv), .uy, .ub, .unit_z(.Zu)))
+    .lo_fix <- c(rep(-Inf, nzv), .SFA_CONSTANTS$MIN_POSITIVE, rep(-Inf, n_x_vars + n_z_vars))
+    .run_tre_zv <- function(sv) {
+      .sfa_staged_optimize(fn, sv,
+        lower = function(s, differ) {
+          if (is.null(differ)) return(.lo_fix)
+          pmax(.lo_fix, replace(s - differ, .ri, -Inf))
+        },
+        maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
+        maxit.psoptim = maxit.psoptim, PSopt = PSopt, maxit.optim = maxit.optim,
+        optHessian = optHessian, Method = Method, verbose = verbose
+      )
+    }
+    Start.Time <- start.time()
+    start0 <- start_v
+    Opt <- .run_tre_zv(start_v)
+    ## sigma_r collapsed to 0: restart off the boundary (A113), against the median sigma_v.
+    if (isFALSE(is.numeric(start_val))) {
+      .svm <- stats::median(.sv_of(Opt$opt$par[seq_len(nzv)]))
+      .rs <- .tre_sigr_restart(Opt$opt, fn, .run_tre_zv, idx = .ri, ref = .svm,
+        cands = c(abs(start0[.ri]), 0.5 * .svm, .svm))
+      if (!is.null(.rs)) Opt <- .rs
+    }
+    opt <- Opt$opt
+    start_v <- Opt$start_v
+    End.Time <- end.time(Start.Time)
+
+    .ft <- .psfm_fill_out(out, opt, optHessian, model_name, unusable = .hessian_unusable(opt$hessian),
+      lower = .lo_fix, units = .units(fn, length(opt$par)))
+    out <- .ft$out
+    .sm <- .ft$sm
+    if (length(colnames(out)[which(colnames(out) == "(Intercept)")]) == 2) {
+      colnames(out)[which(colnames(out) == "(Intercept)")] <- c("(Intercept x)", "(Intercept u)")
+    }
+
+    .sv_hat <- .sv_of(opt$par[seq_len(nzv)])
+    .su_hat <- sqrt(exp(as.vector(.Zt %*% opt$par[.zi])))
+    eps_hat <- inefdec_n * (.yt - as.vector(.Xt %*% opt$par[.bi]))
+    .te <- .tre_posterior_te(eps_hat, .idt, .su_hat, .sv_hat, opt$par[.ri])
+
+    results <- .psfm_re_results(out, opt, data, End.Time, start_v, model_name, formula,
+      U = .te$U, call = call)
+    results$inefdec <- isTRUE(inefdec)
+    results$u_hat <- .te$u
+    results$vhet <- vhet
+    results$sigma_v <- .sv_hat
+    if (!is.null(.sm)) results$se_unresolved <- .sm
+    if (!is.null(.ft$se_at_bound)) results$se_at_bound <- .ft$se_at_bound
+    results$z_spec <- .psfm_z_spec(data, z_vars, out["par", ], "halfnormal",
+                                   anchor = 2L + nzv + n_x_vars)
+    results$integration <- integration
+    if (isTRUE(keep_objective)) {
+      results$objective <- fn
+      results$n_units <- N
+    }
     return(results)
   }
   if (model_name == "TRE_Z") {
