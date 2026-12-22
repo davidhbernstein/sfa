@@ -383,3 +383,27 @@ test_that("print() and summary() say when a scale is on the boundary", {
   ## A model with none of these fields must not error on the missing ones.
   expect_silent(sfa:::.sfa_report_boundary(structure(list(), class = "sfareg")))
 })
+
+test_that("a collapsed persistent scale reports no standard error (#209)", {
+  skip_on_cran()
+  d <- as.data.frame(data_gen_p(
+    t = 6, N = 200, rand = 1005, sig_u = 1, sig_v = 0.3,
+    sig_r = 0.2, sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5
+  ))
+  for (est in c("fiml", "sml")) {
+    f <- suppressWarnings(psfm(y_gtre ~ x1 + x2,
+      model_name = "GTRE", data = d, individual = "name", estimator = est,
+      halton_num = 50, rand.gtre = 7L
+    ))
+    expect_true(f$sigh_at_bound, info = est)
+    expect_true("sigh" %in% f$se_at_bound, info = est)
+    expect_true(all(is.na(f$out["sigh", c("st_err", "t-val")])), info = est)
+    expect_true(all(is.na(suppressWarnings(confint(f))["sigh", ])), info = est)
+    rest <- setdiff(rownames(f$out), "sigh")
+    expect_true(all(is.finite(f$out[rest, "st_err"])), info = est)
+    expect_equal(
+      sqrt(diag(suppressWarnings(vcov(f))))[rest], f$out[rest, "st_err"],
+      tolerance = 1e-3, info = est
+    )
+  }
+})

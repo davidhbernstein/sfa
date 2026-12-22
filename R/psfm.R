@@ -1204,10 +1204,17 @@ psfm <- function(formula,
     }
 
     .ft <- .psfm_fill_out(out, opt, optHessian, model_name,
-      unusable = .hessian_unusable(opt$hessian)
+      unusable = .hessian_unusable(opt$hessian),
+      ## layout (lambda, sigma, sigr, sigh, ...)
+      collapsed = if (model_name == "GTRE") {
+        2L + which(vapply(opt$par[3:4], function(s) {
+          isTRUE(.panel_scale_at_bound(s, opt$par[2]))
+        }, logical(1)))
+      }
     )
     out <- .ft$out
     .sm <- .ft$sm
+    .se_at_bound <- .ft$se_at_bound
 
     ## TE Measurements : GTRE
     if (model_name == "GTRE") {
@@ -1258,6 +1265,7 @@ psfm <- function(formula,
     # E[u_it | e_i], same posterior as U
     if (model_name == "TRE") results$u_hat <- u_hat
     if (!is.null(.sm)) results$se_unresolved <- .sm
+    if (!is.null(.se_at_bound)) results$se_at_bound <- .se_at_bound
 
     ## A persistent scale on the zero boundary. Reported, not suppressed: it is
     ## frequently the correct MLE rather than a failure -- see
@@ -2168,7 +2176,12 @@ psfm <- function(formula,
     end_time <- .end_time(start_time)
 
     .ft <- .psfm_fill_out(out, opt, optHessian, model_name,
-      unusable = .hessian_unusable(opt$hessian)
+      unusable = .hessian_unusable(opt$hessian),
+      ## the last four are (sigr, sigv, sigh, sigu)
+      collapsed = length(opt$par) - 4L + c(1L, 3L)[c(
+        isTRUE(.panel_scale_at_bound(.scales[1], .ref)),
+        isTRUE(.panel_scale_at_bound(.scales[3], .ref))
+      )]
     )
     out <- .ft$out
     .sm <- .ft$sm
@@ -2206,6 +2219,7 @@ psfm <- function(formula,
     ## Appended, not rebuilt: re-listing a long value vector against a
     ## long name vector to add one field is how a misalignment gets in.
     if (!is.null(.sm)) results$se_unresolved <- .sm
+    if (!is.null(.ft$se_at_bound)) results$se_at_bound <- .ft$se_at_bound
     if (!is.null(stationarity)) results$stationarity <- stationarity
 
     ## Same persistent-boundary check as the "sml" branch above. It matters
@@ -2640,6 +2654,14 @@ psfm <- function(formula,
     ## homoskedastic model.
     .sv2_block <- NULL
     .Zu <- as.matrix(as.data.frame(data)[, z_vars, drop = FALSE])
+    if (.ms_k > 0L && !ncol(.Zu)) {
+      stop("psfm(model_name = \"FD\"): multistart searches the flat ridge in ",
+        "(sig_u2, mu, delta), and this fit has no scaling variable, so there ",
+        "is no delta to search over. Add a scaling variable after the pipe ",
+        "(or in `scaling`), or leave multistart = FALSE.",
+        call. = FALSE
+      )
+    }
     if (isTRUE(is.numeric(start_val))) {
       start_v <- start_val
     } else {
@@ -3072,6 +3094,19 @@ psfm <- function(formula,
     sigmaSq_hr <- gs_alp[["sigmaSq"]]
     se_eps <- gs_se(fit_eps)
     se_alp <- gs_se(fit_alp)
+    .no_uv <- .no_composite_variance(sigmaSq_uv, sigmaSq_hr)
+    .no_hr <- .no_composite_variance(sigmaSq_hr, sigmaSq_uv)
+    if (.no_uv) {
+      gamma_uv <- lambda_ratio <- NA_real_
+      sigmaSq_uv <- Sigma <- 0
+      se_eps[] <- NA_real_
+    }
+    if (.no_hr) {
+      gamma_hr <- NA_real_
+      sigmaSq_hr <- 0
+      se_alp[] <- NA_real_
+    }
+    .warn_no_composite_variance("GTRE_SEQ1", .no_uv, .no_hr)
     gamma_uv_se <- se_eps[1]
     sigma_sq_uv_se <- se_eps[2]
     gamma_hr_se <- se_alp[1]
@@ -3520,9 +3555,14 @@ psfm <- function(formula,
     sd_v <- sqrt((1 - gamma_uv) * sigmaSq_uv)
     sd_h <- sqrt(gamma_hr * sigmaSq_hr)
     sd_r <- sqrt((1 - gamma_hr) * sigmaSq_hr)
+    .no_uv <- .no_composite_variance(sigmaSq_uv, sigmaSq_hr)
+    .no_hr <- .no_composite_variance(sigmaSq_hr, sigmaSq_uv)
+    if (.no_uv) sd_u <- sd_v <- 0
+    if (.no_hr) sd_h <- sd_r <- 0
+    .warn_no_composite_variance("GTRE_SEQ2", .no_uv, .no_hr)
     ## Was sigma_u/sigma_v -- the start_panel() values from a DIFFERENT
     ## (likelihood) decomposition, reported beside SEQ2's own moment sigmas.
-    lambda_ratio <- sd_u / sd_v
+    lambda_ratio <- if (.no_uv) NA_real_ else sd_u / sd_v
     Sigma <- sqrt(sigmaSq_uv)
 
     other_parms <- as.matrix(c(
@@ -3710,7 +3750,7 @@ psfm <- function(formula,
     if (val[j] < val[1L] - 1e-6) b <- j
   }
   starts <- data.frame(
-    start = c("default", paste("grid", seq_along(sel))),
+    start = c("default", if (length(sel)) paste("grid", seq_along(sel))),
     grid_objective = c(NA_real_, g[sel]), objective = val,
     convergence = as.integer(conv), chosen = seq_along(val) == b
   )

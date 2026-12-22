@@ -2409,6 +2409,36 @@
 }
 
 
+## TRUE when one composite error of a two-step GTRE fit has no variance, up to
+## rounding error relative to the other.
+.no_composite_variance <- function(s2, other) {
+  is.finite(s2) && s2 <= 1e-12 * max(other, 0, na.rm = TRUE)
+}
+
+.warn_no_composite_variance <- function(model_name, uv, hr) {
+  one <- function(what, gamma, s2, scales) {
+    warning("psfm(model_name = \"", model_name, "\"): the ", what, " ",
+      "variance is estimated as zero in this sample, so ", s2, " and both ",
+      "scales behind it (", scales, ") are zero and ", gamma, ", the ",
+      "inefficiency share of that variance, is not identified. It is ",
+      "reported as NA.",
+      call. = FALSE
+    )
+  }
+  if (hr) {
+    one(
+      "between-firm (persistent)", "gamma_hr", "sigmaSq_hr",
+      "sigma_h and sigma_r"
+    )
+  }
+  if (uv) {
+    one(
+      "within-firm (transient)", "gamma_uv", "sigmaSq_uv",
+      "sigma_u and sigma_v"
+    )
+  }
+}
+
 ## Helper: the GTRE two-step (moment) decomposition
 .gtre_two_step <- function(epsilon_hat, alpha_hat, beta_0_st, inefdec_n = 1) {
   ## pi - 4 < 0, so k < 0 and k*m3 >= 0 given the min(0, .) truncation below;
@@ -2429,6 +2459,9 @@
   }
   e <- lvl(inefdec_n * as.numeric(epsilon_hat))
   a <- lvl(inefdec_n * as.numeric(alpha_hat))
+  ## No variation in a series: its inefficiency share is 0/0.
+  if (.no_composite_variance(e$sigmaSq, a$sigmaSq)) e$gamma <- NA_real_
+  if (.no_composite_variance(a$sigmaSq, e$sigmaSq)) a$gamma <- NA_real_
   list(
     gamma_uv = e$gamma, sigmaSq_uv = e$sigmaSq,
     gamma_hr = a$gamma, sigmaSq_hr = a$sigmaSq,
@@ -4144,6 +4177,72 @@
   )
 }
 
+## Random-effects GLS (Swamy and Arora; Baltagi and Chang 1994 for unbalanced
+## panels) when the between design is rank deficient, as with firm means or
+## year dummies. plm inverts the between cross-product, so it stops on an
+## unbalanced panel; here every degree of freedom is a rank. NULL when a
+## coefficient is not identified.
+.re_gls_rank <- function(formula_x, data) {
+  df <- as.data.frame(data)
+  idx <- tryCatch(as.data.frame(plm::index(data)), error = function(e) NULL)
+  if (is.null(idx) || nrow(idx) != nrow(df)) {
+    return(NULL)
+  }
+  yname <- .response_name(formula_x)
+  df <- tryCatch(.add_response_column(formula_x, df, yname),
+    error = function(e) NULL
+  )
+  if (is.null(df)) {
+    return(NULL)
+  }
+  vars_needed <- intersect(all.vars(formula_x), names(df))
+  ok <- stats::complete.cases(df[, c(vars_needed, yname), drop = FALSE])
+  X <- tryCatch(stats::model.matrix(formula_x, data = df[ok, , drop = FALSE]),
+    error = function(e) NULL
+  )
+  if (is.null(X) || !ncol(X) || nrow(X) != sum(ok)) {
+    return(NULL)
+  }
+  y <- as.numeric(df[[yname]][ok])
+  id <- as.character(idx[ok, 1])
+  firm <- match(id, unique(id))
+  t_i <- tabulate(firm)
+  n <- length(y)
+  n_firms <- length(t_i)
+  mean_x <- rowsum(X, firm) / t_i
+  mean_y <- as.numeric(rowsum(y, firm)) / t_i
+
+  within <- stats::lm.fit(
+    X - mean_x[firm, , drop = FALSE], y - mean_y[firm]
+  )
+  df_w <- n - n_firms - within$rank
+  between <- stats::lm.fit(sqrt(t_i) * mean_x, sqrt(t_i) * mean_y)
+  if (df_w <= 0 || n_firms <= between$rank) {
+    return(NULL)
+  }
+  s2_e <- sum(within$residuals^2) / df_w
+  ## trace of (sum T xx')^- (sum T^2 xx') over an orthonormal between basis
+  basis <- qr.Q(between$qr)[, seq_len(between$rank), drop = FALSE]
+  s2_a <- max(0, (sum(between$residuals^2) - (n_firms - between$rank) * s2_e) /
+    (n - sum(t_i * basis^2)))
+
+  theta <- 1 - sqrt(s2_e / (t_i * s2_a + s2_e))
+  gls <- stats::lm.fit(
+    X - (theta * mean_x)[firm, , drop = FALSE], y - (theta * mean_y)[firm]
+  )
+  if (gls$rank < ncol(X) || !all(is.finite(gls$coefficients))) {
+    return(NULL)
+  }
+  se <- sqrt(diag(chol2inv(gls$qr$qr)) * sum(gls$residuals^2) / (n - gls$rank))
+  raw <- as.numeric(mean_y - mean_x %*% gls$coefficients)
+  list(
+    coefficients = gls$coefficients,
+    std_err = stats::setNames(se, colnames(X)),
+    residuals = gls$residuals,
+    ranef = stats::setNames((1 - (1 - theta)^2) * raw, unique(id))
+  )
+}
+
 ## Rename a plm coefficient/SE vector fitted on .re_start_design()'s
 ## placeholder columns back to the original model-matrix column names.
 .remap_start_names <- function(v, map) {
@@ -4759,7 +4858,7 @@
 .psfm_fill_out <- function(
   out, opt, optHessian, model_name, unusable,
   inverse = .solve_hessian,
-  lower = NULL, units = attr(opt$hessian, "units")
+  lower = NULL, units = attr(opt$hessian, "units"), collapsed = NULL
 ) {
   ## A coordinate within optim()'s Hessian stencil of its lower bound was
   ## differenced across the domain penalty: no SE for it, the rest conditional
@@ -4769,6 +4868,9 @@
   } else {
     .hessian_stencil_at_bound(opt$par, lower, units = units)
   }
+  ## Scales the caller found on the zero boundary by the relative rule that
+  ## sets $sigh_at_bound and $sigr_at_bound.
+  if (!is.null(collapsed)) at_bound[collapsed] <- TRUE
   st_err <- if (unusable || optHessian == FALSE) {
     rep(NA, length(opt$par))
   } else {
