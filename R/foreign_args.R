@@ -178,10 +178,7 @@
       .sfa_rename("sim_seed", fun, has)
     }
   }),
-  lcmClasses = list(pkg = "sfaR", f = function(
-    v, fun,
-    has
-  ) {
+  lcmClasses = list(pkg = "sfaR", f = function(v, fun, has) {
     .sfa_rename("n_class", fun, has, "lcsfm")
   }),
   thet = list(pkg = "sfaR", f = function(v, fun, has) {

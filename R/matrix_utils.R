@@ -399,9 +399,8 @@
 
 
 ## log P(Z <= upper) for Z ~ N(0, I + c 11') as the integral over z of phi(z)
-## prod_t Phi(upper_t - sqrt(c) z),
-## by 10-node Gauss-Legendre on panels doubling out from the log-concave
-## integrand's mode.
+## prod_t Phi(upper_t - sqrt(c) z), by 10-node Gauss-Legendre on panels doubling
+## out from the log-concave integrand's mode.
 .log_mvn_cdf_rank1_panels <- function(upper, c, gl) {
   upper <- as.numeric(upper)
   if (length(upper) == 0L) {
@@ -558,12 +557,10 @@
     unique(c(all.vars(formula), individual)),
     names(data)
   )
-  df_est <- data[
-    stats::complete.cases(as.data.frame(data)[, vars_needed,
-      drop = FALSE
-    ]), ,
-    drop = FALSE
-  ]
+  rows_ok <- stats::complete.cases(
+    as.data.frame(data)[, vars_needed, drop = FALSE]
+  )
+  df_est <- data[rows_ok, , drop = FALSE]
 
   X <- tryCatch(stats::model.matrix(formula, data = df_est),
     error = function(e) NULL
@@ -1473,16 +1470,15 @@
 
   # Return as a formula, in the caller's formula environment so variables local
   # to the calling function still resolve
-  return(as.formula(paste(parts, collapse = " | "),
+  as.formula(paste(parts, collapse = " | "),
     env = environment(input_val)
-  ))
+  )
 }
 
 
 ## No model here has an offset slot: the design matrices are built by name, so
-## an
-## offset() term would be dropped without a word.
-## Only a call to offset() counts: a data column named `offset` is a regressor.
+## an offset() term would be dropped without a word. Only a call to offset()
+## counts: a data column named `offset` is a regressor.
 .reject_offset <- function(formula, fn) {
   has_offset_call <- function(e) {
     is.call(e) && (identical(e[[1L]], as.name("offset")) ||
@@ -1623,7 +1619,6 @@
   # 4. Delta Section
   # If "1", it's 1 param. If variables, it's n_z_eff params.
   if (parts[2] == "1") {
-    # lower_bounds <- c(lower_bounds, .SFA_CONSTANTS$MIN_POSITIVE)
     lower_bounds <- c(lower_bounds, inf_sub)
   } else {
     lower_bounds <- c(lower_bounds, rep(inf_sub, prep$n_z_vars))
@@ -1632,13 +1627,12 @@
   # 5. Delta_p Section
   # If "1", it's 1 param. If variables, it's n_zp_eff params.
   if (parts[3] == "1") {
-    # lower_bounds <- c(lower_bounds, .SFA_CONSTANTS$MIN_POSITIVE)
     lower_bounds <- c(lower_bounds, inf_sub)
   } else {
     lower_bounds <- c(lower_bounds, rep(inf_sub, prep$n_zp_vars))
   }
 
-  return(lower_bounds)
+  lower_bounds
 }
 
 
@@ -1894,7 +1888,7 @@
     )
   }
 
-  return(invisible(TRUE))
+  invisible(TRUE)
 }
 
 
@@ -2221,7 +2215,7 @@
   }
 
   g1 <- 2 * sqrt(pi) * (pi - 3) / (4 - pi)^1.5 ## 0.6311, Rayleigh skewness
-  vu <- (-m3 / g1)^(2 / 3) ## Var(u)
+  vu <- (-m3 / g1)^(2 / 3) ## the variance of u
   su <- sqrt(vu / (1 - pi / 4))
   ## A wrong-skew-free sample can still put all of the spread in u.
   sv <- sqrt(max(m2 - vu, 0.01 * m2))
@@ -2247,7 +2241,7 @@
 .NW_K_RIDGE <- 20
 
 ## Helper: starting values for the normal-Weibull model (A91).
-## notes/code_history/sfm.md.
+## See the note in notes/code_history/sfm.md.
 .nw_start_candidates <- function(epsilon_hat, beta_0_st, beta_hat,
                                  k_grid = c(1, 1.5, 2, 3, 5)) {
   e <- as.numeric(epsilon_hat)
@@ -2282,7 +2276,7 @@
   cands <- list()
   for (k in k_grid) {
     g1 <- gamma(1 + 1 / k)
-    vk <- gamma(1 + 2 / k) - g1^2 ## Var(u) / sigma_u^2
+    vk <- gamma(1 + 2 / k) - g1^2 ## the variance of u over sigma_u^2
     su <- eu / g1
     cands <- c(cands, list(mk(
       sqrt(max(k2 - vk * su^2, (0.05 * sd_e)^2)), su,
@@ -2466,10 +2460,10 @@
   ## I]
   s2h <- sig_h^2
   s2u <- sig_u^2
-  p <- s2h - s2h^2 * (BigT / a - cc * BigT^2) ## Lambda[1,1]
-  q <- -s2h * s2u * (1 / a - cc * BigT) ## Lambda[1, j+1]
+  p <- s2h - s2h^2 * (BigT / a - cc * BigT^2) ## element (1, 1) of Lambda
+  q <- -s2h * s2u * (1 / a - cc * BigT) ## element (1, j + 1) of Lambda
   ## The T-block of Lambda is (d + e) on the diagonal and e off it.
-  d <- s2u - s2u^2 / a ## Lambda[2,2] - e
+  d <- s2u - s2u^2 / a ## element (2, 2) of Lambda, less e
   e <- s2u^2 * cc ## off-diagonal of the T-block
   if (!is.finite(e) || e <= 0) {
     return(NULL)
@@ -2527,9 +2521,8 @@
 }
 
 ## The same probability for every firm by composite quadrature over eta, on the
-## log-concave integrand's
-## support (35 log units below its mode) broken at every factor's step; stays
-## accurate as sqrt(D) shrinks.
+## log-concave integrand's support (35 log units below its mode) broken at every
+## factor's step; stays accurate as sqrt(D) shrinks.
 .log_csn_cdf_rank1_panels <- function(Z, w, D) {
   n <- nrow(Z)
   sd <- sqrt(D)
@@ -2579,8 +2572,8 @@
     if (max(abs(step)) < 1e-10) break
   }
   ## The log-concave integrand's maximum on [lo, hi] is its mode clamped there;
-  ## the first panel is no
-  ## wider than the curvature's scale or, at a bound, the slope's.
+  ## the first panel is no wider than the curvature's scale or, at a bound, the
+  ## slope's.
   eta <- pmin(pmax(eta, lo), hi)
   ge <- g(eta)
   d <- grad(eta)
@@ -2599,18 +2592,18 @@
     }
   }
   ## Composite Gauss-Legendre on the support found above, broken at the mode and
-  ## 1 to 30 curvature
-  ## scales from it, and at each factor's step and 1 to 100 step widths (sd_j /
+  ## 1 to 30 curvature scales from it, and at each factor's step and 1 to 100
+  ## step widths (sd_j /
   ## |w_j|) either side.
   a0 <- pmax(eta - s * (2^J[, 1] - 1), lo)
   b0 <- pmin(eta + s * (2^J[, 2] - 1), hi)
   k_br <- c(-100, -10, -1, 0, 1, 10, 100)
   B <- cbind(a0, b0, eta + outer(s, c(-30, -10, -3, -1, 1, 3, 10, 30)))
   for (jj in which(ws != 0)) {
-    B <- cbind(B, Zs[
-      ,
-      jj
-    ] / ws[jj] + outer(rep(sds[jj] / abs(ws[jj]), n), k_br))
+    B <- cbind(
+      B,
+      Zs[, jj] / ws[jj] + outer(rep(sds[jj] / abs(ws[jj]), n), k_br)
+    )
   }
   B <- pmin(pmax(B, a0), b0)
   B <- t(apply(B, 1L, sort))
@@ -2621,10 +2614,10 @@
       ETA <- B[r, -ncol(B), drop = FALSE] + lw * gq$nodes[k]
       G <- stats::dnorm(ETA, log = TRUE)
       for (jj in seq_along(ws)) {
-        G <- G + stats::pnorm((Zs[
-          r,
-          jj
-        ] - ws[jj] * ETA) / sds[jj], log.p = TRUE)
+        G <- G + stats::pnorm(
+          (Zs[r, jj] - ws[jj] * ETA) / sds[jj],
+          log.p = TRUE
+        )
       }
       G + log(lw * gq$weights[k])
     })
@@ -3029,8 +3022,8 @@
   out
 }
 
-## The integral as a series in z: sum_k (-z)^k / k! 2^((p+k)/2 - 1)
-## Gamma((p+k)/2),
+## The integral as a series in z: the sum over k of
+## (-z)^k / k! 2^((p+k)/2 - 1) Gamma((p+k)/2), with the
 ## even and odd terms each by T_(k+2) = T_k z^2 (p+k) / ((k+1)(k+2)). Returns
 ## the log D value and the cancellation ratio sum|terms| / |sum|.
 .pcf_series <- function(p, z) {
@@ -3868,8 +3861,7 @@
                               ),
                               interior = FALSE) {
   ## ratios: sigma_v / sigma_u along the walk, continued by decades to the
-  ## bound.
-  ## interior = TRUE walks from a fit that has not collapsed (corner =
+  ## bound. interior = TRUE walks from a fit that has not collapsed (corner =
   ## "always").
   p <- opt$par
   L <- .sv_corner_layout(p, model_name, X, Y, inefdec_n, su_of)
@@ -4426,7 +4418,6 @@
                       verbose = FALSE) {
   Y <- as.numeric(Y)
   X <- as.matrix(X)
-  n <- length(Y)
   if (!model_name %in% c("NHN", "NE")) {
     stop("estimator = \"cmle\" is implemented for model_name \"NHN\" and ",
       "\"NE\" only; Zhao and Parmeter (2022) give the moment constraints for ",
@@ -4733,8 +4724,8 @@
 ## ---- shared by psfm()'s TRE / TRE_Z / GTRE / GTRE_Z branches --------------
 
 ## The bobyqa -> psoptim -> optim stages of psfm()'s "_Z" models and ttsfm().
-## `lower(s, differ)`
-## gives the lower bounds around s; differ = NULL means unbounded slopes.
+## The function `lower(s, differ)` gives the lower bounds around s; differ =
+## NULL means unbounded slopes.
 .sfa_staged_optimize <- function(
   fn, start_v, lower, maxit.bobyqa, rand.psoptim,
   maxit.psoptim,
@@ -4933,9 +4924,8 @@
 }
 
 ## The exact objective of TRE and TRE_Z, around .tre_quad_loglik(). `unpack`
-## maps
-## the model's own parameters to (beta, lam, sig, sig_r); x[positive] must be >
-## 0.
+## maps the model's own parameters to (beta, lam, sig, sig_r); the entries
+## x[positive] must be positive.
 .tre_quad_objective <- function(
   unpack, positive, y, X, gid, N, inefdec_n, gh,
   bail, cap

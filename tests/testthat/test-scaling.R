@@ -41,10 +41,10 @@ test_that("scaling imposes ONE factor, so it is not the same fit as uhet", {
   ## uhet lets sigma_u vary while mu stays fixed; scaling moves both together.
   ## The restriction costs parameters, so the unrestricted fit cannot have the
   ## lower log-likelihood -- and the two are genuinely different models.
-  expect_false(isTRUE(all.equal(unname(a$out[, "par"]), unname(b$out[
-    ,
-    "par"
-  ]))))
+  expect_false(isTRUE(all.equal(
+    unname(a$out[, "par"]),
+    unname(b$out[, "par"])
+  )))
   expect_gte(length(b$coefficients), length(a$coefficients) - 1L)
 })
 

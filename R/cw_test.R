@@ -1,8 +1,8 @@
 ## Chen and Wang (2012), Econometric Reviews 31(6):625-653.
 
 ## Theoretical moments, E[cos(tau eps_c)] and E[sin(tau eps_c)] of the centred
-## composed
-## error (Chen and Wang eqs 35, 39), over the composed CDF's own u-quadrature.
+## composed error (Chen and Wang eqs 35, 39), over the composed CDF's own
+## u-quadrature.
 .cw_theory <- function(model_name, par, taus, kmax = 3L, n_nodes = 256L) {
   sp <- .composed_u_spec(model_name, par)
   if (!identical(sp$noise$type, "normal") || !is.null(sp$mix_df)) {
@@ -156,8 +156,7 @@ cw_test <- function(x, model_name = NULL, tau = 1,
 
   m_hat <- c(mean(ec^2), mean(ec^3))
   ## m3 >= 0 is the wrong skew for a production frontier (Olson, Schmidt and
-  ## Waldman
-  ## 1980): the moment equations then have no admissible solution.
+  ## Waldman 1980): the moment equations then have no admissible solution.
   if (!is.finite(m_hat[2]) || m_hat[2] >= 0) {
     stop("cw_test(): the third central moment of the residuals is ",
       format(m_hat[2], digits = 3), " >= 0, so the residuals are skewed the ",
@@ -194,7 +193,6 @@ cw_test <- function(x, model_name = NULL, tau = 1,
     )
   }
   th <- fitm$theta
-  par <- .cw_build_par(model_name, th)
 
   th_fun <- function(t) {
     .cw_theory(model_name, .cw_build_par(model_name, t),
@@ -206,9 +204,7 @@ cw_test <- function(x, model_name = NULL, tau = 1,
   ## psi_1 and psi_2 at the estimate.
   psi1 <- cbind(ec^2 - TT$moments[1], ec^3 - TT$moments[2])
   Mth <- if (type == "cosine") TT$Ecos else TT$Esin
-  psi2 <- outer(ec, tau, function(
-    a,
-    b) {
+  psi2 <- outer(ec, tau, function(a, b) {
     if (type == "cosine") cos(a * b) else sin(a * b)
   })
   psi2 <- sweep(psi2, 2, Mth, "-")

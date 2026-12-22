@@ -151,10 +151,9 @@ test_that("the bootstrap null is calibrated where the asymptotic one is not", {
   ## The asymptotic p-value rejects 19.4% of the time at a nominal 5% averaged
   ## over 24 correctly-specified designs, and up to 42% when u is exponential;
   ## the bootstrap rejects 5.9% (re-measured 2026-11-26). The cause is the 8th
-  ## moment, which a
-  ## heavy-tailed u estimates far too imprecisely at these n. Not re-measured
-  ## here -- that study is in the notes -- but the mechanism is asserted: the
-  ## two nulls must actually differ on such a sample.
+  ## moment, which a heavy-tailed u estimates far too imprecisely at these n.
+  ## Not re-measured here -- that study is in the notes -- but the mechanism is
+  ## asserted: the two nulls must actually differ on such a sample.
   set.seed(9)
   e <- rnorm(1500, 0, 1) - rexp(1500, 1)
   a <- spec_test(e,

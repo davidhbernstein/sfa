@@ -357,23 +357,25 @@ test_that("the composed density IS Bonanno and Domma's Theorems 1 and 2", {
   bd_prod <- function(e, av, dv, du, th) { # Theorem 1, eps = v - u
     k <- k1f(e, av, dv)
     r <- dv / du
-    T <- function(p, m) {
+    t_term <- function(p, m) {
       av * k / (p * dv + du) *
         F21(av * (1 + m) + 1, p * r + 1, p * r + 2, -k)
     }
-    (1 - th) * T(1, 0) + 2 * th * T(2, 0) + 2 * th * T(1, 1) - 4 * th * T(2, 1)
+    (1 - th) * t_term(1, 0) + 2 * th * t_term(2, 0) +
+      2 * th * t_term(1, 1) - 4 * th * t_term(2, 1)
   }
   bd_cost <- function(e, av, dv, du, th) { # Theorem 2, eps = u + v
     k <- k1f(e, av, dv)
     r <- dv / du
-    T <- function(p, m) {
+    t_term <- function(p, m) {
       A <- av * (1 + m)
       av * k^(-A) / (du * (A + p * r)) * F21(
         A + 1, A + p * r, A + p * r + 1,
         -1 / k
       )
     }
-    (1 - th) * T(1, 0) + 2 * th * T(2, 0) + 2 * th * T(1, 1) - 4 * th * T(2, 1)
+    (1 - th) * t_term(1, 0) + 2 * th * t_term(2, 0) +
+      2 * th * t_term(1, 1) - 4 * th * t_term(2, 1)
   }
 
   for (av in c(0.4, 1, 3)) {

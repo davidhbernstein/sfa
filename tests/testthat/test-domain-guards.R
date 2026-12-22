@@ -5,9 +5,8 @@
 ## and differencing .Machine$double.xmax overflows to a non-finite value, which
 ## aborts the fit with "non-finite finite-difference value" rather than steering
 ## the search away. NGE used xmax and died on 3 of 45 fits at N = 150 --
-## including
-## at sigma_u = 1, sigma_v = 0.3 -- before this was changed. NU and NE carried
-## the same construct.
+## including at sigma_u = 1, sigma_v = 0.3 -- before this was changed. NU and NE
+## carried the same construct.
 
 test_that("no likelihood branch returns .Machine$double.xmax as its penalty", {
   ## Source-level guard, and only meaningful when the sources are on disk --
@@ -39,7 +38,9 @@ test_that("no likelihood branch returns .Machine$double.xmax as its penalty", {
 ## WIDENED 2026-09-30 (gap A56a). The test above matches only the literal
 ## `return(.Machine$double.xmax)`, and sfm()'s tHN branch wrote the penalty as
 ##
+# nolint start: commented_code_linter.
 ##     rep(-.Machine$double.xmax / length(eps), length(eps))
+# nolint end
 ##
 ## which is not a `return(...)` and so walked straight through the one test
 ## written to prevent it. Summed over n that IS double.xmax, so it is strictly

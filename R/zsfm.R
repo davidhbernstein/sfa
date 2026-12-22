@@ -67,23 +67,18 @@ zsfm <- function(formula,
   data_x <- DR1$data_x
   intercept <- DR1$intercept
   inefdec_n <- DR1$inefdec_n
-  inefdec_TF <- DR1$inefdec_TF
   x_vars_vec <- DR1$x_vars_vec
   n_x_vars <- DR1$n_x_vars
-  x_vars <- DR1$x_vars
-  x_x_vec <- DR1$x_x_vec
+  # The likelihood closure reads this when no branch reassigns it.
+  x_x_vec <- DR1$x_x_vec # nolint: object_usage_linter.
   fancy_vars <- DR1$fancy_vars
   fancy_vars_z <- DR1$fancy_vars_z
   n_z_vars <- DR1$n_z_vars
   N <- DR1$N
   data_z <- DR1$data_z
   if (length(unlist(form_parts)) > 3) {
-    formula_z <- DR1$formula_z
-    intercept_z <- DR1$intercept_z
     n_z_vars <- DR1$n_z_vars
     z_vars <- DR1$z_vars
-    z_vars_vec <- DR1$z_vars_vec
-    z_z_vec <- DR1$z_z_vec
   }
 
 
@@ -92,26 +87,10 @@ zsfm <- function(formula,
     n_x_vars, start_val, n_z_vars, z_vars
   )
 
-  beta_0 <- starts_cs$beta_0
-  beta_0_st <- starts_cs$beta_0_st
-  beta_hat <- starts_cs$beta_hat
-  epsilon_hat <- starts_cs$epsilon_hat
   lambda <- starts_cs$lambda
   lower_bob <- starts_cs$lower_bob
-  mu <- starts_cs$mu
   out <- starts_cs$out
-  plm_lm <- starts_cs$plm_lm
-  sigma <- starts_cs$sigma
-  sigma_u <- starts_cs$sigma_u
-  sigma_v <- starts_cs$sigma_v
   start_v <- starts_cs$start_v
-  start_v_ne <- starts_cs$start_v_ne
-  start_v_ng <- starts_cs$start_v_ng
-  start_v_nhn <- starts_cs$start_v_nhn
-  start_v_nnak <- starts_cs$start_v_nnak
-  start_v_nr <- starts_cs$start_v_nr
-  start_v_ntn <- starts_cs$start_v_ntn
-  start_v_t <- starts_cs$start_v_t
 
   DR2 <- data_proc2(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var,
     x_vars_vec,
@@ -255,7 +234,7 @@ zsfm <- function(formula,
         return(like)
       }
 
-      return(-sum(like[is.finite(like)]))
+      -sum(like[is.finite(like)])
     }
 
     .u <- starts_cs$units
@@ -345,7 +324,6 @@ zsfm <- function(formula,
       verbose = verbose
     )
     start_v <- opt_bobyqa$start_v
-    start_feval <- opt_bobyqa$start_feval
     bob1 <- opt_bobyqa$bob1
 
     ## .lower_start() lays its bound vectors out from the HOMOSKEDASTIC
@@ -373,7 +351,6 @@ zsfm <- function(formula,
       rand.order = FALSE, verbose = verbose
     )
     start_v <- opt_psoptim$start_v
-    start_feval <- opt_psoptim$start_feval
     opt00 <- opt_psoptim$opt00
 
     lower_start <- if (is.null(vhet)) {
@@ -387,7 +364,6 @@ zsfm <- function(formula,
       opt.TF = optHessian, method = Method, optHessian = TRUE, verbose = verbose
     )
     start_v <- opt_optim$start_v
-    start_feval <- opt_optim$start_feval
     opt <- .polish_fit(like_fn, opt_optim$opt, lower_bob, optHessian)
 
     ## The panel89 "ZISF_Z" example stopped 169 log-likelihood units short on
@@ -400,17 +376,16 @@ zsfm <- function(formula,
       if (!is.null(.ob)) {
         opt <- .ob$opt
         start_v <- .ob$start_v
-        start_feval <- .ob$start_feval
       }
     }
 
     end_time <- .end_time(start_time)
-    if (optHessian == FALSE & PSopt == FALSE) {
+    if (optHessian == FALSE && PSopt == FALSE) {
       opt <- .as_optim(bob1)
       st_err <- rep(NA, length(opt$par))
     }
 
-    if (optHessian == FALSE & PSopt == TRUE) {
+    if (optHessian == FALSE && PSopt == TRUE) {
       opt <- opt00
       st_err <- rep(NA, length(opt$par))
     }
@@ -449,7 +424,6 @@ zsfm <- function(formula,
       nzv <- n_zv_vars
       if (model_name == "ZISF") {
         beta <- opt$par[-seq_len(nzv + 2L)]
-        z <- 1
         gamma <- opt$par[1]
         ## exp(-|gamma|), matching the likelihood that was actually maximised.
         prob <- exp(-abs(gamma))
@@ -500,7 +474,6 @@ zsfm <- function(formula,
       mustar <- -eps * sigusq / sigsq
       sigstarsq <- sigusq * sigvsq / (sigusq + sigvsq)
       sigstar <- sqrt(sigstarsq)
-      zz <- mustar / sigstar
       ## In logs: dnorm(zz) / pnorm(zz) is 0 / 0 below zz ~ -37 (gap A30).
       jlms <- .jlms_u(mustar, sigstar)
       ## Over BOTH regimes (gap A88)
@@ -543,7 +516,7 @@ zsfm <- function(formula,
         results$sigma_v <- as.numeric(sigv)
       }
     }
-    return(.sfa_keep_data(results, data_supplied))
+    .sfa_keep_data(results, data_supplied)
   } else {
     stop(paste0(
       "model_name '", model_name, "' is a recognized choice for zsfm() but ",

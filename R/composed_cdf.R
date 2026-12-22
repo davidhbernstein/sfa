@@ -1,17 +1,14 @@
 ## Composed-error CDF for every cross-sectional model: a registry of the
-## u-density
-## behind each model_name, and one quadrature over u with the noise CDF in
-## closed
-## form. See notes/code_history/composed_cdf.md.
+## u-density behind each model_name, and one quadrature over u with the noise
+## CDF in closed form. See notes/code_history/composed_cdf.md.
 
 ## Half-normal scale from the (lambda, sigma) pair NHN and NTN report.
 .lam_sig_to_u <- function(lambda, sigma) sigma * lambda / sqrt(1 + lambda^2)
 .lam_sig_to_v <- function(lambda, sigma) sigma / sqrt(1 + lambda^2)
 
 ## The u-density registry; `par` is the named fit$out[, "par"]. THT, NG, NNAK
-## and
-## NLN name their parameters unexpectedly -- see the note before relying on a
-## name.
+## and NLN name their parameters unexpectedly -- see the note before relying on
+## a name.
 .composed_u_spec <- function(model_name, par) {
   g <- function(nm) {
     if (!nm %in% names(par)) {
@@ -210,9 +207,6 @@ pcomposed_model <- function(q, model_name, par, inefdec = TRUE,
   sgn <- if (isTRUE(lower.tail)) 1 else -1
 
   nd <- .composed_u_nodes(sp, n_nodes)
-  uu <- nd$u
-  lw <- nd$lw
-  ltot <- nd$ltot
 
   ## NA stays NA: .logsumexp() drops non-finite terms, which would turn NA
   ## into 0.
@@ -274,8 +268,8 @@ composed_cdf <- function(object, q = NULL, data = NULL, ...) {
 }
 
 ## The fitted composed error y - x'beta with the ML (not OLS) coefficients,
-## production
-## orientation. Uses the fit's stored `data`, else the call's, if not given.
+## production orientation. Uses the fit's stored `data`, else the call's, if not
+## given.
 .sfa_eps_hat <- function(object, data = NULL, env = parent.frame()) {
   ## Without this, a latent class fit fell through to the column match below
   ## and stopped with "missing (Intercept), x1, ...", which reads as a bug.
@@ -318,8 +312,7 @@ composed_cdf <- function(object, q = NULL, data = NULL, ...) {
 
 
 ## Draw n composed errors, production orientation, exactly as the model states
-## them --
-## for gof_test()'s parametric bootstrap.
+## them -- for gof_test()'s parametric bootstrap.
 .composed_rgen <- function(n, model_name, par) {
   g <- function(nm) unname(par[[nm]])
   ## u first, then the noise, because two models make the noise depend on it.

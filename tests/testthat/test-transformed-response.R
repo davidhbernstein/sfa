@@ -57,7 +57,10 @@ test_that(paste0(
   skip_on_cran()
   data(USUtilities, package = "sfa", envir = environment())
   U <- as.data.frame(USUtilities)
+  # F is a column of U (the data), not FALSE.
+  # nolint start: T_and_F_symbol_linter.
   U <- transform(U, lq = log(q), lK = log(K), lL = log(L), lF = log(F))
+  # nolint end
   a <- psfm(log(q) ~ log(K) + log(L) + log(F),
     model_name = "PL80", data = U, individual = "firmID"
   )

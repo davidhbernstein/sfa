@@ -305,9 +305,8 @@ meanefficiency <- function(object,
 }
 
 ## NG with `shapehet`: u_i ~ Gamma(shape mu_i, scale sigu), mu_i = mu
-## exp(z_i'd),
-## clipped as the likelihood clips it. E[exp(-u_i); u_i <= q] is
-## (1 + sigu)^(-mu_i) times a gamma CDF at scale sigu / (1 + sigu).
+## exp(z_i'd), clipped as the likelihood clips it. E[exp(-u_i); u_i <= q] is (1
+## + sigu)^(-mu_i) times a gamma CDF at scale sigu / (1 + sigu).
 .meaneff_ng_shapehet <- function(object, p) {
   par <- object$out[, "par"]
   sc <- unname(par[["sigu"]])

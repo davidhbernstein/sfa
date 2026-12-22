@@ -24,9 +24,8 @@
 }
 
 ## D'Agostino (1970), as in Schmidt and Lin (1984): transforms sqrt(b1) to
-## normality and
-## holds its size below n = 100, where Coelli's is conservative -- hence the
-## default.
+## normality and holds its size below n = 100, where Coelli's is conservative --
+## hence the default.
 .skew_agostino <- function(e) {
   M <- .skew_moments(e)
   n <- M$n
@@ -128,7 +127,7 @@
   X
 }
 
-## skewness_test(object, test, alternative)
+## The skewness test of a fit's residuals.
 skewness_test <- function(object,
                           test = c("agostino", "coelli", "robust"),
                           alternative = c(

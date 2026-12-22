@@ -237,8 +237,8 @@ uhet_test <- function(object, z, data = NULL) {
     psi
   )
   ## G under H0: E[d b / d psi | x] is linear in the frontier design, and the
-  ## fitted part
-  ## keeps G free of the sample noise in z that also drives gamma-hat.
+  ## fitted part keeps G free of the sample noise in z that also drives
+  ## gamma-hat.
   W <- if (any(apply(X, 2, function(c) all(c == c[1])))) X else cbind(1, X)
   G <- crossprod(Z, qr.fitted(qr(W), Jb)) / N ## k x p
   U <- Z * res + R %*% t(G)

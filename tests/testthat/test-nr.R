@@ -106,9 +106,10 @@ test_that(paste0(
   )
   expect_true(all(c("u_r", "y_pcs_r") %in% names(d)))
   expect_true(all(d$u_r > 0))
-  expect_equal(mean(d$u_r^2), 1, tolerance = 0.02) ## E[u^2] = sig_u^2
-  expect_equal(mean(d$u_r), sqrt(pi) / 2, tolerance = 0.02) ## E[u]
-  expect_equal(stats::var(d$u_r), 1 - pi / 4, tolerance = 0.02) ## Var(u)
+  ## The second moment is sig_u^2.
+  expect_equal(mean(d$u_r^2), 1, tolerance = 0.02)
+  expect_equal(mean(d$u_r), sqrt(pi) / 2, tolerance = 0.02) ## the mean
+  expect_equal(stats::var(d$u_r), 1 - pi / 4, tolerance = 0.02) ## the variance
 })
 
 test_that("adding the Rayleigh draws did not disturb the existing RNG stream", {

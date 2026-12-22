@@ -57,10 +57,9 @@ test_that(paste0(
   "reparameterisation"
 ), {
   ## An algebraic property of d = n * s\'Vs, tested as one: under theta -> A
-  ## theta
-  ## the scores become s A^{-1} and V becomes A V A\', so the quadratic form is
-  ## unchanged while ||IF|| is not. Checked on synthetic matrices so it is exact
-  ## arithmetic rather than a statement about one optimiser run.
+  ## theta the scores become s A^{-1} and V becomes A V A\', so the quadratic
+  ## form is unchanged while ||IF|| is not. Checked on synthetic matrices so it
+  ## is exact arithmetic rather than a statement about one optimiser run.
   set.seed(11)
   n <- 50
   p <- 4
@@ -88,9 +87,8 @@ test_that("rescaling a regressor leaves d essentially alone", {
   ## asserted above, where it is exact. The tolerance is 0.25, not 0.1:
   ## measured on 2026-09-14 the gap is 7% on macOS and 17% on the GitHub Actions
   ## Linux and Windows runners, because the rescaled fit's slope is 0.005 and
-  ## its
-  ## scores are differenced with a much coarser relative step. The correlation
-  ## check below carries the substantive claim.
+  ## its scores are differenced with a much coarser relative step. The
+  ## correlation check below carries the substantive claim.
   d <- inf_data()
   d2 <- d
   d2$x <- d2$x * 100

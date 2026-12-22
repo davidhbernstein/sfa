@@ -165,7 +165,7 @@
   }
   results <- list(start_v, start_feval, nlm1)
   names(results) <- c("start_v", "start_feval", "nlm1")
-  return(results)
+  results
 }
 
 .opt_bobyqa <- function(
@@ -212,7 +212,7 @@
 
   results <- list(start_v, start_feval, bob1)
   names(results) <- c("start_v", "start_feval", "bob1")
-  return(results)
+  results
 }
 
 ## Two points closer than this (per coordinate, relative to max(1, |x|)) share
@@ -391,7 +391,7 @@
 
   results <- list(start_v, start_feval, opt)
   names(results) <- c("start_v", "start_feval", "opt")
-  return(results)
+  results
 }
 
 .opt_psoptim <- function(
@@ -443,7 +443,7 @@
 
   results <- list(start_v, start_feval, opt00)
   names(results) <- c("start_v", "start_feval", "opt00")
-  return(results)
+  results
 }
 
 ## Multistart Newton with exact derivatives, the alternative to the bobyqa ->

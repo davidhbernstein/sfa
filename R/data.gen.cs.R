@@ -93,7 +93,7 @@ data_gen_cs <- function(
   y_pcs_c <- cons + beta1 * x1 + beta2 * x2 + v_c - u_c
   y_pcs_u <- cons + beta1 * x1 + beta2 * x2 + v - u_u
 
-  ## Normal + Cauchy - half-normal
+  ## Normal plus Cauchy noise, minus half-normal inefficiency.
   y_pcs_w <- cons + beta1 * x1 + beta2 * x2 + v + v_c - u
 
   ## The five distributions below are drawn HERE, after every pre-existing
@@ -126,8 +126,8 @@ data_gen_cs <- function(
   u_w <- rweibull(n, shape = k_w, scale = sig_u)
 
   ## Outcomes for the five distributions added above. Each pairs with exactly
-  ## one
-  ## model_name -- see DATA_GENERATION_REFERENCE.md for the true-value triples.
+  ## one model_name -- see DATA_GENERATION_REFERENCE.md for the true-value
+  ## triples.
   y_pcs_g <- cons + beta1 * x1 + beta2 * x2 + v - u_g ## NG
   y_pcs_nak <- cons + beta1 * x1 + beta2 * x2 + v - u_nak ## NNAK
   y_pcs_tsl <- cons + beta1 * x1 + beta2 * x2 + v - u_tsl ## TSL
@@ -177,5 +177,5 @@ data_gen_cs <- function(
 
   data_rand <- data.frame(data_trial)
   data_rand$con <- 1
-  return(data_rand)
+  data_rand
 }

@@ -10,8 +10,7 @@
 ## log D_nu(z) + z^2/4 from its integral, independently of the series: with
 ## p = -nu and t = s / z,
 ## D_nu(z) e^(z^2/4) = z^(-p) / Gamma(p) int_0^Inf s^(p-1) e^(-s - s^2/(2 z^2))
-## ds,
-## and s = w^(1/p) removes the s^(p-1) singularity at 0 for p < 1.
+## ds, and s = w^(1/p) removes the s^(p-1) singularity at 0 for p < 1.
 scaled_ref <- function(p, z) {
   g <- function(w) {
     s <- w^(1 / p)

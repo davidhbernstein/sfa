@@ -18,8 +18,8 @@ test_that("the DGP column is a valid negative-orthant draw", {
 })
 
 test_that(".pl_mvtn_parts rejects inadmissible parameters", {
-  expect_null(sfa:::.pl_mvtn_parts(-1, 0.5, 0.3, 4)) # sigma_u <= 0
-  expect_null(sfa:::.pl_mvtn_parts(1, 0.5, -0.3, 4)) # sigma_v <= 0
+  expect_null(sfa:::.pl_mvtn_parts(-1, 0.5, 0.3, 4)) # a negative sigma_u
+  expect_null(sfa:::.pl_mvtn_parts(1, 0.5, -0.3, 4)) # a negative sigma_v
   expect_null(sfa:::.pl_mvtn_parts(1, 1, 0.3, 4)) # rho = 1 is degenerate
   ## rho = 0.999 is near-degenerate but Sigma is still PD, so it is admissible
   expect_type(sfa:::.pl_mvtn_parts(1, 0.999, 0.3, 4), "list")
@@ -48,12 +48,9 @@ test_that(paste0(
   d <- mvtn_data(20, 4)
   Y <- split(d$y_pl_mvtn, d$name)
   X <- lapply(split(seq_len(nrow(d)), d$name), function(i) {
-    as.matrix(d[
-      i,
-      c("x1", "x2")
-    ])
+    as.matrix(d[i, c("x1", "x2")])
   })
-  bad <- c(-1, 1, 0.5, 0.5, 0.5) # sigma_v < 0
+  bad <- c(-1, 1, 0.5, 0.5, 0.5) # a negative sigma_v
   ## The penalty is MAX_VALUE^0.1, NOT MAX_VALUE. This is the one likelihood
   ## handed straight to optim() with no derivative-free stage in front of it,
   ## so L-BFGS-B differences the penalty against an ordinary value;

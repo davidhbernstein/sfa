@@ -146,7 +146,7 @@ test_that("NTN with mu > 0 at the floor still takes the direct path (#55)", {
   }
 })
 
-## Issue #55, defect 2: NTN at mu = 0 IS NHN with the same (lambda, sigma), and
+## Issue 55, defect 2: NTN at mu = 0 IS NHN with the same (lambda, sigma), and
 ## mu = 0 is interior -- start_cs() bounds only lambda and sigma below, leaving
 ## mu free -- so NTN's maximum cannot lie below NHN's. It did, by up to 15.9.
 ## sfm() now checks the finished fit against a mu = 0 fit and polishes from it,

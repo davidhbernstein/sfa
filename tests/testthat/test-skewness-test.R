@@ -8,11 +8,13 @@ test_that("D'Agostino matches the reference implementation exactly", {
   ## tests" otherwise, and CI fails the build on a WARNING.
   ##
   ## To re-derive, with moments installed:
+  # nolint start: commented_code_linter.
   ##   set.seed(3)
   ##   for (nn in c(30, 60, 200, 1000)) {
   ##     e <- rnorm(nn) - abs(rnorm(nn, 0, 1.2))
   ##     print(moments::agostino.test(e))
   ##   }
+  # nolint end
   golden <- list(
     `30`   = c(z = 0.019343441854767732, p = 0.98456712881362896),
     `60`   = c(z = -1.7750652500210233, p = 0.075887113954654195),

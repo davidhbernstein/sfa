@@ -42,10 +42,7 @@ test_that("an NTN fit is not beaten by its own lambda ladder", {
     l <- .ntn_lambda_ladder(f$objective, f$opt$par)
     if (!is.null(l)) expect_gte(as.numeric(logLik(f)), -l$value - 1e-4)
     if (isTRUE(f$ntn_sigma_v_at_bound)) {
-      expect_true(all(is.na(f$out[
-        ,
-        "st_err"
-      ])))
+      expect_true(all(is.na(f$out[, "st_err"])))
     }
   }
 })

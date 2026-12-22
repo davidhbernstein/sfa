@@ -2,8 +2,7 @@
 ## the scale, where the effect is half * delta * E[u]. The truncated normal is
 ## not one: mu enters separately, so the derivative is genuinely two-term. These
 ## tests check the ALGEBRA against numerical differentiation of the closed
-## forms,
-## which is where a hand-derived chain rule actually goes wrong.
+## forms, which is where a hand-derived chain rule actually goes wrong.
 
 ## The closed forms, written out independently of the package's helpers.
 E_tn <- function(mu, sig) {
@@ -163,12 +162,12 @@ test_that("a covariate in the mu design only is reported, not dropped", {
   for (row in c(1L, 50L, 200L)) {
     s0 <- sig_of(zs$Z[row, "z1"], row)
     m0 <- mu_of(ms$Z[row, "z2"], row)
-    nE1 <- numDeriv::grad(function(v) E_tn(m0, sig_of(v, row)), zs$Z[row, "z1"])
-    nE2 <- numDeriv::grad(function(v) E_tn(mu_of(v, row), s0), ms$Z[row, "z2"])
-    nV2 <- numDeriv::grad(function(v) V_tn(mu_of(v, row), s0), ms$Z[row, "z2"])
-    expect_lt(abs(me$dE_u.dz1[row] - nE1), 1e-5 * max(1, abs(nE1)))
-    expect_lt(abs(me$dE_u.dz2[row] - nE2), 1e-5 * max(1, abs(nE2)))
-    expect_lt(abs(me$dVar_u.dz2[row] - nV2), 1e-5 * max(1, abs(nV2)))
+    ne1 <- numDeriv::grad(function(v) E_tn(m0, sig_of(v, row)), zs$Z[row, "z1"])
+    ne2 <- numDeriv::grad(function(v) E_tn(mu_of(v, row), s0), ms$Z[row, "z2"])
+    nv2 <- numDeriv::grad(function(v) V_tn(mu_of(v, row), s0), ms$Z[row, "z2"])
+    expect_lt(abs(me$dE_u.dz1[row] - ne1), 1e-5 * max(1, abs(ne1)))
+    expect_lt(abs(me$dE_u.dz2[row] - ne2), 1e-5 * max(1, abs(ne2)))
+    expect_lt(abs(me$dVar_u.dz2[row] - nv2), 1e-5 * max(1, abs(nv2)))
   }
 
   ## mu-only heterogeneity: sigma_u is constant, the effect runs through mu.

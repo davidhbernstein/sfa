@@ -64,23 +64,16 @@ lcsfm <- function(formula,
   data_x <- DR1$data_x
   intercept <- DR1$intercept
   inefdec_n <- DR1$inefdec_n
-  inefdec_TF <- DR1$inefdec_TF
   x_vars_vec <- DR1$x_vars_vec
   n_x_vars <- DR1$n_x_vars
-  x_vars <- DR1$x_vars
-  x_x_vec <- DR1$x_x_vec
   fancy_vars <- DR1$fancy_vars
   fancy_vars_z <- DR1$fancy_vars_z
   n_z_vars <- DR1$n_z_vars
   N <- DR1$N
   data_z <- DR1$data_z
   if (length(unlist(form_parts)) > 3) {
-    formula_z <- DR1$formula_z
-    intercept_z <- DR1$intercept_z
     n_z_vars <- DR1$n_z_vars
     z_vars <- DR1$z_vars
-    z_vars_vec <- DR1$z_vars_vec
-    z_z_vec <- DR1$z_z_vec
   }
 
   starts_cs <- start_cs(formula_x, data_orig, x_vars_vec, intercept, model_name,
@@ -112,11 +105,9 @@ lcsfm <- function(formula,
   data_i_vars <- DR2$data_i_vars
 
   ## Latent class frontier (Greene 2005; Orea and Kumbhakar 2004; Caudill 2003):
-  ## J
-  ## technologies, class unobserved, log L_i = log sum_j P(j | q_i) f_j(eps_ij).
-  ## "LCM"
-  ## fixes the class probabilities, "LCM_Z" models them. See
-  ## notes/code_history/lcsfm.md.
+  ## J technologies, class unobserved, log L_i = log sum_j P(j | q_i)
+  ## f_j(eps_ij). "LCM" fixes the class probabilities, "LCM_Z" models them. The
+  ## note is the file notes/code_history/lcsfm.md.
   if (length(penalty_c) != 1L || !is.numeric(penalty_c) ||
     !is.finite(penalty_c) ||
     penalty_c < 0) {
@@ -372,9 +363,8 @@ lcsfm <- function(formula,
     }
 
     ## Chen et al. (2001)'s penalty c log(J^J prod p_j), for L3's modified LR
-    ## test: keeps
-    ## every class probability off 0 and 1, and is exactly 0 at equal
-    ## probabilities. "LCM" only.
+    ## test: keeps every class probability off 0 and 1, and is exactly 0 at
+    ## equal probabilities. "LCM" only.
     .lcm_penalty <- function(x) {
       if (!isTRUE(penalty_c > 0)) {
         return(0)
@@ -404,8 +394,8 @@ lcsfm <- function(formula,
       )
       sv <- opt_bobyqa$start_v
       ## .lower_start() needs the block structure back; the optimizer stages
-      ## return
-      ## a bare numeric and drop attributes, so re-attach it at each call.
+      ## return a bare numeric and drop attributes, so re-attach it at each
+      ## call.
       attr(sv, "lcm_pos") <- .lcm_pos
       lower_start <- .lower_start(sv, model_name, differ = 1)
       opt_psoptim <- .opt_psoptim(
@@ -468,11 +458,11 @@ lcsfm <- function(formula,
 
     end_time <- .end_time(start_time)
 
-    if (optHessian == FALSE & PSopt == FALSE) {
+    if (optHessian == FALSE && PSopt == FALSE) {
       opt <- .as_optim(bob1)
       st_err <- rep(NA, length(opt$par))
     }
-    if (optHessian == FALSE & PSopt == TRUE) {
+    if (optHessian == FALSE && PSopt == TRUE) {
       opt <- opt00
       st_err <- rep(NA, length(opt$par))
     }
@@ -510,9 +500,8 @@ lcsfm <- function(formula,
     if (!is.null(.sm)) warning(.sm$message, call. = FALSE)
 
     ## Posterior class probabilities P(j | i), which weight the
-    ## class-conditional JLMS
-    ## scores: the firm's frontier is uncertain, so no single modal-class score
-    ## is reported.
+    ## class-conditional JLMS scores: the firm's frontier is uncertain, so no
+    ## single modal-class score is reported.
     lf <- .lcm_logf(opt$par)
     lpi <- .lcm_logpi(opt$par)
     log_f <- .log_row_sum_exp(lpi + lf)
@@ -529,7 +518,6 @@ lcsfm <- function(formula,
       sigsq <- sigv^2 + sigu^2
       mustar <- -eps * sigu^2 / sigsq
       sigstar <- sqrt(sigu^2 * sigv^2 / sigsq)
-      zz <- mustar / sigstar
       jlms_class[, j] <- .jlms_u(mustar, sigstar)
       bc_class[, j] <- .te_battese_coelli(mustar, sigstar)
     }

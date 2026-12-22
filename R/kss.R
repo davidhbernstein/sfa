@@ -218,8 +218,8 @@
   ## projecting off the estimated basis -- and, since the loadings are
   ## estimated too, off the loadings in the cross-section: Bai (2009,
   ## Econometrica 77, Theorem 3), Z_i = M_G X_i - (1/n) sum_k a_ik M_G X_k.
-  ## Using
-  ## X'X here understated the standard errors whenever x moves with the effects.
+  ## Using X'X here understated the standard errors whenever x moves with the
+  ## effects.
   PG <- G %*% t(G)
   tq <- tryCatch(qr(theta), error = function(e) NULL)
   Zflat <- Xflat

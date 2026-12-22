@@ -30,9 +30,8 @@ test_that(paste0(
 ), {
   ## An outlier far enough out that its fitted density underflows to zero. The
   ## natural-scale form then contains f^(c-2) = Inf; the log-space form does
-  ## not.
-  ## This is the failure the paper documents: it is silent, and it biases the
-  ## selected tuning parameter toward maximum likelihood.
+  ## not. This is the failure the paper documents: it is silent, and it biases
+  ## the selected tuning parameter toward maximum likelihood.
   set.seed(1)
   e <- c(rnorm(200, 0, 0.30) - abs(rnorm(200, 0, 0.60)), -60)
   stable <- hscore(e, 0.30, 0.60, 0.15, stable = TRUE)

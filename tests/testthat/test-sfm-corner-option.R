@@ -1,5 +1,5 @@
-## #176: sfm(corner = "always") also checks the sigma_v -> 0 corner for fits
-## that end inside. The default must stay exactly as it was.
+## Issue 176: sfm(corner = "always") also checks the sigma_v -> 0 corner for
+## fits that end inside. The default must stay exactly as it was.
 
 .corner_data <- function(s, N = 200, sv = 0.02) {
   as.data.frame(data_gen_cs(

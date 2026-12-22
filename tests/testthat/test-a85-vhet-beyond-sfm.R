@@ -124,17 +124,17 @@ test_that("psfm('FD') u_hat is the posterior mean the model implies (A86)", {
   ## because `length(n_x_vars)` is 1 whatever the model.
   set.seed(4)
   N <- 60
-  T <- 5
-  id <- rep(seq_len(N), each = T)
-  x1 <- rnorm(N * T)
-  x2 <- rnorm(N * T)
-  z <- runif(N * T)
-  alpha <- rep(rnorm(N, 0, 1), each = T)
-  ustar <- rep(abs(rnorm(N, 1, 1)), each = T)
+  n_t <- 5
+  id <- rep(seq_len(N), each = n_t)
+  x1 <- rnorm(N * n_t)
+  x2 <- rnorm(N * n_t)
+  z <- runif(N * n_t)
+  alpha <- rep(rnorm(N, 0, 1), each = n_t)
+  ustar <- rep(abs(rnorm(N, 1, 1)), each = n_t)
   d <- data.frame(
     name = id,
     y = 1 + 0.5 * x1 - 0.3 * x2 + alpha +
-      rnorm(N * T, 0, 0.4) - exp(0.7 * z) * ustar,
+      rnorm(N * n_t, 0, 0.4) - exp(0.7 * z) * ustar,
     x1, x2, z
   )
   f <- suppressWarnings(psfm(y ~ x1 + x2 | z, "FD",
@@ -185,15 +185,15 @@ test_that("psfm('FD') with vhet reduces to the homoskedastic covariance", {
   ## checking the fitted scale is flat and the layout is right.
   set.seed(9)
   N <- 50
-  T <- 5
-  id <- rep(seq_len(N), each = T)
-  x1 <- rnorm(N * T)
-  z <- runif(N * T)
-  alpha <- rep(rnorm(N, 0, 1), each = T)
-  ustar <- rep(abs(rnorm(N, 1, 1)), each = T)
+  n_t <- 5
+  id <- rep(seq_len(N), each = n_t)
+  x1 <- rnorm(N * n_t)
+  z <- runif(N * n_t)
+  alpha <- rep(rnorm(N, 0, 1), each = n_t)
+  ustar <- rep(abs(rnorm(N, 1, 1)), each = n_t)
   d <- data.frame(
     name = id,
-    y = 1 + 0.5 * x1 + alpha + rnorm(N * T, 0, 0.4) -
+    y = 1 + 0.5 * x1 + alpha + rnorm(N * n_t, 0, 0.4) -
       exp(0.5 * z) * ustar,
     x1, z
   )
@@ -225,17 +225,17 @@ test_that(paste0(
   ## keeps verbatim.
   set.seed(9)
   N <- 40
-  T <- 5
-  id <- rep(seq_len(N), each = T)
-  x1 <- rnorm(N * T)
-  x2 <- rnorm(N * T)
-  z <- runif(N * T)
-  alpha <- rep(rnorm(N, 0, 1), each = T)
-  ustar <- rep(abs(rnorm(N, 1, 1)), each = T)
+  n_t <- 5
+  id <- rep(seq_len(N), each = n_t)
+  x1 <- rnorm(N * n_t)
+  x2 <- rnorm(N * n_t)
+  z <- runif(N * n_t)
+  alpha <- rep(rnorm(N, 0, 1), each = n_t)
+  ustar <- rep(abs(rnorm(N, 1, 1)), each = n_t)
   d <- data.frame(
     name = id,
     y = 1 + 0.5 * x1 - 0.3 * x2 + alpha +
-      rnorm(N * T, 0, 0.45) - exp(0.6 * z) * ustar,
+      rnorm(N * n_t, 0, 0.45) - exp(0.6 * z) * ustar,
     x1, x2, z
   )
   a <- suppressWarnings(psfm(y ~ x1 + x2 | z, "FD",

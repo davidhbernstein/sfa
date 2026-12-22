@@ -17,9 +17,8 @@
   EXP_CLIP_UPPER = 700,
   ## Per-observation penalty when a parameter leaves its domain: decisively
   ## worse than any optimum, small enough to keep optim()'s gradient usable.
-  ## Swept; notes/code_history/data.processing.md.
+  ## Swept; see the note in notes/code_history/data.processing.md.
   DOMAIN_PENALTY_PER_OBS = 1e4
-  # HALTON_PRIMES = c(2, 3)
 )
 
 ## Second data cleaning for missing values
@@ -75,7 +74,7 @@ data_proc2 <- function(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var,
     result <- c(result, result_gtre_tre)
   }
 
-  return(result)
+  result
 }
 
 ## `y ~ .` written out against `data`, so the dot cannot pick up columns added
@@ -225,7 +224,7 @@ data_proc <- function(formula, data, model_name, individual = NULL, inefdec) {
   x_vars_vec <- if (model_name %in% c(
     "TFE", "TFE_WMLE", "FD",
     "SSFE"
-  ) & intercept == 1) {
+  ) && intercept == 1) {
     colnames(data_x)[-c(1)]
   } else {
     colnames(data_x)
@@ -246,7 +245,7 @@ data_proc <- function(formula, data, model_name, individual = NULL, inefdec) {
     z_vars_vec <- if (model_name %in% c(
       "TFE", "TFE_WMLE",
       "FD"
-    ) & intercept_z == 1) {
+    ) && intercept_z == 1) {
       colnames(data_z)[-c(1)]
     } else {
       colnames(data_z)
@@ -262,7 +261,7 @@ data_proc <- function(formula, data, model_name, individual = NULL, inefdec) {
     zp_vars_vec <- if (model_name %in% c(
       "TFE", "TFE_WMLE",
       "FD"
-    ) & intercept_zp == 1) {
+    ) && intercept_zp == 1) {
       colnames(data_zp)[-c(1)]
     } else {
       colnames(data_zp)
@@ -295,7 +294,7 @@ data_proc <- function(formula, data, model_name, individual = NULL, inefdec) {
     "data_zp", "zp_vars", "intercept_zp", "zp_vars_vec", "n_zp_vars",
     "zp_zp_vec", "fancy_vars_zp", "formula"
   )
-  return(result)
+  result
 }
 
 ## lm code for data
@@ -303,9 +302,6 @@ data_conform <- function(formula, data, na.action, method = "qr",
                          model = TRUE, x = FALSE, y = FALSE, qr = TRUE,
                          singular.ok = TRUE,
                          contrasts = NULL, offset, ...) {
-  ret_x <- x
-  ret_y <- y
-  cl <- match.call()
   mf <- match.call(expand.dots = FALSE)
   m <- match(c(
     "formula", "data", "subset", "weights", "na.action",
@@ -325,7 +321,7 @@ data_conform <- function(formula, data, na.action, method = "qr",
   mt <- attr(mf, "terms")
   y <- model.response(mf, "numeric")
   x <- model.matrix(mt, mf, contrasts)
-  return(x)
+  x
 }
 
 ## Basic PCS code for regression on intercept
@@ -355,7 +351,7 @@ pcs_c <- function(Y, inefdec = TRUE, Method = formals(psfm)$Method) {
     like <- sum(log((2 / x[2]) *
       pmax(dnorm(eps / x[2]), eps * 0 + .Machine$double.eps) *
       pmax(pnorm(-eps * x[1] / x[2]), eps * 0 + .Machine$double.eps)))
-    return(-like[is.finite(like)])
+    -like[is.finite(like)]
   }
   opt <- .optim_u(
     par = start_v,
@@ -365,7 +361,7 @@ pcs_c <- function(Y, inefdec = TRUE, Method = formals(psfm)$Method) {
     hessian = FALSE,
     method = Method
   )
-  return(list(opt, Y))
+  list(opt, Y)
 }
 
 

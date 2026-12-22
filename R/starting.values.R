@@ -471,7 +471,7 @@ start_cs <- function(
     "lower_bob", "units"
   )
 
-  return(results)
+  results
 }
 
 ## One unit per entry of start_cs()'s parameter vector (see .with_units()):
@@ -599,7 +599,7 @@ start_panel <- function(
     start_v <- start_val
   }
 
-  if (isFALSE(is.numeric(start_val)) & model_name %in% .RE_START_MODELS) {
+  if (isFALSE(is.numeric(start_val)) && model_name %in% .RE_START_MODELS) {
     ## Starting variance components from the GTRE_SEQ1 decomposition, oriented
     ## (A108).
     fit_eps_st <- .fit_nhn_intercept(as.numeric(epsilon_hat),
@@ -634,13 +634,13 @@ start_panel <- function(
 
       out <- matrix(0, nrow = 3, ncol = length(start_v))
       rownames(out) <- c("par", "st_err", "t-val")
-      if (model_name == "TRE" & isTRUE(is.numeric(start_val))) {
+      if (model_name == "TRE" && isTRUE(is.numeric(start_val))) {
         colnames(out) <- c("lambda", "sig", "sig_r", x_vars_vec)
       } else {
         colnames(out) <- c("lambda", "sig", "sig_r", "sig_h", x_vars_vec)
       }
 
-      if (model_name == "TRE" & isFALSE(is.numeric(start_val))) {
+      if (model_name == "TRE" && isFALSE(is.numeric(start_val))) {
         out <- out[, -c(4)]
         start_v <- start_v[-c(4)]
       }
@@ -662,7 +662,7 @@ start_panel <- function(
     "beta_se_named",
     "plm_tfe", "plm_fd"
   )
-  return(results)
+  results
 }
 
 .start_tfe <- function(
@@ -684,12 +684,10 @@ start_panel <- function(
   } else {
     beta_hat <- plm_tfe$coefficients[c(x_vars_vec)]
     epsilon_hat <- plm_tfe$residuals
-    beta_se <- as.data.frame(summary(plm_tfe)[1])$coefficients.Std..Error[-c(1)]
     ## Fitted on the production-oriented residuals: a cost frontier's
     ## residuals are skewed the other way, and pcs_c() on them starts lambda
     ## near 0, where the TFE fit then stays.
     sfa_eps <- pcs_c(Y = inefdec_n * as.numeric(epsilon_hat))[[1]]$par
-    exp_u <- sfa_eps[3]
     sigma_v <- sqrt(sfa_eps[2]^2 / (1 + sfa_eps[1]^2))
     sigma_u <- sigma_v * sfa_eps[1]
     lambda <- sigma_u / sigma_v
@@ -746,7 +744,7 @@ start_panel <- function(
     "Y", "t", "data_i",
     "eps", "indiv", "out", "start_v"
   )
-  return(results)
+  results
 }
 
 .lower_start <- function(start_v, model_name, differ) {
@@ -814,16 +812,16 @@ start_panel <- function(
 
   results <- list(upper1, lower1, upper1_open)
   names(results) <- c("upper1", "lower1", "upper1_open")
-  return(results)
+  results
 }
 
 .start_time <- function() {
   start_time <- Sys.time()
-  return(start_time)
+  start_time
 }
 
 .end_time <- function(start_time) {
   end_time <- Sys.time()
   total_time <- end_time - start_time
-  return(total_time)
+  total_time
 }

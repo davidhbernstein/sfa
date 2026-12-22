@@ -277,11 +277,10 @@ test_that("FD and BC92 with t1..t12 labels match the numeric fit", {
   f_pd <- suppressMessages(suppressWarnings(
     psfm(y_fd ~ x_fd | z_fd, model_name = "FD", data = pd, PSopt = FALSE)
   ))
-  expect_equal(f_pd$out[, "par"], fit(y_fd ~ x_fd | z_fd, "FD", "year")$out[
-    ,
-    "par"
-  ],
-  tolerance = 1e-10
+  expect_equal(
+    f_pd$out[, "par"],
+    fit(y_fd ~ x_fd | z_fd, "FD", "year")$out[, "par"],
+    tolerance = 1e-10
   )
 })
 

@@ -222,7 +222,7 @@
   Tn <- ncol(MU)
   v <- r + q
   l_p <- .equi_log_orthant(MU, r, q)
-  BC <- U <- matrix(NA_real_, nrow(MU), Tn)
+  BC <- matrix(NA_real_, nrow(MU), Tn)
   qc <- q * r / v
   LF <- matrix(NA_real_, nrow(MU), Tn)
   for (t in seq_len(Tn)) {
@@ -235,7 +235,7 @@
       qc
     ) - l_p
   }
-  FP <- exp(LF) # F_s / Pr
+  FP <- exp(LF) # the ratio of F_s to Pr
   Ew <- MU - (r * FP + q * rowSums(FP))
   list(u_hat = pmax(-Ew, 0), exp_u_hat = pmin(pmax(BC, 0), 1))
 }

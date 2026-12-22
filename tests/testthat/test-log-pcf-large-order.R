@@ -1,6 +1,5 @@
-## #192 (G8): log D_nu(z) at the large orders a big NNAK shape asks for (nu =
-## -2m),
-## against the integrate() reference and the three-term recurrence.
+## Issue 192 (G8): log D_nu(z) at the large orders a big NNAK shape asks for
+## (nu = -2m), against the integrate() reference and the three-term recurrence.
 test_that(".log_pcf is accurate at large order", {
   G <- expand.grid(p = c(24, 33, 64, 200, 400), z = c(-9, -2, 0, 0.3, 1, 6, 11))
   a <- sfa:::.log_pcf(-G$p, G$z)

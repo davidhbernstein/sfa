@@ -106,8 +106,6 @@ esfm <- function(formula, data, dist = c("halfnormal", "exponential"),
   n <- length(Y)
   k <- ncol(X)
   sgn <- if (isTRUE(inefdec)) 1 else -1
-  a0 <- .HMS[[dist]]$a0
-  k1 <- .HMS[[dist]]$k1
 
   ols <- stats::lm.fit(X, Y)
   b0 <- ols$coefficients

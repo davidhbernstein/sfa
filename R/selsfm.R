@@ -393,7 +393,7 @@ selsfm <- function(selection,
   s2 <- su^2 + sv^2
   ss <- su * sv / sqrt(s2)
   root <- sqrt(1 - rho^2)
-  k <- rho * S / (sv * root) # dx/du
+  k <- rho * S / (sv * root) # the derivative of x in u
   xf <- function(u) (rho * (r0 + S * u) / sv + a_i) / root
   lk <- function(u) {
     -u^2 / (2 * su^2) - (r0 + S * u)^2 / (2 * sv^2) +

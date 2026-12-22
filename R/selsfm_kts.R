@@ -1,8 +1,6 @@
 ## Kumbhakar, Tsionas and Sipilainen (2009), J Prod Anal 31:151-161: technology
-## choice
-## and technical efficiency estimated jointly, the choice depending on u itself
-## (delta).
-## See notes/code_history/selsfm_kts.md.
+## choice and technical efficiency estimated jointly, the choice depending on u
+## itself (delta). See notes/code_history/selsfm_kts.md.
 
 ## Half-normal-weighted integral over u >= 0, mapped to [0,1] by the half-
 ## normal's own CDF.
@@ -12,8 +10,7 @@
 }
 
 ## The joint density of (y_i, I_i), the paper's equation (14): a phi_i-weighted
-## mixture
-## of the two regimes' inner integrals J(sigma_u1) and J(sigma_u0).
+## mixture of the two regimes' inner integrals J(sigma_u1) and J(sigma_u0).
 .kts_loglik <- function(theta, y, X0, X1, Z, I, nd, S = 1) {
   k <- ncol(X0)
   m <- ncol(Z)
@@ -56,8 +53,8 @@
   mu <- ifelse(I == 1, as.numeric(X1 %*% b1), as.numeric(X0 %*% b0))
   sv <- ifelse(I == 1, sv1, sv0)
   ## NOT ifelse(): it returns the shape of its test, collapsing these n x q
-  ## matrices to
-  ## their first column and removing the u-dependence of the choice probability.
+  ## matrices to their first column and removing the u-dependence of the choice
+  ## probability.
   sel_rows <- function(FF) {
     m <- FF$hi
     if (any(I != 1)) m[I != 1, ] <- FF$lo[I != 1, , drop = FALSE]
@@ -235,7 +232,6 @@
     verbose = verbose
   )
   start_v <- opt_bobyqa$start_v
-  L1 <- .lower_start(start_v, "NHN", differ = 1)
   stages_ps <- .opt_psoptim(
     fn = like_fn, start_v, lower_psoptim = lower,
     rand.psoptim = rand.psoptim, upper_psoptim = Inf,

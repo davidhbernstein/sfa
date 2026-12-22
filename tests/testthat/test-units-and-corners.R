@@ -129,7 +129,7 @@ test_that(paste0(
     keep_objective = TRUE
   ))
   p <- f$opt$par
-  p[length(p) - 1L] <- -30 # sigma_u = exp(-30)
+  p[length(p) - 1L] <- -30 # sigma_u is exp(-30)
   v <- f$objective(p)
   expect_true(is.finite(v))
   expect_gt(v, f$opt$value)

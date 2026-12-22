@@ -24,7 +24,7 @@ test_that("the fixed constants are the paper's", {
     tolerance = 1e-9
   )
   expect_equal(.HMS$halfnormal$a0, 1.3892032925, tolerance = 1e-9) # paper
-  ## exponential: a0 = 2(1 - exp(-a0))
+  ## exponential: a0 solves a0 = 2(1 - exp(-a0))
   expect_equal(.HMS$exponential$a0,
     uniroot(function(a) 2 * (1 - exp(-a)) - a, c(0.5, 3), tol = 1e-12)$root,
     tolerance = 1e-9

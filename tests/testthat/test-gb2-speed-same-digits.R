@@ -1,4 +1,4 @@
-## #191. Faster forms of .log1pexp(), .log_row_sum_exp() and the GB2 node
+## Issue 191. Faster forms of .log1pexp(), .log_row_sum_exp() and the GB2 node
 ## matrices. Each must give the same doubles as the form it replaced.
 
 .old_log1pexp <- function(x) ifelse(x > 0, x + log1p(exp(-x)), log1p(exp(x)))

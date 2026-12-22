@@ -233,7 +233,8 @@ test_that("mundlak leaves out a mean that is collinear with the frontier", {
   e <- rnorm(nrow(d))
   d$x3 <- e - ave(e, d$name) # firm means 0 up to rounding
   e <- rnorm(nrow(d))
-  d$x4 <- d$x1 + d$x2 + e - ave(e, d$name) # mean(x4) = mean(x1) + mean(x2)
+  ## The mean of x4 is that of x1 plus that of x2.
+  d$x4 <- d$x1 + d$x2 + e - ave(e, d$name)
   d$yr <- as.numeric(as.character(d$year))
 
   pd <- sfa:::.as_panel_data(d, "name", NULL)

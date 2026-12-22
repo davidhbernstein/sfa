@@ -73,9 +73,8 @@ test_that("q < 0 (rho < 0) is exact, up to the edge of positive-definiteness", {
     }
   }
   ## T = 6 against Miwa at its finest grid. Row 3 is in the tail (log P =
-  ## -34.8),
-  ## where Miwa levels off 7e-5 low however fine its grid, so it is pinned
-  ## against a tight GenzBretz instead (its own error estimate 2e-7).
+  ## -34.8), where Miwa levels off 7e-5 low however fine its grid, so it is
+  ## pinned against a tight GenzBretz instead (its own error estimate 2e-7).
   set.seed(2)
   M <- matrix(rnorm(18), 3)
   pm <- function(m, alg) {

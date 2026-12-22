@@ -196,7 +196,7 @@ test_that("pcomposed() is accurate when sigma_v << sigma_u (large lambda)", {
   ## Production lower tail of the skew-normal: F(q) = Phi(z) + 2 T(z, lambda),
   ## z = q / sqrt(su^2 + sv^2) -- a sum of positives, so no cancellation.
   ## Owen's T by its bounded angular integral.
-  lT <- function(h, a) {
+  l_t <- function(h, a) {
     m <- -h^2 / 2
     f <- function(th) exp(-h^2 / (2 * cos(th)^2) - m)
     log(integrate(f, 0, atan(a), rel.tol = 1e-13)$value / (2 * pi)) + m
@@ -204,7 +204,7 @@ test_that("pcomposed() is accurate when sigma_v << sigma_u (large lambda)", {
   ex <- function(q, su, sv) {
     z <- q / sqrt(su^2 + sv^2)
     a <- pnorm(z, log.p = TRUE)
-    b <- log(2) + lT(z, su / sv)
+    b <- log(2) + l_t(z, su / sv)
     mx <- max(a, b)
     mx + log(exp(a - mx) + exp(b - mx))
   }

@@ -1,8 +1,7 @@
 ## Hyvarinen-score evaluation for the robust divergence estimators (gap L17),
-## expanded
-## so the density appears only to the powers c and 2c: an extreme residual
-## cannot make
-## a tuning candidate unevaluable. See notes/code_history/robust_hscore.md.
+## expanded so the density appears only to the powers c and 2c: an extreme
+## residual cannot make a tuning candidate unevaluable. Its history is in the
+## file notes/code_history/robust_hscore.md.
 
 ## Signed log-sum-exp: given log|x_j| and sign(x_j), return log|sum x_j| and its
 ## sign, without forming any x_j on the natural scale.

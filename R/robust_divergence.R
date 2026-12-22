@@ -55,7 +55,7 @@
     return(-(fc / c - I / (1 + c)))
   }
   if (method == "mdpd") {
-    return(-(((1 + c) / c) * fc - I))
+    -(((1 + c) / c) * fc - I)
   }
 }
 

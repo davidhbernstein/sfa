@@ -18,8 +18,7 @@ test_that(paste0(
     data = data.frame(y, x, z)
   ))
   ## Truth: 40% efficient (link intercept qlogis(0.4) = -0.41), no dependence on
-  ## z.
-  ## The spurious basin sits near intercept 0.2, slope 0.7, about 43 units
+  ## z. The spurious basin sits near intercept 0.2, slope 0.7, about 43 units
   ## lower.
   expect_lt(f$opt$value, 380)
   expect_lt(f$opt$par[5], 0)

@@ -10,7 +10,6 @@
 
 mk_fit <- function(se, flag = NULL) {
   nm <- c("sigma_v", "(Intercept)", "x1")
-  p <- length(nm)
   ## A well-conditioned Hessian, so the default path definitely inverts and
   ## the mask is the only thing that can produce an NA.
   H <- diag(c(4, 2, 8))

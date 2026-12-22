@@ -593,9 +593,9 @@
     sub <- rep(sel, kk[sel])
     hw <- wd[keep][sub] / kk[sub]
     slo <- lo[keep][sub] + (sequence(kk[sel]) - 1) * hw
-    T <- outer(hw, gl$nodes) + slo
-    Ul[[g]] <- as.vector(exp(T))
-    LWl[[g]] <- as.vector(outer(log(hw), log(gl$weights), "+") + T)
+    t_mat <- outer(hw, gl$nodes) + slo
+    Ul[[g]] <- as.vector(exp(t_mat))
+    LWl[[g]] <- as.vector(outer(log(hw), log(gl$weights), "+") + t_mat)
     Rl[[g]] <- rep(row[sub], mm)
   }
   U <- unlist(Ul)
@@ -620,7 +620,6 @@
 .cop_log_dens <- function(eps, S, su, sv, av, udist, vdist, copula, cpar,
                           tol = 1e-10, u_a = .cop_u_at_lev(su, udist),
                           parts = FALSE) {
-  n <- length(eps)
   q <- .cop_quad(eps, S, su, sv, av, udist, vdist, copula, cpar, tol, u_a)
   if (is.null(q)) {
     return(NULL)
@@ -671,7 +670,6 @@ copsfm <- function(formula,
   .cop_warn_family(copula)
   has_cop <- !identical(copula, "independent")
   start_time <- Sys.time()
-  cz <- .SFA_CONSTANTS
 
   if (missing(formula) || !inherits(
     formula,
@@ -870,11 +868,11 @@ copsfm <- function(formula,
   opt <- opt_optim$opt
   end_time <- .end_time(start_time)
 
-  if (optHessian == FALSE & PSopt == FALSE) {
+  if (optHessian == FALSE && PSopt == FALSE) {
     opt <- .as_optim(bob1)
     st_err <- rep(NA, length(opt$par))
   }
-  if (optHessian == FALSE & PSopt == TRUE) {
+  if (optHessian == FALSE && PSopt == TRUE) {
     opt <- opt00
     st_err <- rep(NA, length(opt$par))
   }

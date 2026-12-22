@@ -1,8 +1,7 @@
 ## Gap A38. tmvtnorm::ptmvnorm(), then used, stopped GTRE_Z's efficiency scores
-## on the
-## Windows and Ubuntu oldrel-1 runners with "sigma must be positive definite":
-## a firm's posterior covariance had lost positive definiteness. .tmv_sigma()
-## repairs a rounding-sized defect and refuses anything larger.
+## on the Windows and Ubuntu oldrel-1 runners with "sigma must be positive
+## definite": a firm's posterior covariance had lost positive definiteness.
+## .tmv_sigma() repairs a rounding-sized defect and refuses anything larger.
 
 ## tmvtnorm's own conditions (it is no longer a dependency, gap A25).
 .tmv_check <- function(M) {

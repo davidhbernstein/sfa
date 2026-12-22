@@ -9,15 +9,15 @@
   )
 }
 
-.rp2_panel <- function(N = 40, T = 5) {
+.rp2_panel <- function(N = 40, n_t = 5) {
   set.seed(4)
-  id <- rep(seq_len(N), each = T)
-  t <- rep(seq_len(T), N)
-  x <- rnorm(N * T)
-  z <- rnorm(N * T)
-  zi <- rep(rnorm(N), each = T)
+  id <- rep(seq_len(N), each = n_t)
+  t <- rep(seq_len(n_t), N)
+  x <- rnorm(N * n_t)
+  z <- rnorm(N * n_t)
+  zi <- rep(rnorm(N), each = n_t)
   data.frame(id, t, x, z, zi,
-    y = 1 + 0.5 * x + rnorm(N * T, sd = 0.2) - abs(rnorm(N * T,
+    y = 1 + 0.5 * x + rnorm(N * n_t, sd = 0.2) - abs(rnorm(N * n_t,
       sd = 0.4
     )) * exp(0.3 * z)
   )

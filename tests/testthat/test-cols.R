@@ -227,9 +227,12 @@ test_that("the binomial inversion returns the moments it was built from", {
         pp <- if (xr < -1) {
           0.5 + xr / 6 + rt
         } else if (xr > 1) {
-          0.5 + xr / 6 -
-            rt
-        } else if (m3 > 0) 0.5 + xr / 6 + rt else 0.5 + xr / 6 - rt
+          0.5 + xr / 6 - rt
+        } else if (m3 > 0) {
+          0.5 + xr / 6 + rt
+        } else {
+          0.5 + xr / 6 - rt
+        }
         nn <- -m3 / (pp * (1 - pp) * (1 - 2 * pp))
         expect_equal(pp, pb, tolerance = 1e-8, info = paste(nb, pb, sv))
         expect_equal(nn, nb, tolerance = 1e-6, info = paste(nb, pb, sv))

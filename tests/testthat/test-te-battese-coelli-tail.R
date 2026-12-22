@@ -1,12 +1,10 @@
 ## E[exp(-u) | e] and E[u | e] stay accurate when z = mu*/sigma* is far in the
-## left tail,
-## where the terms they are built from cancel.
+## left tail, where the terms they are built from cancel.
 
 test_that("the Battese-Coelli predictor is accurate far in the left tail", {
   bc <- sfa:::.te_battese_coelli
   ## Reference: E[exp(-u)] for u ~ N(mu, s^2) truncated at 0, by integrate() on
-  ## the
-  ## scale of the truncated normal's mass, where the direct formula is still
+  ## the scale of the truncated normal's mass, where the direct formula is still
   ## accurate.
   ref <- function(mu, s) {
     w <- s^2 / -mu
@@ -75,8 +73,8 @@ test_that("the JLMS predictor is accurate far in the left tail", {
     }
   }
   ## At z = -40 the direct form above the switch carries a cancellation error of
-  ## about z^2 * 1e-16,
-  ## 4e-11 to 1e-10 by platform; the series below it is accurate to 1e-12.
+  ## about z^2 * 1e-16, 4e-11 to 1e-10 by platform; the series below it is
+  ## accurate to 1e-12.
   s <- 0.01
   r40 <- ref(-0.4, s)
   expect_lt(abs(jl(-40 * s * (1 + 1e-12), s) / r40 - 1), 1e-12)

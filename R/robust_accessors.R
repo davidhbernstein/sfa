@@ -1,7 +1,6 @@
 ## Adapters between the tuning/weight functions and an "sfareg" NHN fit (gap
-## L17): the
-## only code that touches the fitted-object layout. See
-## notes/code_history/robust_accessors.md.
+## L17): the only code that touches the fitted-object layout. Its history is in
+## the file notes/code_history/robust_accessors.md.
 
 ## The package depends on R >= 4.0.0, where base has no `%||%`.
 `%||%` <- function(a, b) if (is.null(a)) b else a

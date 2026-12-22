@@ -1,4 +1,4 @@
-## #177: psfm("FD", multistart =) refits from the best points of a grid in
+## Issue 177: psfm("FD", multistart =) refits from the best points of a grid in
 ## (sig_u2, mu, delta) and keeps the best fit. The default must not change.
 
 .fd_ms_data <- function(s = 7, N = 30) {

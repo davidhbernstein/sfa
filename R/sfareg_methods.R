@@ -123,8 +123,7 @@ vcov.sfareg <- function(object, type = c(
     }
     ## A weighted fit's scores are w_i s_i, and the outer product that estimates
     ## its information sum(w_i H_i) is sum(w_i s_i s_i'), not sum(w_i^2 s_i
-    ## s_i').
-    ## With frequency weights the latter understated every standard error
+    ## s_i'). With frequency weights the latter understated every standard error
     ## against the same data with the rows replicated.
     w <- object$weights
     .opg <- if (is.numeric(w) && length(w) == nrow(G)) {

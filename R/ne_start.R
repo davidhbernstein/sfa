@@ -1,8 +1,7 @@
 ## Starting values for the normal-exponential frontier.
 
 ## h(lambda) = plim(mu1-)/sigma_u >= 1, the exact asymptotic bias factor of the
-## mu1-
-## start, formed in logs: its exp overflows below lambda ~ 0.03 as its Phi
+## mu1- start, formed in logs: its exp overflows below lambda ~ 0.03 as its Phi
 ## underflows.
 .ne_bias_factor <- function(lambda) {
   lambda <- pmax(lambda, 1e-8)
@@ -36,8 +35,8 @@
 }
 
 ## lambda*(N), where the mu1- and mu3 starts have equal first-order MSE.
-## Memoised on N:
-## a Monte Carlo asks for the same few sample sizes thousands of times.
+## Memoised on N: a Monte Carlo asks for the same few sample sizes thousands of
+## times.
 .ne_lambda_star_cache <- new.env(parent = emptyenv())
 
 .ne_lambda_star <- function(N, interval = c(0.3, 40)) {

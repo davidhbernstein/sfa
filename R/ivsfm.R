@@ -319,7 +319,6 @@ ivsfm <- function(formula,
     ssq <- su0^2 + sv0^2
     mus <- -as.numeric(eps) * su0^2 / ssq
     sst <- sqrt(su0^2 * sv0^2 / ssq)
-    zz <- mus / sst
     jlms <- .jlms_u(mus, sst)
 
     results <- list(
@@ -583,7 +582,6 @@ ivsfm <- function(formula,
 
   mus <- -eps_t * su_i^2 / s_i^2
   sst <- su_i * sc / s_i
-  zz <- mus / sst
   jlms <- .jlms_u(mus, sst)
 
   ## vcov_rho travels with the fit so endogeneity_test() can form the JOINT
@@ -614,19 +612,17 @@ ivsfm <- function(formula,
   ## Appended, not rebuilt: re-listing a long value vector against a long name
   ## vector to add one field is how a misalignment gets introduced.
   if (!is.null(.sm)) results$se_unresolved <- .sm
-  ## Optionally retain the objective, with a full delta-method Jacobian.
-  {
-    p_rep <- length(par)
-    Jm <- matrix(0, p_rep, length(th))
-    Jm[cbind(seq_along(i_b), i_b)] <- 1
-    Jm[length(i_b) + 1L, i_su] <- su
-    Jm[length(i_b) + 2L, i_sv] <- sv
-    if (n_q) {
-      Jm[cbind(length(i_b) + 2L + seq_along(i_d), i_d)] <- 1
-    }
-    Jm[(p_rep - m + 1L):p_rep, i_t] <- J_rho
-    results$par_scale <- Jm
+  ## The delta-method Jacobian of the reported parameters.
+  p_rep <- length(par)
+  Jm <- matrix(0, p_rep, length(th))
+  Jm[cbind(seq_along(i_b), i_b)] <- 1
+  Jm[length(i_b) + 1L, i_su] <- su
+  Jm[length(i_b) + 2L, i_sv] <- sv
+  if (n_q) {
+    Jm[cbind(length(i_b) + 2L + seq_along(i_d), i_d)] <- 1
   }
+  Jm[(p_rep - m + 1L):p_rep, i_t] <- J_rho
+  results$par_scale <- Jm
   if (isTRUE(keep_objective)) results$objective <- like_fn
   .sfa_keep_data(results, data_supplied)
 }

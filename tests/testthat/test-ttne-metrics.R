@@ -3,7 +3,7 @@
 ## 0.5 * sig.v^2. The two agree only at sigma_v = 1. Checked here against the
 ## conditional expectation computed by numerical integration over (u, w) | eps.
 
-.ttne_post_E <- function(lg, eps, sv, su, sw) {
+.ttne_post_e <- function(lg, eps, sv, su, sw) {
   U <- 60 * max(su, sv) + abs(eps) + 5
   W <- 60 * max(sw, sv) + abs(eps) + 5
   lf <- function(u, w) {
@@ -46,11 +46,11 @@ test_that("TTNE conditional expectations match numerical integration", {
   expect_gt(abs(sv - 1), 0.3)
   ep <- y - p[1] - p[2] * x
   for (i in c(3, 50, 200)) {
-    expect_equal(f$metrics$Eemu.cond[i], .ttne_post_E(
+    expect_equal(f$metrics$Eemu.cond[i], .ttne_post_e(
       function(u, w) -u, ep[i],
       sv, su, sw
     ), tolerance = 1e-6)
-    expect_equal(f$metrics$Eemw.cond[i], .ttne_post_E(
+    expect_equal(f$metrics$Eemw.cond[i], .ttne_post_e(
       function(u, w) -w, ep[i],
       sv, su, sw
     ), tolerance = 1e-6)

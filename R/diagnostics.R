@@ -171,10 +171,13 @@ sfa_diagnostics <- function(object, ...) {
           "not at an optimum."
         ),
         code, conv$meaning,
-        if (!grad_ok &&
-          !is.null(grad)) {
+        if (!grad_ok && !is.null(grad)) {
           "gradient"
-        } else if (!hess_ok) "Hessian" else "iteration limit"
+        } else if (!hess_ok) {
+          "Hessian"
+        } else {
+          "iteration limit"
+        }
       ))
     }
   }
@@ -187,8 +190,7 @@ sfa_diagnostics <- function(object, ...) {
       ))
     }
     ## Ordinary fits read about 5 to 2,500 on the unit-diagonal Hessian; a
-    ## regressor that is 0.995
-    ## correlated with another reads about 2e4.
+    ## regressor that is 0.995 correlated with another reads about 2e4.
     if (is.finite(hess$condition) && hess$condition > 1e4) {
       flags <- c(flags, sprintf(
         paste(

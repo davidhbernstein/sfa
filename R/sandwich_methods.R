@@ -170,8 +170,7 @@ bread.sfareg <- function(x, ...) {
 }
 
 ## Per-observation scores d loglik_i / d theta (n x p), by central differences
-## of the
-## likelihood kept by keep_objective = TRUE, step scaled per parameter.
+## of the likelihood kept by keep_objective = TRUE, step scaled per parameter.
 estfun.sfareg <- function(x, ...) {
   if (!is.null(x$robust) && !identical(x$robust, "mle")) {
     stop("estfun(): the robust divergence estimators (robust = ",

@@ -291,32 +291,20 @@ ttsfm <- function(formula,
   model_name <- DR1$model_name
   data_x <- DR1$data_x
   intercept <- DR1$intercept
-  inefdec_n <- DR1$inefdec_n
-  inefdec_TF <- DR1$inefdec_TF
   x_vars_vec <- DR1$x_vars_vec
   n_x_vars <- DR1$n_x_vars
-  x_vars <- DR1$x_vars
-  x_x_vec <- DR1$x_x_vec
   fancy_vars <- DR1$fancy_vars
   fancy_vars_z <- DR1$fancy_vars_z
   n_z_vars <- DR1$n_z_vars
   N <- DR1$N
   data_z <- DR1$data_z
   if (length(unlist(form_parts)) > 3) {
-    formula_z <- DR1$formula_z
-    intercept_z <- DR1$intercept_z
     n_z_vars <- DR1$n_z_vars
     z_vars <- DR1$z_vars
-    z_vars_vec <- DR1$z_vars_vec
-    z_z_vec <- DR1$z_z_vec
   }
   if (length(unlist(form_parts)) > 4) { ## might need to incorporate this above
-    formula_zp <- DR1$formula_zp
-    intercept_zp <- DR1$intercept_zp
     n_zp_vars <- DR1$n_zp_vars
     zp_vars <- DR1$zp_vars
-    zp_vars_vec <- DR1$zp_vars_vec
-    zp_zp_vec <- DR1$zp_zp_vec
   }
 
 
@@ -465,7 +453,7 @@ ttsfm <- function(formula,
       )
     }
     if (isTRUE(keep_objective)) results$objective <- fn
-    return(.sfa_keep_data(results, data_supplied))
+    .sfa_keep_data(results, data_supplied)
   }
 
   if (model_name == "TTNE") {
@@ -480,7 +468,6 @@ ttsfm <- function(formula,
       sigu <- .z_sigma((data_z_vars %*% p[nr + nzv + seq_len(nzu)]))
       sigw <- .z_sigma((data_zp_vars %*% p[nr + nzv + nzu + seq_len(nzw)]))
 
-      # if (sigv<= 1e-6){stop("Variance too small")}
 
       ## Numerical safety (added to fix a real "non-finite value supplied by
       ## optim" error reported from the TTNE example).
@@ -519,7 +506,7 @@ ttsfm <- function(formula,
 
       ## NOTE: fn is passed to minimizers (bobyqa/psoptim/optim all minimize
       ## by default, see opts.R -- none of them flip the sign).
-      return(.tt_objective(ll, per_obs))
+      .tt_objective(ll, per_obs)
     }
 
     start_time <- .start_time()
@@ -626,17 +613,17 @@ ttsfm <- function(formula,
       m7_ne <- Eewmu.cond - 1
       m10_ne <- 1 - Eeumw.cond
 
-      return(list(
+      list(
         M1 = m1_ne, M2 = m2_ne, M5 = m5_ne, M6 = m6_ne, M7 = m7_ne,
         M10 = m10_ne, Eew.cond = Eew.cond, Eemw.cond = Eemw.cond,
         Eeu.cond = Eeu.cond, Eemu.cond = Eemu.cond, Eewmu.cond = Eewmu.cond,
         Eeumw.cond = Eeumw.cond
-      ))
+      )
     }
 
     metric_ne_res <- metrics_ne(p = opt$par)
 
-    return(.finish(fn, out, opt, RP, end_time, start_v, metric_ne_res))
+    .finish(fn, out, opt, RP, end_time, start_v, metric_ne_res)
   } else if (model_name == "TTHN") {
     ## Normal - Half Normal - Half Normal two-tier stochastic frontier.
     fn <- function(p, per_obs = FALSE) {
@@ -712,7 +699,7 @@ ttsfm <- function(formula,
 
       ## Same minimizer-sign convention as the TTNE branch above: return the
       ## NEGATIVE summed log-likelihood (bobyqa/psoptim/optim all minimize fn).
-      return(.tt_objective(ll, per_obs))
+      .tt_objective(ll, per_obs)
     }
 
     start_time <- .start_time()
@@ -897,7 +884,7 @@ ttsfm <- function(formula,
 
     metric_hn_res <- tryCatch(metrics_hn(p = opt$par), error = function(e) NULL)
 
-    return(.finish(fn, out, opt, RP, end_time, start_v, metric_hn_res))
+    .finish(fn, out, opt, RP, end_time, start_v, metric_hn_res)
   } else if (model_name == "TTNLS") {
     ## Two-tier stochastic frontier via nonlinear least squares.
     fn <- function(p, per_obs = FALSE) {
@@ -927,7 +914,7 @@ ttsfm <- function(formula,
       ss[is.infinite(ss)] <- sqrt(.Machine$double.xmax / length(ss))
       ss[is.nan(ss)] <- sqrt(.Machine$double.xmax / length(ss))
 
-      return(sum(ss))
+      sum(ss)
     }
 
     start_time <- .start_time()
@@ -1036,7 +1023,7 @@ ttsfm <- function(formula,
     results$z_link <- z_link
     results$nobs <- length(as.numeric(Y))
     results$anchor_resid <- .sfa_anchor_resid(data_i_vars, Y)
-    return(.sfa_keep_data(results, data_supplied))
+    .sfa_keep_data(results, data_supplied)
   } else {
     stop(paste0(
       "model_name '", model_name, "' is a recognized choice for ttsfm() but ",

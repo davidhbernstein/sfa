@@ -28,15 +28,14 @@
 }
 
 ## p-value under the Gourieroux, Holly and Monfort (1982) chi-bar-square
-## mixture.
-## NHN (q = 1): gamma = 0 is the one restriction, on the boundary, so
+## mixture. NHN (q = 1): gamma = 0 is the one restriction, on the boundary, so
 ## 0.5 chi2(0) + 0.5 chi2(1). NTN (q = 2): the null also sets mu = 0, but mu is
 ## unrestricted in sign, so only gamma sits on the boundary and the mixture is
-## 0.5 chi2(1) + 0.5 chi2(2) (Self and Liang 1987; the Kodde and Palm 1986
-## upper bound for two restrictions, 5% critical value 5.138). The
-## 0.25/0.5/0.25 mixture used before treated mu as a second boundary parameter.
-## mu is not identified under the null, so no fixed mixture is exact; in
-## simulation this one over-rejects less (about 11% at 5%, against 15%).
+## 0.5 chi2(1) + 0.5 chi2(2) (Self and Liang 1987; the Kodde and Palm 1986 upper
+## bound for two restrictions, 5% critical value 5.138). The 0.25/0.5/0.25
+## mixture used before treated mu as a second boundary parameter. mu is not
+## identified under the null, so no fixed mixture is exact; in simulation this
+## one over-rejects less (about 11% at 5%, against 15%).
 .chi_bar_p <- function(stat, q) {
   .chi_bar_half_p(stat, if (q == 1L) 0L else 1L)
 }

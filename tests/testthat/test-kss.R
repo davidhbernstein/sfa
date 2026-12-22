@@ -293,7 +293,7 @@ test_that(paste0(
 test_that("KSS kss_smooth = \"auto\" does not smooth below 40 periods", {
   skip_on_cran()
   set.seed(3)
-  fit_T <- function(Tn, ...) {
+  fit_t <- function(Tn, ...) {
     n <- 40
     g2 <- sin(2 * pi * seq_len(Tn) / Tn)
     alpha <- outer(stats::rnorm(n), rep(1, Tn)) + outer(stats::rnorm(n), g2)
@@ -308,7 +308,7 @@ test_that("KSS kss_smooth = \"auto\" does not smooth below 40 periods", {
       individual = "name", time = "year", ...
     )))
   }
-  a <- fit_T(12)
+  a <- fit_t(12)
   expect_true(a$f$kss$smooth_auto_off)
   expect_identical(a$f$kss$kappa, 0)
   z <- suppressWarnings(psfm(y ~ x1, "KSS",
@@ -337,7 +337,7 @@ test_that("KSS kss_smooth = \"auto\" does not smooth below 40 periods", {
     )), "kss_smooth must be")
   }
   ## From 40 periods "auto" chooses the penalty by GCV.
-  b <- fit_T(40)
+  b <- fit_t(40)
   expect_false(b$f$kss$smooth_auto_off)
   expect_true(is.finite(b$f$kss$kappa))
 })

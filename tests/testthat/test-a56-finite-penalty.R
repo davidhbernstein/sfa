@@ -87,10 +87,10 @@ test_that(paste0(
     lower = c(1e-6, -Inf, -Inf)
   ), "lies on its lower bound")
   expect_true(is.na(r1$out["st_err", "a"]))
-  expect_equal(unname(r1$out["st_err", c("b", "c")]), sqrt(diag(solve(H[
-    2:3,
-    2:3
-  ]))))
+  expect_equal(
+    unname(r1$out["st_err", c("b", "c")]),
+    sqrt(diag(solve(H[2:3, 2:3])))
+  )
   expect_identical(r1$se_at_bound, "a")
 })
 

@@ -1,8 +1,7 @@
 ## tt_boundary_report(): is a collapsed sigma_v the maximum, or did the
-## optimizer stop
-## short? Gap A20. A likelihood comparison across starts, NOT a likelihood-ratio
-## test:
-## no p-value is reported. See notes/code_history/tt_boundary.md.
+## optimizer stop short? Gap A20. A likelihood comparison across starts, NOT a
+## likelihood-ratio test: no p-value is reported. Its history is in
+## the file notes/code_history/tt_boundary.md.
 
 tt_boundary_report <- function(object, data = NULL,
                                sigma_v_starts = c(0.05, 0.3, 1),
@@ -82,10 +81,7 @@ tt_boundary_report <- function(object, data = NULL,
       sigma_v = if (is.null(fit)) {
         NA_real_
       } else {
-        unname(fit$out[[
-          "sigma_v",
-          "par"
-        ]])
+        unname(fit$out[["sigma_v", "par"]])
       },
       logLik = if (is.null(fit)) {
         NA_real_

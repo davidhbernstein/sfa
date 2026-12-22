@@ -40,9 +40,8 @@ data_gen_p <-
 
     z_fd <- rnorm(n, 0, 1)
     ## Wang and Ho (2010): u_it = exp(z_it * delta) * u_i*, u_i* ~ N+(mu,
-    ## sig_u^2).
-    ## The defaults keep the historical folded draw scaled by exp(mu * z); see
-    ## notes/code_history/data.gen.p.md.
+    ## sig_u^2). The defaults keep the historical folded draw scaled by exp(mu *
+    ## z); see the note in notes/code_history/data.gen.p.md.
     u_fd_star <- if (identical(fd_draw, "truncated")) {
       rep(rtruncnorm(N, a = 0, mean = mu, sd = sig_u), each = t)
     } else {
@@ -136,5 +135,5 @@ data_gen_p <-
     )
     data_rand <- pdata.frame(data_trial, c("name", "year"))
 
-    return(data_rand)
+    data_rand
   }

@@ -300,16 +300,16 @@ test_that("refitting tools use the data on the fit", {
   ), 2L)
 })
 
-rv_panel <- function(N = 30, T = 4, seed = 1) {
+rv_panel <- function(N = 30, n_t = 4, seed = 1) {
   set.seed(seed)
-  d <- data.frame(id = rep(seq_len(N), each = T), tt = rep(seq_len(T), N))
-  d$x <- rnorm(N * T)
-  d$z <- runif(N * T, 0.5, 2)
-  d$y <- 1 + 0.5 * d$x + rnorm(N * T, 0, 0.2) - abs(rnorm(
-    N * T, 0,
+  d <- data.frame(id = rep(seq_len(N), each = n_t), tt = rep(seq_len(n_t), N))
+  d$x <- rnorm(N * n_t)
+  d$z <- runif(N * n_t, 0.5, 2)
+  d$y <- 1 + 0.5 * d$x + rnorm(N * n_t, 0, 0.2) - abs(rnorm(
+    N * n_t, 0,
     0.3 * d$z
   )) +
-    rep(rnorm(N, 0, 0.2), each = T)
+    rep(rnorm(N, 0, 0.2), each = n_t)
   d
 }
 

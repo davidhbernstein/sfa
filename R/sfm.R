@@ -308,23 +308,19 @@ sfm <- function(formula,
   data_x <- DR1$data_x
   intercept <- DR1$intercept
   inefdec_n <- DR1$inefdec_n
-  inefdec_TF <- DR1$inefdec_TF
   x_vars_vec <- DR1$x_vars_vec
   n_x_vars <- DR1$n_x_vars
-  x_vars <- DR1$x_vars
-  x_x_vec <- DR1$x_x_vec
+  # The likelihood closure reads these when no branch reassigns them.
+  x_x_vec <- DR1$x_x_vec # nolint: object_usage_linter.
   fancy_vars <- DR1$fancy_vars
   fancy_vars_z <- DR1$fancy_vars_z
   n_z_vars <- DR1$n_z_vars
   N <- DR1$N
   data_z <- DR1$data_z
   if (length(unlist(form_parts)) > 3) {
-    formula_z <- DR1$formula_z
-    intercept_z <- DR1$intercept_z
     n_z_vars <- DR1$n_z_vars
     z_vars <- DR1$z_vars
-    z_vars_vec <- DR1$z_vars_vec
-    z_z_vec <- DR1$z_z_vec
+    z_z_vec <- DR1$z_z_vec # nolint: object_usage_linter.
   }
 
   ## `uhet` without a pipe leaves the formula with no z block; the het path
@@ -340,18 +336,13 @@ sfm <- function(formula,
     inefdec_n = inefdec_n
   )
 
-  beta_0 <- starts_cs$beta_0
   beta_0_st <- starts_cs$beta_0_st
   beta_hat <- starts_cs$beta_hat
   epsilon_hat <- starts_cs$epsilon_hat
-  lambda <- starts_cs$lambda
   lower_bob <- starts_cs$lower_bob
   mu <- starts_cs$mu
   out <- starts_cs$out
-  plm_lm <- starts_cs$plm_lm
   sigma <- starts_cs$sigma
-  sigma_u <- starts_cs$sigma_u
-  sigma_v <- starts_cs$sigma_v
   start_v <- starts_cs$start_v
   ## A supplied start of the wrong length used to fail deep inside the
   ## likelihood with an unrelated message. The het and shapehet paths check
@@ -431,13 +422,7 @@ sfm <- function(formula,
     out <- cbind(out, matrix(0, nrow = nrow(out), ncol = n_sh))
     colnames(out)[i_sh] <- paste0("shape.", colnames(Zsh))
   }
-  start_v_ne <- starts_cs$start_v_ne
-  start_v_ng <- starts_cs$start_v_ng
   start_v_nhn <- starts_cs$start_v_nhn
-  start_v_nnak <- starts_cs$start_v_nnak
-  start_v_nr <- starts_cs$start_v_nr
-  start_v_ntn <- starts_cs$start_v_ntn
-  start_v_t <- starts_cs$start_v_t
 
   DR2 <- data_proc2(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var,
     x_vars_vec,
@@ -714,7 +699,6 @@ sfm <- function(formula,
     eps_c <- CF$residuals
     u_post <- .cols_u_posterior(model_name, eps_c, CF$sigma_u, CF$sigma_v)
     if (CF$sigma_u > 0) {
-      s2v <- CF$sigma_v^2
       exp_u_hat <- switch(model_name,
         "NHN" = ,
         "NE" = .te_battese_coelli(u_post$mu_star, u_post$sigma_star),
@@ -1067,9 +1051,8 @@ sfm <- function(formula,
         sigma <- sqrt(2 * sigv^2 + sigu^2)
         z <- (eps * sigu / sigv) / sigma
         ## -(eps/sigv)^2/2 + z^2/2 is exactly -eps^2/sigma^2; formed as a
-        ## difference
-        ## it cancels catastrophically as sigv -> 0 (gap A34). Last term: gap
-        ## A26.
+        ## difference it cancels catastrophically as sigv -> 0 (gap A34). Last
+        ## term: gap A26.
         like <- (log(pmax(sigv, .Machine$double.xmin)) - 2 * log(pmax(
           sigma,
           .Machine$double.xmin
@@ -1227,7 +1210,7 @@ sfm <- function(formula,
       if (isTRUE(per_obs)) {
         return(like)
       }
-      return(-sum(like[is.finite(like)]))
+      -sum(like[is.finite(like)])
     }
 
     like_fn <- .with_units(like_fn, c(
@@ -1415,8 +1398,7 @@ sfm <- function(formula,
       .n_main <- attr(.cand, "n_main")
       .n_main <- if (is.null(.n_main)) length(.cand) else .n_main
       ## The candidates know nothing of the shape block; it starts at zero, not
-      ## at
-      ## whatever pmax() would recycle into it below.
+      ## at whatever pmax() would recycle into it below.
       if (length(i_sh)) {
         .cand <- lapply(.cand, function(z) {
           c(z, rep(
@@ -1468,8 +1450,8 @@ sfm <- function(formula,
       }, numeric(1))
       if (any(is.finite(.obj))) {
         ## Polish the most promising few before choosing: a candidate can start
-        ## in
-        ## the right basin yet score worse than one that starts nearer a corner.
+        ## in the right basin yet score worse than one that starts nearer a
+        ## corner.
         .top <- function(idx, k) {
           idx <- idx[is.finite(.obj[idx])]
           idx[order(.obj[idx])][seq_len(min(k, length(idx)))]
@@ -1509,8 +1491,8 @@ sfm <- function(formula,
     }
 
     ## The start the stages below are handed -- for NG, NNAK and NW, the
-    ## polished multistart
-    ## point -- kept so the fit can be checked against it (gap A25).
+    ## polished multistart point -- kept so the fit can be checked against it
+    ## (gap A25).
     .start_ref <- start_v
 
     opt_nlminb <- .opt_nlminb(
@@ -1519,7 +1501,6 @@ sfm <- function(formula,
       nlminb_tf = use.nlminb, verbose = verbose
     )
     start_v <- opt_nlminb$start_v
-    start_feval <- opt_nlminb$start_feval
 
     opt_bobyqa <- .opt_bobyqa(
       fn = like_fn, start_v = start_v,
@@ -1527,7 +1508,6 @@ sfm <- function(formula,
       bob_tf = use.bobyqa, verbose = verbose
     )
     start_v <- opt_bobyqa$start_v
-    start_feval <- opt_bobyqa$start_feval
     bob1 <- opt_bobyqa$bob1
 
     lower_start <- .lower_start(start_v, model_name, differ = 1)
@@ -1539,7 +1519,6 @@ sfm <- function(formula,
       rand.order = FALSE, verbose = verbose
     )
     start_v <- opt_psoptim$start_v
-    start_feval <- opt_psoptim$start_feval
     opt00 <- opt_psoptim$opt00
 
     lower_start <- .lower_start(start_v, model_name, differ = 0.5)
@@ -1549,18 +1528,17 @@ sfm <- function(formula,
       opt.TF = optHessian, method = Method, optHessian = TRUE, verbose = verbose
     )
     start_v <- opt_optim$start_v
-    start_feval <- opt_optim$start_feval
     opt <- opt_optim$opt
 
     end_time <- .end_time(start_time)
 
-    if (optHessian == FALSE & PSopt == FALSE) {
+    if (optHessian == FALSE && PSopt == FALSE) {
       ## Exactly one of nlminb and bobyqa runs.
       opt <- .as_optim(if (!is.null(bob1)) bob1 else opt_nlminb$nlm1)
       st_err <- rep(NA, length(opt$par))
     }
 
-    if (optHessian == FALSE & PSopt == TRUE) {
+    if (optHessian == FALSE && PSopt == TRUE) {
       opt <- opt00
       st_err <- rep(NA, length(opt$par))
     }
@@ -1585,7 +1563,6 @@ sfm <- function(formula,
             .or$opt$value < opt$value)) {
             opt <- .or$opt
             start_v <- .or$start_v
-            start_feval <- .or$start_feval
           }
         }
       }
@@ -1640,7 +1617,6 @@ sfm <- function(formula,
           if (is.finite(.or$opt$value) && .or$opt$value < opt$value) {
             opt <- .or$opt
             start_v <- .or$start_v
-            start_feval <- .or$start_feval
           }
         }
       }
@@ -1880,7 +1856,6 @@ sfm <- function(formula,
       sig_v <- sig_u / lamb
       eps_hat <- inefdec_n * (Y - rowSums(t(t(data_i_vars) * beta)))
       sig_star <- sig_u * sig_v / sig
-      inner <- (lamb * eps_hat) / sig
       ## In logs: the 1 - pnorm() ratio underflowed to 0 for firms far above
       ## the frontier (gap A28).
       exp_u_hat <- .te_battese_coelli(-eps_hat * sig_u^2 / sig^2, sig_star)
@@ -2185,7 +2160,6 @@ sfm <- function(formula,
       sig <- sqrt(sig_u^2 + sig_v^2)
       eps_hat <- inefdec_n * (Y - rowSums(t(t(data_i_vars) * beta)))
       sig_star <- (sig_u * sig_v) / sig
-      inner <- (lamb * eps_hat) / sig
       exp_u_hat <- .te_battese_coelli(-eps_hat * sig_u^2 / sig^2, sig_star)
       exp_u_hat <- pmax(exp_u_hat, 0)
       exp_u_hat <- pmin(exp_u_hat, 1)
@@ -2680,7 +2654,7 @@ sfm <- function(formula,
         )
       }
     }
-    return(.sfa_keep_data(results, data_supplied))
+    .sfa_keep_data(results, data_supplied)
   } else {
     stop(paste0(
       "model_name '", model_name, "' is a recognized choice for sfm() but ",

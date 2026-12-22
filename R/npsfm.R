@@ -136,7 +136,7 @@
       mu <- p_hat / theta
     }
   } else if (dist == "unif") {
-    ## u ~ U(0, b)
+    ## u is uniform on (0, b).
     bhat2 <- (3 * m2^2 - m4) * 120
     if (!is.finite(bhat2) || bhat2 < 0) {
       warning("FLW: implied uniform upper bound is negative; setting it to ",
