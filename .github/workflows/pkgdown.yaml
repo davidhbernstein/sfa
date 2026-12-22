@@ -3,6 +3,10 @@
 # Builds the documentation site and, except on pull requests, publishes it to
 # the gh-pages branch. Pull requests only build it, and only when they touch
 # something the site is made from.
+#
+# Publishing is off until the repository variable PKGDOWN_DEPLOY is set to
+# "true" (Settings > Secrets and variables > Actions > Variables). Until then
+# every run builds the site, which checks it, and publishes nothing.
 on:
   push:
     branches: [main, master]
@@ -53,7 +57,7 @@ jobs:
         shell: Rscript {0}
 
       - name: Deploy to GitHub Pages
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && vars.PKGDOWN_DEPLOY == 'true'
         uses: JamesIves/github-pages-deploy-action@v4
         with:
           clean: false
