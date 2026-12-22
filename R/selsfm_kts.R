@@ -16,24 +16,31 @@
   m <- ncol(Z)
   b0 <- theta[1:k]
   b1 <- theta[(k + 1):(2 * k)]
-  sv0 <- exp(theta[2 * k + 1]); sv1 <- exp(theta[2 * k + 2])
-  su0 <- exp(theta[2 * k + 3]); su1 <- exp(theta[2 * k + 4])
+  sv0 <- exp(theta[2 * k + 1])
+  sv1 <- exp(theta[2 * k + 2])
+  su0 <- exp(theta[2 * k + 3])
+  su1 <- exp(theta[2 * k + 4])
   gam <- theta[(2 * k + 5):(2 * k + 4 + m)]
   del <- theta[2 * k + 5 + m]
 
-  a <- as.numeric(Z %*% gam)                       # n
+  a <- as.numeric(Z %*% gam) # n
   ## u values on the quadrature grid, one column per node, per regime scale.
-  u0 <- outer(rep(1, length(y)), su0 * nd$z)       # n x q
+  u0 <- outer(rep(1, length(y)), su0 * nd$z) # n x q
   u1 <- outer(rep(1, length(y)), su1 * nd$z)
 
   ## log Phi(a + delta u) and its complement, at both sets of nodes.
   lF <- function(uu) {
-    arg <- pmin(pmax(a + del * uu, .SFA_CONSTANTS$CLIP_Z1_LOWER),
-      .SFA_CONSTANTS$CLIP_Z1_UPPER)
-    list(hi = stats::pnorm(arg, log.p = TRUE),
-      lo = stats::pnorm(arg, log.p = TRUE, lower.tail = FALSE))
+    arg <- pmin(
+      pmax(a + del * uu, .SFA_CONSTANTS$CLIP_Z1_LOWER),
+      .SFA_CONSTANTS$CLIP_Z1_UPPER
+    )
+    list(
+      hi = stats::pnorm(arg, log.p = TRUE),
+      lo = stats::pnorm(arg, log.p = TRUE, lower.tail = FALSE)
+    )
   }
-  F0 <- lF(u0); F1 <- lF(u1)
+  F0 <- lF(u0)
+  F1 <- lF(u1)
 
   ## A(sigma^2): the choice probability marginalised over inefficiency.
   A0 <- as.numeric(exp(F0$hi) %*% nd$w)
@@ -66,11 +73,16 @@
 
 ## E[u | y_i, I_i], by the same quadrature.
 .kts_jlms <- function(theta, y, X0, X1, Z, I, nd, S = 1, g = identity) {
-  k <- ncol(X0); m <- ncol(Z)
-  b0 <- theta[1:k]; b1 <- theta[(k + 1):(2 * k)]
-  sv0 <- exp(theta[2 * k + 1]); sv1 <- exp(theta[2 * k + 2])
-  su0 <- exp(theta[2 * k + 3]); su1 <- exp(theta[2 * k + 4])
-  gam <- theta[(2 * k + 5):(2 * k + 4 + m)]; del <- theta[2 * k + 5 + m]
+  k <- ncol(X0)
+  m <- ncol(Z)
+  b0 <- theta[1:k]
+  b1 <- theta[(k + 1):(2 * k)]
+  sv0 <- exp(theta[2 * k + 1])
+  sv1 <- exp(theta[2 * k + 2])
+  su0 <- exp(theta[2 * k + 3])
+  su1 <- exp(theta[2 * k + 4])
+  gam <- theta[(2 * k + 5):(2 * k + 4 + m)]
+  del <- theta[2 * k + 5 + m]
   a <- as.numeric(Z %*% gam)
   mu <- ifelse(I == 1, as.numeric(X1 %*% b1), as.numeric(X0 %*% b0))
   sv <- ifelse(I == 1, sv1, sv0)
@@ -78,24 +90,31 @@
   ## regimes enter with weights 1 - phi_i (sigma_u0) and phi_i (sigma_u1);
   ## adding them with equal weight was A106.
   Abar <- function(su) {
-    arg <- pmin(pmax(outer(a, su * nd$z, function(x, y) x + del * y),
-      .SFA_CONSTANTS$CLIP_Z1_LOWER), .SFA_CONSTANTS$CLIP_Z1_UPPER)
+    arg <- pmin(pmax(
+      outer(a, su * nd$z, function(x, y) x + del * y),
+      .SFA_CONSTANTS$CLIP_Z1_LOWER
+    ), .SFA_CONSTANTS$CLIP_Z1_UPPER)
     as.numeric(stats::pnorm(arg) %*% nd$w)
   }
-  A0 <- Abar(su0); A1 <- Abar(su1)
+  A0 <- Abar(su0)
+  A1 <- Abar(su1)
   dA <- 1 + A0 - A1
   dA[abs(dA) < .SFA_CONSTANTS$MIN_POSITIVE] <- .SFA_CONSTANTS$MIN_POSITIVE
   phi <- pmin(pmax(A0 / dA, 0), 1)
-  num <- 0; den <- 0
+  num <- 0
+  den <- 0
   for (j in seq_along(nd$z)) {
     for (reg in 1:2) {
       su <- if (reg == 1) su0 else su1
       pw <- if (reg == 1) 1 - phi else phi
       uu <- su * nd$z[j]
-      arg <- pmin(pmax(a + del * uu, .SFA_CONSTANTS$CLIP_Z1_LOWER),
-        .SFA_CONSTANTS$CLIP_Z1_UPPER)
+      arg <- pmin(
+        pmax(a + del * uu, .SFA_CONSTANTS$CLIP_Z1_LOWER),
+        .SFA_CONSTANTS$CLIP_Z1_UPPER
+      )
       lf <- ifelse(I == 1, stats::pnorm(arg, log.p = TRUE),
-        stats::pnorm(arg, log.p = TRUE, lower.tail = FALSE))
+        stats::pnorm(arg, log.p = TRUE, lower.tail = FALSE)
+      )
       e <- (y - (mu - S * uu)) / sv
       wgt <- pw * exp(-0.5 * e^2 - log(sv) + lf) * nd$w[j]
       num <- num + wgt * g(uu)
@@ -125,11 +144,15 @@
   I <- if (is.factor(I_raw)) as.numeric(I_raw) - 1 else as.numeric(I_raw)
   ok <- stats::complete.cases(cbind(y, I, X, Z))
   if (!all(ok)) {
-    y <- y[ok]; I <- I[ok]; X <- X[ok, , drop = FALSE]; Z <- Z[ok, , drop = FALSE]
+    y <- y[ok]
+    I <- I[ok]
+    X <- X[ok, , drop = FALSE]
+    Z <- Z[ok, , drop = FALSE]
   }
   if (!all(I %in% c(0, 1))) {
     stop("selsfm(model_name = \"kts\"): the technology indicator must be binary.",
-      call. = FALSE)
+      call. = FALSE
+    )
   }
   ## The Greene branch tolerates a missing y for the unselected because it never
   ## uses them. Here both regimes enter the likelihood, so a missing outcome is
@@ -138,26 +161,33 @@
     stop("selsfm(model_name = \"kts\"): each technology needs more observations ",
       "than it has frontier parameters; got ", sum(1 - I), " and ", sum(I),
       " for ", ncol(X), " coefficients. This model fits a separate frontier to ",
-      "each regime, unlike Greene's, which fits one.", call. = FALSE)
+      "each regime, unlike Greene's, which fits one.",
+      call. = FALSE
+    )
   }
 
   nd <- .kts_nodes(n_nodes)
-  k <- ncol(X); m <- ncol(Z)
+  k <- ncol(X)
+  m <- ncol(Z)
 
   ## Starting values.
   st_reg <- function(sel) {
     fit <- stats::lm.fit(X[sel, , drop = FALSE], y[sel])
     list(b = fit$coefficients, s = stats::sd(fit$residuals))
   }
-  r0 <- st_reg(I == 0); r1 <- st_reg(I == 1)
+  r0 <- st_reg(I == 0)
+  r1 <- st_reg(I == 1)
   pb <- suppressWarnings(stats::glm.fit(Z, I,
-    family = stats::binomial(link = "probit")))
+    family = stats::binomial(link = "probit")
+  ))
   uy <- .unit_of(min(r0$s, r1$s))
   .fl <- 1e-3 * min(uy, 1)
-  start_v <- c(r0$b, r1$b,
+  start_v <- c(
+    r0$b, r1$b,
     log(max(0.6 * r0$s, .fl)), log(max(0.6 * r1$s, .fl)),
     log(max(0.8 * r0$s, .fl)), log(max(0.8 * r1$s, .fl)),
-    pb$coefficients, 0)
+    pb$coefficients, 0
+  )
   if (isTRUE(is.numeric(start_val))) {
     ## A wrong length used to stop inside bobyqa() with "length(lower) == n is
     ## not TRUE".
@@ -165,7 +195,9 @@
       stop("selsfm(model_name = \"kts\"): `start_val` must be ",
         length(start_v), " finite numbers (", 2L * k, " frontier ",
         "coefficients, the four log scales, ", m, " choice coefficients and ",
-        "delta); it has length ", length(start_val), ".", call. = FALSE)
+        "delta); it has length ", length(start_val), ".",
+        call. = FALSE
+      )
     }
     start_v <- as.numeric(start_val)
   }
@@ -176,35 +208,48 @@
     if (is.null(ll) || any(!is.finite(ll))) {
       return(if (isTRUE(per_obs)) rep(-1e12 / length(y), length(y)) else 1e12)
     }
-    if (isTRUE(per_obs)) return(ll)
+    if (isTRUE(per_obs)) {
+      return(ll)
+    }
     -sum(ll)
   }
 
   ## delta multiplies u, so it is measured in 1 / the response's unit.
-  like.fn <- .with_units(like.fn, c(rep(.unit_beta(X, uy), 2), rep(1, 4),
-    .unit_z(Z), 1 / uy))
+  like.fn <- .with_units(like.fn, c(
+    rep(.unit_beta(X, uy), 2), rep(1, 4),
+    .unit_z(Z), 1 / uy
+  ))
   lower <- c(rep(-Inf, 2 * k), rep(log(1e-6 * uy), 4), rep(-Inf, m + 1))
-  Opt.Bobyqa <- opt.bobyqa(fn = like.fn, start_v = start_v,
+  Opt.Bobyqa <- opt.bobyqa(
+    fn = like.fn, start_v = start_v,
     lower.bobyqa = lower, maxit.bobyqa = maxit.bobyqa, bob.TF = TRUE,
-    verbose = verbose)
+    verbose = verbose
+  )
   start_v <- Opt.Bobyqa$start_v
   L1 <- lower.start(start_v, "NHN", differ = 1)
-  Opt.Ps <- opt.psoptim(fn = like.fn, start_v, lower.psoptim = lower,
+  Opt.Ps <- opt.psoptim(
+    fn = like.fn, start_v, lower.psoptim = lower,
     rand.psoptim = rand.psoptim, upper.psoptim = Inf,
     maxit.psoptim = maxit.psoptim, psopt.TF = PSopt, rand.order = FALSE,
-    verbose = verbose)
+    verbose = verbose
+  )
   start_v <- Opt.Ps$start_v
-  Opt.Optim <- opt.optim(fn = like.fn, start_v = start_v, lower.optim = lower,
+  Opt.Optim <- opt.optim(
+    fn = like.fn, start_v = start_v, lower.optim = lower,
     upper.optim = Inf, maxit.optim = maxit.optim, opt.TF = optHessian,
-    method = Method, optHessian = TRUE, verbose = verbose)
+    method = Method, optHessian = TRUE, verbose = verbose
+  )
   opt <- Opt.Optim$opt
   th <- Opt.Optim$start_v
 
-  nm <- c(paste0("t0.", colnames(X)), paste0("t1.", colnames(X)),
+  nm <- c(
+    paste0("t0.", colnames(X)), paste0("t1.", colnames(X)),
     "sigma_v0", "sigma_v1", "sigma_u0", "sigma_u1",
-    paste0("choice.", colnames(Z)), "delta")
+    paste0("choice.", colnames(Z)), "delta"
+  )
   se <- tryCatch(.sfa_se_from_var(diag(.solve_hessian(opt$hessian))),
-    error = function(e) rep(NA_real_, length(th)))
+    error = function(e) rep(NA_real_, length(th))
+  )
   ## The four scales are estimated as logs and reported on the natural scale,
   ## so their standard errors move with them: d(exp b)/db = exp(b).
   iss <- (2 * k + 1):(2 * k + 4)
@@ -223,10 +268,12 @@
     out["par", ], out["st_err", ], out["t-val", ], call
   )
   class(results) <- "sfareg"
-  names(results) <- c("out", "opt", "total_time", "start_v", "model_name",
+  names(results) <- c(
+    "out", "opt", "total_time", "start_v", "model_name",
     "formula", "selection_formula", "jlms", "efficiency", "objective",
     "n_nodes", "nobs", "n_selected", "S",
-    "coefficients", "std.errors", "t.values", "call")
+    "coefficients", "std.errors", "t.values", "call"
+  )
   results$inefdec <- isTRUE(inefdec)
   ## The four scales are estimated as logs and reported as sigmas.
   results$par_scale <- replace(rep(1, length(par)), iss, par[iss])

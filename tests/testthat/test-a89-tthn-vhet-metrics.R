@@ -11,14 +11,19 @@
 
 test_that("TTHN with vhet: metrics are the posterior at the fit's own parameters (A89)", {
   skip_on_cran()
-  d <- data_gen_cs(N = 120, rand = 23, sig_u = 1, sig_v = .3, cons = .5,
-                   beta1 = .5, beta2 = .5, a = 5, mu = .5)
-  f <- suppressWarnings(ttsfm(y_tthn ~ x1 + x2, model_name = "TTHN", data = d,
-                              vhet = ~ x1, maxit.bobyqa = 200, maxit.psoptim = 5,
-                              maxit.optim = 20, optHessian = FALSE))
+  d <- data_gen_cs(
+    N = 120, rand = 23, sig_u = 1, sig_v = .3, cons = .5,
+    beta1 = .5, beta2 = .5, a = 5, mu = .5
+  )
+  f <- suppressWarnings(ttsfm(y_tthn ~ x1 + x2,
+    model_name = "TTHN", data = d,
+    vhet = ~x1, maxit.bobyqa = 200, maxit.psoptim = 5,
+    maxit.optim = 20, optHessian = FALSE
+  ))
   p <- setNames(f$out[, "par"], rownames(f$out))
   sv <- exp(p[["Zv.(Intercept)"]] + p[["Zv.x1"]] * d$x1)
-  su <- abs(p[["sigma_u"]]); sw <- abs(p[["sigma_w"]])
+  su <- abs(p[["sigma_u"]])
+  sw <- abs(p[["sigma_w"]])
   skip_if(min(sv) < 0.02, "sigma_v on its boundary: the posterior is degenerate")
   e <- as.numeric(residuals(f))
 
@@ -29,8 +34,10 @@ test_that("TTHN with vhet: metrics are the posterior at the fit's own parameters
     fvw <- function(m) 2 / s1 * dnorm(m / s1) * pnorm((sw / sv[i]) * m / s1)
     k <- function(u) fvw(e[i] + u) * 2 * dnorm(u, 0, su)
     at <- max(0, -e[i])
-    I <- function(g) integrate(g, 0, at, rel.tol = 1e-11)$value +
-                     integrate(g, at, Inf, rel.tol = 1e-11)$value
+    I <- function(g) {
+      integrate(g, 0, at, rel.tol = 1e-11)$value +
+        integrate(g, at, Inf, rel.tol = 1e-11)$value
+    }
     a <- I(k)
     c(emu = I(function(u) exp(-u) * k(u)) / a)
   }

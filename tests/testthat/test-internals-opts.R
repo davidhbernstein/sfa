@@ -4,7 +4,7 @@
 ## back a worse point than it was given, a switched-off stage is a no-op, the
 ## caller's random stream survives -- not copied from current output.
 
-fq <- function(p) sum((p - c(1, -2))^2) + 5      # minimum 5 at (1, -2)
+fq <- function(p) sum((p - c(1, -2))^2) + 5 # minimum 5 at (1, -2)
 
 test_that("opt.nlminb(): off is a no-op, on reaches the optimum it reports", {
   off <- opt.nlminb(fq, c(0, 0), lower.nlminb = -Inf, nlminb.TF = FALSE)
@@ -29,14 +29,18 @@ test_that("opt.nlminb(): an objective that fails keeps the start", {
 })
 
 test_that("opt.bobyqa(): off is a no-op; on never returns a worse point", {
-  off <- opt.bobyqa(fq, c(0, 0), lower.bobyqa = c(-5, -5), upper.bobyqa = c(5, 5),
-    maxit.bobyqa = 200, bob.TF = FALSE, verbose = FALSE)
+  off <- opt.bobyqa(fq, c(0, 0),
+    lower.bobyqa = c(-5, -5), upper.bobyqa = c(5, 5),
+    maxit.bobyqa = 200, bob.TF = FALSE, verbose = FALSE
+  )
   expect_identical(off$start_v, c(0, 0))
   expect_null(off$bob1)
 
-  on <- opt.bobyqa(fq, c(0, 0), lower.bobyqa = c(-5, -5), upper.bobyqa = c(5, 5),
+  on <- opt.bobyqa(fq, c(0, 0),
+    lower.bobyqa = c(-5, -5), upper.bobyqa = c(5, 5),
     maxit.bobyqa = 2000, bob.TF = TRUE, rhobeg = 0.5, rhoend = 1e-8,
-    verbose = FALSE)
+    verbose = FALSE
+  )
   expect_equal(on$start_v, c(1, -2), tolerance = 1e-5)
   expect_equal(on$start_feval, fq(on$start_v))
   expect_lte(on$start_feval, fq(c(0, 0)))
@@ -45,24 +49,32 @@ test_that("opt.bobyqa(): off is a no-op; on never returns a worse point", {
 test_that("opt.bobyqa(): a start outside the bounds is moved just inside (A35)", {
   ## bobyqa() itself stops on such a start. Only the offending coordinate
   ## moves, and only by a relative 1e-6.
-  r <- opt.bobyqa(fq, c(-1e-9, 0), lower.bobyqa = c(1e-7, -5), upper.bobyqa = c(5, 5),
+  r <- opt.bobyqa(fq, c(-1e-9, 0),
+    lower.bobyqa = c(1e-7, -5), upper.bobyqa = c(5, 5),
     maxit.bobyqa = 2000, bob.TF = TRUE, rhobeg = 0.5, rhoend = 1e-8,
-    verbose = FALSE)
+    verbose = FALSE
+  )
   expect_true(all(r$start_v >= c(1e-7, -5)))
   expect_equal(r$start_v, c(1, -2), tolerance = 1e-5)
 })
 
 test_that("opt.psoptim(): off is a no-op; a seeded run is reproducible and leaves the caller's stream", {
-  off <- opt.psoptim(fq, c(0, 0), lower.psoptim = c(-5, -5), upper.psoptim = c(5, 5),
-    maxit.psoptim = 20, psopt.TF = FALSE, verbose = FALSE, rand.psoptim = 1)
+  off <- opt.psoptim(fq, c(0, 0),
+    lower.psoptim = c(-5, -5), upper.psoptim = c(5, 5),
+    maxit.psoptim = 20, psopt.TF = FALSE, verbose = FALSE, rand.psoptim = 1
+  )
   expect_identical(off$start_v, c(0, 0))
   expect_null(off$opt00)
 
   set.seed(42)
   s0 <- .Random.seed
-  run <- function() opt.psoptim(fq, c(0, 0), lower.psoptim = c(-5, -5),
-    upper.psoptim = c(5, 5), maxit.psoptim = 30, psopt.TF = TRUE,
-    rand.order = FALSE, verbose = FALSE, rand.psoptim = 7)
+  run <- function() {
+    opt.psoptim(fq, c(0, 0),
+      lower.psoptim = c(-5, -5),
+      upper.psoptim = c(5, 5), maxit.psoptim = 30, psopt.TF = TRUE,
+      rand.order = FALSE, verbose = FALSE, rand.psoptim = 7
+    )
+  }
   a <- run()
   expect_identical(.Random.seed, s0)
   b <- run()

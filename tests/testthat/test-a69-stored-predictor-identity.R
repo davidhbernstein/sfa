@@ -25,8 +25,10 @@ a69_handmade <- function() {
   mu <- c(-1.0, -0.4, 0.0, 0.3, 0.8, 1.5, 2.0)
   s <- c(0.5, 0.7, 0.4, 0.9, 0.6, 1.0, 0.8)
   obj <- structure(
-    list(model_name = "NHN",
-         u_posterior = list(mu_star = mu, sigma_star = s)),
+    list(
+      model_name = "NHN",
+      u_posterior = list(mu_star = mu, sigma_star = s)
+    ),
     class = "sfareg"
   )
   obj$exp_u_hat <- as.numeric(sfa:::.te_battese_coelli(mu, s))
@@ -77,8 +79,10 @@ test_that("a stored predictor of the wrong length is refused by name", {
   expect_error(efficiency_ci(short), as.character(n / 2))
 
   short_u <- fit
-  short_u$u_hat <- as.numeric(sfa:::.jlms_u(fit$u_posterior$mu_star,
-                                           fit$u_posterior$sigma_star))[seq_len(n / 2)]
+  short_u$u_hat <- as.numeric(sfa:::.jlms_u(
+    fit$u_posterior$mu_star,
+    fit$u_posterior$sigma_star
+  ))[seq_len(n / 2)]
   expect_error(efficiency_ci(short_u), "u_hat")
   expect_error(efficiency_ci(short_u), "cannot be matched")
 })
@@ -93,8 +97,10 @@ test_that("a stored predictor of the right length and wrong contents is refused"
   ## landed. Skip rather than fail if it collapsed -- the handmade block above
   ## already pins the guard's sensitivity with no such dependence.
   spread <- max(abs(rev(stored) - stored))
-  skip_if_not(spread > 1e-2,
-              sprintf("fitted scores too flat for reversal to corrupt (%.2g)", spread))
+  skip_if_not(
+    spread > 1e-2,
+    sprintf("fitted scores too flat for reversal to corrupt (%.2g)", spread)
+  )
 
   ## Reversal is the sharp case: same length, same values, same mean, same
   ## range -- only the pairing with observations is destroyed. Nothing
@@ -115,8 +121,10 @@ test_that("a stored predictor of the right length and wrong contents is refused"
   ## u_hat gets the same treatment when the fit carries it (NHN does not, so
   ## set it to the correct value first and then corrupt it).
   u_fit <- fit
-  u_fit$u_hat <- as.numeric(sfa:::.jlms_u(fit$u_posterior$mu_star,
-                                          fit$u_posterior$sigma_star))
+  u_fit$u_hat <- as.numeric(sfa:::.jlms_u(
+    fit$u_posterior$mu_star,
+    fit$u_posterior$sigma_star
+  ))
   expect_s3_class(efficiency_ci(u_fit), "data.frame")
   u_fit$u_hat <- rev(u_fit$u_hat)
   expect_error(efficiency_ci(u_fit), "u_hat")
@@ -155,6 +163,8 @@ test_that("a fit with the field removed is still accepted", {
   stripped <- fit
   stripped$exp_u_hat <- NULL
   expect_s3_class(efficiency_ci(stripped), "data.frame")
-  expect_equal(nrow(efficiency_ci(stripped)),
-               length(fit$u_posterior$mu_star))
+  expect_equal(
+    nrow(efficiency_ci(stripped)),
+    length(fit$u_posterior$mu_star)
+  )
 })

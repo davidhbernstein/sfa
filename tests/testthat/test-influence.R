@@ -8,8 +8,10 @@
 inf_data <- function(seed = 3, n = 200) {
   set.seed(seed)
   x <- runif(n, 1, 10)
-  data.frame(y = 1 + 0.5 * log(x) + rnorm(n, 0, 0.3) - abs(rnorm(n, 0, 0.6)),
-    x = log(x))
+  data.frame(
+    y = 1 + 0.5 * log(x) + rnorm(n, 0, 0.3) - abs(rnorm(n, 0, 0.6)),
+    x = log(x)
+  )
 }
 
 test_that("it returns a coherent object and refuses a fit it cannot use", {
@@ -28,7 +30,8 @@ test_that("it returns a coherent object and refuses a fit it cannot use", {
   ## The scores sum to zero at the optimum, so the influence function must
   ## average to zero. This is the check that the score matrix is the fit's own.
   expect_equal(unname(colMeans(i$influence)), rep(0, ncol(i$influence)),
-    tolerance = 1e-4)
+    tolerance = 1e-4
+  )
 
   ## Without keep_objective there is no likelihood to differentiate.
   plain <- sfm(y ~ x, data = d, model_name = "NHN")
@@ -55,9 +58,11 @@ test_that("the case-influence quadratic form is invariant to reparameterisation"
   ## unchanged while ||IF|| is not. Checked on synthetic matrices so it is exact
   ## arithmetic rather than a statement about one optimiser run.
   set.seed(11)
-  n <- 50; p <- 4
+  n <- 50
+  p <- 4
   G <- matrix(rnorm(n * p), n, p)
-  M <- matrix(rnorm(p * p), p, p); V <- crossprod(M)
+  M <- matrix(rnorm(p * p), p, p)
+  V <- crossprod(M)
   A <- diag(c(1, 10, 100, 0.01))
 
   d1 <- rowSums((G %*% V) * G) * n
@@ -66,7 +71,8 @@ test_that("the case-influence quadratic form is invariant to reparameterisation"
   ## The raw sup-norm moves under the same change.
   expect_false(isTRUE(all.equal(
     max(sqrt(rowSums((G %*% V)^2))),
-    max(sqrt(rowSums((G %*% solve(A) %*% (A %*% V %*% t(A)))^2))))))
+    max(sqrt(rowSums((G %*% solve(A) %*% (A %*% V %*% t(A)))^2)))
+  )))
 })
 
 test_that("rescaling a regressor leaves d essentially alone", {
@@ -81,12 +87,17 @@ test_that("rescaling a regressor leaves d essentially alone", {
   ## scores are differenced with a much coarser relative step. The correlation
   ## check below carries the substantive claim.
   d <- inf_data()
-  d2 <- d; d2$x <- d2$x * 100
+  d2 <- d
+  d2$x <- d2$x * 100
 
-  a <- influence_sfa(sfm(y ~ x, data = d,  model_name = "NHN",
-    keep_objective = TRUE))
-  b <- influence_sfa(sfm(y ~ x, data = d2, model_name = "NHN",
-    keep_objective = TRUE))
+  a <- influence_sfa(sfm(y ~ x,
+    data = d, model_name = "NHN",
+    keep_objective = TRUE
+  ))
+  b <- influence_sfa(sfm(y ~ x,
+    data = d2, model_name = "NHN",
+    keep_objective = TRUE
+  ))
 
   expect_equal(a$sensitivity_std, b$sensitivity_std, tolerance = 0.25)
   expect_equal(sqrt(max(a$d)), a$sensitivity_std)
@@ -100,14 +111,18 @@ test_that("the raw sup-norm is not comparable across models, and the standardise
   ## far less. Measured as a RESPONSE to contamination, not as a level, because
   ## no level here has an absolute meaning.
   d <- inf_data()
-  d2 <- d; d2$y[1] <- d2$y[1] - 5
+  d2 <- d
+  d2$y[1] <- d2$y[1] - 5
 
   s <- function(dd, m) {
     influence_sfa(suppressWarnings(
-      sfm(y ~ x, data = dd, model_name = m, keep_objective = TRUE)))
+      sfm(y ~ x, data = dd, model_name = m, keep_objective = TRUE)
+    ))
   }
-  nhn_c <- s(d, "NHN");  nhn_x <- s(d2, "NHN")
-  thn_c <- s(d, "tHN");  thn_x <- s(d2, "tHN")
+  nhn_c <- s(d, "NHN")
+  nhn_x <- s(d2, "NHN")
+  thn_c <- s(d, "tHN")
+  thn_x <- s(d2, "tHN")
 
   ## Contamination inflates the half-normal fit's sensitivity much more.
   r_nhn <- nhn_x$sensitivity_std / nhn_c$sensitivity_std
@@ -128,8 +143,10 @@ test_that("the raw sup-norm is not comparable across models, and the standardise
 test_that("print reports both scales and does not promise a smaller number", {
   skip_on_cran()
   d <- inf_data()
-  i <- influence_sfa(sfm(y ~ x, data = d, model_name = "NHN",
-    keep_objective = TRUE))
+  i <- influence_sfa(sfm(y ~ x,
+    data = d, model_name = "NHN",
+    keep_objective = TRUE
+  ))
   expect_output(print(i), "self-standardised sensitivity")
   expect_output(print(i), "raw sup")
   expect_output(print(i), "Most influential observations")

@@ -5,8 +5,10 @@
 ## no scaling block, which is the only reason this could not be reported.
 
 make_scaling_fit <- function(n = 300, seed = 9) {
-  d <- data_gen_cs(N = n, rand = seed, sig_u = 1, sig_v = 0.3, cons = 0.5,
-                   beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5)
+  d <- data_gen_cs(
+    N = n, rand = seed, sig_u = 1, sig_v = 0.3, cons = 0.5,
+    beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5
+  )
   set.seed(seed)
   d$z <- runif(n, -1, 1)
   ## Scaling is implemented for NTN only: for a half-normal u the constraint
@@ -45,13 +47,18 @@ test_that("it agrees with numerical differentiation of E[u] through h", {
   ss <- f$s_spec
   zs <- f$z_spec
   ms <- f$mu_spec
-  s0 <- if (identical(zs$link, "sd")) exp(as.numeric(zs$Z[1, ] %*% zs$delta)) else
+  s0 <- if (identical(zs$link, "sd")) {
+    exp(as.numeric(zs$Z[1, ] %*% zs$delta))
+  } else {
     sqrt(exp(as.numeric(zs$Z[1, ] %*% zs$delta)))
+  }
   m0 <- as.numeric(ms$Z[1, ] %*% ms$delta)
   ## E[u](z) built from the definition, with h applied to both scale and mean.
   Eu_of <- function(zv) {
     h <- exp(zv * unname(ss$delta[["z"]]))
-    mu <- m0 * h; sig <- s0 * h; a <- mu / sig
+    mu <- m0 * h
+    sig <- s0 * h
+    a <- mu / sig
     mu + sig * (dnorm(a) / pnorm(a))
   }
   col <- grep("^dE_u[.]dz$", names(me))
@@ -72,23 +79,28 @@ test_that("delta_s is the semi-elasticity, i.e. dE[u]/dz / E[u] is constant", {
 
 test_that("a non-scaling fit is untouched by the new branch", {
   skip_on_cran()
-  d <- data_gen_cs(N = 250, rand = 5, sig_u = 1, sig_v = 0.3, cons = 0.5,
-                   beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5)
-  set.seed(5); d$z <- runif(250, -1, 1)
+  d <- data_gen_cs(
+    N = 250, rand = 5, sig_u = 1, sig_v = 0.3, cons = 0.5,
+    beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5
+  )
+  set.seed(5)
+  d$z <- runif(250, -1, 1)
   f <- sfm(y_pcs_z ~ x1 + x2 | z, model_name = "NHN_Z", data = d)
   expect_null(f$s_spec)
   me <- marginal_effects(f)
   half <- if (identical(f$z_spec$link, "sd")) 1 else 0.5
   expect_equal(me[[grep("^dE_u[.]dz$", names(me))]],
-               half * unname(f$z_spec$delta[["z"]]) * me[[grep("^E_u$", names(me))]],
-               tolerance = 1e-12)
+    half * unname(f$z_spec$delta[["z"]]) * me[[grep("^E_u$", names(me))]],
+    tolerance = 1e-12
+  )
 })
 
 test_that("scaling: a factor's dummies are switched as a group in marginal_effects()", {
   skip_on_cran()
   set.seed(19)
   n <- 600
-  x <- runif(n); z1 <- rnorm(n)
+  x <- runif(n)
+  z1 <- rnorm(n)
   f <- factor(sample(c("a", "b", "c"), n, TRUE))
   h <- exp(0.3 * z1 + 0.2 * (f == "b") - 0.3 * (f == "c"))
   us <- abs(rnorm(n, 0.2, 0.5))

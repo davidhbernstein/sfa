@@ -31,8 +31,10 @@
 .sfa_dist_advice <- function(v, fun) {
   m <- .sfa_dist_alias(v)
   if (fun == "sfm" && !is.na(m)) {
-    sprintf('In sfa write model_name = "%s" (normal noise, %s inefficiency).',
-            m, .SFA_DIST_LABEL[[m]])
+    sprintf(
+      'In sfa write model_name = "%s" (normal noise, %s inefficiency).',
+      m, .SFA_DIST_LABEL[[m]]
+    )
   } else {
     sprintf("sfa sets the distribution through model_name; see ?%s.", fun)
   }
@@ -114,10 +116,14 @@
 
 ## Tuning arguments with no sfa counterpart.
 .SFA_FOREIGN_NOEQUIV <- list(
-  sfaR = c("hessianType", "tol", "gradtol", "stepmax", "qac", "whichStart",
-           "initAlg", "initIter", "randStart"),
-  frontier = c("muBound", "bignum", "searchStep", "searchTol", "searchScale",
-               "gridSize", "gridDouble", "restartMax", "restartFactor")
+  sfaR = c(
+    "hessianType", "tol", "gradtol", "stepmax", "qac", "whichStart",
+    "initAlg", "initIter", "randStart"
+  ),
+  frontier = c(
+    "muBound", "bignum", "searchStep", "searchTol", "searchScale",
+    "gridSize", "gridDouble", "restartMax", "restartFactor"
+  )
 )
 
 .sfa_rename <- function(to, fun, has, where = NULL) {
@@ -163,22 +169,30 @@
       }
       advice <- c(advice, paste0("`", show(i), "` ", who, " ", a))
     } else if (length(noeq)) {
-      advice <- c(advice, paste0("`", show(i), "` is ", noeq[1L],
-                                 " syntax with no sfa equivalent; remove it."))
+      advice <- c(advice, paste0(
+        "`", show(i), "` is ", noeq[1L],
+        " syntax with no sfa equivalent; remove it."
+      ))
     } else {
       unknown <- c(unknown, show(i))
     }
   }
   msg <- character(0)
   if (length(advice)) {
-    msg <- c(paste0(fun, "() does not take ",
-                    if (length(advice) == 1L) "this argument" else "these arguments",
-                    " from another package:"),
-             paste0("  ", advice))
+    msg <- c(
+      paste0(
+        fun, "() does not take ",
+        if (length(advice) == 1L) "this argument" else "these arguments",
+        " from another package:"
+      ),
+      paste0("  ", advice)
+    )
   }
   if (length(unknown)) {
-    msg <- c(msg, paste0(if (length(advice)) "  ", "unused argument", if (length(unknown) > 1L) "s", " (",
-                         paste(unknown, collapse = ", "), ")"))
+    msg <- c(msg, paste0(
+      if (length(advice)) "  ", "unused argument", if (length(unknown) > 1L) "s", " (",
+      paste(unknown, collapse = ", "), ")"
+    ))
   }
   stop(simpleError(paste(msg, collapse = "\n"), call = call))
 }

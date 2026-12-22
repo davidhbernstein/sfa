@@ -80,8 +80,10 @@ test_that("with optHessian = FALSE the fallback carries no Hessian", {
   fn <- function(p) if (identical(p, p0)) 10 else stop("objective unusable here")
 
   res <- NULL
-  expect_warning(res <- call_stage3(fn, optHessian = FALSE),
-                 "final optim\\(\\) stage")
+  expect_warning(
+    res <- call_stage3(fn, optHessian = FALSE),
+    "final optim\\(\\) stage"
+  )
 
   expect_identical(res$opt$convergence, 99L)
   expect_null(res$opt$hessian)

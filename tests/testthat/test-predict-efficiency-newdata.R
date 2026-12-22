@@ -27,8 +27,10 @@ b3_fit <- function(model_name, data, inefdec = TRUE) {
   } else {
     log(Y) ~ x1 + x2 + f
   }
-  suppressWarnings(sfm(f, data = data, model_name = model_name, trace = 0,
-    inefdec = inefdec))
+  suppressWarnings(sfm(f,
+    data = data, model_name = model_name, trace = 0,
+    inefdec = inefdec
+  ))
 }
 
 b3_identity <- function(model_name, inefdec = TRUE) {
@@ -37,8 +39,10 @@ b3_identity <- function(model_name, inefdec = TRUE) {
   fit <- b3_fit(model_name, d, inefdec)
   p <- predict(fit, newdata = d, type = "efficiency")
   expect_length(p, nrow(d))
-  expect_equal(p, as.numeric(fit$exp_u_hat), tolerance = 1e-10,
-    label = paste(model_name, if (inefdec) "production" else "cost"))
+  expect_equal(p, as.numeric(fit$exp_u_hat),
+    tolerance = 1e-10,
+    label = paste(model_name, if (inefdec) "production" else "cost")
+  )
 }
 
 test_that("newdata = the estimation data reproduces the stored scores (closed forms)", {
@@ -62,13 +66,15 @@ test_that("a subset of rows, a factor level subset and a reordering line up", {
 
   idx <- c(5, 1, 17, 3)
   expect_equal(predict(fit, newdata = d[idx, ], type = "efficiency"), te[idx],
-    tolerance = 1e-10)
+    tolerance = 1e-10
+  )
 
   ## Only level "b" in newdata: the factor columns still come from the
   ## estimation sample, so "b" keeps its own coefficient.
   ib <- which(d$f == "b")
   expect_equal(predict(fit, newdata = d[ib, ], type = "efficiency"), te[ib],
-    tolerance = 1e-10)
+    tolerance = 1e-10
+  )
 
   ## Fresh observations: same formula as the stored scores, on new residuals.
   d2 <- b3_data(N = 30, seed = 99)
@@ -100,8 +106,10 @@ test_that("a missing value gives NA in that row and leaves the others alone", {
 test_that("newdata without the response is refused, naming the column", {
   d <- b3_data()
   fit <- b3_fit("NHN", d)
-  expect_error(predict(fit, newdata = d[1:5, c("x1", "x2", "f")], type = "efficiency"),
-    "no column \"Y\"")
+  expect_error(
+    predict(fit, newdata = d[1:5, c("x1", "x2", "f")], type = "efficiency"),
+    "no column \"Y\""
+  )
   ## The frontier needs no response, as before.
   expect_length(predict(fit, newdata = d[1:5, c("x1", "x2", "f")]), 5)
 })
@@ -109,24 +117,30 @@ test_that("newdata without the response is refused, naming the column", {
 test_that("a Z model without its determinant in newdata is refused", {
   d <- b3_data()
   fit <- b3_fit("NHN_Z", d)
-  expect_error(predict(fit, newdata = d[1:5, c("x1", "x2", "f", "Y")], type = "efficiency"),
-    "no column \"z1\"")
+  expect_error(
+    predict(fit, newdata = d[1:5, c("x1", "x2", "f", "Y")], type = "efficiency"),
+    "no column \"z1\""
+  )
 })
 
 test_that("fits with no newdata predictor are refused with the reason", {
   d <- b3_data()
   fit <- b3_fit("NHN", d)
 
-  cols <- suppressWarnings(sfm(log(Y) ~ x1 + x2 + f, data = d, model_name = "NHN",
-    estimator = "cols", trace = 0))
+  cols <- suppressWarnings(sfm(log(Y) ~ x1 + x2 + f,
+    data = d, model_name = "NHN",
+    estimator = "cols", trace = 0
+  ))
   expect_error(predict(cols, newdata = d, type = "efficiency"), "estimator = \"mle\" only")
 
   ## The entry point is read from the call, so a relabelled copy stands in for
   ## a panel fit without the cost of one.
   other <- fit
   other$call[[1L]] <- as.name("psfm")
-  expect_error(predict(other, newdata = d, type = "efficiency"),
-    "psfm\\(\\) fits with model_name = \"PL80\"")
+  expect_error(
+    predict(other, newdata = d, type = "efficiency"),
+    "psfm\\(\\) fits with model_name = \"PL80\""
+  )
 
   het <- fit
   het$het <- list(family = "halfnormal")
@@ -148,17 +162,21 @@ test_that("fits with no newdata predictor are refused with the reason", {
 
 b3p_data <- function() {
   set.seed(11)
-  d <- as.data.frame(data_gen_p(t = 5, N = 30, rand = 5, sig_u = 0.5,
+  d <- as.data.frame(data_gen_p(
+    t = 5, N = 30, rand = 5, sig_u = 0.5,
     sig_v = 0.25, sig_r = 0.3, sig_h = 0.4, cons = 1, beta1 = 0.5,
-    beta2 = 0.3, mu = 0.5))
+    beta2 = 0.3, mu = 0.5
+  ))
   d$name <- as.integer(as.character(d$name))
   d$year <- as.integer(as.character(d$year)) + 2000L
   d
 }
 
 b3p_fit <- function(model_name, d, inefdec = TRUE, time = "year") {
-  suppressWarnings(psfm(y_bc92 ~ x1 + x2, data = d, model_name = model_name,
-    individual = "name", time = time, inefdec = inefdec))
+  suppressWarnings(psfm(y_bc92 ~ x1 + x2,
+    data = d, model_name = model_name,
+    individual = "name", time = time, inefdec = inefdec
+  ))
 }
 
 test_that("panel fits: newdata = the estimation data reproduces the stored scores", {
@@ -169,12 +187,16 @@ test_that("panel fits: newdata = the estimation data reproduces the stored score
       if (!ie) dd$y_bc92 <- 3 - dd$y_bc92
       fit <- b3p_fit(m, dd, ie)
       p <- predict(fit, newdata = fit$data, type = "efficiency")
-      expect_equal(p, as.numeric(fit$exp_u_hat), tolerance = 1e-10,
-        label = paste(m, if (ie) "production" else "cost"))
+      expect_equal(p, as.numeric(fit$exp_u_hat),
+        tolerance = 1e-10,
+        label = paste(m, if (ie) "production" else "cost")
+      )
       ## Row order does not matter: each firm is grouped by its identifier.
       o <- rev(seq_len(nrow(fit$data)))
       expect_equal(predict(fit, newdata = fit$data[o, ], type = "efficiency"),
-        as.numeric(fit$exp_u_hat)[o], tolerance = 1e-10)
+        as.numeric(fit$exp_u_hat)[o],
+        tolerance = 1e-10
+      )
     }
   }
 })
@@ -187,7 +209,9 @@ test_that("panel fits: a firm's score uses only its rows in newdata", {
   nd <- d[d$name == 1 & d$year < max(d$year), ]
   p <- predict(fit, newdata = nd, type = "efficiency")
   par <- fit$opt$par
-  sv <- par[1]; su <- par[2]; eta <- par[length(par)]
+  sv <- par[1]
+  su <- par[2]
+  eta <- par[length(par)]
   e <- nd$y_bc92 - predict(fit, newdata = nd, type = "frontier")
   t_i <- nd$year - min(d$year) + 1
   B <- exp(-eta * (t_i - fit$panel_index$Tref))
@@ -211,15 +235,23 @@ test_that("panel fits: firms or periods that cannot be placed are refused", {
   ## own data frame, with integer firms and years, is what newdata usually is.
   nd <- d
   nd$name[nd$name == 1] <- 999L
-  expect_error(predict(fit, newdata = nd, type = "efficiency"),
-    "only firms in the estimation sample.*\"999\"")
-  expect_error(predict(fit, newdata = d[, names(d) != "year"],
-    type = "efficiency"), "no column \"year\"")
-  expect_error(predict(fit, newdata = d[, names(d) != "name"],
-    type = "efficiency"), "no column \"name\"")
+  expect_error(
+    predict(fit, newdata = nd, type = "efficiency"),
+    "only firms in the estimation sample.*\"999\""
+  )
+  expect_error(predict(fit,
+    newdata = d[, names(d) != "year"],
+    type = "efficiency"
+  ), "no column \"year\"")
+  expect_error(predict(fit,
+    newdata = d[, names(d) != "name"],
+    type = "efficiency"
+  ), "no column \"name\"")
   ## The user's data frame scores the same as the stored copy.
   expect_equal(predict(fit, newdata = d, type = "efficiency"),
-    as.numeric(fit$exp_u_hat), tolerance = 1e-10)
+    as.numeric(fit$exp_u_hat),
+    tolerance = 1e-10
+  )
 
   ## Numeric periods are placed by value, so a later year extends the path.
   nd <- d[d$name == 2, ]
@@ -231,7 +263,9 @@ test_that("panel fits: firms or periods that cannot be placed are refused", {
   dl$per <- paste0("p", dl$year - 2000L)
   fl <- b3p_fit("BC92", dl, time = "per")
   expect_equal(predict(fl, newdata = fl$data, type = "efficiency"),
-    as.numeric(fl$exp_u_hat), tolerance = 1e-10)
+    as.numeric(fl$exp_u_hat),
+    tolerance = 1e-10
+  )
   nl <- fl$data[1:2, ]
   nl$per <- "p99x"
   expect_error(predict(fl, newdata = nl, type = "efficiency"), "\"p99x\"")
@@ -242,8 +276,10 @@ test_that("panel fits: firms or periods that cannot be placed are refused", {
 
   ## PL80 needs no period.
   f0 <- b3p_fit("PL80", d, time = NULL)
-  expect_equal(predict(f0, newdata = f0$data[, names(f0$data) != "year"],
-    type = "efficiency"), as.numeric(f0$exp_u_hat), tolerance = 1e-10)
+  expect_equal(predict(f0,
+    newdata = f0$data[, names(f0$data) != "year"],
+    type = "efficiency"
+  ), as.numeric(f0$exp_u_hat), tolerance = 1e-10)
 
   ## A fit from before the panel index was stored asks for a refit.
   old <- fit
@@ -253,6 +289,8 @@ test_that("panel fits: firms or periods that cannot be placed are refused", {
   ## Other panel models keep the refusal.
   tre <- fit
   tre$model_name <- "TRE"
-  expect_error(predict(tre, newdata = fit$data, type = "efficiency"),
-    "this fit used model_name = \"TRE\"")
+  expect_error(
+    predict(tre, newdata = fit$data, type = "efficiency"),
+    "this fit used model_name = \"TRE\""
+  )
 })

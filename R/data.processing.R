@@ -1,20 +1,20 @@
 # Package-level constants
 .SFA_CONSTANTS <- list(
-  CLIP_Z1_UPPER  =  37,
-  CLIP_Z1_LOWER  = -37,
-  CLIP_Z2_UPPER  =   8,
-  CLIP_Z2_LOWER  = -37,
-  HALTON_DISCARD =  1000,
+  CLIP_Z1_UPPER = 37,
+  CLIP_Z1_LOWER = -37,
+  CLIP_Z2_UPPER = 8,
+  CLIP_Z2_LOWER = -37,
+  HALTON_DISCARD = 1000,
   ## z above which the NE branch uses the analytic tilt difference.
   NE_TILT_SWITCH = 30,
-  MIN_POSITIVE   = .Machine$double.eps,
+  MIN_POSITIVE = .Machine$double.eps,
   ## Total objective penalty for a draw the likelihood cannot evaluate (A56).
   NONFINITE_PENALTY = 1e12,
-  LOG_SQRT_2PI   = 0.918938533204672741780329736406,
-  MAX_VALUE      = .Machine$double.xmax,
+  LOG_SQRT_2PI = 0.918938533204672741780329736406,
+  MAX_VALUE = .Machine$double.xmax,
   ## Safe upper bound for arguments passed to exp() -- exp(700) ~= 1.01e304,
   ## comfortably under .Machine$double.xmax (~1.80e308).
-  EXP_CLIP_UPPER =  700,
+  EXP_CLIP_UPPER = 700,
   ## Per-observation penalty when a parameter leaves its domain: decisively
   ## worse than any optimum, small enough to keep optim()'s gradient usable.
   ## Swept; notes/code_history/data.processing.md.
@@ -52,12 +52,15 @@ data_proc2 <- function(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var,
 
   if (model_name %in% c("GTRE", "TRE")) {
     FD <- .re_firm_data(data, individual, N, y_var, halton_num, rand.gtre, sim_ctrl,
-      blocks = list(x = x_vars_vec))
+      blocks = list(x = x_vars_vec)
+    )
     Y <- FD$y
     data_i_vars <- FD$blocks$x
 
-    result_gtre_tre <- c(FD[c("R", "R_H", "indiv", "t", "data_i")],
-      list(eps = as.list(rep(0, N))), FD[c("d1", "d2")], list(data_x = data_x))
+    result_gtre_tre <- c(
+      FD[c("R", "R_H", "indiv", "t", "data_i")],
+      list(eps = as.list(rep(0, N))), FD[c("d1", "d2")], list(data_x = data_x)
+    )
   }
 
   result <- list(data, Y, data_i_vars)
@@ -144,8 +147,10 @@ data_proc <- function(formula, data, model_name, individual = NULL, inefdec) {
 
   ## Keep the rows complete in EVERY segment, the response included, before any
   ## design is built.
-  .segs <- c(list(formula_x), if (parsed_f$n_parts >= 2) list(parsed_f$formula_z),
-    if (parsed_f$n_parts >= 3) list(parsed_f$formula_zp))
+  .segs <- c(
+    list(formula_x), if (parsed_f$n_parts >= 2) list(parsed_f$formula_z),
+    if (parsed_f$n_parts >= 3) list(parsed_f$formula_zp)
+  )
   is_complete <- Reduce(`&`, lapply(.segs, function(f) {
     stats::complete.cases(stats::model.frame(f, data = data, na.action = stats::na.pass))
   }))
@@ -384,7 +389,9 @@ print.sfareg <- function(x, ...) {
 .sfa_report_eta <- function(x) {
   if (identical(x$model_name, "BC92") && "time" %in% rownames(x$out)) {
     cat("NOTE: row \"time\" is the decay parameter eta (also fit$eta);",
-      " eta > 0 means\n  inefficiency falls over time.\n", sep = "")
+      " eta > 0 means\n  inefficiency falls over time.\n",
+      sep = ""
+    )
   }
 }
 
@@ -398,14 +405,17 @@ print.sfareg <- function(x, ...) {
       cat("NOTE: sigma_u is on the zero boundary and the OLS residuals have",
         " the wrong\n  skew. Under wrong skewness this is the correct MLE, not",
         " a failure\n  (Waldman 1982); see ?skewness_test for a p-value.\n",
-        sep = "")
+        sep = ""
+      )
     } else if (identical(x$model_name, "tHN")) {
       ## tHN's own note below gives the model-specific reading, on its own
       ## threshold; print only the fact when that one has not fired.
       if (!isTRUE(x$thn_sigma_u_at_bound)) {
         cat("NOTE: sigma_u is on the zero boundary. For tHN, heavy-tailed",
           " noise absorbing\n  the one-sided component is a known property of",
-          " the model rather than a\n  numerical failure. See ?sfm.\n", sep = "")
+          " the model rather than a\n  numerical failure. See ?sfm.\n",
+          sep = ""
+        )
       }
     } else {
       cat("NOTE: sigma_u is on the zero boundary, but the OLS residuals are",
@@ -414,7 +424,9 @@ print.sfareg <- function(x, ...) {
         " that inefficiency\n  is present. The boundary is therefore unlikely",
         " to be the MLE and this fit\n  may not be a maximum. Check",
         " convergence and refit from other starting\n  values. The Waldman",
-        " (1982) wrong-skew reading does not apply here.\n", sep = "")
+        " (1982) wrong-skew reading does not apply here.\n",
+        sep = ""
+      )
     }
   }
   ## tHN reports the same condition under its own name, and for its own reason:
@@ -424,7 +436,9 @@ print.sfareg <- function(x, ...) {
     cat("NOTE: sigma_u is on the zero boundary, so this fit reports essentially",
       " no\n  inefficiency and the efficiency scores are uninformative. Heavy-",
       "tailed\n  noise absorbing the one-sided component is a known property of",
-      " tHN,\n  not necessarily a numerical failure. See ?sfm.\n", sep = "")
+      " tHN,\n  not necessarily a numerical failure. See ?sfm.\n",
+      sep = ""
+    )
   }
   if (isTRUE(x$sigh_at_bound) || isTRUE(x$sigr_at_bound)) {
     gone <- if (isTRUE(x$sigh_at_bound)) "sigh" else "sigr"
@@ -434,7 +448,9 @@ print.sfareg <- function(x, ...) {
       " intercept has\n  absorbed its mean. Frequently the correct MLE rather",
       " than a failure;\n  read the persistent scales together, and treat",
       " both the split and any\n  level from coef() as unidentified in this",
-      " sample. See ?psfm.\n", sep = "")
+      " sample. See ?psfm.\n",
+      sep = ""
+    )
   }
   ## A standard error that could not be computed at all, named for the same
   ## reason as the flags above: a warning does not survive saveRDS().
@@ -449,7 +465,9 @@ print.sfareg <- function(x, ...) {
         ""
       },
       ". Either the point is not a maximum or it is a\n  boundary solution, and",
-      " the two readings differ. Inspect $se_unresolved.\n", sep = "")
+      " the two readings differ. Inspect $se_unresolved.\n",
+      sep = ""
+    )
   }
   invisible(NULL)
 }

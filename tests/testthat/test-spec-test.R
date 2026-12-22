@@ -105,7 +105,7 @@ test_that("R > 1 is reported as a Type II failure rather than a p-value", {
   ## An exponential u tolerates |gamma1| up to 2; a half-normal only 0.9953.
   set.seed(7)
   n <- 3000
-  e <- rnorm(n, 0, 0.15) - rexp(n, 1)     # strongly skewed
+  e <- rnorm(n, 0, 0.15) - rexp(n, 1) # strongly skewed
   tt <- spec_test(e, noise = "normal", inefficiency = "halfnormal")
   expect_gt(abs(tt$skewness), 0.9953)
   expect_gt(tt$R, 1)
@@ -153,10 +153,12 @@ test_that("the bootstrap null is calibrated where the asymptotic one is not", {
   ## two nulls must actually differ on such a sample.
   set.seed(9)
   e <- rnorm(1500, 0, 1) - rexp(1500, 1)
-  a <- spec_test(e, noise = "normal", inefficiency = "exponential",
+  a <- spec_test(e,
+    noise = "normal", inefficiency = "exponential",
     null = "asymptotic"
   )
-  b <- spec_test(e, noise = "normal", inefficiency = "exponential",
+  b <- spec_test(e,
+    noise = "normal", inefficiency = "exponential",
     null = "bootstrap", B = 199, seed = 1
   )
   expect_identical(a$null, "asymptotic")
@@ -177,12 +179,17 @@ test_that("the bootstrap p-value is equal-tailed, not symmetric in |z|", {
   ## size/power suite, SPEC_hn). The rule is pinned on the returned draws.
   set.seed(3)
   e <- rnorm(800, 0, 0.5) - abs(rnorm(800))
-  b <- spec_test(e, noise = "normal", inefficiency = "halfnormal",
+  b <- spec_test(e,
+    noise = "normal", inefficiency = "halfnormal",
     B = 199, seed = 1
   )
-  z <- unname(b$statistic); bs <- b$boot; nb <- length(bs)
-  expect_equal(b$p.value,
-    min(1, 2 * min(1 + sum(bs >= z), 1 + sum(bs <= z)) / (nb + 1)))
+  z <- unname(b$statistic)
+  bs <- b$boot
+  nb <- length(bs)
+  expect_equal(
+    b$p.value,
+    min(1, 2 * min(1 + sum(bs >= z), 1 + sum(bs <= z)) / (nb + 1))
+  )
   expect_lte(b$p.value, 1)
 })
 
@@ -195,8 +202,11 @@ test_that("a seeded bootstrap is reproducible and leaves the RNG alone", {
   expect_identical(p1, p2)
 
   ## The caller's stream must be untouched.
-  set.seed(123); before <- runif(3)
-  set.seed(123); invisible(spec_test(e, B = 99, seed = 7)); after <- runif(3)
+  set.seed(123)
+  before <- runif(3)
+  set.seed(123)
+  invisible(spec_test(e, B = 99, seed = 7))
+  after <- runif(3)
   expect_equal(before, after)
 })
 

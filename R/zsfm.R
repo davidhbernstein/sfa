@@ -45,8 +45,10 @@ zsfm <- function(formula,
 
   ## A determinant block may be written as a pipe segment or as a named
   ## argument.
-  formula <- .sfa_splice_het_formula(formula, model_name, list(ghet = ghet),
-                                     "zsfm")
+  formula <- .sfa_splice_het_formula(
+    formula, model_name, list(ghet = ghet),
+    "zsfm"
+  )
   .check_model_formula_pipes(formula, model_name)
   .check_optim_method(Method)
 
@@ -254,18 +256,24 @@ zsfm <- function(formula,
       .zi_cand <- lapply(c(0.1, 0.3, 0.7, 1.5), function(g) replace(start_v, 1L, g))
       .zi_cand <- c(list(start_v), .zi_cand)
       .zi_obj <- vapply(.zi_cand, function(z) {
-        tryCatch({
-          v <- like.fn(z)
-          if (is.finite(v)) v else Inf
-        }, error = function(e) Inf)
+        tryCatch(
+          {
+            v <- like.fn(z)
+            if (is.finite(v)) v else Inf
+          },
+          error = function(e) Inf
+        )
       }, numeric(1))
       if (any(is.finite(.zi_obj))) {
-        .zi_fits <- Filter(Negate(is.null), lapply(order(.zi_obj)[seq_len(min(3L, sum(is.finite(.zi_obj))))],
+        .zi_fits <- Filter(Negate(is.null), lapply(
+          order(.zi_obj)[seq_len(min(3L, sum(is.finite(.zi_obj))))],
           function(i) {
             tryCatch(suppressWarnings(.optim_u(.zi_cand[[i]], like.fn,
               method = "L-BFGS-B", lower = lower_bob,
-              control = list(maxit = 200))), error = function(e) NULL)
-          }))
+              control = list(maxit = 200)
+            )), error = function(e) NULL)
+          }
+        ))
         .zi_fits <- Filter(function(o) is.finite(o$value), .zi_fits)
         if (length(.zi_fits)) {
           start_v <- .zi_fits[[which.min(vapply(.zi_fits, function(o) o$value, numeric(1)))]]$par
@@ -283,18 +291,24 @@ zsfm <- function(formula,
       })
       .zz_cand <- c(list(start_v), .zz_cand)
       .zz_obj <- vapply(.zz_cand, function(z) {
-        tryCatch({
-          v <- like.fn(z)
-          if (is.finite(v)) v else Inf
-        }, error = function(e) Inf)
+        tryCatch(
+          {
+            v <- like.fn(z)
+            if (is.finite(v)) v else Inf
+          },
+          error = function(e) Inf
+        )
       }, numeric(1))
       if (any(is.finite(.zz_obj))) {
-        .zz_fits <- Filter(Negate(is.null), lapply(order(.zz_obj)[seq_len(min(3L, sum(is.finite(.zz_obj))))],
+        .zz_fits <- Filter(Negate(is.null), lapply(
+          order(.zz_obj)[seq_len(min(3L, sum(is.finite(.zz_obj))))],
           function(i) {
             tryCatch(suppressWarnings(.optim_u(.zz_cand[[i]], like.fn,
               method = "L-BFGS-B", lower = lower_bob,
-              control = list(maxit = 200))), error = function(e) NULL)
-          }))
+              control = list(maxit = 200)
+            )), error = function(e) NULL)
+          }
+        ))
         .zz_fits <- Filter(function(o) is.finite(o$value), .zz_fits)
         if (length(.zz_fits)) {
           start_v <- .zz_fits[[which.min(vapply(.zz_fits, function(o) o$value, numeric(1)))]]$par
@@ -313,8 +327,10 @@ zsfm <- function(formula,
       lo <- start_v - differ
       lo[.i_su] <- .0000001
       up <- start_v + differ
-      list(lower1 = lo, upper1 = up,
-           upper1_open = replace(up, .i_su, Inf))
+      list(
+        lower1 = lo, upper1 = up,
+        upper1_open = replace(up, .i_su, Inf)
+      )
     }
     Lower.Start <- if (is.null(vhet)) {
       lower.start(start_v, model_name, differ = 1)
@@ -384,7 +400,8 @@ zsfm <- function(formula,
     ## suppressWarnings() above discards R's own "NaNs produced", which was the
     ## only signal that a standard error had gone missing (A65).
     .sm <- if (optHessian == TRUE) {
-      .se_missing_report(out["st_err", ], colnames(out), opt$hessian,
+      .se_missing_report(
+        out["st_err", ], colnames(out), opt$hessian,
         paste0("zsfm(model_name = \"", model_name, "\"): ")
       )
     } else {

@@ -61,8 +61,10 @@ test_that("efficiency_ci brackets the point predictor for every supported model"
   for (nm in names(fits)) {
     ci <- efficiency_ci(fits[[nm]], level = 0.90)
     expect_equal(nrow(ci), nrow(d), info = nm)
-    expect_named(ci, c("u_lower", "u_hat", "u_upper",
-                       "te_lower", "te_hat", "te_upper"))
+    expect_named(ci, c(
+      "u_lower", "u_hat", "u_upper",
+      "te_lower", "te_hat", "te_upper"
+    ))
     expect_equal(attr(ci, "level"), 0.90)
     ## The JLMS predictor is the posterior MEAN, so it lies inside the
     ## posterior interval -- this is what ties the new output to the old one.
@@ -102,8 +104,9 @@ test_that("NHN_Z gets a per-observation posterior scale", {
   sig_u <- if (identical(zs$link, "sd")) exp(eta) else sqrt(exp(eta))
   sig_v <- unname(coef(fit)[["sigma_v"]])
   expect_equal(fit$u_posterior$sigma_star,
-               sig_u * sig_v / sqrt(sig_u^2 + sig_v^2),
-               tolerance = 1e-8)
+    sig_u * sig_v / sqrt(sig_u^2 + sig_v^2),
+    tolerance = 1e-8
+  )
   ## A recycled scalar would only survive that if sigma_u were itself
   ## constant, so pin that it is not.
   expect_gt(stats::sd(sig_u), 0)

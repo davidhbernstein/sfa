@@ -8,11 +8,15 @@
 ## objective, because the symptom was a fit that looked entirely ordinary.
 
 ne_obj <- function(seed = 11, n = 1000) {
-  d <- as.data.frame(data_gen_cs(N = n, rand = seed, sig_u = 1, sig_v = 0.3,
+  d <- as.data.frame(data_gen_cs(
+    N = n, rand = seed, sig_u = 1, sig_v = 0.3,
     cons = 0.5, beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1,
-    m_nak = 1, lam_tsl = 1.5))
-  f <- suppressWarnings(sfm(y_pcs_e ~ x1 + x2, model_name = "NE", data = d,
-    keep_objective = TRUE))
+    m_nak = 1, lam_tsl = 1.5
+  ))
+  f <- suppressWarnings(sfm(y_pcs_e ~ x1 + x2,
+    model_name = "NE", data = d,
+    keep_objective = TRUE
+  ))
   list(fit = f, lf = f$objective, data = d)
 }
 
@@ -74,8 +78,10 @@ test_that("disabling nlminb no longer changes the answer", {
   ## again, and by a lot rather than a little.
   d <- ne_obj(seed = 11)$data
   a <- suppressWarnings(sfm(y_pcs_e ~ x1 + x2, model_name = "NE", data = d))
-  b <- suppressWarnings(sfm(y_pcs_e ~ x1 + x2, model_name = "NE", data = d,
-    use.nlminb = FALSE))
+  b <- suppressWarnings(sfm(y_pcs_e ~ x1 + x2,
+    model_name = "NE", data = d,
+    use.nlminb = FALSE
+  ))
   expect_equal(as.numeric(logLik(a)), as.numeric(logLik(b)), tolerance = 1e-4)
   expect_equal(unname(coef(a)), unname(coef(b)), tolerance = 1e-3)
 })

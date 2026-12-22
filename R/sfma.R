@@ -42,7 +42,9 @@
   }
   ## No -log(exp_u_hat) fallback: by Jensen it is not E[u | e] (A104). A
   ## candidate that stores no E[u | e] is dropped by sfma() with a message.
-  if (is.null(v)) return(NULL)
+  if (is.null(v)) {
+    return(NULL)
+  }
   as.numeric(v)
 }
 
@@ -186,7 +188,8 @@ print.sfma <- function(x, ...) {
     cat("  candidates: ", length(x$models), " fitted\n", sep = "")
   } else {
     cat("  candidates: ", length(x$models), " of ", length(.req),
-      " fitted\n", sep = ""
+      " fitted\n",
+      sep = ""
     )
     .drop <- setdiff(.req, x$models)
     if (length(.drop)) {
@@ -207,13 +210,15 @@ print.sfma <- function(x, ...) {
       sep = ""
     )
   }
-  cat(sprintf("\n  mean averaged efficiency: %.4f  (range %.4f to %.4f)\n",
+  cat(sprintf(
+    "\n  mean averaged efficiency: %.4f  (range %.4f to %.4f)\n",
     mean(x$efficiency), min(x$efficiency), max(x$efficiency)
   ))
   ## The spread across candidates is the reason to average at all: if the
   ## models disagree, a single-model standard error is understating things.
   sp <- apply(exp(-x$u_by_model), 1, function(z) max(z) - min(z))
-  cat(sprintf("  per-firm spread across candidates: median %.4f, max %.4f\n",
+  cat(sprintf(
+    "  per-firm spread across candidates: median %.4f, max %.4f\n",
     stats::median(sp), max(sp)
   ))
   cat("\n")

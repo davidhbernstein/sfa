@@ -30,10 +30,14 @@ test_that("skewness_test() works on uhet, vhet, cols and cmle fits", {
 test_that("a cost frontier's uhet fit stores production-oriented residuals", {
   skip_on_cran()
   d <- .olsr_data()
-  f <- suppressWarnings(sfm(I(-y) ~ x1 + x2, uhet = ~z1, inefdec = FALSE,
-    data = d, verbose = FALSE))
+  f <- suppressWarnings(sfm(I(-y) ~ x1 + x2,
+    uhet = ~z1, inefdec = FALSE,
+    data = d, verbose = FALSE
+  ))
   expect_equal(f$ols_residuals,
-    as.numeric(residuals(lm(y ~ x1 + x2, data = d))), tolerance = 1e-10)
+    as.numeric(residuals(lm(y ~ x1 + x2, data = d))),
+    tolerance = 1e-10
+  )
 })
 
 test_that("inefficiency_test() refuses estimators other than mle", {
@@ -72,7 +76,7 @@ test_that("residual-based tests say why a fit has no OLS residuals, and ineffici
   ## on these fits; inefficiency_test() still refuses them.
   expect_s3_class(skewness_test(fc), "htest")
   expect_error(inefficiency_test(fc), "estimator = \"cols\"")
-  fh <- suppressWarnings(sfm(y ~ x, model_name = "NHN", data = d, vhet = ~ z))
+  fh <- suppressWarnings(sfm(y ~ x, model_name = "NHN", data = d, vhet = ~z))
   expect_equal(fh$ols_residuals, fc$ols_residuals)
   expect_error(inefficiency_test(fh), "model under H0 is not OLS")
 })

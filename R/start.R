@@ -18,14 +18,17 @@ methods::setOldClass(c("esfm", "sfareg"))
 .onLoad <- function(libname, pkgname) {
   if (requireNamespace("sandwich", quietly = TRUE)) {
     registerS3method("bread", "sfareg", bread.sfareg,
-                     envir = asNamespace("sandwich"))
+      envir = asNamespace("sandwich")
+    )
     registerS3method("estfun", "sfareg", estfun.sfareg,
-                     envir = asNamespace("sandwich"))
+      envir = asNamespace("sandwich")
+    )
   }
   ## texreg::extract is an S4 generic.
   if (requireNamespace("texreg", quietly = TRUE)) {
     tryCatch(
-      methods::setMethod(texreg::extract, signature = "sfareg",
+      methods::setMethod(texreg::extract,
+        signature = "sfareg",
         definition = function(model, ...) extract.sfareg(model, ...)
       ),
       error = function(e) NULL

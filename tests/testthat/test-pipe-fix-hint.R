@@ -2,7 +2,8 @@
 
 pipe_err <- function(formula, model) {
   tryCatch(sfa:::.check_model_formula_pipes(formula, model),
-           error = function(e) conditionMessage(e))
+    error = function(e) conditionMessage(e)
+  )
 }
 
 test_that("a pipe on a model with a _Z twin names the twin", {

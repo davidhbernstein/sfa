@@ -1,7 +1,8 @@
 ## Coelli (1995) Section 3 and Appendix 1.
 
 .ct_data <- function(N, seed, sig_u = 1, sig_v = 0.5) {
-  as.data.frame(data_gen_cs(N = N, rand = seed, sig_u = sig_u, sig_v = sig_v,
+  as.data.frame(data_gen_cs(
+    N = N, rand = seed, sig_u = sig_u, sig_v = sig_v,
     cons = 0.5, beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1
   ))
 }
@@ -72,11 +73,11 @@ test_that("inefficiency_test() refuses models Coelli's mixture is not stated for
 test_that("inefficiency_test() refuses vhet/uhet/muhet fits and says why", {
   skip_on_cran()
   d <- .ct_data(300, 11)
-  f_mu <- suppressWarnings(sfm(y_pcs ~ x1 + x2, model_name = "NTN", muhet = ~ z, data = d))
+  f_mu <- suppressWarnings(sfm(y_pcs ~ x1 + x2, model_name = "NTN", muhet = ~z, data = d))
   expect_error(inefficiency_test(f_mu), "this fit has muhet")
   expect_error(inefficiency_test(f_mu), "not identified under H0")
   expect_no_error(skewness_test(sfm(y_pcs ~ x1 + x2, model_name = "NTN", data = d)))
-  f_v <- suppressWarnings(sfm(y_pcs ~ x1 + x2, model_name = "NHN", vhet = ~ z, data = d))
+  f_v <- suppressWarnings(sfm(y_pcs ~ x1 + x2, model_name = "NHN", vhet = ~z, data = d))
   expect_error(inefficiency_test(f_v), "this fit has vhet. ")
   expect_error(inefficiency_test(f_v), "under H0 is not OLS")
 })
@@ -87,7 +88,8 @@ test_that("Coelli's A13 inversion is the package's own moment inversion", {
   set.seed(4)
   e <- rnorm(50000, 0, 0.6) - abs(rnorm(50000, 0, 1.2))
   e <- e - mean(e)
-  m2 <- mean(e^2); m3 <- mean(e^3)
+  m2 <- mean(e^2)
+  m3 <- mean(e^3)
   su2_paper <- (m3 / (sqrt(2 / pi) * (1 - 4 / pi)))^(2 / 3)
   sig2_paper <- m2 + (2 / pi) * su2_paper
   ts <- .gtre_two_step(e, e, 0)
@@ -108,7 +110,8 @@ test_that(".nhn_central_moments() is shared and production-signed", {
   expect_gt(m[["mu6"]], 0)
   ## against a direct simulation of v - u at the same (g, ssq)
   set.seed(3)
-  su <- sqrt(0.8 * 1.25); sv <- sqrt(0.2 * 1.25)
+  su <- sqrt(0.8 * 1.25)
+  sv <- sqrt(0.2 * 1.25)
   e <- rnorm(4e6, 0, sv) - abs(rnorm(4e6, 0, su))
   e <- e - mean(e)
   expect_equal(m[["mu2"]], mean(e^2), tolerance = 0.01)
@@ -131,7 +134,8 @@ test_that(".cols_se_nhn() is finite and tracks the bootstrap as n grows", {
   ## and it agrees with a nonparametric bootstrap of the same estimator
   d <- .ct_data(3200, 7)
   an <- sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d, estimator = "cols")
-  bo <- sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d, estimator = "cols",
+  bo <- sfm(y_pcs ~ x1 + x2,
+    model_name = "NHN", data = d, estimator = "cols",
     cols_boot = 400, rand.cols = 2
   )
   bse <- apply(bo$cols_boot_draws, 2, stats::sd, na.rm = TRUE)

@@ -154,7 +154,9 @@
     ## overflows to a non-finite value that aborts the fit outright.
     ll[!is.finite(ll)] <- -1e12 / n
     if (!is.null(wts)) ll <- wts * ll
-    if (isTRUE(per_obs)) return(ll)
+    if (isTRUE(per_obs)) {
+      return(ll)
+    }
     v <- -sum(ll)
     if (is.finite(v)) v else 1e12
   }
@@ -210,13 +212,16 @@
   }
 
   uy <- .unit_of(stats::sd(e0))
-  units <- c(.unit_beta(X, uy), .unit_z(Zv), .unit_z(Zu),
-    if (n_m > 0L) uy * .unit_z(Zmu), if (n_s > 0L) .unit_z(Zs))
+  units <- c(
+    .unit_beta(X, uy), .unit_z(Zv), .unit_z(Zu),
+    if (n_m > 0L) uy * .unit_z(Zmu), if (n_s > 0L) .unit_z(Zs)
+  )
   nll <- .with_units(nll, units)
 
   Start.Time <- start.time()
   fit1 <- tryCatch(
-    suppressWarnings(.nlminb_u(start_v, nll, units = .units(nll, length(start_v)),
+    suppressWarnings(.nlminb_u(start_v, nll,
+      units = .units(nll, length(start_v)),
       control = list(iter.max = maxit.nlminb, trace = if (verbose) 10L else 0L)
     )),
     error = function(e) NULL
@@ -250,7 +255,8 @@
     if (!is.null(vc)) st_err <- suppressWarnings(.sfa_se_from_var(diag(vc)))
   }
 
-  out <- matrix(NA_real_, nrow = 3L, ncol = length(opt$par),
+  out <- matrix(NA_real_,
+    nrow = 3L, ncol = length(opt$par),
     dimnames = list(c("par", "st_err", "t-val"), nms)
   )
   out[1, ] <- opt$par

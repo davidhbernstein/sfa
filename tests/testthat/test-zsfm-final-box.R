@@ -18,8 +18,10 @@ test_that("a ZISF_Z fit does not stop on the final optimizer's box", {
   ## stopped at exactly -0.5.
   st <- f0$out[, "par"]
   st[c("Zgamma.(Intercept)", "Zgamma.z")] <- 0
-  f1 <- suppressWarnings(zsfm(y ~ x | z, model_name = "ZISF_Z", data = d,
-    logit = TRUE, start_val = st, maxit.bobyqa = 20))
+  f1 <- suppressWarnings(zsfm(y ~ x | z,
+    model_name = "ZISF_Z", data = d,
+    logit = TRUE, start_val = st, maxit.bobyqa = 20
+  ))
   expect_equal(as.numeric(logLik(f1)), as.numeric(logLik(f0)), tolerance = 1e-4)
   expect_false(isTRUE(abs(f1$out["Zgamma.(Intercept)", "par"] + 0.5) < 1e-4))
 })

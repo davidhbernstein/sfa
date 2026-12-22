@@ -2,8 +2,10 @@
 
 test_that("COLS recovers the DGP for NHN and NE", {
   skip_on_cran()
-  d <- data_gen_cs(N = 4000, rand = 1, sig_u = 1, sig_v = 0.3, cons = 0.5,
-                   beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1)
+  d <- data_gen_cs(
+    N = 4000, rand = 1, sig_u = 1, sig_v = 0.3, cons = 0.5,
+    beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1
+  )
 
   f <- sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d, estimator = "cols")
   p <- coef(f)
@@ -25,19 +27,22 @@ test_that("the intercept is actually corrected by E[u]", {
   ## was silently skipped -- leaving a plain OLS intercept that looked
   ## plausible but was E[u] too low.
   skip_on_cran()
-  d <- data_gen_cs(N = 3000, rand = 4, sig_u = 1, sig_v = 0.3, cons = 0.5,
-                   beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1)
-  f  <- sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d, estimator = "cols")
+  d <- data_gen_cs(
+    N = 3000, rand = 4, sig_u = 1, sig_v = 0.3, cons = 0.5,
+    beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1
+  )
+  f <- sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d, estimator = "cols")
   b0 <- coef(f)[["(Intercept)"]]
   su <- coef(f)[["sigu"]]
   ols <- stats::lm(y_pcs ~ x1 + x2, data = d)$coefficients[["(Intercept)"]]
 
-  expect_equal(b0 - ols, su*sqrt(2/pi), tolerance = 1e-8)
-  expect_gt(b0, ols)                       ## the frontier lies above the mean
+  expect_equal(b0 - ols, su * sqrt(2 / pi), tolerance = 1e-8)
+  expect_gt(b0, ols) ## the frontier lies above the mean
   ## and the slopes are left exactly as OLS gave them
   expect_equal(unname(coef(f)[["x1"]]),
-               unname(stats::lm(y_pcs ~ x1 + x2, data = d)$coefficients[["x1"]]),
-               tolerance = 1e-10)
+    unname(stats::lm(y_pcs ~ x1 + x2, data = d)$coefficients[["x1"]]),
+    tolerance = 1e-10
+  )
 })
 
 test_that("NE and NHN corrections use their own E[u], not a shared one", {
@@ -45,9 +50,11 @@ test_that("NE and NHN corrections use their own E[u], not a shared one", {
   ## exponential; using one formula for both would pass the NHN test above and
   ## quietly mis-shift every NE intercept.
   skip_on_cran()
-  d <- data_gen_cs(N = 3000, rand = 5, sig_u = 1, sig_v = 0.3, cons = 0.5,
-                   beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1)
-  g   <- sfm(y_pcs_e ~ x1 + x2, model_name = "NE", data = d, estimator = "cols")
+  d <- data_gen_cs(
+    N = 3000, rand = 5, sig_u = 1, sig_v = 0.3, cons = 0.5,
+    beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1
+  )
+  g <- sfm(y_pcs_e ~ x1 + x2, model_name = "NE", data = d, estimator = "cols")
   ols <- stats::lm(y_pcs_e ~ x1 + x2, data = d)$coefficients[["(Intercept)"]]
   expect_equal(coef(g)[["(Intercept)"]] - ols, coef(g)[["sigu"]], tolerance = 1e-8)
 })
@@ -57,13 +64,16 @@ test_that("wrong-skew residuals are reported, not silently absorbed", {
   ## residuals the moment equations have no admissible solution.
   set.seed(3)
   n <- 400
-  x1 <- stats::runif(n); x2 <- stats::runif(n)
+  x1 <- stats::runif(n)
+  x2 <- stats::runif(n)
   ## deliberately POSITIVE skew: an "inefficiency" term with the wrong sign
-  y  <- 0.5 + 0.5*x1 + 0.5*x2 + stats::rnorm(n, 0, 0.3) + abs(stats::rnorm(n))
+  y <- 0.5 + 0.5 * x1 + 0.5 * x2 + stats::rnorm(n, 0, 0.3) + abs(stats::rnorm(n))
   dd <- data.frame(y, x1, x2)
 
-  expect_warning(f <- sfm(y ~ x1 + x2, model_name = "NHN", data = dd,
-                          estimator = "cols"), "wrong")
+  expect_warning(f <- sfm(y ~ x1 + x2,
+    model_name = "NHN", data = dd,
+    estimator = "cols"
+  ), "wrong")
   expect_equal(unname(coef(f)[["sigu"]]), 0)
   expect_true(f$wrong_skew)
   expect_gte(f$residual_moments[["m3"]], 0)
@@ -76,23 +86,31 @@ test_that("wrong-skew residuals are reported, not silently absorbed", {
 
 test_that("COLS is deterministic and needs no optimizer", {
   skip_on_cran()
-  d <- data_gen_cs(N = 1000, rand = 6, sig_u = 1, sig_v = 0.3, cons = 0.5,
-                   beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1)
+  d <- data_gen_cs(
+    N = 1000, rand = 6, sig_u = 1, sig_v = 0.3, cons = 0.5,
+    beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1
+  )
   a <- sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d, estimator = "cols")
   b <- sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d, estimator = "cols")
   expect_equal(coef(a), coef(b))
-  expect_null(a$opt)                       ## no optimizer output to store
+  expect_null(a$opt) ## no optimizer output to store
   expect_equal(a$estimator, "cols")
 })
 
 test_that("bootstrap standard errors are produced and reproducible", {
   skip_on_cran()
-  d <- data_gen_cs(N = 1000, rand = 7, sig_u = 1, sig_v = 0.3, cons = 0.5,
-                   beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1)
-  a <- sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d, estimator = "cols",
-           cols_boot = 100, rand.cols = 11)
-  b <- sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d, estimator = "cols",
-           cols_boot = 100, rand.cols = 11)
+  d <- data_gen_cs(
+    N = 1000, rand = 7, sig_u = 1, sig_v = 0.3, cons = 0.5,
+    beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1
+  )
+  a <- sfm(y_pcs ~ x1 + x2,
+    model_name = "NHN", data = d, estimator = "cols",
+    cols_boot = 100, rand.cols = 11
+  )
+  b <- sfm(y_pcs ~ x1 + x2,
+    model_name = "NHN", data = d, estimator = "cols",
+    cols_boot = 100, rand.cols = 11
+  )
   expect_equal(a$std.errors, b$std.errors)
   expect_true(all(is.finite(a$std.errors)))
   expect_equal(dim(a$cols_boot_draws), c(100L, length(coef(a))))
@@ -103,7 +121,7 @@ test_that("bootstrap standard errors are produced and reproducible", {
   expect_true(is.finite(c0$std.errors[["sigv"]]))
   expect_true(is.finite(c0$std.errors[["sigu"]]))
   expect_true(is.finite(c0$std.errors[["(Intercept)"]]))
-  expect_true(is.finite(c0$std.errors[["x1"]]))   ## OLS slope SEs are valid
+  expect_true(is.finite(c0$std.errors[["x1"]])) ## OLS slope SEs are valid
   ## and they agree with the bootstrap, which is the independent check
   expect_equal(c0$std.errors[["sigu"]], a$std.errors[["sigu"]], tolerance = 0.2)
   expect_equal(c0$std.errors[["sigv"]], a$std.errors[["sigv"]], tolerance = 0.2)
@@ -115,23 +133,34 @@ test_that("bootstrap standard errors are produced and reproducible", {
 
 test_that("the bootstrap restores the caller's RNG stream", {
   skip_on_cran()
-  d <- data_gen_cs(N = 400, rand = 8, sig_u = 1, sig_v = 0.3, cons = 0.5,
-                   beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1)
-  set.seed(99); ref <- stats::rnorm(3)
+  d <- data_gen_cs(
+    N = 400, rand = 8, sig_u = 1, sig_v = 0.3, cons = 0.5,
+    beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1
+  )
   set.seed(99)
-  invisible(sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d,
-                estimator = "cols", cols_boot = 20, rand.cols = 5))
+  ref <- stats::rnorm(3)
+  set.seed(99)
+  invisible(sfm(y_pcs ~ x1 + x2,
+    model_name = "NHN", data = d,
+    estimator = "cols", cols_boot = 20, rand.cols = 5
+  ))
   expect_equal(stats::rnorm(3), ref)
 })
 
 test_that("unsupported models and incompatible options error clearly", {
   skip_on_cran()
-  d <- data_gen_cs(N = 300, rand = 9, sig_u = 1, sig_v = 0.3, cons = 0.5,
-                   beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1)
-  expect_error(sfm(y_pcs ~ x1 + x2, model_name = "NR", data = d,
-                   estimator = "cols"), "NHN")
-  expect_error(sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d,
-                   estimator = "cols", robust = "mlqe"), "moment estimator")
+  d <- data_gen_cs(
+    N = 300, rand = 9, sig_u = 1, sig_v = 0.3, cons = 0.5,
+    beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1
+  )
+  expect_error(sfm(y_pcs ~ x1 + x2,
+    model_name = "NR", data = d,
+    estimator = "cols"
+  ), "NHN")
+  expect_error(sfm(y_pcs ~ x1 + x2,
+    model_name = "NHN", data = d,
+    estimator = "cols", robust = "mlqe"
+  ), "moment estimator")
 })
 
 test_that("estimator defaults to mle, leaving existing calls untouched", {
@@ -155,8 +184,10 @@ test_that("estimator = \"mols\" is an exact synonym for \"cols\"", {
 
 test_that("an unknown estimator is rejected rather than silently ignored", {
   expect_error(
-    sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = cs_small(N = 100),
-        estimator = "winsten"),
+    sfm(y_pcs ~ x1 + x2,
+      model_name = "NHN", data = cs_small(N = 100),
+      estimator = "winsten"
+    ),
     "should be one of"
   )
 })
@@ -188,8 +219,7 @@ test_that("the binomial inversion returns the moments it was built from", {
         ## Invert exactly as .cols_fit() does, from the moments alone.
         xr <- k4 / m3
         rt <- sqrt(xr^2 + 3) / 6
-        pp <- if (xr < -1) 0.5 + xr / 6 + rt else if (xr > 1) 0.5 + xr / 6 - rt else
-          if (m3 > 0) 0.5 + xr / 6 + rt else 0.5 + xr / 6 - rt
+        pp <- if (xr < -1) 0.5 + xr / 6 + rt else if (xr > 1) 0.5 + xr / 6 - rt else if (m3 > 0) 0.5 + xr / 6 + rt else 0.5 + xr / 6 - rt
         nn <- -m3 / (pp * (1 - pp) * (1 - 2 * pp))
         expect_equal(pp, pb, tolerance = 1e-8, info = paste(nb, pb, sv))
         expect_equal(nn, nb, tolerance = 1e-6, info = paste(nb, pb, sv))
@@ -202,8 +232,12 @@ test_that("the binomial inversion returns the moments it was built from", {
 test_that("COLS recovers a binomial inefficiency from data", {
   skip_on_cran()
   set.seed(3)
-  n <- 3e5; nb <- 20; pb <- 0.75; sv <- 1.5
-  x1 <- rnorm(n); x2 <- rnorm(n)
+  n <- 3e5
+  nb <- 20
+  pb <- 0.75
+  sv <- 1.5
+  x1 <- rnorm(n)
+  x2 <- rnorm(n)
   y <- 0.5 + 0.8 * x1 - 0.4 * x2 + rnorm(n, 0, sv) - rbinom(n, nb, pb)
   d <- data.frame(y = y, x1 = x1, x2 = x2)
   f <- sfm(y ~ x1 + x2, data = d, model_name = "NB", estimator = "cols")
@@ -219,9 +253,12 @@ test_that("COLS recovers a binomial inefficiency from data", {
   expect_equal(unname(p[["sigu"]]), sqrt(nb * pb * (1 - pb)), tolerance = 0.3)
   ## The slopes are OLS, untouched, and the intercept is corrected by E[u] = np.
   expect_equal(unname(p[["x1"]]), 0.8, tolerance = 0.02)
-  expect_equal(unname(p[["(Intercept)"]]) -
+  expect_equal(
+    unname(p[["(Intercept)"]]) -
       stats::lm(y ~ x1 + x2, data = d)$coefficients[["(Intercept)"]],
-    unname(p[["n_bin"]] * p[["p_bin"]]), tolerance = 1e-8)
+    unname(p[["n_bin"]] * p[["p_bin"]]),
+    tolerance = 1e-8
+  )
   ## Four parameters beyond the frontier, so se_v must carry four slots. A
   ## single NA for "the extras" silently shortened it while NG, with one extra,
   ## was the only model that had any.
@@ -273,8 +310,10 @@ test_that("pure noise does NOT make the binomial refuse, which is the catch", {
 test_that("NB refuses maximum likelihood rather than failing inside it", {
   d <- data.frame(x1 = rnorm(50), x2 = rnorm(50))
   d$y <- d$x1 + rnorm(50)
-  expect_error(sfm(y ~ x1 + x2, data = d, model_name = "NB"),
-    "estimated by corrected OLS")
+  expect_error(
+    sfm(y ~ x1 + x2, data = d, model_name = "NB"),
+    "estimated by corrected OLS"
+  )
 })
 
 test_that("the COLS efficiency predictor is the one that model implies", {
@@ -284,18 +323,24 @@ test_that("the COLS efficiency predictor is the one that model implies", {
   ## normal at mu* = -eps s2u/(s2u+s2v) with sd sigma_u sigma_v/sigma, NE at
   ## mu* = -eps - sigma_v^2/sigma_u with sd sigma_v.
   skip_on_cran()
-  d <- data_gen_cs(N = 3000, rand = 9, sig_u = 1, sig_v = 0.3, cons = 0.5,
-                   beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1)
+  d <- data_gen_cs(
+    N = 3000, rand = 9, sig_u = 1, sig_v = 0.3, cons = 0.5,
+    beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1
+  )
   f <- sfm(y_pcs_e ~ x1 + x2, model_name = "NE", data = d, estimator = "cols")
-  su <- coef(f)[["sigu"]]; sv <- coef(f)[["sigv"]]
+  su <- coef(f)[["sigu"]]
+  sv <- coef(f)[["sigv"]]
   eps <- as.numeric(d$y_pcs_e - cbind(1, d$x1, d$x2) %*%
     coef(f)[c("(Intercept)", "x1", "x2")])
   want <- sfa:::.te_battese_coelli(-eps - sv^2 / su, rep_len(sv, length(eps)))
   expect_equal(f$exp_u_hat, want, tolerance = 1e-10)
   ## and it is NOT the half-normal answer, which is what it used to return.
-  s2u <- su^2; s2v <- sv^2
-  nhn <- sfa:::.te_battese_coelli(-eps * s2u / (s2u + s2v),
-    su * sv / sqrt(s2u + s2v))
+  s2u <- su^2
+  s2v <- sv^2
+  nhn <- sfa:::.te_battese_coelli(
+    -eps * s2u / (s2u + s2v),
+    su * sv / sqrt(s2u + s2v)
+  )
   expect_gt(max(abs(f$exp_u_hat - nhn)), 1e-3)
 
   ## NG goes through the parabolic-cylinder form, and must reach it: `lnDv` is
@@ -334,10 +379,13 @@ test_that("the moment path reports COST coefficients in the right orientation", 
     expect_gt(p[["x"]], 0, label = paste(e, "slope"))
     expect_equal(p[["x"]], ml$out[["x", "par"]], tolerance = 0.05, info = e)
     expect_equal(p[["(Intercept)"]], ml$out[["(Intercept)", "par"]],
-      tolerance = 0.1, info = e)
+      tolerance = 0.1, info = e
+    )
     ## and the identity that makes the orientation checkable at all
     expect_equal(as.numeric(fitted(f, data = d) + residuals(f, data = d)),
-      d$y, tolerance = 1e-10, info = e)
+      d$y,
+      tolerance = 1e-10, info = e
+    )
   }
 
   ## Production is unchanged: inefdec_n is +1 there and the flip is a no-op.
@@ -355,8 +403,10 @@ test_that("cols bootstrap draws carry the same orientation as the estimates", {
   n <- 300
   d <- data.frame(x = rnorm(n))
   d$y <- 1 + 0.8 * d$x + rnorm(n, 0, 0.6) + abs(rnorm(n, 0, 1))
-  f <- sfm(y ~ x, d, model_name = "NHN", estimator = "cols", inefdec = FALSE,
-    cols_boot = 50, rand.cols = 1)
+  f <- sfm(y ~ x, d,
+    model_name = "NHN", estimator = "cols", inefdec = FALSE,
+    cols_boot = 50, rand.cols = 1
+  )
   cm <- colMeans(f$cols_boot_draws, na.rm = TRUE)
   ## the draws must bracket the estimate, not its negative
   expect_equal(unname(cm[["x"]]), unname(f$out[["x", "par"]]), tolerance = 0.15)
@@ -365,27 +415,33 @@ test_that("cols bootstrap draws carry the same orientation as the estimates", {
 
 test_that("COLS, ACOLS and CMLE fits answer every truncated-normal predictor", {
   d <- .rp2_data()
-  for (m in c("NHN", "NE")) for (e in c("cols", "acols", "cmle")) {
-    if (m == "NE" && e == "cmle") next
-    f <- suppressWarnings(sfm(y ~ x1 + x2, data = d, model_name = m, estimator = e))
-    post <- f$u_posterior
-    expect_false(is.null(post), info = paste(m, e))
-    ## The stored Battese-Coelli score is the one this posterior implies.
-    expect_equal(f$exp_u_hat, .te_battese_coelli(post$mu_star, post$sigma_star),
-      tolerance = 1e-12, info = paste(m, e))
-    expect_equal(efficiency(f, "jlms"), exp(-.jlms_u(post$mu_star, post$sigma_star)),
-      tolerance = 1e-12, info = paste(m, e))
-    expect_equal(efficiency(f, "mode"), exp(-pmax(post$mu_star, 0)),
-      tolerance = 1e-12, info = paste(m, e))
-    ci <- efficiency_ci(f)
-    expect_true(all(ci$te_lower <= f$exp_u_hat & f$exp_u_hat <= ci$te_upper), info = paste(m, e))
+  for (m in c("NHN", "NE")) {
+    for (e in c("cols", "acols", "cmle")) {
+      if (m == "NE" && e == "cmle") next
+      f <- suppressWarnings(sfm(y ~ x1 + x2, data = d, model_name = m, estimator = e))
+      post <- f$u_posterior
+      expect_false(is.null(post), info = paste(m, e))
+      ## The stored Battese-Coelli score is the one this posterior implies.
+      expect_equal(f$exp_u_hat, .te_battese_coelli(post$mu_star, post$sigma_star),
+        tolerance = 1e-12, info = paste(m, e)
+      )
+      expect_equal(efficiency(f, "jlms"), exp(-.jlms_u(post$mu_star, post$sigma_star)),
+        tolerance = 1e-12, info = paste(m, e)
+      )
+      expect_equal(efficiency(f, "mode"), exp(-pmax(post$mu_star, 0)),
+        tolerance = 1e-12, info = paste(m, e)
+      )
+      ci <- efficiency_ci(f)
+      expect_true(all(ci$te_lower <= f$exp_u_hat & f$exp_u_hat <= ci$te_upper), info = paste(m, e))
+    }
   }
 })
 
 test_that("the NHN COLS posterior is the textbook one at the moment estimates", {
   d <- .rp2_data()
   f <- sfm(y ~ x1 + x2, data = d, model_name = "NHN", estimator = "cols")
-  su <- f$out["sigu", "par"]; sv <- f$out["sigv", "par"]
+  su <- f$out["sigu", "par"]
+  sv <- f$out["sigv", "par"]
   e <- unname(d$y - drop(model.matrix(~ x1 + x2, d) %*% f$out[c("(Intercept)", "x1", "x2"), "par"]))
   expect_equal(f$u_posterior$mu_star, -e * su^2 / (su^2 + sv^2), tolerance = 1e-8)
   expect_equal(unique(f$u_posterior$sigma_star), su * sv / sqrt(su^2 + sv^2), tolerance = 1e-12)
@@ -397,16 +453,20 @@ test_that("COLS flags the inadmissible cases instead of reporting placeholders",
   x <- runif(n)
   ## Negative skew but negative excess kurtosis: no gamma solution.
   d <- data.frame(y = 1 + 0.5 * x + rnorm(n, 0, 0.01) - 2 * rbeta(n, 1, 2), x = x)
-  expect_warning(f <- sfm(y ~ x, model_name = "NG", estimator = "cols", data = d),
-    "excess fourth moment")
+  expect_warning(
+    f <- sfm(y ~ x, model_name = "NG", estimator = "cols", data = d),
+    "excess fourth moment"
+  )
   expect_true(is.na(coef(f)[["mu"]]))
   expect_equal(coef(f)[["sigu"]], 0)
   expect_false(f$wrong_skew)
   expect_true(f$moments_inadmissible)
   ## Type II: the implied Var(u) exceeds m2.
   d$y <- 1 + 0.5 * x + rnorm(n, 0, 0.02) - rexp(n, 1 / 0.5)
-  expect_warning(g <- sfm(y ~ x, model_name = "NHN", estimator = "cols", data = d),
-    "Type II")
+  expect_warning(
+    g <- sfm(y ~ x, model_name = "NHN", estimator = "cols", data = d),
+    "Type II"
+  )
   expect_false(g$wrong_skew)
   expect_true(g$moments_inadmissible)
   ## The ordinary case is not flagged.
@@ -432,16 +492,24 @@ test_that("COLS, ACOLS and CMLE shift a cell-means frontier by E[u]", {
     for (cost in c(FALSE, TRUE)) {
       fy <- if (cost) "yc" else "y"
       a <- suppressWarnings(sfm(stats::as.formula(paste(fy, "~ f + x1")),
-        data = d, model_name = "NHN", estimator = est, inefdec = !cost))
+        data = d, model_name = "NHN", estimator = est, inefdec = !cost
+      ))
       b <- suppressWarnings(sfm(stats::as.formula(paste(fy, "~ 0 + f + x1")),
-        data = d, model_name = "NHN", estimator = est, inefdec = !cost))
+        data = d, model_name = "NHN", estimator = est, inefdec = !cost
+      ))
       tol <- if (est == "cmle") 1e-4 else 1e-8
-      expect_equal(unname(fitted(b)), unname(fitted(a)), tolerance = tol,
-        info = paste(est, cost))
-      expect_equal(b$exp_u_hat, a$exp_u_hat, tolerance = tol,
-        info = paste(est, cost))
-      expect_equal(coef(b)[["sigu"]], coef(a)[["sigu"]], tolerance = tol,
-        info = paste(est, cost))
+      expect_equal(unname(fitted(b)), unname(fitted(a)),
+        tolerance = tol,
+        info = paste(est, cost)
+      )
+      expect_equal(b$exp_u_hat, a$exp_u_hat,
+        tolerance = tol,
+        info = paste(est, cost)
+      )
+      expect_equal(coef(b)[["sigu"]], coef(a)[["sigu"]],
+        tolerance = tol,
+        info = paste(est, cost)
+      )
     }
   }
 })

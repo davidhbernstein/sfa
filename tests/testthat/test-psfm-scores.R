@@ -4,8 +4,10 @@
 ## influence_sfa() could not use.
 
 .score_panel <- function(seed = 21) {
-  as.data.frame(data_gen_p(t = 5, N = 40, rand = seed, sig_u = 1, sig_v = 0.3,
-    sig_r = 0.2, sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5))
+  as.data.frame(data_gen_p(
+    t = 5, N = 40, rand = seed, sig_u = 1, sig_v = 0.3,
+    sig_r = 0.2, sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5
+  ))
 }
 
 .check_panel_scores <- function(fit, N) {
@@ -43,27 +45,33 @@
 test_that("TRE_Z retains per-firm log-likelihood contributions", {
   skip_on_cran()
   d <- .score_panel()
-  fit <- suppressWarnings(psfm(y_tre_z ~ x1 + x2 | z_gtre, model_name = "TRE_Z",
+  fit <- suppressWarnings(psfm(y_tre_z ~ x1 + x2 | z_gtre,
+    model_name = "TRE_Z",
     data = d, individual = "name", time = "year", halton_num = 50,
-    keep_objective = TRUE))
+    keep_objective = TRUE
+  ))
   .check_panel_scores(fit, 40L)
 })
 
 test_that("GTRE_Z retains per-firm log-likelihood contributions", {
   skip_on_cran()
   d <- .score_panel()
-  fit <- suppressWarnings(psfm(y_gtre_zz ~ x1 + x2 | z_gtre | zp_gtre, model_name = "GTRE_Z",
+  fit <- suppressWarnings(psfm(y_gtre_zz ~ x1 + x2 | z_gtre | zp_gtre,
+    model_name = "GTRE_Z",
     data = d, individual = "name", time = "year", halton_num = 50,
-    keep_objective = TRUE))
+    keep_objective = TRUE
+  ))
   .check_panel_scores(fit, 40L)
 })
 
 test_that("GTRE (sml): per-firm contributions, and the loop and vectorised paths agree", {
   skip_on_cran()
   d <- .score_panel()
-  fit <- suppressWarnings(psfm(y_gtre ~ x1 + x2, model_name = "GTRE", estimator = "sml",
+  fit <- suppressWarnings(psfm(y_gtre ~ x1 + x2,
+    model_name = "GTRE", estimator = "sml",
     data = d, individual = "name", time = "year", halton_num = 50,
-    keep_objective = TRUE))
+    keep_objective = TRUE
+  ))
   .check_panel_scores(fit, 40L)
   par <- fit$opt$par
   old <- options(sfa.gtre_vectorized = FALSE)
@@ -77,8 +85,10 @@ test_that("GTRE (sml): per-firm contributions, and the loop and vectorised paths
 test_that("a psfm() fit without a per-observation likelihood still says so", {
   skip_on_cran()
   d <- .score_panel()
-  fit <- suppressWarnings(psfm(y_fd ~ x_fd | z_fd, model_name = "FD", data = d,
-    individual = "name", time = "year"))
+  fit <- suppressWarnings(psfm(y_fd ~ x_fd | z_fd,
+    model_name = "FD", data = d,
+    individual = "name", time = "year"
+  ))
   expect_error(estfun.sfareg(fit), "does not retain its likelihood")
 })
 
@@ -89,8 +99,10 @@ test_that("keep_objective = TRUE warns for a psfm() model that cannot retain it"
   ## likelihood to keep. PL80 used to sit here and no longer does -- it gained
   ## per-firm contributions in 1.3.0.
   expect_warning(
-    fit <- psfm(y_ssfe ~ x1 + x2, model_name = "SSFE", data = d,
-      individual = "name", time = "year", keep_objective = TRUE),
+    fit <- psfm(y_ssfe ~ x1 + x2,
+      model_name = "SSFE", data = d,
+      individual = "name", time = "year", keep_objective = TRUE
+    ),
     "keep_objective = TRUE has no effect"
   )
   expect_null(fit$objective)
@@ -104,8 +116,10 @@ test_that("keep_objective = TRUE does not warn for the models that retain it", {
   d <- .score_panel()
   w <- character(0)
   fit <- withCallingHandlers(
-    psfm(y_tre ~ x1 + x2, model_name = "TRE", data = d, individual = "name",
-      halton_num = 30, rand.gtre = 3, keep_objective = TRUE),
+    psfm(y_tre ~ x1 + x2,
+      model_name = "TRE", data = d, individual = "name",
+      halton_num = 30, rand.gtre = 3, keep_objective = TRUE
+    ),
     warning = function(cnd) {
       w <<- c(w, conditionMessage(cnd))
       invokeRestart("muffleWarning")

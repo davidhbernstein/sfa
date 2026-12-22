@@ -17,12 +17,15 @@
 ## copsfm.R as .cop_u_k3() and .cop_v_v2() etc., and are reused so the two
 ## files cannot drift apart.
 .sd_u_moments <- function(su, udist) {
-  list(mean = .cop_u_m1(udist) * su, var = .cop_u_v2(udist) * su^2,
+  list(
+    mean = .cop_u_m1(udist) * su, var = .cop_u_v2(udist) * su^2,
     m3 = -.cop_u_k3(udist) * su^3
   )
 }
 .sd_v_moments <- function(sv, av, vdist) {
-  m3 <- if (vdist %in% c("normal", "laplace")) 0 else {
+  m3 <- if (vdist %in% c("normal", "laplace")) {
+    0
+  } else {
     sv^3 * (psigamma(av, 2L) - psigamma(1, 2L))
   }
   ## NOT .cop_v_v2(), which is the ORDINARY logistic constant pi^2/3 and holds
@@ -46,7 +49,8 @@
   if (identical(copula, "independent") || !is.finite(cpar)) {
     D <- outer(w, w)
   } else {
-    C <- matrix(.cop_logc_rot(rep(a, times = nodes), rep(a, each = nodes),
+    C <- matrix(.cop_logc_rot(
+      rep(a, times = nodes), rep(a, each = nodes),
       cpar, copula
     ), nrow = nodes)
     C[!is.finite(C)] <- -Inf
@@ -56,9 +60,10 @@
 }
 
 .sd_cross <- function(g) {
-  c(v2u = sum(outer(g$Vt^2, g$Ut) * g$D),
+  c(
+    v2u = sum(outer(g$Vt^2, g$Ut) * g$D),
     vu2 = sum(outer(g$Vt, g$Ut^2) * g$D),
-    vu  = sum(outer(g$Vt, g$Ut) * g$D)
+    vu = sum(outer(g$Vt, g$Ut) * g$D)
   )
 }
 
@@ -73,10 +78,13 @@
   Fe <- function(q) {
     B <- .cop_v_p(q + U, sv, av, vdist)
     B <- pmin(pmax(B, 0), 1)
-    if (!hascop) return(sum(w * B))
+    if (!hascop) {
+      return(sum(w * B))
+    }
     ## inner node b = B[j] * gi$nodes[i], weight B[j] * gi$weights[i]
     bb <- outer(gi$nodes, B)
-    lc <- .cop_logc_rot(as.numeric(bb), rep(a, each = length(gi$nodes)),
+    lc <- .cop_logc_rot(
+      as.numeric(bb), rep(a, each = length(gi$nodes)),
       cpar, copula
     )
     M <- matrix(lc, nrow = length(gi$nodes))
@@ -198,12 +206,14 @@ print.sfa_skew_decomp <- function(x, ...) {
   cat("  median-based (Eq. 13): ", format(x$median_based, digits = 5), "\n")
   cat("  E[eps] ", format(x$mean, digits = 5),
     "  Me[eps] ", format(x$median, digits = 5),
-    "  Var[eps] ", format(x$variance, digits = 5), "\n", sep = ""
+    "  Var[eps] ", format(x$variance, digits = 5), "\n",
+    sep = ""
   )
   if (sign(x$total) != sign(x$median_based)) {
     cat("\n  NOTE: the third central moment and the median-based measure ",
       "disagree in\n  sign. The mean-based measure is the misleading one ",
-      "here; see the paper.\n", sep = ""
+      "here; see the paper.\n",
+      sep = ""
     )
   }
   invisible(x)

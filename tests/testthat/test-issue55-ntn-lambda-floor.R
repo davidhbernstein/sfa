@@ -210,16 +210,23 @@ test_that("the mu = 0 reference copes with every NTN parameter layout (#55)", {
   d$z1 <- d$z
   d$z2 <- d$zp
   expect_equal(nrow(suppressWarnings(sfm(y_pcs_ge ~ x1 + x2,
-    data = d, model_name = "NTN"))$out), 6L)
+    data = d, model_name = "NTN"
+  ))$out), 6L)
   expect_equal(nrow(suppressWarnings(sfm(y_pcs_ge ~ x1 + x2,
-    data = d, model_name = "NTN", uhet = ~z1))$out), 7L)
+    data = d, model_name = "NTN", uhet = ~z1
+  ))$out), 7L)
   expect_equal(nrow(suppressWarnings(sfm(y_pcs_ge ~ x1 + x2,
-    data = d, model_name = "NTN", muhet = ~z1))$out), 7L)
+    data = d, model_name = "NTN", muhet = ~z1
+  ))$out), 7L)
   expect_equal(nrow(suppressWarnings(sfm(y_pcs_ge ~ x1 + x2,
-    data = d, model_name = "NTN", uhet = ~z1, muhet = ~z2))$out), 8L)
+    data = d, model_name = "NTN", uhet = ~z1, muhet = ~z2
+  ))$out), 8L)
   expect_equal(nrow(suppressWarnings(sfm(y_pcs_ge ~ 0 + x1 + x2,
-    data = d, model_name = "NTN"))$out), 5L)
+    data = d, model_name = "NTN"
+  ))$out), 5L)
   ## A numeric start_val skips the reference entirely, as it does for NG.
-  expect_equal(nrow(suppressWarnings(sfm(y_pcs_ge ~ x1 + x2, data = d,
-    model_name = "NTN", start_val = c(1.5, 2, 0, 0.5, 0.5, 0.5)))$out), 6L)
+  expect_equal(nrow(suppressWarnings(sfm(y_pcs_ge ~ x1 + x2,
+    data = d,
+    model_name = "NTN", start_val = c(1.5, 2, 0, 0.5, 0.5, 0.5)
+  ))$out), 6L)
 })

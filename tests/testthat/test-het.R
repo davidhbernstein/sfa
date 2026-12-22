@@ -111,5 +111,7 @@ test_that("rows missing a het covariate are dropped, not silently misaligned", {
 test_that("a `vhet` that is not a formula is named in the error (#178)", {
   d <- .het_data(n = 150)
   expect_error(sfm(y ~ x1, model_name = "NHN", data = d, vhet = "not a formula ("),
-    "`vhet` could not be interpreted as a formula", fixed = TRUE)
+    "`vhet` could not be interpreted as a formula",
+    fixed = TRUE
+  )
 })

@@ -22,8 +22,10 @@ selsfm <- function(selection,
                    rand.psoptim = NULL) {
   .check_optim_method(Method)
   call <- match.call()
-  sim_given <- c(Nsim = !missing(Nsim), sim_type = !missing(sim_type),
-    antithetics = !missing(antithetics), seed = !missing(seed))
+  sim_given <- c(
+    Nsim = !missing(Nsim), sim_type = !missing(sim_type),
+    antithetics = !missing(antithetics), seed = !missing(seed)
+  )
   data_supplied <- if (!missing(data)) data
   model_name <- match.arg(model_name)
   integration <- match.arg(integration)
@@ -88,18 +90,23 @@ selsfm <- function(selection,
   if (identical(integration, "closed")) {
     if (identical(model_name, "kts")) {
       stop("selsfm(): integration = \"closed\" is for model_name = \"greene\"; ",
-        "\"kts\" already integrates by quadrature.", call. = FALSE)
+        "\"kts\" already integrates by quadrature.",
+        call. = FALSE
+      )
     }
     if (any(sim_given)) {
       stop("selsfm(integration = \"closed\"): the likelihood uses no draws, so `",
         paste(names(sim_given)[sim_given], collapse = "`, `"), "` does nothing here.",
-        call. = FALSE)
+        call. = FALSE
+      )
     }
   }
   if (identical(model_name, "kts")) {
-    return(.selsfm_kts_fit(selection, frontier, data, n_nodes, inefdec,
+    return(.selsfm_kts_fit(
+      selection, frontier, data, n_nodes, inefdec,
       maxit.bobyqa, maxit.psoptim, maxit.optim, start_val, PSopt, optHessian,
-      Method, verbose, rand.psoptim, call, data_supplied))
+      Method, verbose, rand.psoptim, call, data_supplied
+    ))
   }
 
   ## ---- selection equation, estimated on the FULL sample -------------------
@@ -251,16 +258,24 @@ selsfm <- function(selection,
     rho <- theta[3L]
     beta <- theta[4L:length(theta)]
 
-    if (!all(is.finite(theta))) return(.bail())
+    if (!all(is.finite(theta))) {
+      return(.bail())
+    }
     su <- max(su, cz$MIN_POSITIVE)
     sv <- max(sv, cz$MIN_POSITIVE)
-    if (abs(rho) >= 1) return(.bail())
+    if (abs(rho) >= 1) {
+      return(.bail())
+    }
 
     r0 <- as.numeric(y - X %*% beta)
     if (closed) {
       ll_i <- .selsfm_greene_closed_ll(r0, a_i, su, sv, rho, S)
-      if (any(!is.finite(ll_i))) return(.bail())
-      if (isTRUE(per_obs)) return(ll_i)
+      if (any(!is.finite(ll_i))) {
+        return(.bail())
+      }
+      if (isTRUE(per_obs)) {
+        return(ll_i)
+      }
       return(-sum(ll_i))
     }
     ## v_ir, one column per draw.
@@ -273,8 +288,12 @@ selsfm <- function(selection,
     log_phi <- stats::pnorm(zarg, log.p = TRUE)
 
     ll_i <- .log_row_sum_exp(log_dens + log_phi) - log(R)
-    if (any(!is.finite(ll_i))) return(.bail())
-    if (isTRUE(per_obs)) return(ll_i)
+    if (any(!is.finite(ll_i))) {
+      return(.bail())
+    }
+    if (isTRUE(per_obs)) {
+      return(ll_i)
+    }
     ## The scaffold MINIMIZES; every likelihood in this package returns the
     ## negative summed log-likelihood.
     -sum(ll_i)
@@ -312,7 +331,8 @@ selsfm <- function(selection,
   ## only signal that a standard error had gone missing (A65). The report is
   ## conditional on alpha_hat, exactly as the stored Hessian is.
   .sm <- if (optHessian == TRUE) {
-    .se_missing_report(out["st_err", ], colnames(out), opt$hessian,
+    .se_missing_report(
+      out["st_err", ], colnames(out), opt$hessian,
       paste0("selsfm(model_name = \"", model_name, "\"): ")
     )
   } else {
@@ -363,48 +383,58 @@ selsfm <- function(selection,
   s2 <- su^2 + sv^2
   ss <- su * sv / sqrt(s2)
   root <- sqrt(1 - rho^2)
-  k <- rho * S / (sv * root)                       # dx/du
+  k <- rho * S / (sv * root) # dx/du
   xf <- function(u) (rho * (r0 + S * u) / sv + a_i) / root
-  lk <- function(u) -u^2 / (2 * su^2) - (r0 + S * u)^2 / (2 * sv^2) +
-    stats::pnorm(xf(u), log.p = TRUE)
+  lk <- function(u) {
+    -u^2 / (2 * su^2) - (r0 + S * u)^2 / (2 * sv^2) +
+      stats::pnorm(xf(u), log.p = TRUE)
+  }
   ## mode
-  u <- pmax(-S * r0 * su^2 / s2, 0); gu <- lk(u)
+  u <- pmax(-S * r0 * su^2 / s2, 0)
+  gu <- lk(u)
   for (it in 1:100) {
-    x <- xf(u); M <- exp(stats::dnorm(x, log = TRUE) - stats::pnorm(x, log.p = TRUE))
+    x <- xf(u)
+    M <- exp(stats::dnorm(x, log = TRUE) - stats::pnorm(x, log.p = TRUE))
     g1 <- -u / su^2 - S * (r0 + S * u) / sv^2 + k * M
     g2 <- -1 / ss^2 - k^2 * .mills_curv(M, x)
     step <- -g1 / g2
     for (h in 1:60) {
-      un <- pmax(u + step, 0); gn <- lk(un)
+      un <- pmax(u + step, 0)
+      gn <- lk(un)
       bad <- !(gn >= gu - 1e-13 * abs(gu))
       if (!any(bad)) break
       step[bad] <- step[bad] / 2
     }
     done <- max(abs(un - u)) < 1e-13 * max(1, max(abs(u)))
-    u <- un; gu <- gn
+    u <- un
+    gu <- gn
     if (done) break
   }
   ## Local scale at the mode.
-  x <- xf(u); M <- exp(stats::dnorm(x, log = TRUE) - stats::pnorm(x, log.p = TRUE))
+  x <- xf(u)
+  M <- exp(stats::dnorm(x, log = TRUE) - stats::pnorm(x, log.p = TRUE))
   g1 <- -u / su^2 - S * (r0 + S * u) / sv^2 + k * M
   g2 <- -1 / ss^2 - k^2 * .mills_curv(M, x)
   sl <- 1 / sqrt(-g2)
   sl <- ifelse(u <= 0 & g1 < 0, pmin(sl, 1 / abs(g1)), sl)
-  lo <- pmax(u - 9 * ss, 0); hi <- u + 9 * ss
+  lo <- pmax(u - 9 * ss, 0)
+  hi <- u + 9 * ss
   ust <- if (rho != 0) S * (-a_i * sv / rho - r0) else rep(NA_real_, n)
   ust <- ifelse(is.finite(ust), pmin(pmax(ust, lo), hi), u)
   off <- sl %o% 2^(0:14)
   brk <- cbind(lo, pmax(u - off, lo), u, ust, pmin(u + off, hi), hi)
   brk <- t(apply(brk, 1L, sort))
   gl <- .gauss_legendre_01(as.integer(n_nodes))
-  U <- NULL; LW <- NULL
+  U <- NULL
+  LW <- NULL
   for (j in seq_len(ncol(brk) - 1L)) {
-    A <- brk[, j]; L <- brk[, j + 1L] - A
+    A <- brk[, j]
+    L <- brk[, j + 1L] - A
     U <- cbind(U, A + outer(L, gl$nodes))
     LW <- cbind(LW, log(L) %o% rep(1, n_nodes) +
       matrix(log(gl$weights), n, n_nodes, byrow = TRUE))
   }
-  lw <- matrix(lk(as.numeric(U)), n) + LW          # lk recycles r0/a_i by row
+  lw <- matrix(lk(as.numeric(U)), n) + LW # lk recycles r0/a_i by row
   lw[!is.finite(lw)] <- -Inf
   w <- exp(lw - apply(lw, 1L, max))
   w <- w / rowSums(w)
@@ -440,18 +470,26 @@ selsfm <- function(selection,
     w <- c(0.1713244923791705, 0.3607615730481384, 0.4679139345726904)
     x <- c(-0.9324695142031522, -0.6612093864662647, -0.2386191860831970)
   } else if (abs(r) < 0.75) {
-    w <- c(.04717533638651177, .1069393259953183, .1600783285433464,
-      .2031674267230659, .2334925365383547, .2491470458134029)
-    x <- c(-.9815606342467191, -.9041172563704750, -.7699026741943050,
-      -.5873179542866171, -.3678314989981802, -.1252334085114692)
+    w <- c(
+      .04717533638651177, .1069393259953183, .1600783285433464,
+      .2031674267230659, .2334925365383547, .2491470458134029
+    )
+    x <- c(
+      -.9815606342467191, -.9041172563704750, -.7699026741943050,
+      -.5873179542866171, -.3678314989981802, -.1252334085114692
+    )
   } else {
-    w <- c(.01761400713915212, .04060142980038694, .06267204833410906,
+    w <- c(
+      .01761400713915212, .04060142980038694, .06267204833410906,
       .08327674157670475, .1019301198172404, .1181945319615184, .1316886384491766,
-      .1420961093183821, .1491729864726037, .1527533871307259)
-    x <- c(-.9931285991850949, -.9639719272779138, -.9122344282513259,
+      .1420961093183821, .1491729864726037, .1527533871307259
+    )
+    x <- c(
+      -.9931285991850949, -.9639719272779138, -.9122344282513259,
       -.8391169718222188, -.7463319064601508, -.6360536807265150,
       -.5108670019508271, -.3737060887154196, -.2277858511416451,
-      -.07652652113349733)
+      -.07652652113349733
+    )
   }
   h <- dh
   k <- dk
@@ -479,7 +517,8 @@ selsfm <- function(selection,
   d <- (12 - hk) / 16
   asr <- -(bs / as + hk) / 2
   bvn <- ifelse(asr > -100,
-    a * exp(asr) * (1 - c * (bs - as) * (1 - d * bs / 5) / 3 + c * d * as * as / 5), 0)
+    a * exp(asr) * (1 - c * (bs - as) * (1 - d * bs / 5) / 3 + c * d * as * as / 5), 0
+  )
   b <- sqrt(bs)
   bvn <- bvn - ifelse(-hk < 100, exp(-hk / 2) * sqrt(2 * pi) * stats::pnorm(-b / a) * b *
     (1 - c * bs * (1 - d * bs / 5) / 3), 0)
@@ -494,7 +533,9 @@ selsfm <- function(selection,
     }
   }
   bvn <- -bvn / (2 * pi)
-  if (r > 0) return(bvn + stats::pnorm(-pmax(h, k)))
+  if (r > 0) {
+    return(bvn + stats::pnorm(-pmax(h, k)))
+  }
   pmax(-bvn + ifelse(k > h, stats::pnorm(k) - stats::pnorm(h), 0), 0)
 }
 

@@ -9,7 +9,9 @@
 test_that("sfaR's udist and S translate to model_name and inefdec", {
   d <- .fa_data()
   expect_error(sfm(y ~ x1, data = d, udist = "hnormal"),
-               'sfaR syntax. In sfa write model_name = "NHN"', fixed = TRUE)
+    'sfaR syntax. In sfa write model_name = "NHN"',
+    fixed = TRUE
+  )
   expect_error(sfm(y ~ x1, data = d, udist = "tnormal"), 'model_name = "NTN"', fixed = TRUE)
   expect_error(sfm(y ~ x1, data = d, udist = "exponential"), 'model_name = "NE"', fixed = TRUE)
   expect_error(sfm(y ~ x1, data = d, S = -1), "inefdec = FALSE", fixed = TRUE)
@@ -19,7 +21,9 @@ test_that("sfaR's udist and S translate to model_name and inefdec", {
   expect_error(sfm(y ~ x1, data = d, udist = u), 'model_name = "NW"', fixed = TRUE)
   ## An unevaluable value still gets the general advice.
   expect_error(sfm(y ~ x1, data = d, udist = no_such_object_xyz),
-               "sfa sets the distribution through model_name", fixed = TRUE)
+    "sfa sets the distribution through model_name",
+    fixed = TRUE
+  )
 })
 
 test_that("frontier's ineffDecrease, truncNorm and timeEffect translate", {
@@ -28,17 +32,23 @@ test_that("frontier's ineffDecrease, truncNorm and timeEffect translate", {
   expect_error(sfm(y ~ x1, data = d, truncNorm = TRUE), 'model_name = "NTN"', fixed = TRUE)
   expect_error(sfm(y ~ x1, data = d, timeEffect = TRUE), 'psfm(..., model_name = "BC92"', fixed = TRUE)
   expect_error(psfm(y ~ x1, data = d, individual = "id", timeEffect = TRUE),
-               'model_name = "BC92"', fixed = TRUE)
+    'model_name = "BC92"',
+    fixed = TRUE
+  )
   expect_error(psfm(y ~ x1, data = d, individual = "id", timeEffect = FALSE),
-               'model_name = "PL80"', fixed = TRUE)
+    'model_name = "PL80"',
+    fixed = TRUE
+  )
   expect_error(psfm(y ~ x1, data = d, individual = "id", truncNorm = TRUE),
-               "no truncated-normal version", fixed = TRUE)
+    "no truncated-normal version",
+    fixed = TRUE
+  )
 })
 
 test_that("renames carry the value over, and name the right entry point", {
   d <- .fa_data()
   expect_error(lcsfm(y ~ x1, data = d, lcmClasses = 3), "In sfa write n_class = 3.", fixed = TRUE)
-  expect_error(lcsfm(y ~ x1, data = d, thet = ~ x2), "In sfa write classhet = ~x2.", fixed = TRUE)
+  expect_error(lcsfm(y ~ x1, data = d, thet = ~x2), "In sfa write classhet = ~x2.", fixed = TRUE)
   expect_error(sfm(y ~ x1, data = d, lcmClasses = 3), "lcsfm() takes it as n_class", fixed = TRUE)
   expect_error(sfm(y ~ x1, data = d, simType = "sobol"), 'sim_type = "sobol"', fixed = TRUE)
   expect_error(zsfm(y ~ x1, data = d, seed = 1), "zsfm() has no equivalent", fixed = TRUE)
@@ -49,7 +59,9 @@ test_that("tuning arguments with no equivalent say so; unknown ones stay unused-
   d <- .fa_data()
   expect_error(sfm(y ~ x1, data = d, hessianType = 2), "no sfa equivalent; remove it", fixed = TRUE)
   expect_error(psfm(y ~ x1, data = d, individual = "id", gridSize = 0.1),
-               "frontier syntax with no sfa equivalent", fixed = TRUE)
+    "frontier syntax with no sfa equivalent",
+    fixed = TRUE
+  )
   expect_error(sfm(y ~ x1, data = d, foo = 3), "^unused argument \\(foo = 3\\)$")
   expect_error(sfm(y ~ x1, data = d, foo = 3, bar = 4), "unused arguments (foo = 3, bar = 4)", fixed = TRUE)
   ## Mixed: both the translation and the unknown argument are reported.
@@ -69,7 +81,9 @@ test_that("partial matching of sfa's own arguments is unaffected by `...`", {
 test_that("distribution names given as model_name point at the sfm model", {
   d <- .fa_data()
   expect_error(sfm(y ~ x1, data = d, model_name = "hnormal"),
-               'names a distribution, not an sfa model. In sfa write model_name = "NHN"', fixed = TRUE)
+    'names a distribution, not an sfa model. In sfa write model_name = "NHN"',
+    fixed = TRUE
+  )
   expect_error(sfm(y ~ x1, data = d, model_name = "Half-Normal"), 'model_name = "NHN"', fixed = TRUE)
   expect_error(sfm(y ~ x1, data = d, model_name = "truncated normal"), 'model_name = "NTN"', fixed = TRUE)
   ## Short forms keep the edit-distance suggestion they had before.
@@ -101,7 +115,9 @@ test_that("the translation table only points at arguments and models that exist"
 
 test_that("psfm(seed = ) points to rand.gtre", {
   expect_error(psfm(y ~ x, data = data.frame(y = 1, x = 1), seed = 3), "rand.gtre",
-    fixed = TRUE)
+    fixed = TRUE
+  )
   expect_error(sfm(y ~ x, data = data.frame(y = 1, x = 1), seed = 3), "sim_seed",
-    fixed = TRUE)
+    fixed = TRUE
+  )
 })

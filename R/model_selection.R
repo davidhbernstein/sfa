@@ -12,9 +12,11 @@
       } else if (identical(object$optHessian, FALSE) || isFALSE(object$call$optHessian)) {
         "Refit with optHessian = TRUE."
       } else {
-        paste0("A maximum-likelihood fit can lose it to a failed third ",
+        paste0(
+          "A maximum-likelihood fit can lose it to a failed third ",
           "optimizer stage (convergence code 99); refit with different ",
-          "starting values.")
+          "starting values."
+        )
       },
       call. = FALSE
     )
@@ -59,7 +61,9 @@ TIC <- function(object, detail = FALSE) {
         paste0("robust = \"", object$robust, "\" minimises a divergence")
       } else if (identical(object$model_name, "TTNLS")) {
         "ttsfm(\"TTNLS\") is least squares"
-      } else .sfa_not_ml_reason(object),
+      } else {
+        .sfa_not_ml_reason(object)
+      },
       "), so no likelihood-based criterion applies to it.",
       call. = FALSE
     )
@@ -240,13 +244,15 @@ print.sfa_vuong <- function(x, ...) {
   cat("  correction:   ", x$correction, "\n\n", sep = "")
   cat(sprintf("  log-likelihood difference : %.4f\n", x$lr))
   if (!identical(x$correction, "none")) {
-    cat(sprintf("  after bias correction     : %.4f  (penalties %.2f, %.2f)\n",
+    cat(sprintf(
+      "  after bias correction     : %.4f  (penalties %.2f, %.2f)\n",
       x$lr_adjusted, x$penalty[1], x$penalty[2]
     ))
   }
   cat(sprintf("  z                         : %.4f\n", x$statistic))
   cat(sprintf("  p-value (two-sided)       : %.4g\n", x$p.value))
-  cat(sprintf("  critical value at %.0f%%     : +/- %.4f\n\n",
+  cat(sprintf(
+    "  critical value at %.0f%%     : +/- %.4f\n\n",
     100 * x$level, x$critical
   ))
   if (identical(x$favoured, "neither")) {

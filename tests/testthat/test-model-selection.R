@@ -139,8 +139,10 @@ test_that("the corrections shift the statistic and are flagged as inexact", {
   ## Equal parameter counts, so the AIC correction is exactly a no-op here --
   ## which is itself the check that the penalty enters as a difference.
   expect_equal(aic_c$lr_adjusted, plain$lr)
-  expect_equal(tic_c$penalty, c(TIC(a, detail = TRUE)$penalty,
-    TIC(b, detail = TRUE)$penalty))
+  expect_equal(tic_c$penalty, c(
+    TIC(a, detail = TRUE)$penalty,
+    TIC(b, detail = TRUE)$penalty
+  ))
   expect_output(print(tic_c), "further")
 })
 
@@ -157,7 +159,7 @@ test_that("print reports the models, the verdict and the p-value", {
 test_that("the refusals name the fix", {
   skip_on_cran()
   d <- ms_data()
-  bare <- sfm(y ~ x1 + x2, model_name = "NHN", data = d)   # no keep_objective
+  bare <- sfm(y ~ x1 + x2, model_name = "NHN", data = d) # no keep_objective
 
   expect_error(vuong(bare, bare), "keep_objective")
   expect_error(TIC(list(a = 1)), "sfareg")
@@ -179,14 +181,18 @@ test_that("a moment-based fit has no likelihood-based criterion", {
   ## than return -2*NA + 2*penalty.
   set.seed(3)
   n <- 600
-  w1 <- rnorm(n); w2 <- rnorm(n); x1 <- rnorm(n); eta <- rnorm(n)
+  w1 <- rnorm(n)
+  w2 <- rnorm(n)
+  x1 <- rnorm(n)
+  eta <- rnorm(n)
   v <- 0.5 * (0.6 * eta + sqrt(1 - 0.36) * rnorm(n))
   x2 <- 0.9 * w1 - 0.7 * w2 + 0.5 * x1 + eta
   d <- data.frame(
     y = 0.5 + 0.8 * x1 - 0.6 * x2 + v - abs(rnorm(n)),
     x1 = x1, x2 = x2, w1 = w1, w2 = w2
   )
-  f <- ivsfm(y ~ x1 + x2, endogenous = ~x2, instruments = ~ w1 + w2,
+  f <- ivsfm(y ~ x1 + x2,
+    endogenous = ~x2, instruments = ~ w1 + w2,
     data = d, model_name = "C2SLS"
   )
   expect_error(suppressWarnings(TIC(f)))
@@ -197,7 +203,11 @@ test_that("a moment-based fit has no likelihood-based criterion", {
 ## sfma()'s TIC weight although NE fits better.
 test_that("TIC() refuses a fit whose Hessian is not positive definite, and sfma's TIC weights are sane", {
   skip_on_cran()
-  set.seed(3); n <- 400; x1 <- rnorm(n); x2 <- rnorm(n); ui <- rexp(n, 1)
+  set.seed(3)
+  n <- 400
+  x1 <- rnorm(n)
+  x2 <- rnorm(n)
+  ui <- rexp(n, 1)
   d <- data.frame(y = 1 + 0.5 * x1 + 0.5 * x2 + rnorm(n, 0, 0.4) - ui, x1 = x1, x2 = x2)
   fe <- suppressWarnings(sfm(y ~ x1 + x2, model_name = "NE", data = d, keep_objective = TRUE))
   expect_true(is.finite(TIC(fe)) && TIC(fe) > 0)
@@ -221,14 +231,18 @@ test_that("df counts estimated parameters, so AIC cannot under-penalise IVLIML",
   skip_on_cran()
   set.seed(9)
   n <- 300
-  w1 <- rnorm(n); w2 <- rnorm(n); x1 <- rnorm(n)
+  w1 <- rnorm(n)
+  w2 <- rnorm(n)
+  x1 <- rnorm(n)
   x2 <- 0.7 * w1 + 0.5 * w2 + rnorm(n)
   y <- 1 + 0.5 * x1 + 0.5 * x2 - abs(rnorm(n, 0, 0.8)) + rnorm(n, 0, 0.3)
   di <- data.frame(y = y, x1 = x1, x2 = x2, w1 = w1, w2 = w2)
 
-  L <- suppressWarnings(ivsfm(y ~ x1 + x2, endogenous = ~x2,
+  L <- suppressWarnings(ivsfm(y ~ x1 + x2,
+    endogenous = ~x2,
     instruments = ~ w1 + w2, model_name = "IVLIML", data = di,
-    keep_objective = TRUE))
+    keep_objective = TRUE
+  ))
 
   ## IVLIML maximises over the reduced-form nuisance parameters it never
   ## reports: 11 estimated, 6 reported. Taking length(coefficients) as df
@@ -238,14 +252,18 @@ test_that("df counts estimated parameters, so AIC cannot under-penalise IVLIML",
   expect_gt(length(L$opt$par), length(coef(L)))
   expect_equal(attr(logLik(L), "df"), length(L$opt$par))
   expect_equal(AIC(L), -2 * as.numeric(logLik(L)) + 2 * length(L$opt$par),
-    tolerance = 1e-8)
+    tolerance = 1e-8
+  )
   expect_equal(BIC(L),
     -2 * as.numeric(logLik(L)) + log(nobs(L)) * length(L$opt$par),
-    tolerance = 1e-8)
+    tolerance = 1e-8
+  )
 
-  C <- suppressWarnings(ivsfm(y ~ x1 + x2, endogenous = ~x2,
+  C <- suppressWarnings(ivsfm(y ~ x1 + x2,
+    endogenous = ~x2,
     instruments = ~ w1 + w2, model_name = "IVCF", data = di,
-    keep_objective = TRUE))
+    keep_objective = TRUE
+  ))
   expect_equal(length(C$opt$par), length(coef(C)))
   ## The two log-likelihoods are near-identical here, so the ranking is
   ## decided by the penalty alone. The model that estimates 11 must not win.
@@ -266,8 +284,10 @@ test_that("df counts estimated parameters, so AIC cannot under-penalise IVLIML",
 test_that("df falls back to the reported count when a fit has no optimizer", {
   skip_on_cran()
   dp <- panel_small(t = 6, N = 40)
-  f <- suppressWarnings(psfm(y_ssfe ~ x1 + x2, model_name = "SSFE",
-    data = dp, individual = "name"))
+  f <- suppressWarnings(psfm(y_ssfe ~ x1 + x2,
+    model_name = "SSFE",
+    data = dp, individual = "name"
+  ))
   expect_null(f$opt$par)
   ll <- suppressWarnings(logLik(f))
   expect_true(is.na(as.numeric(ll)))
@@ -289,12 +309,16 @@ test_that("vuong() refuses robust fits and a weighted/unweighted pair", {
   d <- .rpdt_cs(500, 5)
   f1 <- sfm(y ~ x1, model_name = "NHN", data = d, keep_objective = TRUE)
   f2 <- sfm(y ~ x1, model_name = "NE", data = d, keep_objective = TRUE)
-  fr <- sfm(y ~ x1, model_name = "NHN", data = d, keep_objective = TRUE,
-    robust = "mdpd")
+  fr <- sfm(y ~ x1,
+    model_name = "NHN", data = d, keep_objective = TRUE,
+    robust = "mdpd"
+  )
   expect_error(vuong(fr, f2), "robust divergence")
   ## Constant weights of 2 doubled every contribution of one fit only.
-  fw <- sfm(y ~ x1, model_name = "NHN", data = d, keep_objective = TRUE,
-    weights = rep(2, nrow(d)), wscale = FALSE)
+  fw <- sfm(y ~ x1,
+    model_name = "NHN", data = d, keep_objective = TRUE,
+    weights = rep(2, nrow(d)), wscale = FALSE
+  )
   expect_error(vuong(fw, f2), "only one of the two fits has `weights`")
   expect_true(is.finite(vuong(f1, f2)$statistic))
 })
@@ -316,7 +340,9 @@ test_that("TIC() and vuong() name what they need (#178)", {
   e <- ms_fit(d, "NE")
   for (lv in list(0, 1, c(0.05, 0.1), NA_real_)) {
     expect_error(vuong(f, e, level = lv),
-      "`level` must be a single number in (0, 1)", fixed = TRUE)
+      "`level` must be a single number in (0, 1)",
+      fixed = TRUE
+    )
   }
 })
 
@@ -327,15 +353,21 @@ test_that("vuong() warns when the fits name different data or weights (#178)", {
   f <- ms_fit(d, "NHN")
   e <- sfm(y ~ x1 + x2, model_name = "NE", data = d2, keep_objective = TRUE)
   expect_warning(vuong(f, e), "the two fits name different `data` arguments",
-    fixed = TRUE)
+    fixed = TRUE
+  )
   w1 <- rep(1, nrow(d))
   w2 <- rep(1, nrow(d))
-  fw <- sfm(y ~ x1 + x2, model_name = "NHN", data = d, keep_objective = TRUE,
-    weights = w1)
-  ew <- sfm(y ~ x1 + x2, model_name = "NE", data = d, keep_objective = TRUE,
-    weights = w2)
+  fw <- sfm(y ~ x1 + x2,
+    model_name = "NHN", data = d, keep_objective = TRUE,
+    weights = w1
+  )
+  ew <- sfm(y ~ x1 + x2,
+    model_name = "NE", data = d, keep_objective = TRUE,
+    weights = w2
+  )
   expect_warning(vuong(fw, ew), "the two fits name different `weights`",
-    fixed = TRUE)
+    fixed = TRUE
+  )
 })
 
 test_that("vuong() names a stored likelihood it cannot use (#178)", {
@@ -345,18 +377,22 @@ test_that("vuong() names a stored likelihood it cannot use (#178)", {
   d$y <- 1 + 0.5 * d$x1 + 0.3 * d$x2 + rnorm(n, 0, 0.2) - abs(rnorm(n, 0, 0.4))
   a <- sfm(y ~ x1 + x2, model_name = "NHN", data = d, keep_objective = TRUE)
   b <- sfm(y ~ x1 + x2, model_name = "NE", data = d, keep_objective = TRUE)
-  g <- a; g$opt$par <- NULL
+  g <- a
+  g$opt$par <- NULL
   expect_error(vuong(g, b), "this fit has no parameter vector")
-  g <- a; g$objective <- function(par, per_obs = FALSE) {
+  g <- a
+  g$objective <- function(par, per_obs = FALSE) {
     if (per_obs) stop("old closure") else 0
   }
   expect_error(vuong(g, b), "does not accept `per_obs`")
-  g <- a; ob <- a$objective
+  g <- a
+  ob <- a$objective
   g$objective <- function(par, per_obs = FALSE) {
     v <- ob(par, per_obs = per_obs)
     if (per_obs) v[3] <- NaN
     v
   }
   expect_error(vuong(g, b), "1 of 150 per-observation log-likelihood differences are not finite",
-    fixed = TRUE)
+    fixed = TRUE
+  )
 })

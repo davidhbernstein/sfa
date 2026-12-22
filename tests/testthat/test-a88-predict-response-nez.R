@@ -5,7 +5,8 @@
 .a88_data <- function() {
   set.seed(3)
   n <- 300
-  x <- rnorm(n); z <- rnorm(n)
+  x <- rnorm(n)
+  z <- rnorm(n)
   u <- rexp(n, 1 / exp(-0.7 + 0.5 * z))
   data.frame(y = 1 + 0.5 * x + rnorm(n, 0, 0.3) - u, x = x, z = z)
 }

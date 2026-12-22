@@ -13,7 +13,9 @@
 ## Insert new terms into the FIRST pipe segment, leaving any variance segments
 ## untouched.
 .add_to_frontier <- function(formula, new_terms) {
-  if (!length(new_terms)) return(formula)
+  if (!length(new_terms)) {
+    return(formula)
+  }
   s <- paste(deparse(formula), collapse = " ")
   lhs <- sub("~.*$", "", s)
   rhs <- sub("^[^~]*~", "", s)
@@ -60,17 +62,22 @@
 ## The rows complete in every segment of `formula`, as data_proc() keeps them;
 ## NULL (all rows) if that cannot be worked out here.
 .mundlak_sample <- function(formula, data) {
-  tryCatch({
-    pf <- .parse_pipe_formula(formula)
-    fx <- .expand_dot(pf$formula_x, data)
-    dd <- .add_response_column(fx, data, pf$y_var)
-    segs <- c(list(fx), if (!is.null(pf$formula_z)) list(pf$formula_z),
-      if (!is.null(pf$formula_zp)) list(pf$formula_zp))
-    ok <- Reduce(`&`, lapply(segs, function(f) {
-      stats::complete.cases(stats::model.frame(f, data = dd, na.action = stats::na.pass))
-    }))
-    if (length(ok) == nrow(data) && any(ok)) ok else NULL
-  }, error = function(e) NULL)
+  tryCatch(
+    {
+      pf <- .parse_pipe_formula(formula)
+      fx <- .expand_dot(pf$formula_x, data)
+      dd <- .add_response_column(fx, data, pf$y_var)
+      segs <- c(
+        list(fx), if (!is.null(pf$formula_z)) list(pf$formula_z),
+        if (!is.null(pf$formula_zp)) list(pf$formula_zp)
+      )
+      ok <- Reduce(`&`, lapply(segs, function(f) {
+        stats::complete.cases(stats::model.frame(f, data = dd, na.action = stats::na.pass))
+      }))
+      if (length(ok) == nrow(data) && any(ok)) ok else NULL
+    },
+    error = function(e) NULL
+  )
 }
 
 ## The whole transform: returns the widened formula and data, or the originals
@@ -151,12 +158,14 @@
     )
   }
   if (length(aug$dropped) && isTRUE(verbose)) {
-    message("mundlak: no mean added for ", paste(aug$dropped, collapse = ", "),
+    message(
+      "mundlak: no mean added for ", paste(aug$dropped, collapse = ", "),
       " (constant within firm, or not numeric)."
     )
   }
   if (length(coll) && isTRUE(verbose)) {
-    message("mundlak: no mean added for ", paste(coll, collapse = ", "),
+    message(
+      "mundlak: no mean added for ", paste(coll, collapse = ", "),
       " (collinear with the intercept, the frontier's regressors, or the ",
       "other means)."
     )
@@ -182,7 +191,8 @@
   attr(tf, "intercept") <- 1L
   Xf <- tryCatch(
     stats::model.matrix(tf, stats::model.frame(tf, as.data.frame(data),
-      na.action = stats::na.pass)),
+      na.action = stats::na.pass
+    )),
     error = function(e) NULL
   )
   if (is.null(Xf) || nrow(Xf) != nrow(data)) {

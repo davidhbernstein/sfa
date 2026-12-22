@@ -16,8 +16,10 @@
 ## later change of convention does not have to come here to be re-blessed.
 
 zdata <- function(seed = 6, n = 300) {
-  data_gen_cs(N = n, rand = seed, sig_u = 1, sig_v = .3, cons = .5,
-              beta1 = .5, beta2 = .5, a = 5, mu = .5)
+  data_gen_cs(
+    N = n, rand = seed, sig_u = 1, sig_v = .3, cons = .5,
+    beta1 = .5, beta2 = .5, a = 5, mu = .5
+  )
 }
 
 ## Every entry point that takes a variance-determinant pipe segment and is
@@ -37,7 +39,8 @@ test_that("no reported parameter name is duplicated on a pipe model", {
     f <- suppressWarnings(pipe_fits[[nm]](d))
     rn <- rownames(f$out)
     expect_equal(anyDuplicated(rn), 0L,
-                 info = paste(nm, "rows:", paste(rn, collapse = " ")))
+      info = paste(nm, "rows:", paste(rn, collapse = " "))
+    )
     ## A duplicated name also makes a name-based lookup unsafe, so assert the
     ## thing that actually depends on it: vcov() must line up with $out.
     expect_identical(rownames(vcov(f)), rn, info = nm)
@@ -68,14 +71,18 @@ test_that("include.scales = FALSE drops the heteroskedasticity coefficients", {
   skip_if_no_texreg()
   set.seed(9)
   n <- 300
-  zv <- runif(n, -1, 1); x1 <- rnorm(n); x2 <- rnorm(n)
+  zv <- runif(n, -1, 1)
+  x1 <- rnorm(n)
+  x2 <- rnorm(n)
   y <- .5 + .5 * x1 + .5 * x2 + rnorm(n, 0, exp(-1 + .5 * zv)) - abs(rnorm(n, 0, 1))
-  h <- suppressWarnings(sfm(y ~ x1 + x2, vhet = ~zv,
-                            data = data.frame(y, x1, x2, zv), model_name = "NHN"))
+  h <- suppressWarnings(sfm(y ~ x1 + x2,
+    vhet = ~zv,
+    data = data.frame(y, x1, x2, zv), model_name = "NHN"
+  ))
   ## The fit really does carry a Zv block, or the test proves nothing.
   expect_true(any(grepl("^Zv\\.", rownames(h$out))))
 
-  body_with    <- extract.sfareg(h)@coef.names
+  body_with <- extract.sfareg(h)@coef.names
   body_without <- extract.sfareg(h, include.scales = FALSE)@coef.names
   expect_true(any(grepl("^Z", body_with)))
   expect_false(any(grepl("^Z", body_without)))

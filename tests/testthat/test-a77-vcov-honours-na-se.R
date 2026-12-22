@@ -88,8 +88,10 @@ test_that("on a real sigma_v-corner fit, vcov() and $out agree", {
   ## report -- so this asserts the agreement, never that the corner is reached.
   for (mn in c("NHN_Z", "NE_Z")) {
     for (s in c(2, 7, 42)) {
-      d <- as.data.frame(data_gen_cs(N = 200, rand = s, sig_u = 1, sig_v = 0.3,
-        cons = 0.5, beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5))
+      d <- as.data.frame(data_gen_cs(
+        N = 200, rand = s, sig_u = 1, sig_v = 0.3,
+        cons = 0.5, beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5
+      ))
       f <- suppressWarnings(
         sfm(y_pcs_z ~ x1 + x2 | z, model_name = mn, data = d)
       )

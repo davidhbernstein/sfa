@@ -71,8 +71,10 @@ test_that("a truncated-normal het fit reports both terms, matching a hand chain 
   skip_on_cran()
   set.seed(404)
   n <- 250
-  d <- data_gen_cs(N = n, rand = 404, sig_u = 1, sig_v = 0.3, cons = 0.5,
-                   beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5)
+  d <- data_gen_cs(
+    N = n, rand = 404, sig_u = 1, sig_v = 0.3, cons = 0.5,
+    beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5
+  )
   d$z <- runif(n, -1, 1)
   f <- sfm(y_pcs ~ x1 + x2, model_name = "NTN", data = d, uhet = ~z, muhet = ~z)
   me <- marginal_effects(f)
@@ -86,19 +88,25 @@ test_that("a truncated-normal het fit reports both terms, matching a hand chain 
   ms <- f$mu_spec
   half <- if (identical(zs$link, "sd")) 1 else 0.5
   sig_of <- function(zv, row) {
-    Zr <- zs$Z[row, , drop = FALSE]; Zr[, "z"] <- zv
+    Zr <- zs$Z[row, , drop = FALSE]
+    Zr[, "z"] <- zv
     eta <- as.numeric(Zr %*% zs$delta)
     if (identical(zs$link, "sd")) exp(eta) else sqrt(exp(eta))
   }
   mu_of <- function(zv, row) {
-    Zr <- ms$Z[row, , drop = FALSE]; Zr[, "z"] <- zv
+    Zr <- ms$Z[row, , drop = FALSE]
+    Zr[, "z"] <- zv
     as.numeric(Zr %*% ms$delta)
   }
   for (row in c(1L, 50L, 200L)) {
-    num <- numDeriv::grad(function(zv) E_tn(mu_of(zv, row), sig_of(zv, row)),
-                          zs$Z[row, "z"])
-    expect_lt(abs(me[[grep("^dE_u[.]dz$", names(me))]][row] - num),
-              1e-5 * max(1, abs(num)))
+    num <- numDeriv::grad(
+      function(zv) E_tn(mu_of(zv, row), sig_of(zv, row)),
+      zs$Z[row, "z"]
+    )
+    expect_lt(
+      abs(me[[grep("^dE_u[.]dz$", names(me))]][row] - num),
+      1e-5 * max(1, abs(num))
+    )
   }
 })
 
@@ -109,28 +117,34 @@ test_that("a covariate in the mu design only is reported, not dropped", {
   ## muhet alone the call stopped claiming every column was constant.
   set.seed(405)
   n <- 250
-  d <- data_gen_cs(N = n, rand = 405, sig_u = 1, sig_v = 0.3, cons = 0.5,
-                   beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5)
+  d <- data_gen_cs(
+    N = n, rand = 405, sig_u = 1, sig_v = 0.3, cons = 0.5,
+    beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5
+  )
   d$z1 <- runif(n, -1, 1)
   d$z2 <- runif(n, -1, 1)
 
-  f <- sfm(y_pcs ~ x1 + x2, model_name = "NTN", data = d,
-           uhet = ~z1, muhet = ~z2)
+  f <- sfm(y_pcs ~ x1 + x2,
+    model_name = "NTN", data = d,
+    uhet = ~z1, muhet = ~z2
+  )
   me <- marginal_effects(f)
   expect_true(all(c("dE_u.dz1", "dE_u.dz2", "dVar_u.dz1", "dVar_u.dz2") %in%
-                    names(me)))
+    names(me)))
 
   ## Independent check: numerical derivatives of the closed-form moments,
   ## moving one covariate in its own design.
   zs <- f$z_spec
   ms <- f$mu_spec
   sig_of <- function(z1, row) {
-    Zr <- zs$Z[row, , drop = FALSE]; Zr[, "z1"] <- z1
+    Zr <- zs$Z[row, , drop = FALSE]
+    Zr[, "z1"] <- z1
     eta <- as.numeric(Zr %*% zs$delta)
     if (identical(zs$link, "sd")) exp(eta) else sqrt(exp(eta))
   }
   mu_of <- function(z2, row) {
-    Zr <- ms$Z[row, , drop = FALSE]; Zr[, "z2"] <- z2
+    Zr <- ms$Z[row, , drop = FALSE]
+    Zr[, "z2"] <- z2
     as.numeric(Zr %*% ms$delta)
   }
   for (row in c(1L, 50L, 200L)) {

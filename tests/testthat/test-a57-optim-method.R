@@ -21,39 +21,56 @@ test_that("opt.optim() refuses a method that cannot use the bounds it is given",
   ## The invariant lives here: this function always hands optim() bounds.
   fn <- function(p, ...) sum((p - 1)^2)
   expect_error(
-    opt.optim(fn, c(2, 2), lower.optim = rep(1e-7, 2), upper.optim = rep(10, 2),
-              maxit.optim = 10, opt.TF = TRUE, method = "BFGS",
-              optHessian = FALSE, trace = 0, verbose = FALSE),
-    "cannot be used", fixed = TRUE
+    opt.optim(fn, c(2, 2),
+      lower.optim = rep(1e-7, 2), upper.optim = rep(10, 2),
+      maxit.optim = 10, opt.TF = TRUE, method = "BFGS",
+      optHessian = FALSE, trace = 0, verbose = FALSE
+    ),
+    "cannot be used",
+    fixed = TRUE
   )
   expect_silent(
-    res <- opt.optim(fn, c(2, 2), lower.optim = rep(1e-7, 2), upper.optim = rep(10, 2),
-                     maxit.optim = 10, opt.TF = TRUE, method = "L-BFGS-B",
-                     optHessian = FALSE, trace = 0, verbose = FALSE)
+    res <- opt.optim(fn, c(2, 2),
+      lower.optim = rep(1e-7, 2), upper.optim = rep(10, 2),
+      maxit.optim = 10, opt.TF = TRUE, method = "L-BFGS-B",
+      optHessian = FALSE, trace = 0, verbose = FALSE
+    )
   )
   expect_lt(res$start_feval, 2)
 })
 
 test_that("every entry point rejects the bad Method before fitting anything", {
   skip_on_cran()
-  d <- data_gen_cs(N = 60, rand = 11, sig_u = 1, sig_v = 0.3, cons = 0.5,
-                   beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5)
+  d <- data_gen_cs(
+    N = 60, rand = 11, sig_u = 1, sig_v = 0.3, cons = 0.5,
+    beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5
+  )
   ## The error must arrive from the argument check, not from deep inside a fit,
   ## so these calls are cheap by construction.
   expect_error(sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d, Method = "BFGS"),
-               "cannot be used", fixed = TRUE)
+    "cannot be used",
+    fixed = TRUE
+  )
   expect_error(zsfm(y_zisf ~ x1 + x2, model_name = "ZISF", data = d, Method = "BFGS"),
-               "cannot be used", fixed = TRUE)
+    "cannot be used",
+    fixed = TRUE
+  )
   expect_error(lcsfm(y_lcm ~ x1 + x2, model_name = "LCM", data = d, Method = "BFGS"),
-               "cannot be used", fixed = TRUE)
+    "cannot be used",
+    fixed = TRUE
+  )
   expect_error(ttsfm(y_tthn ~ x1 + x2, model_name = "TTHN", data = d, Method = "BFGS"),
-               "cannot be used", fixed = TRUE)
+    "cannot be used",
+    fixed = TRUE
+  )
 })
 
 test_that("the default still fits", {
   skip_on_cran()
-  d <- data_gen_cs(N = 200, rand = 11, sig_u = 1, sig_v = 0.3, cons = 0.5,
-                   beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5)
+  d <- data_gen_cs(
+    N = 200, rand = 11, sig_u = 1, sig_v = 0.3, cons = 0.5,
+    beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5
+  )
   f <- sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d)
   expect_s3_class(f, "sfareg")
   expect_true(all(is.finite(f$out[, "par"])))

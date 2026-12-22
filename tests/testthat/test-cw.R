@@ -14,9 +14,10 @@ test_that(".cw_theory() matches a direct simulation", {
   tt <- .cw_theory("NHN", c(lambda = 1, sigma = sqrt(2)), taus = taus, kmax = 3L)
   set.seed(7)
   R <- 6e5
-  u <- abs(rnorm(R, 0, 1)); v <- rnorm(R, 0, 1)
+  u <- abs(rnorm(R, 0, 1))
+  v <- rnorm(R, 0, 1)
   ec <- (v - u) - mean(v - u)
-  expect_equal(tt$mu1, sqrt(2 / pi), tolerance = 1e-8)      # E|N(0,1)|
+  expect_equal(tt$mu1, sqrt(2 / pi), tolerance = 1e-8) # E|N(0,1)|
   expect_equal(tt$moments[1], mean(ec^2), tolerance = 0.01)
   expect_equal(tt$moments[2], mean(ec^3), tolerance = 0.02)
   ## Theory against simulation, so the gap is Monte Carlo error -- absolute,
@@ -35,7 +36,8 @@ test_that("the moment estimator is Chen and Wang's closed form (32)", {
   for (mn in c("NHN", "NE")) {
     e <- .cw_data(4000, 11, mn)
     ec <- e - mean(e)
-    m2 <- mean(ec^2); m3 <- mean(ec^3)
+    m2 <- mean(ec^2)
+    m3 <- mean(ec^3)
     k3 <- if (mn == "NHN") (1 - 4 / pi) * sqrt(2 / pi) else -2
     k2 <- if (mn == "NHN") 1 - 2 / pi else 1
     su <- (m3 / k3)^(1 / 3)
@@ -58,8 +60,8 @@ test_that("the moment estimator recovers the truth on average", {
     }, numeric(2))
     ok <- stats::complete.cases(t(est))
     expect_gt(sum(ok), 15)
-    expect_equal(mean(est[1, ok]), 1, tolerance = 0.07)  # sigma_v
-    expect_equal(mean(est[2, ok]), 1, tolerance = 0.10)  # sigma_u
+    expect_equal(mean(est[1, ok]), 1, tolerance = 0.07) # sigma_v
+    expect_equal(mean(est[2, ok]), 1, tolerance = 0.10) # sigma_u
   }
 })
 
@@ -125,8 +127,8 @@ test_that("it has power against the wrong inefficiency distribution", {
   ## Power at tau = 1, n = 2000 is 0.95 in the study behind ?cw_test, so a
   ## single well-separated draw is a fair assertion here.
   e <- .cw_data(4000, 21, "NE")
-  expect_lt(cw_test(e, "NHN", tau = 1)$p.value, 0.05)   # wrong pair
-  expect_gt(cw_test(e, "NE", tau = 1)$p.value, 0.05)    # right pair
+  expect_lt(cw_test(e, "NHN", tau = 1)$p.value, 0.05) # wrong pair
+  expect_gt(cw_test(e, "NE", tau = 1)$p.value, 0.05) # right pair
 })
 
 test_that("the Gauss-Legendre cache returns identical rules", {
@@ -134,7 +136,7 @@ test_that("the Gauss-Legendre cache returns identical rules", {
   b <- .gauss_legendre_01(64L)
   expect_identical(a, b)
   expect_equal(sum(a$weights), 1, tolerance = 1e-12)
-  expect_equal(sum(a$weights * a$nodes), 0.5, tolerance = 1e-12)  # mean of U(0,1)
+  expect_equal(sum(a$weights * a$nodes), 0.5, tolerance = 1e-12) # mean of U(0,1)
   expect_false(identical(.gauss_legendre_01(32L)$nodes, a$nodes))
 })
 

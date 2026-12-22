@@ -2,7 +2,9 @@
 
 wt_data <- function(seed = 3, n = 600, het = FALSE) {
   set.seed(seed)
-  x1 <- rnorm(n); x2 <- rnorm(n); z <- rnorm(n)
+  x1 <- rnorm(n)
+  x2 <- rnorm(n)
+  z <- rnorm(n)
   su <- if (het) exp(-0.2 + 0.3 * z) else 0.8
   y <- 1 + 0.5 * x1 + 0.5 * x2 + rnorm(n, 0, 0.3) - abs(rnorm(n, 0, su))
   data.frame(y = y, x1 = x1, x2 = x2, z = z)
@@ -37,7 +39,8 @@ test_that("the same holds on the heteroskedastic path", {
   d <- wt_data(het = TRUE)
   n <- nrow(d)
   a <- sfm(y ~ x1 + x2, model_name = "NHN", data = d, uhet = ~z)
-  b <- sfm(y ~ x1 + x2, model_name = "NHN", data = d, uhet = ~z,
+  b <- sfm(y ~ x1 + x2,
+    model_name = "NHN", data = d, uhet = ~z,
     weights = rep(1, n)
   )
   expect_equal(a$out[, "par"], b$out[, "par"], tolerance = 1e-6)
@@ -45,7 +48,8 @@ test_that("the same holds on the heteroskedastic path", {
   dup <- d[c(seq_len(n), seq_len(100)), ]
   w <- c(rep(2, 100), rep(1, n - 100))
   c1 <- sfm(y ~ x1 + x2, model_name = "NHN", data = dup, uhet = ~z)
-  c2 <- sfm(y ~ x1 + x2, model_name = "NHN", data = d, uhet = ~z,
+  c2 <- sfm(y ~ x1 + x2,
+    model_name = "NHN", data = d, uhet = ~z,
     weights = w, wscale = FALSE
   )
   expect_equal(unname(c1$out[, "par"]), unname(c2$out[, "par"]), tolerance = 1e-3)
@@ -85,8 +89,10 @@ test_that("bad weights are refused rather than recycled", {
   ## The robust divergences reweight observations themselves; a second set of
   ## weights on top makes neither interpretable.
   expect_error(
-    sfm(y ~ x1 + x2, model_name = "NHN", data = d, weights = rep(1, n),
-      robust = "mdpd"),
+    sfm(y ~ x1 + x2,
+      model_name = "NHN", data = d, weights = rep(1, n),
+      robust = "mdpd"
+    ),
     "cannot be combined with a robust"
   )
 })
@@ -104,8 +110,10 @@ test_that("vcov(type = 'bhhh') on a frequency-weighted sfm() fit matches the rep
     list(f = y ~ x1 + x2, m = "NHN"),
     list(f = y ~ x1 + x2 | z, m = "NHN_Z")
   )) {
-    a <- sfm(spec$f, model_name = spec$m, data = d, weights = w,
-      wscale = FALSE, keep_objective = TRUE)
+    a <- sfm(spec$f,
+      model_name = spec$m, data = d, weights = w,
+      wscale = FALSE, keep_objective = TRUE
+    )
     b <- sfm(spec$f, model_name = spec$m, data = dr, keep_objective = TRUE)
     ## The two fits maximise the same function, so they agree to optimizer
     ## tolerance; the OPG at either point must then agree too.

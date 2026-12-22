@@ -64,7 +64,8 @@ test_that("KSS nests CSS's and LS's structures", {
   skip_on_cran()
   ## Lee-Schmidt is the one-factor case: KSS should find L = 1 and track it.
   set.seed(9)
-  N <- 110; Tt <- 10
+  N <- 110
+  Tt <- 10
   d <- expand.grid(t = seq_len(Tt), name = seq_len(N))
   d$year <- d$t
   d$x1 <- runif(nrow(d), 1, 5)
@@ -143,8 +144,10 @@ test_that("KSS finds CSS's polynomial space without being told the basis", {
 
   ## kss_smooth = "gcv": the default does not smooth below 40 periods, and
   ## this checks what the smoothed basis recovers.
-  fk <- psfm(y ~ x1 + x2, "KSS", d, individual = "name", time = "year",
-    kss_smooth = "gcv")
+  fk <- psfm(y ~ x1 + x2, "KSS", d,
+    individual = "name", time = "year",
+    kss_smooth = "gcv"
+  )
   fc <- psfm(y ~ x1 + x2, "CSS", d, individual = "name", time = "year")
 
   expect_identical(fk$kss$L, 3L)
@@ -169,7 +172,8 @@ test_that("the rank criterion tracks the signal, not the arithmetic", {
   ## returned L_max regardless.
   mk <- function(sd3) {
     set.seed(5)
-    N <- 120; Tt <- 10
+    N <- 120
+    Tt <- 10
     d <- expand.grid(t = seq_len(Tt), name = seq_len(N))
     d$year <- d$t
     d$x1 <- runif(nrow(d), 1, 5)
@@ -203,8 +207,10 @@ test_that("the dimension criterion is not let loose on a short panel", {
     for (L in 1:2) {
       d <- .kss_dgp(N = 100, Tt = Tt, L = L, seed = 40 + L)
       f <- suppressWarnings(
-        psfm(y ~ x1 + x2, "KSS", d, individual = "name", time = "year",
-          kss_smooth = "gcv")
+        psfm(y ~ x1 + x2, "KSS", d,
+          individual = "name", time = "year",
+          kss_smooth = "gcv"
+        )
       )
       expect_identical(f$kss$L, L,
         info = paste("T =", Tt, "true L =", L)
@@ -263,7 +269,8 @@ test_that("KSS standard errors use the regressors projected off basis and loadin
   id <- rep(seq_len(n), Tn)
   tv <- rep(seq_len(Tn), each = n)
   fk <- sfa:::.fit_kss(as.numeric(y), cbind(x1 = as.numeric(x)), id, tv,
-    kss_L = 2L, kss_smooth = 0, kss_L_max = 7L)
+    kss_L = 2L, kss_smooth = 0, kss_L_max = 7L
+  )
   xc <- x - matrix(colMeans(x), n, Tn, byrow = TRUE)
   Z <- xc - xc %*% fk$basis %*% t(fk$basis)
   Z <- Z - qr.fitted(qr(fk$loadings), Z)
@@ -281,30 +288,42 @@ test_that("KSS kss_smooth = \"auto\" does not smooth below 40 periods", {
     alpha <- outer(stats::rnorm(n), rep(1, Tn)) + outer(stats::rnorm(n), g2)
     x <- 0.8 * alpha + matrix(stats::rnorm(n * Tn), n, Tn)
     y <- 1 + 0.5 * x + alpha + matrix(stats::rnorm(n * Tn), n, Tn)
-    d <- data.frame(name = rep(seq_len(n), Tn), year = rep(seq_len(Tn), each = n),
-      y = as.numeric(y), x1 = as.numeric(x))
-    list(d = d, f = suppressWarnings(psfm(y ~ x1, "KSS", data = d,
-      individual = "name", time = "year", ...)))
+    d <- data.frame(
+      name = rep(seq_len(n), Tn), year = rep(seq_len(Tn), each = n),
+      y = as.numeric(y), x1 = as.numeric(x)
+    )
+    list(d = d, f = suppressWarnings(psfm(y ~ x1, "KSS",
+      data = d,
+      individual = "name", time = "year", ...
+    )))
   }
   a <- fit_T(12)
   expect_true(a$f$kss$smooth_auto_off)
   expect_identical(a$f$kss$kappa, 0)
-  z <- suppressWarnings(psfm(y ~ x1, "KSS", data = a$d, individual = "name",
-    time = "year", kss_smooth = 0))
+  z <- suppressWarnings(psfm(y ~ x1, "KSS",
+    data = a$d, individual = "name",
+    time = "year", kss_smooth = 0
+  ))
   expect_equal(a$f$out, z$out, tolerance = 1e-10)
   ## A number is still used as given on a short panel.
-  s <- suppressWarnings(psfm(y ~ x1, "KSS", data = a$d, individual = "name",
-    time = "year", kss_smooth = 5))
+  s <- suppressWarnings(psfm(y ~ x1, "KSS",
+    data = a$d, individual = "name",
+    time = "year", kss_smooth = 5
+  ))
   expect_identical(s$kss$kappa, 5)
   expect_false(s$kss$smooth_auto_off)
   ## "gcv" smooths on a short panel; a bad value is refused.
-  g <- suppressWarnings(psfm(y ~ x1, "KSS", data = a$d, individual = "name",
-    time = "year", kss_smooth = "gcv"))
+  g <- suppressWarnings(psfm(y ~ x1, "KSS",
+    data = a$d, individual = "name",
+    time = "year", kss_smooth = "gcv"
+  ))
   expect_false(g$kss$smooth_auto_off)
   expect_true(is.finite(g$kss$kappa))
   for (bad in list("yes", -1, c(1, 2), NA_real_)) {
-    expect_error(suppressWarnings(psfm(y ~ x1, "KSS", data = a$d,
-      individual = "name", time = "year", kss_smooth = bad)), "kss_smooth must be")
+    expect_error(suppressWarnings(psfm(y ~ x1, "KSS",
+      data = a$d,
+      individual = "name", time = "year", kss_smooth = bad
+    )), "kss_smooth must be")
   }
   ## From 40 periods "auto" chooses the penalty by GCV.
   b <- fit_T(40)

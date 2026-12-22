@@ -101,8 +101,11 @@ ivsfm <- function(formula,
   }
   .ok <- Reduce(`&`, lapply(
     Filter(Negate(is.null), list(formula, endogenous, instruments, uhet)),
-    function(f) stats::complete.cases(
-      stats::model.frame(f, data = data, na.action = stats::na.pass))
+    function(f) {
+      stats::complete.cases(
+        stats::model.frame(f, data = data, na.action = stats::na.pass)
+      )
+    }
   ))
   used_rows <- which(.ok)
   dsub <- data[used_rows, , drop = FALSE]
@@ -235,8 +238,8 @@ ivsfm <- function(formula,
   ## ---- reduced form, and 2SLS --------------------------------------------
   ## .safe_inverse() returns a list; $value is the inverse.
   ZtZi <- .safe_inverse(crossprod(Z))$value
-  Pi_ols <- ZtZi %*% crossprod(Z, P)          # L x m
-  Xi_ols <- P - Z %*% Pi_ols                  # reduced-form residuals
+  Pi_ols <- ZtZi %*% crossprod(Z, P) # L x m
+  Xi_ols <- P - Z %*% Pi_ols # reduced-form residuals
   Sxx_ols <- crossprod(Xi_ols) / n
 
   Xhat <- Z %*% (ZtZi %*% crossprod(Z, X))
@@ -322,7 +325,7 @@ ivsfm <- function(formula,
   i_pi <- if (full) (n_base + 1L):(n_base + L * m) else integer(0)
   i_ch <- if (full) (n_base + L * m + 1L):(n_base + L * m + m * (m + 1L) / 2L) else integer(0)
 
-  up <- .unit_of(sqrt(diag(as.matrix(Sxx_ols))))   # units of the endogenous regressors
+  up <- .unit_of(sqrt(diag(as.matrix(Sxx_ols)))) # units of the endogenous regressors
   .chol_from <- function(v) {
     A <- matrix(0, m, m)
     A[lower.tri(A, diag = TRUE)] <- v
@@ -341,7 +344,9 @@ ivsfm <- function(formula,
     .bail <- function() {
       if (isTRUE(per_obs)) rep(-cz$MAX_VALUE / n, n) else cz$MAX_VALUE
     }
-    if (!all(is.finite(th))) return(.bail())
+    if (!all(is.finite(th))) {
+      return(.bail())
+    }
     beta <- th[i_b]
     su <- exp(pmin(th[i_su], 12 + log(uy)))
     sv <- exp(pmin(th[i_sv], 12 + log(uy)))
@@ -354,8 +359,10 @@ ivsfm <- function(formula,
 
     ## L^{-1} xi, by triangular solve rather than an explicit inverse.
     Zi <- tryCatch(forwardsolve(Lc, t(Xi)), error = function(e) NULL)
-    if (is.null(Zi)) return(.bail())
-    Zi <- t(Zi)                                  # n x m
+    if (is.null(Zi)) {
+      return(.bail())
+    }
+    Zi <- t(Zi) # n x m
 
     ## mu_c,i = Sigma_v,xi Sigma_xixi^{-1} xi_i  =  sigma_v * r' L^{-1} xi_i
     mu_c <- sv * as.numeric(Zi %*% r)
@@ -377,18 +384,27 @@ ivsfm <- function(formula,
     ll2 <- -m * cz$LOG_SQRT_2PI - sum(log(diag(Lc))) - 0.5 * rowSums(Zi^2)
 
     tot <- ll1 + ll2
-    if (any(!is.finite(tot))) return(.bail())
-    if (isTRUE(per_obs)) return(tot)
+    if (any(!is.finite(tot))) {
+      return(.bail())
+    }
+    if (isTRUE(per_obs)) {
+      return(tot)
+    }
     -sum(tot)
   }
 
   .base_units <- c(.unit_beta(X, uy), 1, 1, if (n_q) .unit_z(Q), rep(1, m))
   .chol_units <- matrix(up, m, m)
   diag(.chol_units) <- 1
-  .full_units <- c(.base_units, if (full) c(as.numeric(vapply(up, function(v)
-    .unit_beta(Z, v), numeric(L))), .chol_units[lower.tri(.chol_units, diag = TRUE)]))
-  like.fn <- .with_units(function(th, per_obs = FALSE) like.core(th, full, per_obs),
-    .full_units)
+  .full_units <- c(.base_units, if (full) {
+    c(as.numeric(vapply(up, function(v) {
+      .unit_beta(Z, v)
+    }, numeric(L))), .chol_units[lower.tri(.chol_units, diag = TRUE)])
+  })
+  like.fn <- .with_units(
+    function(th, per_obs = FALSE) like.core(th, full, per_obs),
+    .full_units
+  )
 
   start_v <- c(b_2sls, log(su0), log(sv0), rep(0, n_q), rep(0, m))
   if (has_int) start_v[1L] <- start_v[1L] + S * su0 * sqrt(2 / pi)
@@ -401,18 +417,25 @@ ivsfm <- function(formula,
     up0 <- start_v + span0
     lo0[c(i_su, i_sv)] <- log(1e-6 * uy)
     up0[c(i_su, i_sv)] <- log(1e4 * uy)
-    cf <- tryCatch({
-      b <- opt.bobyqa(fn = like.cf, start_v = start_v, lower.bobyqa = lo0,
-        upper.bobyqa = up0, maxit.bobyqa = maxit.bobyqa, bob.TF = TRUE,
-        rhobeg = NA, rhoend = NA, verbose = FALSE)$start_v
-      opt.optim(fn = like.cf, start_v = b, lower.optim = lo0,
-        upper.optim = up0, maxit.optim = maxit.optim, opt.TF = FALSE,
-        method = Method, optHessian = FALSE, verbose = FALSE)$start_v
-    }, error = function(e) NULL)
+    cf <- tryCatch(
+      {
+        b <- opt.bobyqa(
+          fn = like.cf, start_v = start_v, lower.bobyqa = lo0,
+          upper.bobyqa = up0, maxit.bobyqa = maxit.bobyqa, bob.TF = TRUE,
+          rhobeg = NA, rhoend = NA, verbose = FALSE
+        )$start_v
+        opt.optim(
+          fn = like.cf, start_v = b, lower.optim = lo0,
+          upper.optim = up0, maxit.optim = maxit.optim, opt.TF = FALSE,
+          method = Method, optHessian = FALSE, verbose = FALSE
+        )$start_v
+      },
+      error = function(e) NULL
+    )
     ## Only accept a seed that is finite and actually better than where we
     ## started; a failed sub-fit must not make the main fit worse than before.
     if (!is.null(cf) && all(is.finite(cf)) &&
-        is.finite(like.cf(cf)) && like.cf(cf) <= like.cf(start_v)) {
+      is.finite(like.cf(cf)) && like.cf(cf) <= like.cf(start_v)) {
       start_v <- cf
     }
     start_v <- c(start_v, as.numeric(Pi_ols), ch0)
@@ -491,7 +514,8 @@ ivsfm <- function(formula,
   ## estimation-scale standard error straight through (A65). IVLIML estimates
   ## more than it reports, so the count here is of REPORTED parameters.
   .sm <- if (optHessian == TRUE) {
-    .se_missing_report(out["st_err", ], colnames(out), opt$hessian,
+    .se_missing_report(
+      out["st_err", ], colnames(out), opt$hessian,
       paste0("ivsfm(model_name = \"", model_name, "\"): ")
     )
   } else {

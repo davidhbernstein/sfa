@@ -5,8 +5,10 @@ test_that("se = \"none\" is the default and leaves the result unchanged", {
   d <- cs_small(N = 300, rand = 1)
   fit <- sfm(y_pcs_z ~ x1 + x2 | z, data = d, model_name = "NHN_Z")
   expect_identical(marginal_effects(fit, se = "none"), marginal_effects(fit))
-  expect_identical(marginal_effects(fit, average = TRUE, se = "none"),
-                   marginal_effects(fit, average = TRUE))
+  expect_identical(
+    marginal_effects(fit, average = TRUE, se = "none"),
+    marginal_effects(fit, average = TRUE)
+  )
 })
 
 test_that("average effects carry delta-method intervals around the usual estimates", {
@@ -20,7 +22,8 @@ test_that("average effects carry delta-method intervals around the usual estimat
     expect_identical(names(a), c("effect", "estimate", "se", "lower", "upper"))
     expect_identical(a$effect, c("dE_u.dz", "dVar_u.dz"))
     expect_equal(a$estimate, unname(marginal_effects(fit, average = TRUE)[a$effect]),
-                 tolerance = 1e-12, info = mn)
+      tolerance = 1e-12, info = mn
+    )
     expect_true(all(is.finite(a$se) & a$se > 0), info = mn)
     q <- stats::qnorm(0.95)
     expect_equal(a$upper - a$estimate, q * a$se, tolerance = 1e-12)
@@ -61,12 +64,15 @@ test_that("per-observation effects get se, lower and upper of the same shape", {
 
 test_that("both GTRE_Z blocks are covered", {
   skip_on_cran()
-  dp <- as.data.frame(data_gen_p(t = 6, N = 60, rand = 1, sig_u = 1, sig_v = 0.3,
-                                 sig_r = 0.2, sig_h = 0.4, cons = 0.5,
-                                 beta1 = 0.5, beta2 = 0.5, eta = 0.1))
+  dp <- as.data.frame(data_gen_p(
+    t = 6, N = 60, rand = 1, sig_u = 1, sig_v = 0.3,
+    sig_r = 0.2, sig_h = 0.4, cons = 0.5,
+    beta1 = 0.5, beta2 = 0.5, eta = 0.1
+  ))
   f <- suppressWarnings(psfm(y_gtre_zz ~ x1 + x2 | z_gtre | zp_gtre,
-                             model_name = "GTRE_Z", data = dp,
-                             individual = "name", halton_num = 40))
+    model_name = "GTRE_Z", data = dp,
+    individual = "name", halton_num = 40
+  ))
   expect_identical(marginal_effects(f, se = "none"), marginal_effects(f))
   au <- marginal_effects(f, average = TRUE, se = "delta")
   ah <- marginal_effects(f, average = TRUE, component = "h", se = "delta")
@@ -86,6 +92,8 @@ test_that("bad level values and fits without a covariance are refused", {
   nh <- fit
   nh$opt$hessian <- NULL
   nh$std.errors[] <- NA
-  expect_error(suppressWarnings(marginal_effects(nh, average = TRUE, se = "delta")),
-               "no standard errors for this fit")
+  expect_error(
+    suppressWarnings(marginal_effects(nh, average = TRUE, se = "delta")),
+    "no standard errors for this fit"
+  )
 })

@@ -8,21 +8,27 @@
 ## asked about sigma_u.
 
 pdat <- function(N = 120, t = 10, seed = 1) {
-  as.data.frame(data_gen_p(t = t, N = N, rand = seed, sig_u = 1, sig_v = 0.3,
-                           sig_r = 0.2, sig_h = 0.4, cons = 0.5,
-                           beta1 = 0.5, beta2 = 0.5, eta = 0.1))
+  as.data.frame(data_gen_p(
+    t = t, N = N, rand = seed, sig_u = 1, sig_v = 0.3,
+    sig_r = 0.2, sig_h = 0.4, cons = 0.5,
+    beta1 = 0.5, beta2 = 0.5, eta = 0.1
+  ))
 }
 
 test_that("TRE_Z carries a variance-link z_spec and reports marginal effects", {
   skip_on_cran()
   d <- pdat()
-  f <- suppressWarnings(psfm(y_tre_z ~ x1 + x2 | z_gtre, model_name = "TRE_Z",
-                             data = d, individual = "name"))
+  f <- suppressWarnings(psfm(y_tre_z ~ x1 + x2 | z_gtre,
+    model_name = "TRE_Z",
+    data = d, individual = "name"
+  ))
   expect_false(is.null(f$z_spec))
   expect_identical(f$z_spec$link, "var")
   ## The delta stored must be the sigma_u block of the fitted vector.
   expect_equal(f$z_spec$delta,
-               unname(coef(f)[c("(Intercept u)", "z_gtre")]), tolerance = 1e-12)
+    unname(coef(f)[c("(Intercept u)", "z_gtre")]),
+    tolerance = 1e-12
+  )
   me <- marginal_effects(f)
   expect_true(all(c("sigma_u", "E_u", "Var_u", "dE_u.dz_gtre", "dVar_u.dz_gtre") %in% names(me)))
   expect_equal(nrow(me), nrow(d))
@@ -37,8 +43,9 @@ test_that("GTRE_Z takes the sigma_u block, not the sigma_h block", {
   ## blocks are adjacent and the sigma_h one is LAST.
   d <- pdat(N = 80, t = 8)
   f <- suppressWarnings(psfm(y_gtre_zz ~ x1 + x2 | z_gtre | zp_gtre,
-                             model_name = "GTRE_Z", data = d,
-                             individual = "name", halton_num = 40))
+    model_name = "GTRE_Z", data = d,
+    individual = "name", halton_num = 40
+  ))
   cf <- coef(f)
   expect_true(all(c("(Intercept u)", "z_gtre", "(Intercept h)", "zp_gtre") %in% names(cf)))
   expect_false(is.null(f$z_spec))
@@ -50,8 +57,10 @@ test_that("GTRE_Z takes the sigma_u block, not the sigma_h block", {
 test_that("a panel model with no z still refuses politely", {
   skip_on_cran()
   d <- pdat(N = 60, t = 8)
-  f <- suppressWarnings(psfm(y_tre ~ x1 + x2, model_name = "TRE", data = d,
-                             individual = "name"))
+  f <- suppressWarnings(psfm(y_tre ~ x1 + x2,
+    model_name = "TRE", data = d,
+    individual = "name"
+  ))
   expect_true(is.null(f$z_spec))
   expect_error(marginal_effects(f), "homoskedastic")
 })

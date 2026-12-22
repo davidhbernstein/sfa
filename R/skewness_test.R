@@ -17,8 +17,10 @@
   if (M$n < 3L || !is.finite(M$m2) || M$m2 <= 0) {
     return(list(stat = NA_real_, n = M$n, m3 = M$m3, b1 = NA_real_))
   }
-  list(stat = M$m3 / sqrt(6 * M$m2^3 / M$n), n = M$n, m3 = M$m3,
-       b1 = M$m3 / M$m2^1.5)
+  list(
+    stat = M$m3 / sqrt(6 * M$m2^3 / M$n), n = M$n, m3 = M$m3,
+    b1 = M$m3 / M$m2^1.5
+  )
 }
 
 ## D'Agostino (1970), as in Schmidt and Lin (1984): transforms sqrt(b1) to normality and
@@ -112,11 +114,15 @@
     },
     error = function(err) NULL
   )
-  if (is.null(X) || nrow(X) != length(e) || any(!is.finite(X))) return(NULL)
+  if (is.null(X) || nrow(X) != length(e) || any(!is.finite(X))) {
+    return(NULL)
+  }
   ## OLS residuals are orthogonal to the design they came from; if these are
   ## not, the rebuilt design is not that one.
   sc <- sqrt(colSums(X^2)) * sqrt(sum(e^2))
-  if (any(abs(crossprod(X, e)) > 1e-6 * pmax(sc, 1e-300))) return(NULL)
+  if (any(abs(crossprod(X, e)) > 1e-6 * pmax(sc, 1e-300))) {
+    return(NULL)
+  }
   X
 }
 
@@ -145,8 +151,11 @@ skewness_test <- function(object,
     ## sfm() stores them already multiplied by inefdec_n, so a cost frontier's
     ## residuals arrive on the production-frontier orientation.
     cost_fit <- isTRUE(.is_cost_fit(object))
-    nm <- if (!cost_fit) "the fitted model's OLS residuals" else
+    nm <- if (!cost_fit) {
+      "the fitted model's OLS residuals"
+    } else {
       "the fitted model's OLS residuals, sign-flipped for a cost frontier"
+    }
   } else if (is.numeric(object)) {
     e <- object
     nm <- deparse(substitute(object))
@@ -161,18 +170,24 @@ skewness_test <- function(object,
   if (identical(test, "robust")) {
     X <- if (inherits(object, "sfareg")) .skew_ols_design(object, e) else NULL
     if (inherits(object, "sfareg") && is.null(X)) {
-      design_note <- paste0("the fit's design matrix could not be rebuilt, so ",
-        "the variance corrects for the estimated mean only")
+      design_note <- paste0(
+        "the fit's design matrix could not be rebuilt, so ",
+        "the variance corrects for the estimated mean only"
+      )
     }
   }
   res <- switch(test,
-    coelli = .skew_coelli(e), agostino = .skew_agostino(e),
+    coelli = .skew_coelli(e),
+    agostino = .skew_agostino(e),
     robust = .skew_robust(e, X)
   )
   if (!is.finite(res$stat)) {
     stop("skewness_test(): the statistic is not computable: ",
-      if (res$n < 8L) paste0("only ", res$n, " usable residuals") else
-        "the residuals have zero variance",
+      if (res$n < 8L) {
+        paste0("only ", res$n, " usable residuals")
+      } else {
+        "the residuals have zero variance"
+      },
       ".",
       call. = FALSE
     )

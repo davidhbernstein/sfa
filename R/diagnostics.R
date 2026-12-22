@@ -106,8 +106,10 @@ sfa_diagnostics <- function(object, ...) {
       u <- .units(object$objective, length(opt$par))
       rel <- abs(g) * pmax(abs(opt$par), if (is.null(u)) 1 else u) /
         max(abs(conv$objective), 1, na.rm = TRUE)
-      grad <- list(gradient = g, max_abs = max(abs(g)),
-                   relative = stats::setNames(rel, enames), max_rel = max(rel))
+      grad <- list(
+        gradient = g, max_abs = max(abs(g)),
+        relative = stats::setNames(rel, enames), max_rel = max(rel)
+      )
     }
   }
 
@@ -160,9 +162,11 @@ sfa_diagnostics <- function(object, ...) {
     ## correlated with another reads about 2e4.
     if (is.finite(hess$condition) && hess$condition > 1e4) {
       flags <- c(flags, sprintf(
-        paste("Hessian condition number is %.3g. The likelihood is nearly flat",
-              "along at least one direction; the parameters loading on it are",
-              "weakly identified (see $hessian$flat_direction)."),
+        paste(
+          "Hessian condition number is %.3g. The likelihood is nearly flat",
+          "along at least one direction; the parameters loading on it are",
+          "weakly identified (see $hessian$flat_direction)."
+        ),
         hess$condition
       ))
     } else if (!is.finite(hess$condition)) {
@@ -205,7 +209,9 @@ print.sfadiag <- function(x, ...) {
   ## When the two scales differ, say so.
   if (!identical(x$enames, x$pnames)) {
     cat("Estimated:  ", length(x$enames), " (", paste(x$enames, collapse = ", "),
-      ")\n", sep = "")
+      ")\n",
+      sep = ""
+    )
     cat("            the diagnostics below are on this estimation scale.\n")
   }
 
@@ -215,7 +221,9 @@ print.sfadiag <- function(x, ...) {
   if (!is.null(x$convergence$counts)) {
     cat("  evaluations: ",
       paste(names(x$convergence$counts), x$convergence$counts, sep = "=", collapse = "  "),
-      "\n", sep = "")
+      "\n",
+      sep = ""
+    )
   }
   if (is.finite(x$convergence$logLik)) {
     cat("  logLik     : ", signif(x$convergence$logLik, 8), "\n", sep = "")
@@ -226,7 +234,9 @@ print.sfadiag <- function(x, ...) {
   if (is.finite(x$convergence$objective) &&
     !isTRUE(all.equal(x$convergence$objective, x$convergence$logLik))) {
     cat("  ", x$convergence$objective_type, " ",
-      signif(x$convergence$objective, 8), "\n", sep = "")
+      signif(x$convergence$objective, 8), "\n",
+      sep = ""
+    )
   }
 
   if (!is.null(x$hessian)) {
@@ -235,24 +245,34 @@ print.sfadiag <- function(x, ...) {
     cat("\nHessian (of the minimised objective)\n")
     cat("  eigenvalues     : ", paste(signif(x$hessian$eigenvalues, 4), collapse = "  "), "\n", sep = "")
     cat("  condition number: ", format(x$hessian$condition, digits = 5), " (unit diagonal; raw ",
-      format(x$hessian$condition_raw, digits = 5), ")\n", sep = "")
+      format(x$hessian$condition_raw, digits = 5), ")\n",
+      sep = ""
+    )
     cat("  positive definite: ", x$hessian$pos_def, "\n", sep = "")
     fd <- x$hessian$flat_direction
     keep <- fd[abs(fd) > 0.1]
     if (length(keep)) {
       cat("  flattest direction: ",
-        paste(sprintf("%s %+.2f", names(keep), keep), collapse = ", "), "\n", sep = "")
+        paste(sprintf("%s %+.2f", names(keep), keep), collapse = ", "), "\n",
+        sep = ""
+      )
     }
   }
 
   if (!is.null(x$correlation)) {
     cat("\nParameter correlation\n")
-    cat("  largest |corr|: ", sprintf("%s vs %s = %+.3f", x$correlation$worst_pair[1],
-                                      x$correlation$worst_pair[2], x$correlation$worst_value),
-      "\n", sep = "")
+    cat("  largest |corr|: ", sprintf(
+      "%s vs %s = %+.3f", x$correlation$worst_pair[1],
+      x$correlation$worst_pair[2], x$correlation$worst_value
+    ),
+    "\n",
+    sep = ""
+    )
     if (length(x$correlation$dropped)) {
       cat("  excluded (no usable variance): ",
-        paste(x$correlation$dropped, collapse = ", "), "\n", sep = "")
+        paste(x$correlation$dropped, collapse = ", "), "\n",
+        sep = ""
+      )
     }
   }
 
@@ -299,8 +319,10 @@ plot.sfareg <- function(x, which = 1:4, n_grid = 41, span = 0.25, ...) {
     ## log = "y" needs a positive range.
     ev <- abs(d$hessian$eigenvalues)
     pos <- is.finite(ev) & ev > 0
-    sub <- sprintf("condition number %.3g (unit diagonal; raw %.3g)", d$hessian$condition,
-      d$hessian$condition_raw)
+    sub <- sprintf(
+      "condition number %.3g (unit diagonal; raw %.3g)", d$hessian$condition,
+      d$hessian$condition_raw
+    )
     if (sum(pos) >= 2L) {
       graphics::plot(which(pos), ev[pos],
         log = "y", type = "b", pch = 19, xlab = "eigenvalue (ordered)",
@@ -308,16 +330,20 @@ plot.sfareg <- function(x, which = 1:4, n_grid = 41, span = 0.25, ...) {
         xlim = c(1, max(length(ev), 1L))
       )
       if (any(!pos)) {
-        sub <- paste0(sub, sprintf("; %d of %d zero or non-finite, not shown",
-                                   sum(!pos), length(ev)))
+        sub <- paste0(sub, sprintf(
+          "; %d of %d zero or non-finite, not shown",
+          sum(!pos), length(ev)
+        ))
       }
     } else {
       graphics::plot(seq_along(ev), ev,
         type = "b", pch = 19, xlab = "eigenvalue (ordered)",
         ylab = "|eigenvalue|", main = "Hessian spectrum"
       )
-      sub <- paste0(sub, sprintf("; linear scale, only %d of %d eigenvalues positive",
-                                 sum(pos), length(ev)))
+      sub <- paste0(sub, sprintf(
+        "; linear scale, only %d of %d eigenvalues positive",
+        sum(pos), length(ev)
+      ))
     }
     graphics::mtext(sub, side = 3, cex = 0.7)
   }

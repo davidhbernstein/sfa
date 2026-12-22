@@ -150,8 +150,10 @@ sfm <- function(formula,
   }
   if (identical(corner, "always")) {
     .corner_why <- if (het_on) {
-      paste0("heteroskedastic fits (`vhet`, `uhet`, `muhet`, `scaling`), which ",
-        "are fitted by a separate routine that has no sigma_v walk")
+      paste0(
+        "heteroskedastic fits (`vhet`, `uhet`, `muhet`, `scaling`), which ",
+        "are fitted by a separate routine that has no sigma_v walk"
+      )
     } else if (estimator != "mle") {
       paste0("estimator = \"", estimator, "\", which is not maximum likelihood")
     } else if (robust != "mle") {
@@ -159,7 +161,9 @@ sfm <- function(formula,
     }
     if (!is.null(.corner_why)) {
       stop("sfm(): corner = \"always\" is not available for ", .corner_why,
-        ". Use the default corner = \"collapsed\".", call. = FALSE)
+        ". Use the default corner = \"collapsed\".",
+        call. = FALSE
+      )
     }
   }
   if (het_on) {
@@ -186,9 +190,11 @@ sfm <- function(formula,
       stop("sfm(): `vhet`/`muhet` cannot be combined with estimator = \"",
         estimator, "\". ",
         if (identical(estimator, "cmle")) {
-          paste0("The moment constraints of Zhao and Parmeter (2022) are ",
+          paste0(
+            "The moment constraints of Zhao and Parmeter (2022) are ",
             "written for homoskedastic scale parameters and have no ",
-            "heteroskedastic form.")
+            "heteroskedastic form."
+          )
         } else {
           "The moment estimators have no heteroskedastic form."
         },
@@ -203,8 +209,10 @@ sfm <- function(formula,
       )
     }
     het_family <- switch(model_name,
-      NHN = , NHN_Z = "halfnormal",
-      NE = , NE_Z = "exponential",
+      NHN = ,
+      NHN_Z = "halfnormal",
+      NE = ,
+      NE_Z = "exponential",
       NTN = "truncnormal"
     )
     ## `uhet` and the `| z` segment say the same thing; taking both would leave
@@ -314,7 +322,8 @@ sfm <- function(formula,
     model_name
   }
   Start_Cs <- start_cs(formula_x, data_orig, x_vars_vec, intercept, start_model, n_x_vars, start_val, n_z_vars, z_vars,
-    inefdec_n = inefdec_n)
+    inefdec_n = inefdec_n
+  )
 
   beta_0 <- Start_Cs$beta_0
   beta_0_st <- Start_Cs$beta_0_st
@@ -348,7 +357,8 @@ sfm <- function(formula,
   ## uses, as .sfm_het_fit() does (see notes/code_history/sfm.md, NHN_Z start).
   if (start_model %in% c("NHN_Z", "NE_Z") && !is.numeric(start_val) &&
     is.null(start_from)) {
-    .mom <- .het_start_moments(inefdec_n * as.numeric(epsilon_hat),
+    .mom <- .het_start_moments(
+      inefdec_n * as.numeric(epsilon_hat),
       if (model_name == "NHN_Z") "halfnormal" else "exponential"
     )
     .iz <- length(start_v) - n_z_vars + seq_len(n_z_vars)
@@ -454,7 +464,8 @@ sfm <- function(formula,
           call. = FALSE
         )
       }
-      one <- matrix(1, nrow = length(as.numeric(Y)), 1L,
+      one <- matrix(1,
+        nrow = length(as.numeric(Y)), 1L,
         dimnames = list(NULL, "(Intercept)")
       )
       Zu <- one
@@ -532,7 +543,8 @@ sfm <- function(formula,
       .const <- which(apply(Xc, 2, function(z) length(unique(z)) == 1L))
       icol <- if (length(.const)) .const[[1]] else NA_integer_
     }
-    CF <- .cols_fit(Yc, Xc, model_name, intercept_col = icol,
+    CF <- .cols_fit(Yc, Xc, model_name,
+      intercept_col = icol,
       moment = cols_moment
     )
 
@@ -606,9 +618,10 @@ sfm <- function(formula,
     ## The intercept carries the OLS error PLUS the error in the E[u] shift.
     if (!is.na(icol) && icol >= 1 && icol <= length(se_beta_c) &&
       is.finite(.cse[["eu"]])) {
-      .v_ols <- tryCatch(diag(chol2inv(qr.R(stats::lm.fit(Xc, Yc)$qr)))[icol] *
-        sum((CF$residuals - mean(CF$residuals))^2) / (length(Yc) - ncol(Xc)),
-      error = function(e) NA_real_
+      .v_ols <- tryCatch(
+        diag(chol2inv(qr.R(stats::lm.fit(Xc, Yc)$qr)))[icol] *
+          sum((CF$residuals - mean(CF$residuals))^2) / (length(Yc) - ncol(Xc)),
+        error = function(e) NA_real_
       )
       se_beta_c[icol] <- sqrt(.v_ols + .cse[["eu"]]^2)
     }
@@ -634,8 +647,10 @@ sfm <- function(formula,
           intercept_col = icol, moment = cols_moment
         ), error = function(e) NULL)
         if (!is.null(bfit)) {
-          boot_mat[bb, ] <- c(bfit$sigma_v, bfit$sigma_u, bfit$extra,
-            inefdec_n * bfit$beta)
+          boot_mat[bb, ] <- c(
+            bfit$sigma_v, bfit$sigma_u, bfit$extra,
+            inefdec_n * bfit$beta
+          )
         }
       }
       se_v <- apply(boot_mat, 2, function(z) stats::sd(z, na.rm = TRUE))
@@ -715,7 +730,8 @@ sfm <- function(formula,
       .const <- which(apply(Xc, 2, function(z) length(unique(z)) == 1L))
       icol <- if (length(.const)) .const[[1]] else NA_integer_
     }
-    MF <- .cmle_fit(Yc, Xc, model_name, intercept_col = icol,
+    MF <- .cmle_fit(Yc, Xc, model_name,
+      intercept_col = icol,
       maxit.bobyqa = maxit.bobyqa, maxit.optim = maxit.optim, verbose = verbose
     )
 
@@ -812,11 +828,13 @@ sfm <- function(formula,
     }
     ## Draw construction moved to .sml_draws() (matrix_utils.R), which is
     ## shared with the other entry points.
-    FiMat <- .sml_draws(n_units = n_obs, n_draws = Nsim, dim = 1L,
-                        sim_type = sim_type, antithetics = antithetics,
-                        burn = sim_burn, scrambling = sim_scrambling,
-                        prime = sim_prime, seed = sim_seed,
-                        clamp = 1e-6)[[1L]]
+    FiMat <- .sml_draws(
+      n_units = n_obs, n_draws = Nsim, dim = 1L,
+      sim_type = sim_type, antithetics = antithetics,
+      burn = sim_burn, scrambling = sim_scrambling,
+      prime = sim_prime, seed = sim_seed,
+      clamp = 1e-6
+    )[[1L]]
 
     ## NLN integrates in t (see the likelihood), where the integrand is
     ## smooth.
@@ -872,8 +890,10 @@ sfm <- function(formula,
         ## Where the tilt l3 is large, l2 and l3 cancel: use the stable form.
         .big <- which(!is.finite(l3) | abs(l3) > 50)
         if (length(.big)) {
-          like[.big] <- l1[.big] + .log_exp_phi(as.numeric(eps)[.big], sigv,
-            as.numeric(1 / sigma_u_fun)[.big])
+          like[.big] <- l1[.big] + .log_exp_phi(
+            as.numeric(eps)[.big], sigv,
+            as.numeric(1 / sigma_u_fun)[.big]
+          )
         }
       }
 
@@ -937,8 +957,11 @@ sfm <- function(formula,
       if (model_name == "NGB2") {
         ## Deterministic quadrature, NOT simulated ML -- see .log_d_gb2() in
         ## matrix_utils.R for why this model cannot use the draws.
-        sigv <- x[1]; sigu <- x[2]
-        nu <- x[3]; psi <- x[4]; tau <- x[5]
+        sigv <- x[1]
+        sigu <- x[2]
+        nu <- x[3]
+        psi <- x[4]
+        tau <- x[5]
         like <- if (!all(is.finite(c(sigv, sigu, nu, psi, tau))) ||
           sigv <= 0 || sigu <= 0 || nu <= 0 || psi <= 0 || tau <= 0) {
           rep(-1e12 / length(eps), length(eps))
@@ -1058,9 +1081,13 @@ sfm <- function(formula,
         ## A vector shape where `shapehet` is given, a scalar otherwise.
         ## .log_pcf() recycles a scalar order, so both cases go the same path.
         mu <- if (length(i_sh)) {
-          x[3] * exp(pmin(pmax(as.numeric(Zsh %*% x[i_sh]),
-            -.SFA_CONSTANTS$EXP_CLIP_UPPER / 4),
-            .SFA_CONSTANTS$EXP_CLIP_UPPER / 4))
+          x[3] * exp(pmin(
+            pmax(
+              as.numeric(Zsh %*% x[i_sh]),
+              -.SFA_CONSTANTS$EXP_CLIP_UPPER / 4
+            ),
+            .SFA_CONSTANTS$EXP_CLIP_UPPER / 4
+          ))
         } else {
           x[3]
         }
@@ -1127,7 +1154,8 @@ sfm <- function(formula,
     ## unbounded log-scale fit of the same model (notes/code_history/sfm.md).
     if (model_name %in% c("NHN_Z", "NE_Z") && robust == "mle" &&
       !is.numeric(start_val) && is.null(start_from)) {
-      .one <- matrix(1, nrow = length(as.numeric(Y)), 1L,
+      .one <- matrix(1,
+        nrow = length(as.numeric(Y)), 1L,
         dimnames = list(NULL, "(Intercept)")
       )
       .hf <- tryCatch(.sfm_het_fit(
@@ -1413,10 +1441,14 @@ sfm <- function(formula,
       .k2 <- mean((epsilon_hat - mean(epsilon_hat))^2)
       .nr_fits <- lapply(c(0.1, 0.3, 0.5, 0.7, 0.9), function(w) {
         su <- sqrt((1 - w) * .k2 / (1 - pi / 4))
-        z <- c(sqrt(w * .k2), su,
+        z <- c(
+          sqrt(w * .k2), su,
           if (!is.na(beta_0_st)) unname(beta_0_st) + inefdec_n * su * sqrt(pi) / 2,
-          unname(beta_hat))
-        if (length(z) != length(opt$par) || any(!is.finite(z))) return(NULL)
+          unname(beta_hat)
+        )
+        if (length(z) != length(opt$par) || any(!is.finite(z))) {
+          return(NULL)
+        }
         z <- pmax(z, lower_bob + 1e-10)
         tryCatch(
           suppressWarnings(stats::optim(z, like.fn,
@@ -1452,8 +1484,10 @@ sfm <- function(formula,
       .nc <- if (model_name == "NR") {
         .nr_corner_probe(like.fn, opt$par, as.matrix(data_i_vars), Y, inefdec_n)
       } else {
-        .ntn_lambda_ladder(like.fn, opt$par, X = as.matrix(data_i_vars), Y = Y,
-          inefdec_n = inefdec_n)
+        .ntn_lambda_ladder(like.fn, opt$par,
+          X = as.matrix(data_i_vars), Y = Y,
+          inefdec_n = inefdec_n
+        )
       }
       ## NR's probe is at the corner by construction; NTN's ladder may not be.
       .at_corner <- !is.null(.nc) && (model_name == "NR" ||
@@ -1480,32 +1514,46 @@ sfm <- function(formula,
     .corner_info <- NULL
     if (robust == "mle" && (isFALSE(is.numeric(start_val)) || corner == "always") &&
       is.finite(opt$value) && !.corner_adopted) {
-      .su_of <- if (model_name %in% c("NHN_Z", "NE_Z")) function(p)
+      .su_of <- if (model_name %in% c("NHN_Z", "NE_Z")) {
+        function(p) {
           stats::median(.z_sigma(.Zz %*% p[n_x_vars + 1 + seq_len(n_z_vars)]))
-      .sc <- .sv_corner_search(like.fn, opt, model_name,
-        as.matrix(data_i_vars), as.numeric(Y), inefdec_n, lower_bob, .su_of)
+        }
+      }
+      .sc <- .sv_corner_search(
+        like.fn, opt, model_name,
+        as.matrix(data_i_vars), as.numeric(Y), inefdec_n, lower_bob, .su_of
+      )
       .cl <- if (corner == "always") {
-        .sv_corner_layout(opt$par, model_name, as.matrix(data_i_vars), as.numeric(Y),
-          inefdec_n, .su_of)
+        .sv_corner_layout(
+          opt$par, model_name, as.matrix(data_i_vars), as.numeric(Y),
+          inefdec_n, .su_of
+        )
       }
       if (!is.null(.cl)) {
-        .corner_info <- list(option = "always", interior_loglik = -opt$value,
+        .corner_info <- list(
+          option = "always", interior_loglik = -opt$value,
           probe_loglik = NA_real_, corner_loglik = NA_real_, walked = FALSE,
-          adopted = FALSE, moved = FALSE, improved = FALSE)
+          adopted = FALSE, moved = FALSE, improved = FALSE
+        )
         if (is.null(.sc) && is.finite(.cl$ratio) && .cl$ratio > 0.02) {
-          .pr <- .sv_corner_probe(like.fn, opt, model_name, as.matrix(data_i_vars),
-            as.numeric(Y), inefdec_n, lower_bob, .su_of)
+          .pr <- .sv_corner_probe(
+            like.fn, opt, model_name, as.matrix(data_i_vars),
+            as.numeric(Y), inefdec_n, lower_bob, .su_of
+          )
           if (!is.null(.pr)) .corner_info$probe_loglik <- -.pr$value
           .corner_info$walked <- TRUE
           .sw <- .sv_corner_search(like.fn, opt, model_name,
             as.matrix(data_i_vars), as.numeric(Y), inefdec_n, lower_bob, .su_of,
-            interior = TRUE)
+            interior = TRUE
+          )
           if (!is.null(.pr) && (is.null(.sw) || .pr$value < .sw$value)) .sw <- .pr
           if (!is.null(.sw) && .sw$value < opt$value - 1e-4) {
             ## The walk ends with sigma_v free, so it can climb back to a
             ## higher interior point. Only a point at the corner is one.
-            .clw <- .sv_corner_layout(.sw$par, model_name, as.matrix(data_i_vars),
-              as.numeric(Y), inefdec_n, .su_of)
+            .clw <- .sv_corner_layout(
+              .sw$par, model_name, as.matrix(data_i_vars),
+              as.numeric(Y), inefdec_n, .su_of
+            )
             if (.sigma_v_corner(.clw$ratio, 1)) {
               .sc <- .sw
               .corner_info$moved <- TRUE
@@ -1563,12 +1611,17 @@ sfm <- function(formula,
         rep(NA, length(opt$par))
       } else {
         .se_bound <- .hessian_stencil_at_bound(opt$par, lower_bob,
-          units = .units(like.fn, length(opt$par)))
+          units = .units(like.fn, length(opt$par))
+        )
         .free <- which(!.se_bound)
         se <- rep(NA_real_, length(opt$par))
-        vc <- tryCatch(suppressWarnings(.solve_hessian(opt$hessian[.free, .free, drop = FALSE],
-          .units(like.fn, length(opt$par))[.free])),
-          error = function(e) NULL)
+        vc <- tryCatch(
+          suppressWarnings(.solve_hessian(
+            opt$hessian[.free, .free, drop = FALSE],
+            .units(like.fn, length(opt$par))[.free]
+          )),
+          error = function(e) NULL
+        )
         if (!is.null(vc)) se[.free] <- suppressWarnings(.sfa_se_from_var(diag(vc)))
         se
       }
@@ -1759,8 +1812,10 @@ sfm <- function(formula,
       ## Bayes rule over the same quadrature nodes the likelihood used.
       beta <- opt$par[-c(1:5)]
       eps_hat <- inefdec_n * (Y - rowSums(t(t(data_i_vars) * beta)))
-      .eff <- .gb2_eff(eps_hat, opt$par[1], opt$par[2], opt$par[3],
-        opt$par[4], opt$par[5])
+      .eff <- .gb2_eff(
+        eps_hat, opt$par[1], opt$par[2], opt$par[3],
+        opt$par[4], opt$par[5]
+      )
       exp_u_hat <- .eff$exp_u_hat
       u_hat <- .eff$u_hat
     }
@@ -1939,9 +1994,13 @@ sfm <- function(formula,
       sig_u <- opt$par[2]
       mu <- opt$par[3]
       if (length(i_sh)) {
-        mu <- mu * exp(pmin(pmax(as.numeric(Zsh %*% opt$par[i_sh]),
-          -.SFA_CONSTANTS$EXP_CLIP_UPPER / 4),
-          .SFA_CONSTANTS$EXP_CLIP_UPPER / 4))
+        mu <- mu * exp(pmin(
+          pmax(
+            as.numeric(Zsh %*% opt$par[i_sh]),
+            -.SFA_CONSTANTS$EXP_CLIP_UPPER / 4
+          ),
+          .SFA_CONSTANTS$EXP_CLIP_UPPER / 4
+        ))
       }
       eps_hat <- inefdec_n * (Y - rowSums(t(t(data_i_vars) * beta)))
       if (model_name == "NG") {
@@ -1961,7 +2020,9 @@ sfm <- function(formula,
     ## where a polished Hessian still inverts to meaningless SEs (A63, A27).
     sigma_v_at_bound <- NA
     if (model_name %in% c("NHN_Z", "NE_Z", "NR")) {
-      .su <- if (model_name == "NR") opt$par[2] else {
+      .su <- if (model_name == "NR") {
+        opt$par[2]
+      } else {
         .z_sigma(as.matrix(data.frame(subset(data, select = z_vars))) %*%
           opt$par[(n_x_vars + 2):(n_x_vars + n_z_vars + 1)])
       }
@@ -2182,14 +2243,21 @@ sfm <- function(formula,
       results$sigma_v_at_bound <- sigma_v_at_bound
     }
     if (identical(corner, "always")) {
-      results$corner <- if (!is.null(.corner_info)) .corner_info else
-        list(option = "always", interior_loglik = NA_real_, probe_loglik = NA_real_,
+      results$corner <- if (!is.null(.corner_info)) {
+        .corner_info
+      } else {
+        list(
+          option = "always", interior_loglik = NA_real_, probe_loglik = NA_real_,
           corner_loglik = NA_real_, walked = FALSE, adopted = .corner_adopted,
-          moved = FALSE, improved = FALSE)
+          moved = FALSE, improved = FALSE
+        )
+      }
       ## Moved from an interior fit to the corner: reported as NR's corner is.
       if (isTRUE(results$corner$moved)) {
-        .cl2 <- .sv_corner_layout(opt$par, model_name, as.matrix(data_i_vars),
-          as.numeric(Y), inefdec_n, .su_of)
+        .cl2 <- .sv_corner_layout(
+          opt$par, model_name, as.matrix(data_i_vars),
+          as.numeric(Y), inefdec_n, .su_of
+        )
         .sv_hat <- if (.cl2$is_lam) opt$par[2] / sqrt(1 + opt$par[1]^2) else opt$par[.cl2$i_sv]
         results$sigma_v_at_bound <- TRUE
         results$out[, 2:3] <- NA_real_
@@ -2210,27 +2278,40 @@ sfm <- function(formula,
       ## A NEGATIVE decrement is not a gain: it says the reduced Hessian is
       ## indefinite, which is a stronger statement and gets its own wording.
       .dtxt <- if (!is.finite(.now)) {
-        paste0("the Newton decrement could not be evaluated at the polished ",
-          "point (it was ", signif(abs(.st$decrement), 3), " before the polish)")
+        paste0(
+          "the Newton decrement could not be evaluated at the polished ",
+          "point (it was ", signif(abs(.st$decrement), 3), " before the polish)"
+        )
       } else if (.now < 0) {
-        paste0("the Hessian over the coordinates clear of a bound is not ",
+        paste0(
+          "the Hessian over the coordinates clear of a bound is not ",
           "positive definite there (Newton decrement ", signif(.now, 3),
-          "), so the point is a saddle rather than a maximum")
+          "), so the point is a saddle rather than a maximum"
+        )
       } else {
-        paste0("a Newton step from the returned point still predicts a gain of ",
-          signif(abs(.now), 3))
+        paste0(
+          "a Newton step from the returned point still predicts a gain of ",
+          signif(abs(.now), 3)
+        )
       }
       .btxt <- if (isTRUE(.st$n_at_bound > 0)) {
-        paste0(" ", .st$n_at_bound, " parameter(s) sit on a lower bound and ",
+        paste0(
+          " ", .st$n_at_bound, " parameter(s) sit on a lower bound and ",
           "were judged by the sign of a one-sided slope instead",
-          if (isFALSE(.st$bound_ok)) ", which the fit fails" else "", ".")
+          if (isFALSE(.st$bound_ok)) ", which the fit fails" else "", "."
+        )
       } else {
         ""
       }
       warning("sfm(model_name = \"", model_name, "\"): the optimizer stopped at a ",
-        "point that is not a maximum. ", if (isTRUE(.st$polished)) paste0(
-          "A polish gained ", signif(.st$gain, 3), " in log-likelihood but did ",
-          "not reach one") else "A polish from it did not improve it",
+        "point that is not a maximum. ", if (isTRUE(.st$polished)) {
+          paste0(
+            "A polish gained ", signif(.st$gain, 3), " in log-likelihood but did ",
+            "not reach one"
+          )
+        } else {
+          "A polish from it did not improve it"
+        },
         "; ", .dtxt, ". The estimates and standard errors are not ",
         "those of an MLE.", .btxt, " Refit ",
         "from other starting values via `start_val`, and inspect $stationarity.",
@@ -2245,7 +2326,8 @@ sfm <- function(formula,
       !.corner_adopted) {
       .se_chk <- out["st_err", ]
       .se_chk[.se_bound] <- 0
-      .sm <- .se_missing_report(.se_chk, colnames(out), opt$hessian,
+      .sm <- .se_missing_report(
+        .se_chk, colnames(out), opt$hessian,
         paste0("sfm(model_name = \"", model_name, "\"): ")
       )
       if (!is.null(.sm)) {
@@ -2259,14 +2341,17 @@ sfm <- function(formula,
       warning("sfm(model_name = \"", model_name, "\"): ",
         paste(results$se_at_bound, collapse = ", "), " lies on its lower bound, ",
         "so it has no standard error. The other standard errors are conditional ",
-        "on it. Inspect $se_at_bound.", call. = FALSE)
+        "on it. Inspect $se_at_bound.",
+        call. = FALSE
+      )
     }
 
     ## The variance-determinant block, kept so marginal_effects() can report d
     ## E[u]/d z and d Var[u]/d z without re-deriving the design matrix from.
     if (model_name %in% c("NHN_Z", "NE_Z") && isTRUE(n_z_vars > 0)) {
       Zm <- tryCatch(as.matrix(data.frame(subset(data, select = z_vars))),
-                     error = function(e) NULL)
+        error = function(e) NULL
+      )
       ## data.frame() mangles names such as I(k^2); keep the formula's.
       if (!is.null(Zm) && ncol(Zm) == length(z_vars)) colnames(Zm) <- z_vars
       dl <- tryCatch(opt$par[(n_x_vars + 2):length(opt$par)], error = function(e) NULL)

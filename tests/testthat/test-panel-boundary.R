@@ -20,18 +20,23 @@ test_that("GTRE reports a collapsed persistent scale, in both directions", {
   ## on seed 1005 the boundary fit beats the TRUE parameter vector by 3.66 log
   ## units. See notes/sigh_investigation_2026-08-29.md.
   grab <- function(seed) {
-    d <- data_gen_p(t = 6, N = 200, rand = seed, sig_u = 1, sig_v = 0.3,
-                    sig_r = 0.2, sig_h = 0.4, cons = 0.5, beta1 = 0.5,
-                    beta2 = 0.5)
+    d <- data_gen_p(
+      t = 6, N = 200, rand = seed, sig_u = 1, sig_v = 0.3,
+      sig_r = 0.2, sig_h = 0.4, cons = 0.5, beta1 = 0.5,
+      beta2 = 0.5
+    )
     pd <- plm::pdata.frame(as.data.frame(d), index = c("name", "year"))
     w <- character(0)
     f <- withCallingHandlers(
-      psfm(y_gtre ~ x1 + x2, "GTRE", pd, individual = "name",
-           halton_num = 50, rand.gtre = 7L, estimator = "sml"),
+      psfm(y_gtre ~ x1 + x2, "GTRE", pd,
+        individual = "name",
+        halton_num = 50, rand.gtre = 7L, estimator = "sml"
+      ),
       warning = function(x) {
         w <<- c(w, conditionMessage(x))
         invokeRestart("muffleWarning")
-      })
+      }
+    )
     list(fit = f, warns = w)
   }
 
@@ -52,12 +57,16 @@ test_that("GTRE reports a collapsed persistent scale, in both directions", {
 
 test_that("the warning explains that the boundary can be the correct MLE", {
   skip_on_cran()
-  d <- data_gen_p(t = 6, N = 200, rand = 1005, sig_u = 1, sig_v = 0.3,
-                  sig_r = 0.2, sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5)
+  d <- data_gen_p(
+    t = 6, N = 200, rand = 1005, sig_u = 1, sig_v = 0.3,
+    sig_r = 0.2, sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5
+  )
   pd <- plm::pdata.frame(as.data.frame(d), index = c("name", "year"))
   expect_warning(
-    psfm(y_gtre ~ x1 + x2, "GTRE", pd, individual = "name", halton_num = 50,
-         rand.gtre = 7L, estimator = "sml"),
+    psfm(y_gtre ~ x1 + x2, "GTRE", pd,
+      individual = "name", halton_num = 50,
+      rand.gtre = 7L, estimator = "sml"
+    ),
     "CORRECT maximum likelihood estimate"
   )
 })
@@ -69,22 +78,29 @@ test_that("psfm_bootstrap warns when bootstrapping a boundary fit", {
   ## and the bootstrap is inconsistent on the boundary of the parameter space
   ## regardless. The interval would understate the uncertainty in the
   ## persistent split rather than represent it.
-  d <- data_gen_p(t = 6, N = 200, rand = 1005, sig_u = 1, sig_v = 0.3,
-                  sig_r = 0.2, sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5)
+  d <- data_gen_p(
+    t = 6, N = 200, rand = 1005, sig_u = 1, sig_v = 0.3,
+    sig_r = 0.2, sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5
+  )
   pd <- plm::pdata.frame(as.data.frame(d), index = c("name", "year"))
   f <- suppressWarnings(
-    psfm(y_gtre ~ x1 + x2, "GTRE", pd, individual = "name", halton_num = 50,
-         rand.gtre = 7L, estimator = "sml"))
+    psfm(y_gtre ~ x1 + x2, "GTRE", pd,
+      individual = "name", halton_num = 50,
+      rand.gtre = 7L, estimator = "sml"
+    )
+  )
   expect_true(isTRUE(f$sigh_at_bound))
 
   w <- character(0)
   invisible(withCallingHandlers(
     try(psfm_bootstrap(f, B = 2, numCores = 1, individual = "name"),
-        silent = TRUE),
+      silent = TRUE
+    ),
     warning = function(x) {
       w <<- c(w, conditionMessage(x))
       invokeRestart("muffleWarning")
-    }))
+    }
+  ))
   expect_true(any(grepl("persistent scale on the zero boundary", w)))
 })
 
@@ -99,17 +115,22 @@ test_that("psfm_bootstrap warns when bootstrapping a boundary fit", {
 ## ---------------------------------------------------------------------------
 
 fml_fit <- function(seed, sig_r = 0.2, sig_h = 0.4) {
-  d <- data_gen_p(t = 10, N = 100, rand = seed, sig_u = 1, sig_v = 0.3,
-                  sig_r = sig_r, sig_h = sig_h, cons = 0.5, beta1 = 0.5,
-                  beta2 = 0.5)
+  d <- data_gen_p(
+    t = 10, N = 100, rand = seed, sig_u = 1, sig_v = 0.3,
+    sig_r = sig_r, sig_h = sig_h, cons = 0.5, beta1 = 0.5,
+    beta2 = 0.5
+  )
   w <- character(0)
   f <- withCallingHandlers(
-    psfm(y_gtre ~ x1 + x2, "GTRE", as.data.frame(d), individual = "name",
-         estimator = "fiml"),
+    psfm(y_gtre ~ x1 + x2, "GTRE", as.data.frame(d),
+      individual = "name",
+      estimator = "fiml"
+    ),
     warning = function(x) {
       w <<- c(w, conditionMessage(x))
       invokeRestart("muffleWarning")
-    })
+    }
+  )
   list(fit = f, warns = w)
 }
 
@@ -162,11 +183,13 @@ test_that("the boundary reporter flags and explains a collapsed sigr", {
   w <- character(0)
   res <- withCallingHandlers(
     sfa:::.report_panel_boundary(list(), "GTRE_FML",
-                                 sig_h = 0.52, sig_r = 1.1e-06, ref = 1.04),
+      sig_h = 0.52, sig_r = 1.1e-06, ref = 1.04
+    ),
     warning = function(x) {
       w <<- c(w, conditionMessage(x))
       invokeRestart("muffleWarning")
-    })
+    }
+  )
   expect_true(isTRUE(res$sigr_at_bound))
   expect_false(isTRUE(res$sigh_at_bound))
   expect_true(any(grepl("sigr has collapsed", w)))
@@ -179,11 +202,13 @@ test_that("the boundary reporter flags and explains a collapsed sigr", {
   w2 <- character(0)
   res2 <- withCallingHandlers(
     sfa:::.report_panel_boundary(list(), "GTRE",
-                                 sig_h = 9.1e-04, sig_r = 0.31, ref = 1.04),
+      sig_h = 9.1e-04, sig_r = 0.31, ref = 1.04
+    ),
     warning = function(x) {
       w2 <<- c(w2, conditionMessage(x))
       invokeRestart("muffleWarning")
-    })
+    }
+  )
   expect_true(isTRUE(res2$sigh_at_bound))
   expect_false(isTRUE(res2$sigr_at_bound))
   expect_true(any(grepl("sigh has collapsed", w2)))
@@ -191,7 +216,9 @@ test_that("the boundary reporter flags and explains a collapsed sigr", {
 
   ## An interior fit sets both flags to FALSE and warns about neither.
   expect_silent(res3 <- sfa:::.report_panel_boundary(
-    list(), "GTRE_FML", sig_h = 0.40, sig_r = 0.20, ref = 1.04))
+    list(), "GTRE_FML",
+    sig_h = 0.40, sig_r = 0.20, ref = 1.04
+  ))
   expect_false(res3$sigh_at_bound)
   expect_false(res3$sigr_at_bound)
 })
@@ -223,18 +250,24 @@ test_that("psfm_bootstrap accepts a fit from the default estimator", {
   ## psfm(model_name = "GTRE") returns "GTRE_FML", which psfm_bootstrap()
   ## rejected outright -- so the natural two-line sequence (fit, then
   ## bootstrap) failed on the default path.
-  d <- data_gen_p(t = 6, N = 40, rand = 11, sig_u = 1, sig_v = 0.3,
-                  sig_r = 0.2, sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5)
+  d <- data_gen_p(
+    t = 6, N = 40, rand = 11, sig_u = 1, sig_v = 0.3,
+    sig_r = 0.2, sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5
+  )
   f <- suppressWarnings(
-    psfm(y_gtre ~ x1 + x2, "GTRE", as.data.frame(d), individual = "name",
-         estimator = "fiml"))
+    psfm(y_gtre ~ x1 + x2, "GTRE", as.data.frame(d),
+      individual = "name",
+      estimator = "fiml"
+    )
+  )
   expect_identical(f$model_name, "GTRE_FML")
 
   ## No `inefdec` here on purpose: psfm() defaults it to TRUE and never asked
   ## the user about it, so psfm_bootstrap() must recover it from the fit
   ## rather than demand it back.
   b <- suppressWarnings(
-    psfm_bootstrap(f, BOOT = 2, numCores = 1, individual = "name"))
+    psfm_bootstrap(f, BOOT = 2, numCores = 1, individual = "name")
+  )
   ## The FIML layout is (beta..., sigr, sigv, sigh, sigu), so the bootstrap
   ## must carry one column per parameter, named from this model's own $out --
   ## reading the GTRE row order here would silently mislabel every column.
@@ -256,26 +289,36 @@ test_that("psfm_bootstrap recovers inefdec from the fit rather than demanding it
   ## it WRONG, and bootstrapping a cost frontier against a production fit is a
   ## silent error, not a loud one.
   d <- as.data.frame(
-    data_gen_p(t = 6, N = 40, rand = 11, sig_u = 1, sig_v = 0.3, sig_r = 0.2,
-               sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5))
+    data_gen_p(
+      t = 6, N = 40, rand = 11, sig_u = 1, sig_v = 0.3, sig_r = 0.2,
+      sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5
+    )
+  )
 
   ## Cost frontier: the fit NAMES inefdec = FALSE, so the bootstrap must pick
   ## that up. Getting it wrong would resample from a differently oriented
   ## frontier and report perfectly ordinary-looking intervals.
   g <- suppressWarnings(
-    psfm(c_gtre ~ x1 + x2, "GTRE", d, individual = "name",
-         estimator = "fiml", inefdec = FALSE))
+    psfm(c_gtre ~ x1 + x2, "GTRE", d,
+      individual = "name",
+      estimator = "fiml", inefdec = FALSE
+    )
+  )
   expect_true("inefdec" %in% names(as.list(g$call)))
   bg <- suppressWarnings(
-    psfm_bootstrap(g, BOOT = 2, numCores = 1, individual = "name"))
+    psfm_bootstrap(g, BOOT = 2, numCores = 1, individual = "name")
+  )
   expect_equal(nrow(bg$boot_par), 2L)
 
   ## The other required arguments now say which one is missing, in place of an
   ## error from inside the cluster.
   f <- suppressWarnings(
-    psfm(y_gtre ~ x1 + x2, "GTRE", d, individual = "name", estimator = "fiml"))
-  expect_error(psfm_bootstrap(f, BOOT = 2, individual = "name"),
-               "`numCores` has no default")
+    psfm(y_gtre ~ x1 + x2, "GTRE", d, individual = "name", estimator = "fiml")
+  )
+  expect_error(
+    psfm_bootstrap(f, BOOT = 2, individual = "name"),
+    "`numCores` has no default"
+  )
 })
 
 test_that("print() and summary() say when a scale is on the boundary", {
@@ -284,15 +327,19 @@ test_that("print() and summary() say when a scale is on the boundary", {
   ## session, or a loop that suppressed warnings -- which is exactly why the
   ## printed output has to carry it.
   fake <- structure(
-    list(out = matrix(0, 1, 3), formula = y ~ x, total_time = "0s",
-         sigh_at_bound = TRUE, sigr_at_bound = FALSE),
-    class = "sfareg")
+    list(
+      out = matrix(0, 1, 3), formula = y ~ x, total_time = "0s",
+      sigh_at_bound = TRUE, sigr_at_bound = FALSE
+    ),
+    class = "sfareg"
+  )
   expect_output(sfa:::.sfa_report_boundary(fake), "sigh is on the zero boundary")
   expect_output(sfa:::.sfa_report_boundary(fake), "sigr has absorbed its variance")
   expect_output(sfa:::.sfa_report_boundary(fake), "absorbed its mean")
 
   ## The other direction names the other scale, not the same one twice.
-  fake$sigh_at_bound <- FALSE; fake$sigr_at_bound <- TRUE
+  fake$sigh_at_bound <- FALSE
+  fake$sigr_at_bound <- TRUE
   expect_output(sfa:::.sfa_report_boundary(fake), "sigr is on the zero boundary")
   expect_output(sfa:::.sfa_report_boundary(fake), "sigh has absorbed its variance")
 

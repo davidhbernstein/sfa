@@ -54,7 +54,9 @@
 .cw_par_names <- function(model_name) {
   switch(model_name,
     "NHN" = c("lambda", "sigma"),
-    "NE" = , "NR" = , "NGE" = c("sigv", "sigu"),
+    "NE" = ,
+    "NR" = ,
+    "NGE" = c("sigv", "sigu"),
     ## Refused: a symmetric u leaves the moments uninformative (A93).
     "NU" = stop("cw_test(): not available for model_name = \"NU\". A uniform ",
       "inefficiency is symmetric, so the third central moment of the composed ",
@@ -183,9 +185,11 @@ cw_test <- function(x, model_name = NULL, tau = 1,
   th <- fitm$theta
   par <- .cw_build_par(model_name, th)
 
-  th_fun <- function(t) .cw_theory(model_name, .cw_build_par(model_name, t),
-    taus = tau, kmax = 3L, n_nodes = n_nodes
-  )
+  th_fun <- function(t) {
+    .cw_theory(model_name, .cw_build_par(model_name, t),
+      taus = tau, kmax = 3L, n_nodes = n_nodes
+    )
+  }
   TT <- th_fun(th)
 
   ## psi_1 and psi_2 at the estimate.

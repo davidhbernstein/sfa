@@ -27,9 +27,11 @@ test_that(".log_row_sum_exp() gives the pmax() form's doubles", {
   M[sample(length(M), 500)] <- -Inf
   M[7, ] <- -Inf
   M[9, 3] <- Inf
-  Ms <- list(M, matrix(rnorm(60), 6, dimnames = list(letters[1:6], NULL)),
+  Ms <- list(
+    M, matrix(rnorm(60), 6, dimnames = list(letters[1:6], NULL)),
     matrix(c(1, NA, 3, 4, NaN, 6), 2), matrix(1:12, 3), matrix(numeric(0), 0, 3),
-    as.data.frame(matrix(rnorm(20), 4)), rnorm(5))
+    as.data.frame(matrix(rnorm(20), 4)), rnorm(5)
+  )
   for (A in Ms) expect_identical(sfa:::.log_row_sum_exp(A), .old_lrse(A))
 })
 

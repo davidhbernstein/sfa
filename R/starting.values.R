@@ -63,7 +63,8 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
   .moment_start <- local({
     mm <- tryCatch(stats::model.matrix(plm_lm), error = function(e) NULL)
     yy <- tryCatch(stats::model.response(stats::model.frame(plm_lm)),
-                   error = function(e) NULL)
+      error = function(e) NULL
+    )
     if (is.null(mm) || is.null(yy)) {
       NULL
     } else {
@@ -83,7 +84,8 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
   .tsl_start <- local({
     mm <- tryCatch(stats::model.matrix(plm_lm), error = function(e) NULL)
     yy <- tryCatch(stats::model.response(stats::model.frame(plm_lm)),
-                   error = function(e) NULL)
+      error = function(e) NULL
+    )
     if (is.null(mm) || is.null(yy)) {
       NULL
     } else {
@@ -91,8 +93,10 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
       if (is.null(cf) || isTRUE(cf$wrong_skew) || !is.finite(cf$sigma_u) || cf$sigma_u <= 0) {
         NULL
       } else {
-        sv_tsl <- sqrt(max(abs(unname(cf$moments[["m2"]]) - cf$sigma_u^2),
-                           .SFA_CONSTANTS$MIN_POSITIVE))
+        sv_tsl <- sqrt(max(
+          abs(unname(cf$moments[["m2"]]) - cf$sigma_u^2),
+          .SFA_CONSTANTS$MIN_POSITIVE
+        ))
         list(sigma_u = cf$sigma_u, sigma_v = sv_tsl, eu = cf$eu)
       }
     }
@@ -102,8 +106,10 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
     if (is.na(beta_0_st)) {
       unname(c(.tsl_start$sigma_v, .tsl_start$sigma_u, 1, beta_hat))
     } else {
-      unname(c(.tsl_start$sigma_v, .tsl_start$sigma_u, 1,
-               beta_0_st + inefdec_n * .tsl_start$eu, beta_hat))
+      unname(c(
+        .tsl_start$sigma_v, .tsl_start$sigma_u, 1,
+        beta_0_st + inefdec_n * .tsl_start$eu, beta_hat
+      ))
     }
   } else if (is.na(beta_0_st)) {
     unname(c(sigma_v, sigma_u, 1, beta_hat))
@@ -116,8 +122,10 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
     if (is.na(beta_0_st)) {
       unname(c(.moment_start$sigma_v, .moment_start$sigma_u, 0.5, beta_hat))
     } else {
-      unname(c(.moment_start$sigma_v, .moment_start$sigma_u, 0.5,
-               beta_0_st + inefdec_n * .moment_start$eu, beta_hat))
+      unname(c(
+        .moment_start$sigma_v, .moment_start$sigma_u, 0.5,
+        beta_0_st + inefdec_n * .moment_start$eu, beta_hat
+      ))
     }
   } else if (is.na(beta_0_st)) {
     unname(c(sigma_v, sigma_u, 0.5, beta_hat))
@@ -166,8 +174,10 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
     start_v <- start_v_nez
     out <- matrix(0, nrow = 3, ncol = length(start_v))
     ## The z segment parameterises sigma_u and carries its OWN intercept.
-    colnames(out) <- c("sigma_v", c(names(plm_lm$coefficients)),
-                       paste0("Zu.", z_vars))
+    colnames(out) <- c(
+      "sigma_v", c(names(plm_lm$coefficients)),
+      paste0("Zu.", z_vars)
+    )
     lower_bob <- c(.Machine$double.eps, rep(-.Machine$double.xmax^.1, length(start_v[-c(1)])))
   }
   ## LATENT CLASS.
@@ -207,7 +217,8 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
       ## Degenerate residual distribution: fall back to an even split of the
       ## ranks, which always yields J non-empty groups.
       cut(rank(e_lc, ties.method = "first"),
-        breaks = .J, labels = FALSE, include.lowest = TRUE)
+        breaks = .J, labels = FALSE, include.lowest = TRUE
+      )
     } else {
       cut(e_lc, breaks = qs, labels = FALSE, include.lowest = TRUE)
     }
@@ -263,8 +274,10 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
     start_v <- start_v_zisfz
     out <- matrix(0, nrow = 3, ncol = length(start_v))
     ## Same collision as NHN_Z/NE_Z above (gap A80).
-    colnames(out) <- c("sigv", "sigu", c(names(plm_lm$coefficients)),
-                       paste0("Zgamma.", z_vars))
+    colnames(out) <- c(
+      "sigv", "sigu", c(names(plm_lm$coefficients)),
+      paste0("Zgamma.", z_vars)
+    )
     lower_bob <- c(rep(.Machine$double.eps, 2), rep(-Inf, n_x_vars + n_z_vars))
   }
   ## "NB" is estimated by corrected OLS only.
@@ -322,8 +335,10 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
       unname(c(sv_st, su_st, 30, 2, 1, beta_0, beta_hat))
     }
     out <- matrix(0, nrow = 3, ncol = length(start_v))
-    colnames(out) <- c("sigv", "sigu", "nu", "psi", "tau",
-      c(names(plm_lm$coefficients)))
+    colnames(out) <- c(
+      "sigv", "sigu", "nu", "psi", "tau",
+      c(names(plm_lm$coefficients))
+    )
     lower_bob <- c(rep(.Machine$double.eps, 5), rep(-Inf, n_x_vars))
   }
   if (model_name %in% c("NU", "NGE")) {
@@ -401,8 +416,10 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
     start_v <- start_val
   }
 
-  units <- .start_cs_units(colnames(out), model_name, plm_lm, uy,
-    if (isTRUE(n_z_vars > 0)) z_vars, data_orig)
+  units <- .start_cs_units(
+    colnames(out), model_name, plm_lm, uy,
+    if (isTRUE(n_z_vars > 0)) z_vars, data_orig
+  )
   rownames(out) <- c("par", "st_err", "t-val")
 
   results <- list(
@@ -426,15 +443,18 @@ start_cs <- function(formula_x, data_orig, x_vars_vec, intercept, model_name, n_
 ## scales in the response's, frontier coefficients by regressor, the rest 1.
 .start_cs_units <- function(nms, model_name, plm_lm, uy, z_vars, data) {
   u <- rep(1, length(nms))
-  scale_nm <- c("sigma_v", "sigv", if (model_name != "NLN") "sigu", "sigma", "theta",
-    if (model_name == "NTN") "mu")
+  scale_nm <- c(
+    "sigma_v", "sigv", if (model_name != "NLN") "sigu", "sigma", "theta",
+    if (model_name == "NTN") "mu"
+  )
   base <- sub("_class[0-9]+$", "", nms)
   X <- stats::model.matrix(plm_lm)
   k <- ncol(X)
   ub <- .unit_beta(X, uy)
   ## The frontier block(s), found by position: a regressor may be called "mu".
-  hit <- which(vapply(seq_len(max(length(nms) - k + 1L, 0L)), function(i)
-    identical(base[i:(i + k - 1L)], colnames(X)), logical(1)))
+  hit <- which(vapply(seq_len(max(length(nms) - k + 1L, 0L)), function(i) {
+    identical(base[i:(i + k - 1L)], colnames(X))
+  }, logical(1)))
   in_b <- integer(0)
   for (i in hit) {
     u[i:(i + k - 1L)] <- ub
@@ -690,7 +710,8 @@ lower.start <- function(start_v, model_name, differ) {
     pos <- attr(start_v, "lcm_pos")
     if (is.null(pos)) {
       stop("lower.start(): LCM start_v is missing its `lcm_pos` attribute.",
-        call. = FALSE)
+        call. = FALSE
+      )
     }
     lower1 <- ifelse(pos, .0000001, start_v - differ)
   }

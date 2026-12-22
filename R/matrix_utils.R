@@ -114,7 +114,9 @@
 ## Coordinates within optim()'s Hessian stencil of a finite lower bound:
 ## optimHess() steps ndeps = 1e-3 twice, so its differences reach 2e-3 below.
 .hessian_stencil_at_bound <- function(par, lower, ndeps = 1e-3, units = NULL) {
-  if (length(lower) != length(par)) return(rep(FALSE, length(par)))
+  if (length(lower) != length(par)) {
+    return(rep(FALSE, length(par)))
+  }
   if (!is.null(units)) ndeps <- ndeps * units
   is.finite(lower) & (par - lower) <= 2 * ndeps
 }
@@ -122,7 +124,9 @@
 ## solve(), in the parameters' units where opt.optim() recorded any, so that
 ## very different units alone do not make a Hessian look singular.
 .solve_hessian <- function(h, units = attr(h, "units")) {
-  if (is.null(units)) return(solve(h))
+  if (is.null(units)) {
+    return(solve(h))
+  }
   uu <- outer(units, units)
   solve(h * uu) * uu
 }
@@ -385,12 +389,21 @@
 ## by 10-node Gauss-Legendre on panels doubling out from the log-concave integrand's mode.
 .log_mvn_cdf_rank1_panels <- function(upper, c, gl) {
   upper <- as.numeric(upper)
-  if (length(upper) == 0L) return(0)
-  if (c < 1e-14) return(sum(pnorm(upper, log.p = TRUE)))
+  if (length(upper) == 0L) {
+    return(0)
+  }
+  if (c < 1e-14) {
+    return(sum(pnorm(upper, log.p = TRUE)))
+  }
   sc <- sqrt(c)
-  g <- function(z) stats::dnorm(z, log = TRUE) +
-    if (length(z) == 1L) sum(stats::pnorm(upper - sc * z, log.p = TRUE)) else
-      colSums(matrix(stats::pnorm(outer(upper, sc * z, "-"), log.p = TRUE), nrow = length(upper)))
+  g <- function(z) {
+    stats::dnorm(z, log = TRUE) +
+      if (length(z) == 1L) {
+        sum(stats::pnorm(upper - sc * z, log.p = TRUE))
+      } else {
+        colSums(matrix(stats::pnorm(outer(upper, sc * z, "-"), log.p = TRUE), nrow = length(upper)))
+      }
+  }
   z <- 0
   for (it in 1:100) {
     x <- upper - sc * z
@@ -413,10 +426,12 @@
     if (length(k)) k[1L] else 60L
   }, 1L)
   zz <- ww <- NULL
-  for (sd in 1:2) for (j in seq_len(J[sd])) {
-    w <- s * 2^(j - 1)
-    zz <- c(zz, z + c(-1, 1)[sd] * (w - s + w * gl$nodes))
-    ww <- c(ww, w * gl$weights)
+  for (sd in 1:2) {
+    for (j in seq_len(J[sd])) {
+      w <- s * 2^(j - 1)
+      zz <- c(zz, z + c(-1, 1)[sd] * (w - s + w * gl$nodes))
+      ww <- c(ww, w * gl$weights)
+    }
   }
   L <- g(zz) + log(ww)
   m <- max(L)
@@ -748,7 +763,8 @@
     ord <- order(.ki, .kt)
     if (!identical(ord, seq_len(nrow(data)))) {
       data <- data[ord, , drop = FALSE]
-      message("psfm(): the rows were sorted by `", individual, "`",
+      message(
+        "psfm(): the rows were sorted by `", individual, "`",
         if (has_time) paste0(" and `", time, "`") else "",
         ". Efficiency scores and residuals follow the rows of $data on the fit, ",
         "not the order of the data supplied."
@@ -775,7 +791,8 @@
   ## pdata.frame() sorts by the index, and every per-row result follows it.
   same <- function(v) identical(as.character(out[[v]]), as.character(data[[v]]))
   if (nrow(out) == nrow(data) && !(same(individual) && (!has_time || same(time)))) {
-    message("psfm(): the rows were sorted by `", individual, "`",
+    message(
+      "psfm(): the rows were sorted by `", individual, "`",
       if (has_time) paste0(" and `", time, "`") else "",
       ". Efficiency scores and residuals follow the rows of $data on the fit, ",
       "not the order of the data supplied."
@@ -859,15 +876,17 @@
   }
 
   raw <- switch(sim_type,
-    "halton"  = randtoolbox::halton(n_need + burn, dim = dim, start = 1, normal = FALSE),
-    "sobol"   = randtoolbox::sobol(n_need + burn, dim = dim, scrambling = scrambling,
-                                   seed = if (is.null(seed)) 4711L else as.integer(seed),
-                                   normal = FALSE, init = TRUE),
-    "torus"   = if (is.null(prime)) {
-                  randtoolbox::torus(n_need + burn, dim = dim, normal = FALSE)
-                } else {
-                  randtoolbox::torus(n_need + burn, dim = dim, prime = prime, normal = FALSE)
-                },
+    "halton" = randtoolbox::halton(n_need + burn, dim = dim, start = 1, normal = FALSE),
+    "sobol" = randtoolbox::sobol(n_need + burn,
+      dim = dim, scrambling = scrambling,
+      seed = if (is.null(seed)) 4711L else as.integer(seed),
+      normal = FALSE, init = TRUE
+    ),
+    "torus" = if (is.null(prime)) {
+      randtoolbox::torus(n_need + burn, dim = dim, normal = FALSE)
+    } else {
+      randtoolbox::torus(n_need + burn, dim = dim, prime = prime, normal = FALSE)
+    },
     "uniform" = matrix(stats::runif((n_need + burn) * dim), ncol = dim)
   )
   raw <- matrix(as.numeric(raw), ncol = dim)
@@ -923,10 +942,12 @@
   tgt <- colnames(out)
   src <- from$out
   if (is.null(tgt) || length(tgt) != length(start_v) ||
-      is.null(src) || is.null(rownames(src)) || !("par" %in% colnames(src))) {
+    is.null(src) || is.null(rownames(src)) || !("par" %in% colnames(src))) {
     warning("start_from: could not read parameter names from one of the two ",
       "fits, so the supplied fit was ignored and the default starting values ",
-      "were used.", call. = FALSE)
+      "were used.",
+      call. = FALSE
+    )
     return(start_v)
   }
 
@@ -938,14 +959,18 @@
     warning("start_from: the fitted ", from$model_name, " model shares no ",
       "parameter NAMES with ", model_name, " (", paste(tgt, collapse = ", "),
       "), so nothing could be carried over and the default starting values ",
-      "were used.", call. = FALSE)
+      "were used.",
+      call. = FALSE
+    )
     return(start_v)
   }
   start_v[match(hit, tgt)] <- vals[hit]
   if (!quiet) {
-    message("start_from: carried ", length(hit), " of ", length(tgt),
+    message(
+      "start_from: carried ", length(hit), " of ", length(tgt),
       " starting values from the ", from$model_name, " fit (",
-      paste(hit, collapse = ", "), ").")
+      paste(hit, collapse = ", "), ")."
+    )
   }
   start_v
 }
@@ -953,12 +978,16 @@
 ## Truncated-normal posterior of u at moment-based (COLS, CMLE) estimates of an
 ## NHN or NE model; NULL for other models or a zero inefficiency scale.
 .cols_u_posterior <- function(model_name, eps, sigma_u, sigma_v) {
-  if (!(model_name %in% c("NHN", "NE")) || !(sigma_u > 0)) return(NULL)
+  if (!(model_name %in% c("NHN", "NE")) || !(sigma_u > 0)) {
+    return(NULL)
+  }
   s2u <- sigma_u^2
   s2v <- sigma_v^2
   if (model_name == "NHN") {
-    list(mu_star = -eps * s2u / (s2u + s2v),
-      sigma_star = rep_len(sigma_u * sigma_v / sqrt(s2u + s2v), length(eps)))
+    list(
+      mu_star = -eps * s2u / (s2u + s2v),
+      sigma_star = rep_len(sigma_u * sigma_v / sqrt(s2u + s2v), length(eps))
+    )
   } else {
     list(mu_star = -eps - s2v / sigma_u, sigma_star = rep_len(sigma_v, length(eps)))
   }
@@ -1262,8 +1291,10 @@
   eg <- eigen(.safe_symmetrize(L), symmetric = TRUE)
   top <- max(eg$values)
   if (!(top > 0) || min(eg$values) < -tol_rel * top) {
-    stop(sprintf("%s: the posterior covariance is not positive definite (smallest eigenvalue %.3g, largest %.3g).",
-      name, min(eg$values), top), call. = FALSE)
+    stop(sprintf(
+      "%s: the posterior covariance is not positive definite (smallest eigenvalue %.3g, largest %.3g).",
+      name, min(eg$values), top
+    ), call. = FALSE)
   }
   R <- .safe_symmetrize(eg$vectors %*% (pmax(eg$values, floor_rel * top) * t(eg$vectors)))
   if (!ok(R)) {
@@ -1335,8 +1366,11 @@
   nm[nm == "(Intercept x)"] <- "(Intercept)" ## psfm("TRE_Z"), ("GTRE_Z")
   runs <- function(cc) {
     k <- length(cc)
-    if (!k || length(nm) < k) return(integer(0))
-    Filter(function(i) identical(nm[i - 1L + seq_len(k)], cc),
+    if (!k || length(nm) < k) {
+      return(integer(0))
+    }
+    Filter(
+      function(i) identical(nm[i - 1L + seq_len(k)], cc),
       seq_len(length(nm) - k + 1L)
     )
   }
@@ -1502,7 +1536,8 @@
 ## One RHS part of a formula, as text.
 .sfa_rhs_text <- function(f, k) {
   paste(deparse(stats::formula(f, lhs = 0, rhs = k)[[2L]], width.cutoff = 500L),
-        collapse = " ")
+    collapse = " "
+  )
 }
 
 .sfa_splice_het_formula <- function(formula, model_name, het, entry) {
@@ -1521,7 +1556,9 @@
       m <- .sfa_het_models_for(a)
       paste0("`", a, "`", if (length(m)) {
         paste0(" is for model_name ", paste(dQuote(m), collapse = ", "))
-      } else " is not a determinant argument")
+      } else {
+        " is not a determinant argument"
+      })
     }, character(1))
     stop(entry, "(): ", paste(msg, collapse = "; "), ", not ",
       dQuote(model_name), ". A determinant argument is accepted exactly where ",
@@ -1534,7 +1571,9 @@
   for (a in names(given)) {
     if (!inherits(given[[a]], "formula") || length(given[[a]]) != 2L) {
       stop(entry, "(): `", a, "` must be a one-sided formula, as in `", a,
-        " = ~ z1 + z2`.", call. = FALSE)
+        " = ~ z1 + z2`.",
+        call. = FALSE
+      )
     }
   }
 
@@ -1548,7 +1587,9 @@
     if (n_parts >= slots[[a]] + 1L) {
       stop(entry, "(): the determinants of this block are given twice, once in ",
         "`formula` as pipe segment ", slots[[a]], " and once by `", a,
-        "`. Give it once.", call. = FALSE)
+        "`. Give it once.",
+        call. = FALSE
+      )
     }
   }
 
@@ -1578,8 +1619,10 @@
 ## What to write instead, when a formula has a pipe segment the model cannot use
 ## but a sibling model or a named argument can. "" when there is no such call.
 .pipe_fix_hint <- function(f, model_name, rhs_parts) {
-  twin <- c(NHN = "NHN_Z", NE = "NE_Z", ZISF = "ZISF_Z", LCM = "LCM_Z",
-            TRE = "TRE_Z", GTRE = "GTRE_Z")
+  twin <- c(
+    NHN = "NHN_Z", NE = "NE_Z", ZISF = "ZISF_Z", LCM = "LCM_Z",
+    TRE = "TRE_Z", GTRE = "GTRE_Z"
+  )
   max_twin <- if (identical(model_name, "GTRE")) 3L else 2L
   if (rhs_parts > max_twin || !model_name %in% c(names(twin), "NTN")) {
     return("")
@@ -1588,21 +1631,27 @@
   out <- character(0)
   if (model_name %in% names(twin)) {
     what <- switch(model_name,
-      NHN = , NE = , TRE = "sigma_u",
+      NHN = ,
+      NE = ,
+      TRE = "sigma_u",
       ZISF = "the probability of full efficiency",
       LCM = "the class probabilities",
       GTRE = "sigma_u and, in a third part, sigma_h"
     )
-    out <- paste0("For determinants of ", what, ", keep the formula and use model_name = \"",
-                  twin[[model_name]], "\".")
+    out <- paste0(
+      "For determinants of ", what, ", keep the formula and use model_name = \"",
+      twin[[model_name]], "\"."
+    )
   }
   if (model_name == "NTN") {
     out <- paste0("For determinants of sigma_u, drop the pipe and use uhet = ~ ", z, ".")
   }
   if (model_name %in% c("NHN", "NE", "NTN")) {
-    out <- c(out, paste0("For determinants of the mean of inefficiency (Battese and Coelli 1995, ",
-                         "the meaning of frontier's pipe), drop the pipe and use ",
-                         "model_name = \"NTN\" with muhet = ~ ", z, "."))
+    out <- c(out, paste0(
+      "For determinants of the mean of inefficiency (Battese and Coelli 1995, ",
+      "the meaning of frontier's pipe), drop the pipe and use ",
+      "model_name = \"NTN\" with muhet = ~ ", z, "."
+    ))
   }
   paste0("\n", paste(out, collapse = "\n"))
 }
@@ -1613,29 +1662,28 @@
   ## = 2 parts, 2 pipes = 3 parts, 0 pipes = 1 part
   max_parts_map <- c(
     # --- 0 Pipes Allowed (1 Part) ---
-    "TFE"        = 1,     "TFE_WMLE"   = 1,   "GTRE_SEQ1"     = 1,
-    "GTRE_SEQ2"  = 1,     "SSFE"       = 1,   "PL80"          = 1,
-    "BC92"       = 1,     "K1990"      = 1,   "K1990modified" = 1,
-    "PL80_MVTN"  = 1,
-    "NR"         = 1,     "THT"        = 1,   "NTN"           = 1,
-    "NG"         = 1,     "ZISF"       = 1,   "NNAK"          = 1,
-    "LCM"        = 1,    "LCM_CN"     = 1,
-    "NHN"        = 1,     "NE"         = 1,   "NU"            = 1,
-    "NGE"        = 1,     "NLN"        = 1,   "NW"            = 1,
-    "tHN"        = 1,     "TSL"        = 1,   "NB"            = 1,
-    "NGB2"       = 1,
-    "TRE"        = 1,     "GTRE"       = 1,   "GTRE_FML"      = 1,
-
-    "CSS"        = 1,     "LS"         = 1,
-    "SSRE"       = 1,     "SSCRE"      = 1,   "KSS"           = 1,
+    "TFE" = 1, "TFE_WMLE" = 1, "GTRE_SEQ1" = 1,
+    "GTRE_SEQ2" = 1, "SSFE" = 1, "PL80" = 1,
+    "BC92" = 1, "K1990" = 1, "K1990modified" = 1,
+    "PL80_MVTN" = 1,
+    "NR" = 1, "THT" = 1, "NTN" = 1,
+    "NG" = 1, "ZISF" = 1, "NNAK" = 1,
+    "LCM" = 1, "LCM_CN" = 1,
+    "NHN" = 1, "NE" = 1, "NU" = 1,
+    "NGE" = 1, "NLN" = 1, "NW" = 1,
+    "tHN" = 1, "TSL" = 1, "NB" = 1,
+    "NGB2" = 1,
+    "TRE" = 1, "GTRE" = 1, "GTRE_FML" = 1,
+    "CSS" = 1, "LS" = 1,
+    "SSRE" = 1, "SSCRE" = 1, "KSS" = 1,
 
     # --- 1 Pipe Allowed (2 Parts) ---
-    "TRE_Z"      = 2,     "FD"         = 2,   "ZISF_Z"        = 2,
-    "NHN_Z"      = 2,     "NE_Z"       = 2,   "LCM_Z"         = 2,
+    "TRE_Z" = 2, "FD" = 2, "ZISF_Z" = 2,
+    "NHN_Z" = 2, "NE_Z" = 2, "LCM_Z" = 2,
 
     # --- 2 Pipes Allowed (3 Parts) ---
-    "GTRE_Z"     = 3,     "TTNE"       = 3,   "TTHN"          = 3,
-    "TTNLS"      = 3
+    "GTRE_Z" = 3, "TTNE" = 3, "TTHN" = 3,
+    "TTNLS" = 3
   )
 
   # 2. Check if the provided model name is valid
@@ -1700,7 +1748,9 @@
 ## multiple exact roots of the moment equation -- never optimized.
 .abs_mom_ll_nhn <- function(su, e, r2) {
   sv2 <- r2 - su^2 * (1 - 2 / pi)
-  if (!is.finite(sv2) || sv2 <= 0) return(-Inf)
+  if (!is.finite(sv2) || sv2 <= 0) {
+    return(-Inf)
+  }
   sg <- sqrt(sv2 + su^2)
   ep <- (e - sqrt(2 / pi) * su) / sg
   sum(stats::dnorm(ep, log = TRUE) +
@@ -1710,7 +1760,9 @@
 .abs_mom_ll_ne <- function(lam, e, r2) {
   su <- sqrt(r2 / (1 + lam^2))
   sv <- lam * su
-  if (!is.finite(su) || su <= 0 || sv <= 0) return(-Inf)
+  if (!is.finite(su) || su <= 0 || sv <= 0) {
+    return(-Inf)
+  }
   ep <- e - su
   sum(-log(su) + ep / su + sv^2 / (2 * su^2) +
     stats::pnorm(-ep / sv - sv / su, log.p = TRUE))
@@ -1724,10 +1776,14 @@
   s <- which(diff(sign(gv)) != 0 & !is.na(gv[-ngrid]) & !is.na(gv[-1L]))
   if (!length(s)) {
     j <- which.min(gv^2)
-    if (!length(j)) return(list(root = lo, n_roots = 0L))
+    if (!length(j)) {
+      return(list(root = lo, n_roots = 0L))
+    }
     a <- gr[max(1L, j - 1L)]
     b <- gr[min(ngrid, j + 1L)]
-    r <- if (b <= a) gr[j] else {
+    r <- if (b <= a) {
+      gr[j]
+    } else {
       stats::optimize(function(z) g(z, e, r2)^2, c(a, b), tol = 1e-10)$minimum
     }
     return(list(root = r, n_roots = 0L))
@@ -1735,7 +1791,9 @@
   rt <- vapply(s, function(i) {
     stats::uniroot(g, c(gr[i], gr[i + 1L]), e = e, r2 = r2, tol = 1e-10)$root
   }, 0)
-  r <- if (length(rt) == 1L) rt else {
+  r <- if (length(rt) == 1L) {
+    rt
+  } else {
     rt[which.max(vapply(rt, ll, 0, e = e, r2 = r2))]
   }
   list(root = r, n_roots = length(rt))
@@ -1777,7 +1835,8 @@
     if (model_name == "NHN") {
       ## Eq. (8): sigma_u in [0, (pi m2 / (pi - 2))^(1/2)], the interval on
       ## which sigma_v^2 stays non-negative.
-      sol <- .abs_mom_solve(.abs_mom_nhn, .abs_mom_ll_nhn, e, m2,
+      sol <- .abs_mom_solve(
+        .abs_mom_nhn, .abs_mom_ll_nhn, e, m2,
         0, sqrt(pi * m2 / (pi - 2))
       )
       su <- sol$root
@@ -1853,12 +1912,16 @@
         bad <- !is.finite(nb) || nb <= 0 || !is.finite(pp) ||
           m2 <= nb * pp * (1 - pp)
         if (bad) {
-          list(sigma_v = sqrt(max(m2, .Machine$double.eps)), sigma_u = 0,
-            extra = c(n_bin = NA_real_, p_bin = NA_real_), eu = 0)
+          list(
+            sigma_v = sqrt(max(m2, .Machine$double.eps)), sigma_u = 0,
+            extra = c(n_bin = NA_real_, p_bin = NA_real_), eu = 0
+          )
         } else {
-          list(sigma_v = sqrt(max(m2 - nb * pp * (1 - pp), .Machine$double.eps)),
+          list(
+            sigma_v = sqrt(max(m2 - nb * pp * (1 - pp), .Machine$double.eps)),
             sigma_u = sqrt(nb * pp * (1 - pp)),
-            extra = c(n_bin = nb, p_bin = pp), eu = nb * pp)
+            extra = c(n_bin = nb, p_bin = pp), eu = nb * pp
+          )
         }
       },
       stop("COLS is implemented for model_name \"NHN\", \"NE\", \"NG\" and ",
@@ -1936,7 +1999,9 @@
 ## terms cancel as sv -> 0. notes/code_history/matrix_utils.md (A92).
 .log_exp_phi <- function(e, sv, cc) {
   n <- max(length(e), length(sv), length(cc))
-  e <- rep_len(e, n); sv <- rep_len(sv, n); cc <- rep_len(cc, n)
+  e <- rep_len(e, n)
+  sv <- rep_len(sv, n)
+  cc <- rep_len(cc, n)
   z <- -e / sv - cc * sv
   hi <- z > .SFA_CONSTANTS$NE_TILT_SWITCH
   out <- numeric(n)
@@ -2259,7 +2324,8 @@
     ## Shift each column by its node offset (rep(), not sweep(): same numbers,
     ## no aperm), then sum log Phi along each row.
     acc[, r] <- lw[r] + rowSums(pnorm((Z - rep(w * nodes[r], each = n)) / SD,
-      log.p = TRUE))
+      log.p = TRUE
+    ))
   }
   m <- acc[cbind(seq_len(n), max.col(acc, ties.method = "first"))]
   m + log(rowSums(exp(acc - m)))
@@ -2282,8 +2348,12 @@
   sds <- sd[!hard]
   Zs <- Z[, !hard, drop = FALSE]
   a <- ws / sds
-  g_r <- function(r, eta) stats::dnorm(eta, log = TRUE) + rowSums(matrix(stats::pnorm(
-    (Zs[r, , drop = FALSE] - outer(eta, ws)) / rep(sds, each = length(r)), log.p = TRUE), length(r)))
+  g_r <- function(r, eta) {
+    stats::dnorm(eta, log = TRUE) + rowSums(matrix(stats::pnorm(
+      (Zs[r, , drop = FALSE] - outer(eta, ws)) / rep(sds, each = length(r)),
+      log.p = TRUE
+    ), length(r)))
+  }
   g <- function(eta) g_r(seq_len(n), eta)
   grad <- function(eta) {
     x <- (Zs - outer(eta, ws)) / rep(sds, each = n)
@@ -2398,12 +2468,15 @@
   ## CDF term. Rank-one reduction, evaluated for all firms at once.
   Z <- E %*% t(P$R) ## ngroups x (T+1)
   ## The 64-node rule stands where the 48-node rule agrees with it to 1e-8; elsewhere (small sigma_v) the panels.
-  lp <- tryCatch({
-    l64 <- .log_csn_cdf_rank1(Z, P$w, P$D, gh)
-    off <- which(!(abs(l64 - .log_csn_cdf_rank1(Z, P$w, P$D, gh_check)) < 1e-8))
-    if (length(off)) l64[off] <- .log_csn_cdf_rank1_panels(Z[off, , drop = FALSE], P$w, P$D)
-    l64
-  }, error = function(e) NULL)
+  lp <- tryCatch(
+    {
+      l64 <- .log_csn_cdf_rank1(Z, P$w, P$D, gh)
+      off <- which(!(abs(l64 - .log_csn_cdf_rank1(Z, P$w, P$D, gh_check)) < 1e-8))
+      if (length(off)) l64[off] <- .log_csn_cdf_rank1_panels(Z[off, , drop = FALSE], P$w, P$D)
+      l64
+    },
+    error = function(e) NULL
+  )
   if (is.null(lp) || any(!is.finite(lp))) {
     return(.bail())
   }
@@ -2566,7 +2639,6 @@
 }
 
 
-
 ## log D_nu(z) for nu < 0 by integrate(), one element at a time: too slow for a
 ## likelihood, kept as the independent reference .log_pcf() is tested against.
 ## It can miss a very narrow peak (large |z|); see test-log-pcf.R.
@@ -2577,7 +2649,9 @@
   vapply(seq_along(z), function(i) {
     zz <- z[i]
     a <- a_v[i]
-    if (!is.finite(zz) || !is.finite(a) || a <= 0) return(NA_real_)
+    if (!is.finite(zz) || !is.finite(a) || a <= 0) {
+      return(NA_real_)
+    }
     g <- function(t) (a - 1) * log(t) - t^2 / 2 - zz * t
     ## g'(t) = (a-1)/t - t - z.
     hi_t <- 0
@@ -2601,7 +2675,9 @@
       )$value,
       error = function(e) NA_real_
     )
-    if (!is.finite(val) || val <= 0) return(NA_real_)
+    if (!is.finite(val) || val <= 0) {
+      return(NA_real_)
+    }
     -zz^2 / 4 - lgamma(a) + gmax + log(val)
   }, numeric(1))
 }
@@ -2840,11 +2916,16 @@
 ## The quantile, through the beta.
 .gb2_q <- function(p, sigma, nu, psi, tau) {
   ## 1 - w is taken from the MIRRORED beta rather than by subtracting w from 1.
-  a <- tau / psi; b <- nu / psi
+  a <- tau / psi
+  b <- nu / psi
   lo <- p <= 0.5
   ## Keep p's dimensions: the simulated path passes a matrix of draws.
-  w <- p; omw <- p
-  if (any(lo)) { w[lo] <- stats::qbeta(p[lo], a, b); omw[lo] <- 1 - w[lo] }
+  w <- p
+  omw <- p
+  if (any(lo)) {
+    w[lo] <- stats::qbeta(p[lo], a, b)
+    omw[lo] <- 1 - w[lo]
+  }
   if (any(!lo)) {
     omw[!lo] <- stats::qbeta(p[!lo], b, a, lower.tail = FALSE)
     w[!lo] <- 1 - omw[!lo]
@@ -2889,13 +2970,14 @@
   ## Proposal B. log1p() once per node, not once per cell (#191).
   lC <- stats::pnorm(e / sigma_v, lower.tail = FALSE, log.p = TRUE)
   Tm <- stats::qnorm(lC + matrix(rep(log1p(-gl$nodes), each = n), n, m),
-    lower.tail = FALSE, log.p = TRUE)
+    lower.tail = FALSE, log.p = TRUE
+  )
   uB <- sigma_v * Tm - e
 
   u <- cbind(uA, uB)
-  la <- cbind(laA, .gb2_ld(uB, sigma_u, nu, psi, tau))     # log a(u) = log f_U
+  la <- cbind(laA, .gb2_ld(uB, sigma_u, nu, psi, tau)) # log a(u) = log f_U
   lphi <- stats::dnorm(e + u, 0, sigma_v, log = TRUE)
-  lb <- lphi - lC                                          # log b(u)
+  lb <- lphi - lC # log b(u)
   ## log[a phi / (a + b)] = la + lphi - logsumexp(la, lb)
   mx <- pmax(la, lb)
   lterm <- la + lphi - (mx + log1p(exp(-abs(la - lb))))
@@ -2906,7 +2988,9 @@
 
 .log_d_gb2 <- function(e, sigma_v, sigma_u, nu, psi, tau) {
   p <- .gb2_parts(e, sigma_v, sigma_u, nu, psi, tau)
-  if (all(!is.finite(p$u))) return(rep(-1e6, length(e)))
+  if (all(!is.finite(p$u))) {
+    return(rep(-1e6, length(e)))
+  }
   out <- .log_row_sum_exp(p$lterm)
   ifelse(is.finite(out), out, -1e6)
 }
@@ -2975,11 +3059,15 @@
 
   ## Breakpoints that follow the inefficiency density (its quantiles) and the
   ## noise kernel (around its peak u* and, for e > 0, its decay from u = 0).
-  pq <- c(10^-(12:2), .03, .05, .1, .15, .3, .5,
-          .7, .85, .95, .99, 1 - 1e-3, 1 - 1e-6, 1 - 1e-9, 1 - 1e-12)
+  pq <- c(
+    10^-(12:2), .03, .05, .1, .15, .3, .5,
+    .7, .85, .95, .99, 1 - 1e-3, 1 - 1e-6, 1 - 1e-9, 1 - 1e-12
+  )
   med <- qf(0.5)
-  off <- c(-8, -6, -4, -3, -2, -1.5, -1, -.75, -.5, -.25, 0,
-           .25, .5, .75, 1, 1.5, 2, 3, 4, 6, 8)
+  off <- c(
+    -8, -6, -4, -3, -2, -1.5, -1, -.75, -.5, -.25, 0,
+    .25, .5, .75, 1, 1.5, 2, 3, 4, 6, 8
+  )
   ustar <- pmax(0, -e)
   B0 <- cbind(
     matrix(qf(pq), n, length(pq), byrow = TRUE),
@@ -3101,9 +3189,11 @@
     return(list(wrong_skew = NA, at_bound = NA, m3 = NA_real_))
   }
   m3 <- mean((e - mean(e))^3)
-  list(wrong_skew = m3 >= 0,
-       at_bound = scale_hat / ref < rel_tol,
-       m3 = m3)
+  list(
+    wrong_skew = m3 >= 0,
+    at_bound = scale_hat / ref < rel_tol,
+    m3 = m3
+  )
 }
 
 ## The skew messages report m3 of the production-oriented residuals, so on a
@@ -3112,8 +3202,10 @@
   if (isTRUE(cost)) {
     list(
       moment = "third central moment of the sign-flipped residuals",
-      implies = paste0("A cost frontier implies positive skew in its residuals, ",
-        "which is negative skew once they are sign-flipped"),
+      implies = paste0(
+        "A cost frontier implies positive skew in its residuals, ",
+        "which is negative skew once they are sign-flipped"
+      ),
       right_way = "right way for a cost frontier"
     )
   } else {
@@ -3180,17 +3272,28 @@
   }
   ## A minimum of the negative log-likelihood at a lower bound needs a
   ## non-negative one-sided slope. Recorded, not acted on: see the note.
-  info <- list(decrement = dec, grad_max = if (is.null(g)) NA_real_ else max(abs(g)),
-               n_at_bound = sum(at_bound), at_bound = at_bound,
-               bound_ok = if (is.null(g) || !any(at_bound)) TRUE else
-                 all(g[at_bound] >= -tol * max(1, abs(opt$value))),
-               polished = FALSE, gain = 0)
-  if (!is.finite(dec) || abs(dec) <= tol) return(list(opt = opt, info = info))
+  info <- list(
+    decrement = dec, grad_max = if (is.null(g)) NA_real_ else max(abs(g)),
+    n_at_bound = sum(at_bound), at_bound = at_bound,
+    bound_ok = if (is.null(g) || !any(at_bound)) {
+      TRUE
+    } else {
+      all(g[at_bound] >= -tol * max(1, abs(opt$value)))
+    },
+    polished = FALSE, gain = 0
+  )
+  if (!is.finite(dec) || abs(dec) <= tol) {
+    return(list(opt = opt, info = info))
+  }
 
   ## Log scale for the positive parameters, where a ridge to a scale's infinity
   ## is walkable. Gradient only: a numDeriv Hessian on that ridge stalls it.
   pos <- which(is.finite(lower) & lower >= 0 & opt$par > 0)
-  to_x <- function(z) { x <- z; x[pos] <- exp(z[pos]); x }
+  to_x <- function(z) {
+    x <- z
+    x[pos] <- exp(z[pos])
+    x
+  }
   fz <- function(z) fn(to_x(z))
   zl <- lower
   zl[pos] <- log(pmax(lower[pos], .Machine$double.xmin))
@@ -3200,7 +3303,8 @@
     z0[pos] <- log(opt$par[pos])
     pol <- tryCatch(suppressWarnings(stats::nlminb(z0, fz,
       gradient = function(z) numDeriv::grad(fz, z), lower = zl,
-      control = list(eval.max = 400, iter.max = 200))), error = function(e) NULL)
+      control = list(eval.max = 400, iter.max = 200)
+    )), error = function(e) NULL)
     if (is.null(pol) || !is.finite(pol$objective) || pol$objective >= opt$value - 1e-6) break
     info$gain <- info$gain + opt$value - pol$objective
     info$polished <- TRUE
@@ -3210,8 +3314,9 @@
     opt$message <- paste("polished by nlminb after a non-stationary stop:", pol$message)
   }
   if (info$polished) {
-    opt$hessian <- tryCatch(stats::optimHess(opt$par, fn), error = function(e)
-      matrix(NA_real_, length(opt$par), length(opt$par)))
+    opt$hessian <- tryCatch(stats::optimHess(opt$par, fn), error = function(e) {
+      matrix(NA_real_, length(opt$par), length(opt$par))
+    })
     ## The polish can have walked INTO a bound, so the free set is recomputed.
     pr2 <- opt$par
     h2 <- 1e-4 * abs(pr2) + 1e-4 * (abs(pr2) < sqrt(.Machine$double.eps / 7e-7))
@@ -3240,8 +3345,10 @@
                                         conv = NA_integer_, cost = FALSE) {
   sf <- .skew_frame(cost)
   conv_txt <- if (is.finite(conv) && !identical(as.integer(conv), 0L)) {
-    paste0(" optim() also returned convergence code ", as.integer(conv),
-      ", so it did not converge.")
+    paste0(
+      " optim() also returned convergence code ", as.integer(conv),
+      ", so it did not converge."
+    )
   } else {
     ""
   }
@@ -3262,7 +3369,7 @@
 
 ## Variance-determinant block of a psfm() _Z fit, for marginal_effects().
 .psfm_z_spec <- function(data, z_vars, par, family = "halfnormal",
-                        anchor = "(Intercept u)") {
+                         anchor = "(Intercept u)") {
   if (!length(z_vars)) {
     return(NULL)
   }
@@ -3309,10 +3416,12 @@
                                antithetics = FALSE, scrambling = 0L,
                                prime = NULL) {
   ## Per-firm Halton uniforms, shared with the cross-sectional draw controls.
-  UU <- .sml_draws(n_units = N, n_draws = R, dim = 2L, sim_type = sim_type,
-                   antithetics = antithetics, burn = burn,
-                   scrambling = scrambling, prime = prime, seed = rand.gtre,
-                   clamp = clamp)
+  UU <- .sml_draws(
+    n_units = N, n_draws = R, dim = 2L, sim_type = sim_type,
+    antithetics = antithetics, burn = burn,
+    scrambling = scrambling, prime = prime, seed = rand.gtre,
+    clamp = clamp
+  )
   lapply(seq_len(N), function(ii) {
     cbind(stats::qnorm(UU[[1]][ii, ]), sqrt(2) * .erfinv(UU[[2]][ii, ]))
   })
@@ -3339,7 +3448,9 @@
     ),
     error = function(e) NULL
   )
-  if (is.null(o) || !is.finite(o$objective)) return(NULL)
+  if (is.null(o) || !is.finite(o$objective)) {
+    return(NULL)
+  }
   list(par = c(sv0, o$par), value = o$objective)
 }
 
@@ -3351,16 +3462,34 @@
 ## Where sigma_v, sigma_u and the frontier sit in p, plus a start shifted above
 ## every observation. NULL for a model the corner walk does not cover.
 .sv_corner_layout <- function(p, model_name, X, Y, inefdec_n, su_of = NULL) {
-  i_sv <- switch(model_name, NHN = 1L, NE = , NU = , NGE = , TSL = , tHN = ,
-    NHN_Z = , NE_Z = 1L, THT = 2L, NULL)
-  if (is.null(i_sv)) return(NULL)
+  i_sv <- switch(model_name,
+    NHN = 1L,
+    NE = ,
+    NU = ,
+    NGE = ,
+    TSL = ,
+    tHN = ,
+    NHN_Z = ,
+    NE_Z = 1L,
+    THT = 2L,
+    NULL
+  )
+  if (is.null(i_sv)) {
+    return(NULL)
+  }
   ## NHN carries lambda = sigma_u / sigma_v; the others sigma_v itself.
   is_lam <- identical(model_name, "NHN")
   su <- if (is_lam) p[2] else if (!is.null(su_of)) su_of(p) else p[if (i_sv == 1L) 2L else 1L]
   ratio <- if (is_lam) 1 / p[1] else p[i_sv] / su
   k <- ncol(X)
-  i_b <- switch(model_name, THT = , TSL = , tHN = 3L + seq_len(k),
-    NHN_Z = , NE_Z = 1L + seq_len(k), 2L + seq_len(k))
+  i_b <- switch(model_name,
+    THT = ,
+    TSL = ,
+    tHN = 3L + seq_len(k),
+    NHN_Z = ,
+    NE_Z = 1L + seq_len(k),
+    2L + seq_len(k)
+  )
   j0 <- which(apply(X, 2L, function(x) all(x == x[1L])))[1L]
   ## Start on the frontier side of every observation, or the first rung is flat.
   q <- p
@@ -3368,8 +3497,10 @@
     e <- inefdec_n * (Y - as.numeric(X %*% p[i_b]))
     q[i_b[j0]] <- q[i_b[j0]] + inefdec_n * max(e)
   }
-  list(i_sv = i_sv, is_lam = is_lam, su = su, ratio = ratio, q = q,
-    at = function(r) if (is_lam) 1 / r else r * su)
+  list(
+    i_sv = i_sv, is_lam = is_lam, su = su, ratio = ratio, q = q,
+    at = function(r) if (is_lam) 1 / r else r * su
+  )
 }
 
 ## corner = "always": one fit with sigma_v pinned near zero from the shifted
@@ -3377,7 +3508,9 @@
 .sv_corner_probe <- function(fn, opt, model_name, X, Y, inefdec_n, lower,
                              su_of = NULL, ratio = 1e-6) {
   L <- .sv_corner_layout(opt$par, model_name, X, Y, inefdec_n, su_of)
-  if (is.null(L) || !is.finite(L$su) || L$su <= 0) return(NULL)
+  if (is.null(L) || !is.finite(L$su) || L$su <= 0) {
+    return(NULL)
+  }
   r_lo <- if (L$is_lam) 1e-7 else max(lower[L$i_sv], .Machine$double.xmin) * (1 + 1e-6) / L$su
   v <- L$at(max(ratio, r_lo))
   i_sv <- L$i_sv
@@ -3386,13 +3519,16 @@
   o <- NULL
   for (pass in 1:3) {
     o1 <- tryCatch(suppressWarnings(.nlminb_u(if (is.null(o)) L$q[-i_sv] else o$par, g,
-      lower = lower[-i_sv], units = u[-i_sv])), error = function(e) NULL)
+      lower = lower[-i_sv], units = u[-i_sv]
+    )), error = function(e) NULL)
     if (is.null(o1) || !is.finite(o1$objective)) break
     done <- !is.null(o) && o1$objective > o$objective - 1e-6
     if (is.null(o) || o1$objective < o$objective) o <- o1
     if (done) break
   }
-  if (is.null(o)) return(NULL)
+  if (is.null(o)) {
+    return(NULL)
+  }
   list(par = append(o$par, v, after = i_sv - 1L), value = o$objective)
 }
 
@@ -3403,12 +3539,16 @@
   ## interior = TRUE walks from a fit that has not collapsed (corner = "always").
   p <- opt$par
   L <- .sv_corner_layout(p, model_name, X, Y, inefdec_n, su_of)
-  if (is.null(L)) return(NULL)
+  if (is.null(L)) {
+    return(NULL)
+  }
   i_sv <- L$i_sv
   is_lam <- L$is_lam
   su <- L$su
   ratio <- L$ratio
-  if (!is.finite(ratio) || (!interior && ratio > 0.02) || !is.finite(su) || su <= 0) return(NULL)
+  if (!is.finite(ratio) || (!interior && ratio > 0.02) || !is.finite(su) || su <= 0) {
+    return(NULL)
+  }
   u <- .units(fn, length(p))
   at <- L$at
   q <- L$q
@@ -3424,7 +3564,8 @@
       o <- NULL
       for (pass in 1:3) {
         o1 <- tryCatch(suppressWarnings(.nlminb_u(if (is.null(o)) th else o$par, g,
-          lower = lower[-i_sv], units = u[-i_sv])), error = function(e) NULL)
+          lower = lower[-i_sv], units = u[-i_sv]
+        )), error = function(e) NULL)
         if (is.null(o1) || !is.finite(o1$objective)) break
         done <- !is.null(o) && o1$objective > o$objective - 1e-6
         if (is.null(o) || o1$objective < o$objective) o <- o1
@@ -3437,7 +3578,9 @@
       }
     }
   }
-  if (is.null(best)) return(NULL)
+  if (is.null(best)) {
+    return(NULL)
+  }
   ## Last, sigma_v free on a log scale, so the walk can end on the bound itself.
   lo_sv <- if (is_lam) NA else max(lower[i_sv], .Machine$double.xmin)
   to_p <- function(z) {
@@ -3448,7 +3591,8 @@
   z0 <- c(log(best$par[i_sv]), best$par[-i_sv])
   fr <- tryCatch(suppressWarnings(.nlminb_u(z0, function(z) fn(to_p(z)),
     lower = c(if (is_lam) -Inf else log(lo_sv), lower[-i_sv]),
-    units = if (is.null(u)) NULL else c(1, u[-i_sv]))), error = function(e) NULL)
+    units = if (is.null(u)) NULL else c(1, u[-i_sv])
+  )), error = function(e) NULL)
   if (!is.null(fr) && is.finite(fr$objective) && fr$objective < best$value) {
     best <- list(par = to_p(fr$par), value = fr$objective)
   }
@@ -3462,7 +3606,8 @@
     return(opt)
   }
   r <- tryCatch(suppressWarnings(.stationarity_polish(fn, opt, rep_len(lower, length(opt$par)))),
-    error = function(e) NULL)
+    error = function(e) NULL
+  )
   if (is.null(r) || !isTRUE(r$info$polished) || !is.finite(r$opt$value)) opt else r$opt
 }
 
@@ -3486,7 +3631,8 @@
     best_o <- NULL
     for (k in 1:3) {
       o <- tryCatch(.nlminb_u(start, g, lower = lower, units = .units(like.fn, length(par))[-1]),
-        error = function(e) NULL)
+        error = function(e) NULL
+      )
       if (is.null(o) || !is.finite(o$objective)) break
       if (is.null(best_o) || o$objective < best_o$objective) best_o <- o
       start <- o$par
@@ -3573,7 +3719,8 @@
     "wrong-skew boundary (Waldman 1982 is the cross-sectional analogue)."
   )
   if (!is.null(absorber) && is.finite(absorber_value)) {
-    msg <- paste0(msg, " Note that ", absorber, " = ", signif(absorber_value, 4),
+    msg <- paste0(
+      msg, " Note that ", absorber, " = ", signif(absorber_value, 4),
       ", which typically comes back inflated in this situation: the persistent ",
       "variation is not lost but reclassified. Read the two persistent scales ",
       "together rather than separately, and treat the split between them as ",
@@ -3581,7 +3728,8 @@
     )
   }
   ## The intercept is not a bystander here.
-  msg <- paste0(msg, " The frontier intercept has shifted with it: it carries ",
+  msg <- paste0(
+    msg, " The frontier intercept has shifted with it: it carries ",
     "E[h] = sigh*sqrt(2/pi), so a collapsed persistent scale displaces the ",
     "estimated intercept by roughly that amount. Treat levels from coef() ",
     "with the same caution as the split itself."
@@ -3682,8 +3830,11 @@
     ## Central moments of the implied normal-half-normal composite, shared with
     ## the COLS standard errors (.cols_se_nhn) so there is one derivation.
     .m <- .nhn_central_moments(g, ssq)
-    mu2 <- .m[["mu2"]]; mu3 <- .m[["mu3"]]; mu4 <- .m[["mu4"]]
-    mu5 <- .m[["mu5"]]; mu6 <- .m[["mu6"]]
+    mu2 <- .m[["mu2"]]
+    mu3 <- .m[["mu3"]]
+    mu4 <- .m[["mu4"]]
+    mu5 <- .m[["mu5"]]
+    mu6 <- .m[["mu6"]]
 
     var_m2 <- (mu4 - mu2^2) / nn
     var_m3 <- (mu6 - mu3^2 - 6 * mu2 * mu4 + 9 * mu2^3) / nn
@@ -3770,8 +3921,11 @@
   ## (1 - 4/pi) factor is negative, so mu3 and mu5 come back negative. Flipping
   ## them here would be wrong twice over.
   m <- .nhn_central_moments(g, ssq)
-  mu2 <- m[["mu2"]]; mu3 <- m[["mu3"]]; mu4 <- m[["mu4"]]
-  mu5 <- m[["mu5"]]; mu6 <- m[["mu6"]]
+  mu2 <- m[["mu2"]]
+  mu3 <- m[["mu3"]]
+  mu4 <- m[["mu4"]]
+  mu5 <- m[["mu5"]]
+  mu6 <- m[["mu6"]]
 
   Vm2 <- (mu4 - mu2^2) / n
   Vm3 <- (mu6 - mu3^2 - 6 * mu2 * mu4 + 9 * mu2^3) / n
@@ -3822,7 +3976,8 @@
   sg2 <- pi * m1^2 / 2
   raw <- (pi / 2) * (sg2 - s2)
   su2 <- min(max(raw, 0), sg2)
-  list(sigma_u = sqrt(su2), sigma_v = sqrt(max(sg2 - su2, .Machine$double.eps)),
+  list(
+    sigma_u = sqrt(su2), sigma_v = sqrt(max(sg2 - su2, .Machine$double.eps)),
     bind = !is.finite(raw) || raw < 0 || raw > sg2
   )
 }
@@ -3863,7 +4018,9 @@
 ## Unconstrained log-likelihoods, shared by the profile and by the standard
 ## errors. eps is already in production orientation (v - u).
 .cmle_ll <- function(model_name, eps, su, sv) {
-  if (!is.finite(su) || !is.finite(sv) || su <= 0 || sv <= 0) return(-Inf)
+  if (!is.finite(su) || !is.finite(sv) || su <= 0 || sv <= 0) {
+    return(-Inf)
+  }
   if (identical(model_name, "NHN")) {
     sg <- sqrt(su^2 + sv^2)
     z <- eps / sg
@@ -3892,11 +4049,15 @@
 
   PEN <- 1e12
   nll <- function(bb) {
-    if (!all(is.finite(bb))) return(PEN)
+    if (!all(is.finite(bb))) {
+      return(PEN)
+    }
     eps <- as.numeric(Y - X %*% bb)
     m1 <- mean(abs(eps))
     s2 <- mean((eps - mean(eps))^2)
-    if (!is.finite(m1) || !is.finite(s2) || s2 <= 0) return(PEN)
+    if (!is.finite(m1) || !is.finite(s2) || s2 <= 0) {
+      return(PEN)
+    }
     sg <- .cmle_sig(model_name, m1, s2)
     v <- .cmle_ll(model_name, eps, sg$sigma_u, sg$sigma_v)
     if (!is.finite(v)) PEN else -v
@@ -3904,20 +4065,23 @@
 
   ## Start from ACOLS, which already satisfies the same two moment conditions
   ## at the OLS slopes and is therefore inside the admissible set.
-  st <- .cols_fit(Y, X, model_name, intercept_col = intercept_col,
+  st <- .cols_fit(Y, X, model_name,
+    intercept_col = intercept_col,
     moment = "absolute"
   )$beta
   st[!is.finite(st)] <- 0
 
   o1 <- tryCatch(
-    minqa::bobyqa(par = st, fn = nll,
+    minqa::bobyqa(
+      par = st, fn = nll,
       control = list(iprint = if (verbose) 2 else 0, maxfun = maxit.bobyqa)
     ),
     error = function(e) NULL
   )
   b <- if (!is.null(o1) && all(is.finite(o1$par)) && o1$fval < nll(st)) o1$par else st
   o2 <- tryCatch(
-    stats::optim(b, nll, method = "Nelder-Mead",
+    stats::optim(b, nll,
+      method = "Nelder-Mead",
       control = list(maxit = maxit.optim, reltol = 1e-12)
     ),
     error = function(e) NULL
@@ -3933,7 +4097,8 @@
   ## estimate.
   th <- c(b, log(sg$sigma_v), log(sg$sigma_u))
   fn2 <- function(tt) {
-    -.cmle_ll(model_name, as.numeric(Y - X %*% tt[seq_len(ncol(X))]),
+    -.cmle_ll(
+      model_name, as.numeric(Y - X %*% tt[seq_len(ncol(X))]),
       exp(tt[length(tt)]), exp(tt[length(tt) - 1L])
     )
   }
@@ -3949,7 +4114,8 @@
     }
   }
 
-  list(beta = b, se_beta = se[seq_len(ncol(X))],
+  list(
+    beta = b, se_beta = se[seq_len(ncol(X))],
     sigma_v = sg$sigma_v, sigma_u = sg$sigma_u,
     se_sigma_v = se[length(se) - 1L], se_sigma_u = se[length(se)],
     eu = if (identical(model_name, "NHN")) sg$sigma_u * sqrt(2 / pi) else sg$sigma_u,
@@ -3973,16 +4139,19 @@
 
   A <- SIG <- VEE <- LAM <- ARR <- vector("list", N)
   for (i in seq_len(N)) {
-    A[[i]]   <- -cbind(rep(1, t[i]), diag(t[i]))
+    A[[i]] <- -cbind(rep(1, t[i]), diag(t[i]))
     SIG[[i]] <- sig_v^2 * diag(t[i]) + sig_r^2 * rep(1, t[i]) %*% t(rep(1, t[i]))
-    VEE[[i]] <- rbind(c(sig_h[i]^2, rep(0, t[i])),
-                      cbind(rep(0, t[i]), diag(sig_u[[i]]^2, nrow = t[i])))
+    VEE[[i]] <- rbind(
+      c(sig_h[i]^2, rep(0, t[i])),
+      cbind(rep(0, t[i]), diag(sig_u[[i]]^2, nrow = t[i]))
+    )
     ## Non-finite inputs are an error either way; only the inversion may fail.
     if (na_on_failure && !all(is.finite(VEE[[i]]), is.finite(SIG[[i]]))) {
       stop(sprintf("Non-finite posterior input for firm %s (Ti = %s).", i, t[i]), call. = FALSE)
     }
     lc <- tryCatch(.safe_linear_combo(VEE_i = VEE[[i]], A_i = A[[i]], SIG_i = SIG[[i]]),
-      error = function(e) if (na_on_failure) NULL else stop(e))
+      error = function(e) if (na_on_failure) NULL else stop(e)
+    )
     if (is.null(lc)) {
       failed <- c(failed, i)
       lc <- list(LAM = matrix(NA_real_, t[i] + 1L, t[i] + 1L), ARR = matrix(NA_real_, t[i] + 1L, t[i]))
@@ -3992,7 +4161,9 @@
   }
 
   orthant <- function(i, shift) {
-    if (i %in% failed) return(NA_real_)
+    if (i %in% failed) {
+      return(NA_real_)
+    }
     mvtnorm::pmvnorm(
       lower = rep(0, t[i] + 1), upper = rep(Inf, t[i] + 1),
       mean = as.numeric(ARR[[i]] %*% e_i[[i]] + if (is.null(shift)) 0 else LAM[[i]] %*% shift),
@@ -4019,7 +4190,8 @@
   for (i in seq_len(N)) {
     base <- t_cum[i] - t[i]
     for (j in seq_len(t[i])) {
-      sel <- rep(0, t[i] + 1); sel[j + 1] <- -1
+      sel <- rep(0, t[i] + 1)
+      sel[j + 1] <- -1
       U[base + j] <- as.numeric(ratio(orthant(i, sel), res_d[i], sel, i))
     }
   }
@@ -4038,7 +4210,7 @@
   n <- length(e)
   lam <- rep_len(as.numeric(lam), n)
   sig <- rep_len(as.numeric(sig), n)
-  sig_r <- abs(as.numeric(sig_r))     # alpha's sign is not identified
+  sig_r <- abs(as.numeric(sig_r)) # alpha's sign is not identified
   cc <- sig_r / sig
   lconst <- log(2 / sig)
   rs <- function(v) unname(rowsum(v, gid, reorder = FALSE)[, 1])
@@ -4049,9 +4221,11 @@
   curv <- function(d) {
     z1 <- (e - sig_r * d[gid]) / sig
     z2 <- -lam * z1
-    M <- exp(dnorm(z2, log = TRUE) - pnorm(z2, log.p = TRUE))   # Mills ratio
-    list(g1 = -d + rs(cc * (z1 + lam * M)),
-         g2 = -1 - rs(cc^2 * (1 + lam^2 * .mills_curv(M, z2))))
+    M <- exp(dnorm(z2, log = TRUE) - pnorm(z2, log.p = TRUE)) # Mills ratio
+    list(
+      g1 = -d + rs(cc * (z1 + lam * M)),
+      g2 = -1 - rs(cc^2 * (1 + lam^2 * .mills_curv(M, z2)))
+    )
   }
   d <- rep(0, N)
   gd <- g(d)
@@ -4059,7 +4233,7 @@
     k <- curv(d)
     step <- -k$g1 / k$g2
     step[!is.finite(step)] <- 0
-    for (h in 1:40) {                  # damped: never step downhill
+    for (h in 1:40) { # damped: never step downhill
       dn <- d + step
       gn <- g(dn)
       bad <- !(gn >= gd - 1e-12 * abs(gd))
@@ -4072,9 +4246,12 @@
     if (max(abs(step)) < 1e-10) break
   }
   sd_d <- 1 / sqrt(-curv(d)$g2)
-  L <- vapply(seq_along(gh$nodes), function(k)
-    g(d + sqrt(2) * sd_d * gh$nodes[k]) + gh$nodes[k]^2 + log(gh$weights[k]),
-    numeric(N))
+  L <- vapply(
+    seq_along(gh$nodes), function(k) {
+      g(d + sqrt(2) * sd_d * gh$nodes[k]) + gh$nodes[k]^2 + log(gh$weights[k])
+    },
+    numeric(N)
+  )
   if (!is.matrix(L)) L <- matrix(L, nrow = N)
   mx <- apply(L, 1L, max)
   mx + log(rowSums(exp(L - mx))) + log(sqrt(2) * sd_d) - 0.5 * log(2 * pi)
@@ -4085,24 +4262,30 @@
 .tre_posterior_te <- function(e, id, sig_u, sig_v, sig_r, n_nodes = 64L) {
   n <- length(e)
   su <- rep_len(as.numeric(sig_u), n)
-  sig_v <- rep_len(as.numeric(sig_v), n)   # per observation under `vhet` (#184)
+  sig_v <- rep_len(as.numeric(sig_v), n) # per observation under `vhet` (#184)
   s <- sqrt(su^2 + sig_v^2)
   lam <- su / sig_v
-  sig_r <- abs(as.numeric(sig_r))     # the likelihood is symmetric in its sign
-  if (!(sig_r > 1e-8 * max(s))) {     # alpha degenerate at 0: cross-sectional NHN
-    mu <- -e * su^2 / s^2; ss <- su * sig_v / s
+  sig_r <- abs(as.numeric(sig_r)) # the likelihood is symmetric in its sign
+  if (!(sig_r > 1e-8 * max(s))) { # alpha degenerate at 0: cross-sectional NHN
+    mu <- -e * su^2 / s^2
+    ss <- su * sig_v / s
     return(list(U = .te_battese_coelli(mu, ss), u = .jlms_u(mu, ss)))
   }
   gh <- .gauss_hermite_nodes(n_nodes)
   U <- u <- rep(NA_real_, n)
   for (r in split(seq_len(n), factor(id, levels = unique(id)))) {
-    ei <- e[r]; si <- s[r]; li <- lam[r]; ui <- su[r]
+    ei <- e[r]
+    si <- s[r]
+    li <- lam[r]
+    ui <- su[r]
     ## log posterior kernel of alpha, and its curvature
-    lk <- function(a) dnorm(a, 0, sig_r, log = TRUE) +
-      vapply(a, function(aa) {
-        z <- (ei - aa) / si
-        sum(dnorm(z, log = TRUE) - log(si) + pnorm(-li * z, log.p = TRUE))
-      }, 1)
+    lk <- function(a) {
+      dnorm(a, 0, sig_r, log = TRUE) +
+        vapply(a, function(aa) {
+          z <- (ei - aa) / si
+          sum(dnorm(z, log = TRUE) - log(si) + pnorm(-li * z, log.p = TRUE))
+        }, 1)
+    }
     B <- max(abs(ei)) + 10 * (sig_r + max(si))
     m <- stats::optimize(lk, c(-B, B), maximum = TRUE, tol = 1e-10)$maximum
     z <- li * (m - ei) / si
@@ -4110,10 +4293,11 @@
     sd_a <- 1 / sqrt(1 / sig_r^2 + sum(1 / si^2 + (li / si)^2 * .mills_curv(M, z)))
     a <- m + sqrt(2) * sd_a * gh$nodes
     lw <- lk(a) + gh$nodes^2 + log(gh$weights)
-    p <- exp(lw - max(lw)); p <- p / sum(p)
+    p <- exp(lw - max(lw))
+    p <- p / sum(p)
     ## given alpha: u_it | e_it - alpha ~ N+(mu*, sig*^2)
     ss <- ui * sig_v[r] / si
-    mu <- -outer(ei, a, "-") * (ui^2 / si^2)      # T x K
+    mu <- -outer(ei, a, "-") * (ui^2 / si^2) # T x K
     U[r] <- as.numeric(.te_battese_coelli(mu, ss) %*% p)
     u[r] <- as.numeric(.jlms_u(mu, ss) %*% p)
   }
@@ -4126,7 +4310,7 @@
 ## The bobyqa -> psoptim -> optim stages of psfm()'s "_Z" models and ttsfm(). `lower(s, differ)`
 ## gives the lower bounds around s; differ = NULL means unbounded slopes.
 .sfa_staged_optimize <- function(fn, start_v, lower, maxit.bobyqa, rand.psoptim, maxit.psoptim,
-                             PSopt, maxit.optim, optHessian, Method, verbose) {
+                                 PSopt, maxit.optim, optHessian, Method, verbose) {
   bob <- opt.bobyqa(
     fn = fn, start_v = start_v, lower.bobyqa = lower(start_v, NULL),
     maxit.bobyqa = maxit.bobyqa, bob.TF = TRUE, verbose = verbose
@@ -4156,8 +4340,11 @@
   ## A coordinate within optim()'s Hessian stencil of its lower bound was
   ## differenced across the domain penalty: no SE for it, the rest conditional
   ## on it (A56, as in sfm()).
-  at_bound <- if (is.null(lower)) rep(FALSE, length(opt$par)) else
+  at_bound <- if (is.null(lower)) {
+    rep(FALSE, length(opt$par))
+  } else {
     .hessian_stencil_at_bound(opt$par, lower, units = units)
+  }
   st_err <- if (unusable || optHessian == FALSE) {
     rep(NA, length(opt$par))
   } else {
@@ -4166,7 +4353,8 @@
     ## A singular but non-zero Hessian makes solve() error; keep the fit (A65).
     se[free] <- tryCatch(
       suppressWarnings(.sfa_se_from_var(diag(as.matrix(inverse(
-        opt$hessian[free, free, drop = FALSE], units[free]))))),
+        opt$hessian[free, free, drop = FALSE], units[free]
+      ))))),
       error = function(e) rep(NA_real_, length(free))
     )
     se
@@ -4187,7 +4375,9 @@
   if (!is.null(se_at_bound)) {
     warning(label, paste(se_at_bound, collapse = ", "), " lies on its lower ",
       "bound, so it has no standard error. The other standard errors are ",
-      "conditional on it. Inspect $se_at_bound.", call. = FALSE)
+      "conditional on it. Inspect $se_at_bound.",
+      call. = FALSE
+    )
   }
   list(out = out, sm = sm, se_at_bound = se_at_bound)
 }
@@ -4195,11 +4385,15 @@
 .psfm_re_results <- function(out, opt, data, total_time, start_v, model_name, formula,
                              U, H = NULL, call) {
   structure(c(
-    list(out = t(out), opt = c(opt), data = data, total_time = total_time,
-         start_v = start_v, model_name = model_name, formula = formula, U = U),
+    list(
+      out = t(out), opt = c(opt), data = data, total_time = total_time,
+      start_v = start_v, model_name = model_name, formula = formula, U = U
+    ),
     if (!is.null(H)) list(H = H),
-    list(coefficients = .out_row(out, "par"), std.errors = .out_row(out, "st_err"),
-         t.values = .out_row(out, "t-val"), call = call)
+    list(
+      coefficients = .out_row(out, "par"), std.errors = .out_row(out, "st_err"),
+      t.values = .out_row(out, "t-val"), call = call
+    )
   ), class = "sfareg")
 }
 
@@ -4281,7 +4475,9 @@
     p <- unpack(x)
     e <- inefdec_n * (y - as.vector(X %*% p$beta))
     ll <- .tre_quad_loglik(e, gid, N, p$lam, p$sig, p$sig_r, gh)
-    if (isTRUE(per_obs)) return(ll)
+    if (isTRUE(per_obs)) {
+      return(ll)
+    }
     ll[!is.finite(ll)] <- -cap(x)
     -sum(ll)
   }

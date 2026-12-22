@@ -5,7 +5,9 @@
 test_that("ZISF_Z reaches the better regime-link basin on a sample where it used not to", {
   skip_on_cran()
   set.seed(950009)
-  n <- 400; x <- rnorm(n); z <- rnorm(n)
+  n <- 400
+  x <- rnorm(n)
+  z <- rnorm(n)
   u <- ifelse(runif(n) > 0.4, abs(rnorm(n, 0, 1)), 0)
   y <- 1 + 0.5 * x + rnorm(n, 0, 0.3) - u
   f <- suppressWarnings(zsfm(y ~ x | z, model_name = "ZISF_Z", data = data.frame(y, x, z)))

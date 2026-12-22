@@ -5,12 +5,19 @@
 test_that(".kts_jlms() is E[u | y, I] under the phi_i-weighted mixture", {
   set.seed(3)
   n <- 6
-  x <- rnorm(n); z <- rnorm(n)
-  X <- cbind(1, x); Z <- cbind(1, z)
+  x <- rnorm(n)
+  z <- rnorm(n)
+  X <- cbind(1, x)
+  Z <- cbind(1, z)
   I <- c(1, 0, 1, 1, 0, 0)
-  b0 <- c(0.4, 0.5); b1 <- c(0.9, 0.3)
-  sv0 <- 0.4; sv1 <- 0.6; su0 <- 0.5; su1 <- 1.3
-  gam <- c(0.2, -0.7); del <- 0.8
+  b0 <- c(0.4, 0.5)
+  b1 <- c(0.9, 0.3)
+  sv0 <- 0.4
+  sv1 <- 0.6
+  su0 <- 0.5
+  su1 <- 1.3
+  gam <- c(0.2, -0.7)
+  del <- 0.8
   theta <- c(b0, b1, log(c(sv0, sv1, su0, su1)), gam, del)
   mu <- ifelse(I == 1, X %*% b1, X %*% b0)
   y <- as.numeric(mu) - c(0.3, 1.9, 0.05, 2.6, 0.8, -0.4)

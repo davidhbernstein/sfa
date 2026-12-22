@@ -28,7 +28,13 @@ test_that("the Hessian-spectrum panel draws on an all-zero Hessian", {
   f <- zero_hess_fit()
   pf <- tempfile(fileext = ".pdf")
   grDevices::pdf(pf)
-  on.exit({ grDevices::dev.off(); unlink(pf) }, add = TRUE)
+  on.exit(
+    {
+      grDevices::dev.off()
+      unlink(pf)
+    },
+    add = TRUE
+  )
   ## The assertion is that it DRAWS. Before the fix this raised from plot().
   expect_error(plot(f, which = 1L), NA)
 })
@@ -36,11 +42,17 @@ test_that("the Hessian-spectrum panel draws on an all-zero Hessian", {
 test_that("a spectrum with some positive eigenvalues still uses the log panel", {
   f <- zero_hess_fit()
   h <- f$opt$hessian
-  diag(h) <- c(1, 2, 0, 0)          # two positive, two not
+  diag(h) <- c(1, 2, 0, 0) # two positive, two not
   f$opt$hessian <- h
   pf <- tempfile(fileext = ".pdf")
   grDevices::pdf(pf)
-  on.exit({ grDevices::dev.off(); unlink(pf) }, add = TRUE)
+  on.exit(
+    {
+      grDevices::dev.off()
+      unlink(pf)
+    },
+    add = TRUE
+  )
   expect_error(plot(f, which = 1L), NA)
 })
 
@@ -59,8 +71,10 @@ fake_sfma <- function(fitted, requested) {
     ## print.sfma() reads criterion$full_model and u_by_model, so the fixture
     ## has to carry the shape the real object has.
     criterion = list(full_model = fitted[1], value = 200),
-    u_by_model = matrix(0.3, nrow = 5, ncol = length(fitted),
-                        dimnames = list(NULL, fitted))
+    u_by_model = matrix(0.3,
+      nrow = 5, ncol = length(fitted),
+      dimnames = list(NULL, fitted)
+    )
   )
   class(z) <- "sfma"
   z

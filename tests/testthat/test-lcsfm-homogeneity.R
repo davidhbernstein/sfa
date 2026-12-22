@@ -61,8 +61,10 @@ test_that("the penalty vanishes at equal class probabilities", {
 test_that("penalty_c changes the objective but not the reported log-likelihood", {
   skip_on_cran()
   d <- lcm_one_class()
-  f <- lcsfm(y ~ x1, model_name = "LCM", data = d, n_class = 2, penalty_c = 1,
-    keep_objective = TRUE)
+  f <- lcsfm(y ~ x1,
+    model_name = "LCM", data = d, n_class = 2, penalty_c = 1,
+    keep_objective = TRUE
+  )
   ## opt$value is the PENALISED objective; the plain log-likelihood is carried
   ## separately so logLik() cannot silently report a penalised number.
   ##
@@ -79,7 +81,9 @@ test_that("penalty_c changes the objective but not the reported log-likelihood",
   ## The claim itself, against the definition: the per_obs branch returns the
   ## UNPENALISED contributions, so their sum IS the log-likelihood.
   expect_equal(as.numeric(logLik(f)),
-    sum(f$objective(f$opt$par, per_obs = TRUE)), tolerance = 1e-6)
+    sum(f$objective(f$opt$par, per_obs = TRUE)),
+    tolerance = 1e-6
+  )
   ## And it is not the penalised objective, which is what was reported before.
   expect_false(isTRUE(all.equal(as.numeric(logLik(f)), -f$opt$value)))
 
@@ -107,7 +111,8 @@ test_that("chisq01 warns, because it is measurably over-sized for this model", {
 
 test_that("the bootstrap null does not reject on one-class data", {
   skip_on_cran()
-  skip_if_not(nzchar(Sys.getenv("SFA_TEST_SLOW")),
+  skip_if_not(
+    nzchar(Sys.getenv("SFA_TEST_SLOW")),
     "bootstrap is B + 1 refits; set SFA_TEST_SLOW to run"
   )
   ## Seed 11 at n = 400 is the case that FALSELY rejected under chi^2_{0:1}
@@ -125,7 +130,8 @@ test_that("the bootstrap null does not reject on one-class data", {
 
 test_that("the bootstrap null still rejects on two-class data", {
   skip_on_cran()
-  skip_if_not(nzchar(Sys.getenv("SFA_TEST_SLOW")),
+  skip_if_not(
+    nzchar(Sys.getenv("SFA_TEST_SLOW")),
     "bootstrap is B + 1 refits; set SFA_TEST_SLOW to run"
   )
   ## Power is the other half. On well-separated classes the statistic came out
@@ -181,11 +187,14 @@ test_that("the refusals name the reason", {
   ## LCM_Z drives the class probabilities with covariates, which is outside
   ## the published result -- both the fitter and the test must refuse.
   expect_error(
-    lcsfm(y ~ x1 | x1, model_name = "LCM_Z", data = d, n_class = 2,
-      penalty_c = 1),
+    lcsfm(y ~ x1 | x1,
+      model_name = "LCM_Z", data = d, n_class = 2,
+      penalty_c = 1
+    ),
     "scalar mixing proportion"
   )
-  expect_error(lcsfm(y ~ x1, model_name = "LCM", data = d, penalty_c = -1),
+  expect_error(
+    lcsfm(y ~ x1, model_name = "LCM", data = d, penalty_c = -1),
     "penalty_c"
   )
 })
@@ -230,7 +239,10 @@ test_that("the contaminated-normal composed density is a MIXTURE of NHN densitie
     s <- sqrt(sv^2 + su^2)
     2 / s * dnorm(e / s) * pnorm(-e * (su / sv) / s)
   }
-  p <- 0.7; sv1 <- 0.3; sv2 <- 1.2; su <- 0.9
+  p <- 0.7
+  sv1 <- 0.3
+  sv2 <- 1.2
+  su <- 0.9
   for (e in c(-3, -1.5, -0.5, 0, 0.5, 1.5, 3)) {
     direct <- integrate(function(u) {
       (p * dnorm(e + u, 0, sv1) + (1 - p) * dnorm(e + u, 0, sv2)) *
@@ -300,10 +312,14 @@ test_that("lcsfm_homogeneity() names what it cannot test (#178)", {
   fz <- suppressWarnings(lcsfm(y ~ x1 | z1, model_name = "LCM_Z", data = d, n_class = 2))
   expect_error(lcsfm_homogeneity(fz), "\"LCM_Z\" drives the class probabilities", fixed = TRUE)
   expect_error(lcsfm_homogeneity(f, B = 5), "`B` must be a single number >= 19", fixed = TRUE)
-  f1 <- f; f1$n_class <- 1
+  f1 <- f
+  f1$n_class <- 1
   expect_error(lcsfm_homogeneity(f1, null = "chisq01"), "no homogeneity to test against")
-  f2 <- f; f2$call <- NULL
+  f2 <- f
+  f2$call <- NULL
   expect_error(lcsfm_homogeneity(f2, null = "chisq01"), "did not retain its call")
-  f3 <- f; f3$data <- NULL; f3$call$data <- quote(.no_such_data_178)
+  f3 <- f
+  f3$data <- NULL
+  f3$call$data <- quote(.no_such_data_178)
   expect_error(lcsfm_homogeneity(f3, null = "chisq01"), "could not be recovered from its call")
 })

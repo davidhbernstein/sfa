@@ -11,9 +11,11 @@
   x2 <- runif(n, 1, 3)
   v <- rnorm(n, 0, 0.3)
   u <- abs(rnorm(n, 0, 0.6))
-  data.frame(x1 = x1, x2 = x2,
+  data.frame(
+    x1 = x1, x2 = x2,
     y_prod = 4 + 1.5 * x1 + 0.8 * x2 + v - u,
-    y_cost = 4 + 1.5 * x1 + 0.8 * x2 + v + u)
+    y_cost = 4 + 1.5 * x1 + 0.8 * x2 + v + u
+  )
 }
 
 .prod_fit <- function(d) suppressWarnings(sfm(y_prod ~ x1 + x2, model_name = "NHN", data = d))

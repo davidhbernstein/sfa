@@ -16,16 +16,16 @@
 ## overflows; .hscore_nhn() falls back to it at c = 0, where D = log f and the
 ## density cancels out of D'/f and f''/f so the expression is already stable.
 .hscore_nhn_natural <- function(e, sigma_v, sigma_u, c) {
-  sigma  <- sqrt(sigma_v^2 + sigma_u^2)
+  sigma <- sqrt(sigma_v^2 + sigma_u^2)
   lambda <- sigma_u / sigma_v
-  z  <- e / sigma
-  f  <- .dens_nhn(e, sigma_v, sigma_u)
-  A  <- z * pnorm(-lambda * z) + lambda * dnorm(lambda * z)
-  B  <- (1 - z^2) * pnorm(-lambda * z) - lambda * z * (2 + lambda^2) * dnorm(lambda * z)
-  fp  <- -(2 / sigma^2) * dnorm(z) * A
+  z <- e / sigma
+  f <- .dens_nhn(e, sigma_v, sigma_u)
+  A <- z * pnorm(-lambda * z) + lambda * dnorm(lambda * z)
+  B <- (1 - z^2) * pnorm(-lambda * z) - lambda * z * (2 + lambda^2) * dnorm(lambda * z)
+  fp <- -(2 / sigma^2) * dnorm(z) * A
   fpp <- -(2 / sigma^3) * dnorm(z) * B
   if (c <= 1e-10) {
-    lp  <- fp / f
+    lp <- fp / f
     lpp <- fpp / f - lp^2
     return(mean(2 * lpp + lp^2))
   }
@@ -34,23 +34,30 @@
 
 ## Log-space evaluation. Same criterion, evaluable everywhere.
 .hscore_nhn <- function(e, sigma_v, sigma_u, c) {
-  if (c <= 1e-10) return(.hscore_nhn_natural(e, sigma_v, sigma_u, 0))
+  if (c <= 1e-10) {
+    return(.hscore_nhn_natural(e, sigma_v, sigma_u, 0))
+  }
 
-  sigma  <- sqrt(sigma_v^2 + sigma_u^2)
+  sigma <- sqrt(sigma_v^2 + sigma_u^2)
   lambda <- sigma_u / sigma_v
-  z      <- e / sigma
-  lphi   <- dnorm(z, log = TRUE)
-  lPhi   <- pnorm(-lambda * z, log.p = TRUE)
-  lphil  <- dnorm(lambda * z, log = TRUE)
-  ls <- log(sigma); l2 <- log(2)
+  z <- e / sigma
+  lphi <- dnorm(z, log = TRUE)
+  lPhi <- pnorm(-lambda * z, log.p = TRUE)
+  lphil <- dnorm(lambda * z, log = TRUE)
+  ls <- log(sigma)
+  l2 <- log(2)
 
   A <- .signed_logsumexp(
     list(log(abs(z)) + lPhi, log(lambda) + lphil),
-    list(sign(z), rep(1, length(z))))
+    list(sign(z), rep(1, length(z)))
+  )
   B <- .signed_logsumexp(
-    list(log(abs(1 - z^2)) + lPhi,
-         log(lambda * (2 + lambda^2)) + log(abs(z)) + lphil),
-    list(sign(1 - z^2), -sign(z)))
+    list(
+      log(abs(1 - z^2)) + lPhi,
+      log(lambda * (2 + lambda^2)) + log(abs(z)) + lphil
+    ),
+    list(sign(1 - z^2), -sign(z))
+  )
 
   k2 <- l2 - ls
   lT1 <- log(2 * abs(c - 1)) + (c - 2) * k2 + log(4) - 4 * ls +
@@ -61,7 +68,8 @@
 
   tot <- .signed_logsumexp(
     list(lT1, lT2, lT3),
-    list(rep(sign(c - 1), length(z)), -B$sign, rep(1, length(z))))
+    list(rep(sign(c - 1), length(z)), -B$sign, rep(1, length(z)))
+  )
   mean(tot$sign * exp(tot$log))
 }
 
@@ -72,6 +80,9 @@ hscore <- function(e, sigma_v, sigma_u, c, stable = TRUE) {
   if (!is.finite(sigma_v) || sigma_v <= 0) stop("sigma_v must be positive.")
   if (!is.finite(sigma_u) || sigma_u <= 0) stop("sigma_u must be positive.")
   if (!is.finite(c) || c < 0) stop("c must be non-negative.")
-  if (isTRUE(stable)) .hscore_nhn(e, sigma_v, sigma_u, c)
-  else .hscore_nhn_natural(e, sigma_v, sigma_u, c)
+  if (isTRUE(stable)) {
+    .hscore_nhn(e, sigma_v, sigma_u, c)
+  } else {
+    .hscore_nhn_natural(e, sigma_v, sigma_u, c)
+  }
 }

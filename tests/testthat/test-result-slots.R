@@ -21,8 +21,10 @@ test_that("zsfm()'s post.prob and jlms are plain vectors", {
 
 test_that("BC92 exposes eta, which is the row called time", {
   skip_on_cran()
-  d <- data_gen_p(t = 5, N = 40, rand = 1, sig_u = 0.5, sig_v = 0.3,
-                  sig_r = 0.2, sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5)
+  d <- data_gen_p(
+    t = 5, N = 40, rand = 1, sig_u = 0.5, sig_v = 0.3,
+    sig_r = 0.2, sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5
+  )
   b <- psfm(y_bc92 ~ x1 + x2, model_name = "BC92", data = d, individual = "name")
   expect_identical(b$eta, b$out["time", ])
   expect_identical(b$eta[["par"]], coef(b)[["time"]])

@@ -16,8 +16,10 @@
   sig <- unname(p[["sigma"]])
   su <- lam * sig / sqrt(1 + lam^2)
   sv <- sig / sqrt(1 + lam^2)
-  list(sigma_u = su, sigma_v = sv,
-       beta = p[setdiff(names(p), c("lambda", "sigma"))])
+  list(
+    sigma_u = su, sigma_v = sv,
+    beta = p[setdiff(names(p), c("lambda", "sigma"))]
+  )
 }
 
 lcsfm_homogeneity <- function(object, null = c("bootstrap", "chisq01"),
@@ -92,15 +94,21 @@ lcsfm_homogeneity <- function(object, null = c("bootstrap", "chisq01"),
   .mn <- object$model_name
   .stat_on <- function(d, f = frm) {
     fJ <- tryCatch(suppressWarnings(
-      lcsfm(f, model_name = .mn, data = d, n_class = J,
-        inefdec = inefdec, penalty_c = c)
+      lcsfm(f,
+        model_name = .mn, data = d, n_class = J,
+        inefdec = inefdec, penalty_c = c
+      )
     ), error = function(e) NULL)
     f1 <- tryCatch(suppressWarnings(
       sfm(f, model_name = "NHN", data = d, inefdec = inefdec)
     ), error = function(e) NULL)
-    if (is.null(fJ) || is.null(f1)) return(list(stat = NA_real_))
-    list(stat = 2 * (-fJ$opt$value - (-f1$opt$value)),
-         fJ = fJ, f1 = f1)
+    if (is.null(fJ) || is.null(f1)) {
+      return(list(stat = NA_real_))
+    }
+    list(
+      stat = 2 * (-fJ$opt$value - (-f1$opt$value)),
+      fJ = fJ, f1 = f1
+    )
   }
 
   obs <- .stat_on(dat)
@@ -198,8 +206,10 @@ lcsfm_homogeneity <- function(object, null = c("bootstrap", "chisq01"),
     provisional = identical(null, "chisq01") && !.restricted,
     restricted = .restricted,
     size_note = if (identical(null, "chisq01") && .restricted) {
-      paste0("measured size at n = 400: 13.3% at nominal 10%, 8.0% at 5%, ",
-        "3.3% at 1% (mildly liberal)")
+      paste0(
+        "measured size at n = 400: 13.3% at nominal 10%, 8.0% at 5%, ",
+        "3.3% at 1% (mildly liberal)"
+      )
     } else {
       NULL
     }
@@ -213,11 +223,13 @@ print.sfa_mlrt <- function(x, ...) {
   cat("data:  ", x$data.name, "\n", sep = "")
   cat(sprintf("MLR = %.4f, p-value = %.4g\n", x$statistic, x$p.value))
   cat("alternative hypothesis: ", x$alternative, "\n\n", sep = "")
-  cat(sprintf("  penalised log-likelihood (%d classes) : %.4f\n",
+  cat(sprintf(
+    "  penalised log-likelihood (%d classes) : %.4f\n",
     x$n_class, x$logLik_penalised_J
   ))
   if (!is.null(x$penalty_at_max)) {
-    cat(sprintf("    of which penalty (c = %g)           : %.4f\n",
+    cat(sprintf(
+      "    of which penalty (c = %g)           : %.4f\n",
       x$penalty_c, x$penalty_at_max
     ))
   }
@@ -229,7 +241,8 @@ print.sfa_mlrt <- function(x, ...) {
     )
   }
   if (identical(x$null, "bootstrap")) {
-    cat(sprintf("  usable bootstrap replicates           : %d of %d\n",
+    cat(sprintf(
+      "  usable bootstrap replicates           : %d of %d\n",
       x$boot_ok, x$B
     ))
   }
@@ -247,11 +260,13 @@ print.sfa_mlrt <- function(x, ...) {
     )
   } else if (x$reject) {
     cat("  Reject homogeneity at the ", 100 * x$level,
-      "% level: more than one class.\n", sep = ""
+      "% level: more than one class.\n",
+      sep = ""
     )
   } else {
     cat("  Do not reject homogeneity at the ", 100 * x$level,
-      "% level.\n", sep = ""
+      "% level.\n",
+      sep = ""
     )
   }
   if (!is.null(x$size_note)) {

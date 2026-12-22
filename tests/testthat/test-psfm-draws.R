@@ -26,22 +26,30 @@ test_that(".gtre_halton_draws() is reproducible, leaves the RNG alone, and sim_t
 
 test_that("psfm() validates the draw controls before fitting", {
   d <- panel_small(t = 4, N = 20)
-  expect_error(psfm(y_tre ~ x1 + x2, model_name = "TRE", data = d, individual = "name",
-                    antithetics = NA), "antithetics")
-  expect_error(psfm(y_tre ~ x1 + x2, model_name = "TRE", data = d, individual = "name",
-                    sim_burn = -1), "sim_burn")
-  expect_error(psfm(y_tre ~ x1 + x2, model_name = "TRE", data = d, individual = "name",
-                    sim_type = "ghalton"))
+  expect_error(psfm(y_tre ~ x1 + x2,
+    model_name = "TRE", data = d, individual = "name",
+    antithetics = NA
+  ), "antithetics")
+  expect_error(psfm(y_tre ~ x1 + x2,
+    model_name = "TRE", data = d, individual = "name",
+    sim_burn = -1
+  ), "sim_burn")
+  expect_error(psfm(y_tre ~ x1 + x2,
+    model_name = "TRE", data = d, individual = "name",
+    sim_type = "ghalton"
+  ))
 })
 
 test_that("psfm() passes the draw controls to the simulated-ML fits", {
   skip_on_cran()
   d <- panel_small(t = 5, N = 30)
   fit <- function(...) {
-    suppressWarnings(psfm(y_tre ~ x1 + x2, model_name = "TRE", data = d,
-                          individual = "name", halton_num = 30, rand.gtre = 4,
-                          maxit.bobyqa = 100, maxit.optim = 50,
-                          integration = "simulate", ...))
+    suppressWarnings(psfm(y_tre ~ x1 + x2,
+      model_name = "TRE", data = d,
+      individual = "name", halton_num = 30, rand.gtre = 4,
+      maxit.bobyqa = 100, maxit.optim = 50,
+      integration = "simulate", ...
+    ))
   }
   default <- fit()
   explicit <- fit(sim_type = "halton", antithetics = FALSE, sim_burn = 1000)

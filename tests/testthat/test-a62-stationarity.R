@@ -6,8 +6,10 @@
 ## across platforms (the lesson from #54, #57 and #59).
 
 mk_opt <- function(fn, par, hess) {
-  list(par = par, value = fn(par), convergence = 0L, message = NULL,
-       hessian = hess)
+  list(
+    par = par, value = fn(par), convergence = 0L, message = NULL,
+    hessian = hess
+  )
 }
 
 test_that("a point at the minimum is left alone", {
@@ -104,8 +106,10 @@ test_that("an indefinite Hessian gives a NEGATIVE decrement, not a gain", {
 })
 
 test_that("an interior sfm() fit carries $stationarity and is not polished", {
-  d <- data_gen_cs(300, 1, sig_u = 1, sig_v = 0.3, cons = 0.5, beta1 = 0.5,
-    beta2 = 0.5, a = 5, mu = 0.5)
+  d <- data_gen_cs(300, 1,
+    sig_u = 1, sig_v = 0.3, cons = 0.5, beta1 = 0.5,
+    beta2 = 0.5, a = 5, mu = 0.5
+  )
   f <- suppressWarnings(sfm(y_pcs ~ x1 + x2, data = d, model_name = "NHN"))
   expect_type(f$stationarity, "list")
   expect_false(f$stationarity$polished)

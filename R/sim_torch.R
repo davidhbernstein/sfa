@@ -107,7 +107,9 @@
 ## log Phi(z), stable in single precision.
 .torch_log_pnorm <- function(z, single) {
   direct <- torch::torch_log(torch::torch_erfc(-z / sqrt(2)) / 2)
-  if (!single) return(direct)
+  if (!single) {
+    return(direct)
+  }
   zs <- torch::torch_clamp(z, max = -10)
   w <- torch::torch_reciprocal(zs * zs)
   series <- (zs * zs) * (-0.5) - torch::torch_log(-zs) - 0.5 * log(2 * pi) +
@@ -159,8 +161,12 @@
   lam <- x[1]
   sig <- x[2]
   single <- identical(prep$setup$dtype_name, "float32")
-  zeros <- function() torch::torch_zeros(prep$N, prep$R, dtype = prep$setup$dtype,
-                                         device = prep$setup$device)
+  zeros <- function() {
+    torch::torch_zeros(prep$N, prep$R,
+      dtype = prep$setup$dtype,
+      device = prep$setup$device
+    )
+  }
   ## inefdec_n * (y - X b): the production-oriented residual.
   base_all <- (prep$yv - prep$X$matmul(beta)) * inefdec_n
   lp1 <- zeros()
@@ -196,8 +202,10 @@
 ## Exact derivatives of the negative summed simulated log-likelihood.
 .sim_torch_autograd <- function(prep, model_name, inefdec_n, n_x_vars) {
   leaf <- function(x) {
-    torch::torch_tensor(as.numeric(x), dtype = prep$setup$dtype,
-                        device = prep$setup$device, requires_grad = TRUE)
+    torch::torch_tensor(as.numeric(x),
+      dtype = prep$setup$dtype,
+      device = prep$setup$device, requires_grad = TRUE
+    )
   }
   negll <- function(xt) -(.gtre_sim_ll_core(xt, prep, model_name, inefdec_n, n_x_vars)$sum())
   gr <- function(x) {
@@ -213,7 +221,9 @@
     for (i in seq_len(p)) {
       H[i, ] <- as.numeric(torch::autograd_grad(g[i], xt, retain_graph = TRUE)[[1]]$cpu())
     }
-    if (!all(is.finite(H))) return(matrix(NA_real_, p, p))
+    if (!all(is.finite(H))) {
+      return(matrix(NA_real_, p, p))
+    }
     (H + t(H)) / 2
   }
   list(gr = gr, he = he)

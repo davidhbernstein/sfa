@@ -172,12 +172,16 @@ gof_test <- function(object, data = NULL, test = c("ks", "chisq"),
   }
   ## cols_boot would run a bootstrap inside every replication, for standard
   ## errors this test never reads.
-  a <- a[!names(a) %in% c("", "formula", "data", "model_name", "inefdec",
-    "verbose", "keep_objective", "cols_boot", "rand.cols")]
+  a <- a[!names(a) %in% c(
+    "", "formula", "data", "model_name", "inefdec",
+    "verbose", "keep_objective", "cols_boot", "rand.cols"
+  )]
   ## These define the estimator; the rest only steer the optimizer.
-  defining <- c("estimator", "robust", "c_mlqe", "eta", "alpha", "weights",
+  defining <- c(
+    "estimator", "robust", "c_mlqe", "eta", "alpha", "weights",
     "wscale", "integration", "Nsim", "sim_type", "antithetics", "sim_burn",
-    "sim_scrambling", "sim_prime", "sim_seed", "upper")
+    "sim_scrambling", "sim_prime", "sim_seed", "upper"
+  )
   out <- list()
   for (nm in names(a)) {
     v <- tryCatch(eval(a[[nm]], env), error = function(e) e)
@@ -198,8 +202,19 @@ gof_test <- function(object, data = NULL, test = c("ks", "chisq"),
 ## How many parameters shape the composed error, apart from the frontier.
 .n_shape_par <- function(model_name) {
   switch(model_name,
-    "NHN" = , "NE" = , "NR" = , "NU" = , "NGE" = 2L,
-    "NTN" = , "NLN" = , "NW" = , "NG" = , "NNAK" = , "TSL" = , "THT" = , "tHN" = 3L,
+    "NHN" = ,
+    "NE" = ,
+    "NR" = ,
+    "NU" = ,
+    "NGE" = 2L,
+    "NTN" = ,
+    "NLN" = ,
+    "NW" = ,
+    "NG" = ,
+    "NNAK" = ,
+    "TSL" = ,
+    "THT" = ,
+    "tHN" = 3L,
     2L
   )
 }

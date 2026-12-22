@@ -22,14 +22,17 @@ test_that("npsfm() rejects bad input before doing any work", {
   ## a pipe formula is an error, not silently ignored
   expect_error(npsfm(y ~ x1 | x2, data = g$d, method = "FLW"), "single-part formula")
   ## SVKZ is half-normal only
-  expect_error(npsfm(y ~ x1 + x2, data = g$d, method = "SVKZ", dist = "exp"),
+  expect_error(
+    npsfm(y ~ x1 + x2, data = g$d, method = "SVKZ", dist = "exp"),
     "normal-half normal"
   )
   ## since 1.1.4 the message comes from .match_model_name(), not match.arg()
-  expect_error(npsfm(y ~ x1 + x2, data = g$d, method = "nope"),
-               "not a recognized choice")
+  expect_error(
+    npsfm(y ~ x1 + x2, data = g$d, method = "nope"),
+    "not a recognized choice"
+  )
   ## and method is case-insensitive like model_name
-  expect_equal(sfa:::.match_model_name("flw", c("FLW","SVKZ"), arg = "method"), "FLW")
+  expect_equal(sfa:::.match_model_name("flw", c("FLW", "SVKZ"), arg = "method"), "FLW")
 })
 
 test_that(".flw_neg_cll is finite, positive-lambda only, and minimized near truth", {
@@ -88,11 +91,15 @@ test_that("cost frontiers recover a cost DGP and sit below the conditional mean"
   skip_if_not_installed("np")
   skip_on_cran()
   ## A cost frontier adds inefficiency: y = m(x) + v + u.
-  set.seed(5); n <- 250
-  x1 <- runif(n, 1, 4); x2 <- runif(n, 1, 4)
+  set.seed(5)
+  n <- 250
+  x1 <- runif(n, 1, 4)
+  x2 <- runif(n, 1, 4)
   m <- 1 + 0.6 * log(x1) + 0.4 * sqrt(x2)
-  dcost <- data.frame(y = m + rnorm(n, 0, 0.25) + abs(rnorm(n, 0, 0.6)),
-                      x1 = x1, x2 = x2)
+  dcost <- data.frame(
+    y = m + rnorm(n, 0, 0.25) + abs(rnorm(n, 0, 0.6)),
+    x1 = x1, x2 = x2
+  )
   f <- npsfm(y ~ x1 + x2, data = dcost, method = "FLW", dist = "hn", cost = TRUE)
   expect_equal(f$sigma.u, 0.6, tolerance = 0.40)
   ## the cost frontier is the lower envelope: below the conditional mean
@@ -103,7 +110,7 @@ test_that("cost frontiers recover a cost DGP and sit below the conditional mean"
 test_that("the wrong orientation warns instead of silently returning sigma_u = 0", {
   skip_if_not_installed("np")
   skip_on_cran()
-  g <- np_data(150, seed = 5)          # production data
+  g <- np_data(150, seed = 5) # production data
   expect_warning(
     f <- npsfm(y ~ x1 + x2, data = g$d, method = "FLW", dist = "hn", cost = TRUE),
     "not negatively skewed"
@@ -115,10 +122,14 @@ test_that("supplying bandwidths skips cross-validation and changes the fit", {
   skip_if_not_installed("np")
   skip_on_cran()
   g <- np_data(120, seed = 8)
-  f1 <- npsfm(y ~ x1 + x2, data = g$d, method = "FLW", dist = "hn",
-              bw = c(0.5, 0.5))
-  f2 <- npsfm(y ~ x1 + x2, data = g$d, method = "FLW", dist = "hn",
-              bw = c(5, 5))
+  f1 <- npsfm(y ~ x1 + x2,
+    data = g$d, method = "FLW", dist = "hn",
+    bw = c(0.5, 0.5)
+  )
+  f2 <- npsfm(y ~ x1 + x2,
+    data = g$d, method = "FLW", dist = "hn",
+    bw = c(5, 5)
+  )
   expect_false(isTRUE(all.equal(f1$frontier, f2$frontier)))
   expect_equal(as.numeric(f1$bws$bw), c(0.5, 0.5))
 })
@@ -126,8 +137,10 @@ test_that("supplying bandwidths skips cross-validation and changes the fit", {
 test_that("the exponential branch inverts its moments", {
   skip_if_not_installed("np")
   skip_on_cran()
-  set.seed(21); n <- 250
-  x1 <- runif(n, 1, 4); x2 <- runif(n, 1, 4)
+  set.seed(21)
+  n <- 250
+  x1 <- runif(n, 1, 4)
+  x2 <- runif(n, 1, 4)
   m <- 1 + 0.6 * log(x1) + 0.4 * sqrt(x2)
   d <- data.frame(y = m + rnorm(n, 0, 0.25) - rexp(n, rate = 1 / 0.6), x1 = x1, x2 = x2)
   f <- npsfm(y ~ x1 + x2, data = d, method = "FLW", dist = "exp")
@@ -260,24 +273,29 @@ test_that("SVKZ reports a score for every observation, floored or not", {
 })
 
 test_that("efficiency() and plot() work on an npsfm fit", {
-  set.seed(5); n <- 200
+  set.seed(5)
+  n <- 200
   x <- runif(n, 1, 5)
   d <- data.frame(y = log(x) + rnorm(n, sd = 0.1) - abs(rnorm(n, sd = 0.3)), x = x)
   f <- suppressWarnings(npsfm(y ~ x, data = d))
   skip_if(is.null(f$exp_u_hat), "this npsfm model stores no efficiency scores")
   expect_equal(efficiency(f), f$exp_u_hat)
   expect_error(efficiency(f, "mode"), "mode")
-  pdf(NULL); on.exit(dev.off())
+  pdf(NULL)
+  on.exit(dev.off())
   expect_no_error(plot(f))
 })
 
 ## ---- plot.npsfareg() ------------------------------------------------------
 
 test_that("plot.npsfareg() plots the transformed response on the rows kept", {
-  set.seed(12); n <- 120
+  set.seed(12)
+  n <- 120
   x <- runif(n, 1, 4)
-  d <- data.frame(q = exp(1 + 0.5 * log(x) + rnorm(n, 0, 0.1) - abs(rnorm(n, 0, 0.3))),
-    x = x)
+  d <- data.frame(
+    q = exp(1 + 0.5 * log(x) + rnorm(n, 0, 0.1) - abs(rnorm(n, 0, 0.3))),
+    x = x
+  )
   d$x[3] <- NA
   f <- npsfm(log(q) ~ x, data = d, method = "FLW", bw = 0.5)
   expect_equal(f$frontier + f$residuals, log(d$q[-3]))

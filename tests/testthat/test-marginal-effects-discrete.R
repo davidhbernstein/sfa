@@ -31,16 +31,19 @@ mom_hn_e <- function(Z, d, link) {
 
 test_that("a dummy is a first difference, for both families and both links", {
   d <- c(0.2, 0.3, -0.5, 0.1)
-  for (link in c("sd", "var")) for (fam in c("halfnormal", "exponential")) {
-    me <- marginal_effects(fake_fit(spec(Zm, d, link, fam)))
-    key <- if (fam == "halfnormal") "hn" else "ex"
-    hi <- mom_hn_e(set_col(Zm, "zd", 1), d, link)[[key]]
-    lo <- mom_hn_e(set_col(Zm, "zd", 0), d, link)[[key]]
-    expect_equal(me[["DeltaE_u.zd"]], hi$e - lo$e, tolerance = 1e-13, info = paste(link, fam))
-    expect_equal(me[["DeltaVar_u.zd"]], hi$v - lo$v, tolerance = 1e-13, info = paste(link, fam))
-    expect_equal(unname(attr(me, "average")["DeltaE_u.zd"]), mean(hi$e - lo$e),
-                 tolerance = 1e-13)
-    expect_identical(unname(attr(me, "effect_type")["DeltaE_u.zd"]), "discrete")
+  for (link in c("sd", "var")) {
+    for (fam in c("halfnormal", "exponential")) {
+      me <- marginal_effects(fake_fit(spec(Zm, d, link, fam)))
+      key <- if (fam == "halfnormal") "hn" else "ex"
+      hi <- mom_hn_e(set_col(Zm, "zd", 1), d, link)[[key]]
+      lo <- mom_hn_e(set_col(Zm, "zd", 0), d, link)[[key]]
+      expect_equal(me[["DeltaE_u.zd"]], hi$e - lo$e, tolerance = 1e-13, info = paste(link, fam))
+      expect_equal(me[["DeltaVar_u.zd"]], hi$v - lo$v, tolerance = 1e-13, info = paste(link, fam))
+      expect_equal(unname(attr(me, "average")["DeltaE_u.zd"]), mean(hi$e - lo$e),
+        tolerance = 1e-13
+      )
+      expect_identical(unname(attr(me, "effect_type")["DeltaE_u.zd"]), "discrete")
+    }
   }
 })
 
@@ -66,7 +69,8 @@ test_that("a named ordinal is the change per unit across its range", {
     lo <- mom_hn_e(set_col(Zm, "zo", 1), d, link)$hn
     ## The erratum's definition: mean of [E(Age = 3) - E(Age = 1)] / 2.
     expect_equal(unname(attr(me, "average")["DeltaE_u.zo"]), mean((hi$e - lo$e) / 2),
-                 tolerance = 1e-13)
+      tolerance = 1e-13
+    )
     expect_identical(unname(attr(me, "effect_type")["DeltaE_u.zo"]), "one step")
     ## Naming a column without "auto" makes the 0/1 column a derivative again.
     only <- marginal_effects(fake_fit(spec(Zm, d, link)), discrete = "zo")
@@ -93,7 +97,8 @@ test_that("truncated normal: mu and sigma_u move together, incl. a dummy only in
   du <- c(0.1, 0.2, -0.3)
   dmu <- c(0.4, 0.5, -0.2)
   f <- fake_fit(spec(Zu, du, "sd", "truncnormal"),
-                mu_spec = list(Z = Zmu, delta = stats::setNames(dmu, colnames(Zmu))))
+    mu_spec = list(Z = Zmu, delta = stats::setNames(dmu, colnames(Zmu)))
+  )
   me <- marginal_effects(f)
   at <- function(v) {
     tn_mom(drop(set_col(Zmu, "zd", v) %*% dmu), exp(drop(set_col(Zu, "zd", v) %*% du)))
@@ -107,7 +112,8 @@ test_that("truncated normal: mu and sigma_u move together, incl. a dummy only in
   expect_equal(me2[["DeltaE_u.zo"]], (m3$e - m1$e) / 2, tolerance = 1e-12)
   ## A dummy in the mu design ONLY (zd removed from the scale).
   f2 <- fake_fit(spec(Zu[, 1:2], du[1:2], "sd", "truncnormal"),
-                 mu_spec = list(Z = Zmu, delta = stats::setNames(dmu, colnames(Zmu))))
+    mu_spec = list(Z = Zmu, delta = stats::setNames(dmu, colnames(Zmu)))
+  )
   me3 <- marginal_effects(f2)
   s0 <- exp(drop(Zu[, 1:2] %*% du[1:2]))
   hi <- tn_mom(drop(set_col(Zmu, "zd", 1) %*% dmu), s0)
@@ -119,8 +125,9 @@ test_that("scaling: a dummy in the scaling design is a first difference of h E[u
   Zs <- Zm[, c("zc", "zd"), drop = FALSE]
   ds <- c(0.3, -0.4)
   f <- fake_fit(spec(Zm[, 1, drop = FALSE], 0.1, "sd", "truncnormal"),
-                s_spec = list(Z = Zs, delta = stats::setNames(ds, colnames(Zs))),
-                mu_spec = list(Z = Zm[, 1, drop = FALSE], delta = c("(Intercept)" = 0.5)))
+    s_spec = list(Z = Zs, delta = stats::setNames(ds, colnames(Zs))),
+    mu_spec = list(Z = Zm[, 1, drop = FALSE], delta = c("(Intercept)" = 0.5))
+  )
   me <- marginal_effects(f)
   base <- tn_mom(0.5, exp(0.1))
   h <- function(v) exp(drop(set_col(Zs, "zd", v) %*% ds))
@@ -132,8 +139,10 @@ test_that("scaling: a dummy in the scaling design is a first difference of h E[u
 
 test_that("component = 'h' gets discrete changes on the persistent block", {
   d <- c(0.2, 0.3, -0.5, 0.1)
-  f <- structure(list(z_spec = spec(Zm, d, "var"), z_spec_h = spec(Zm, -d, "var"),
-                      model_name = "GTRE_Z"), class = "sfareg")
+  f <- structure(list(
+    z_spec = spec(Zm, d, "var"), z_spec_h = spec(Zm, -d, "var"),
+    model_name = "GTRE_Z"
+  ), class = "sfareg")
   mh <- marginal_effects(f, component = "h")
   hi <- mom_hn_e(set_col(Zm, "zd", 1), -d, "var")$hn
   lo <- mom_hn_e(set_col(Zm, "zd", 0), -d, "var")$hn
@@ -171,8 +180,10 @@ test_that("a factor's dummies are switched as a group against the reference", {
 
 test_that("on a real NHN_Z fit a dummy determinant reports a first difference", {
   skip_on_cran()
-  dat <- data_gen_cs(N = 300, rand = 1, sig_u = 1, sig_v = 0.3, cons = 0.5,
-                     beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5)
+  dat <- data_gen_cs(
+    N = 300, rand = 1, sig_u = 1, sig_v = 0.3, cons = 0.5,
+    beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5
+  )
   set.seed(1)
   dat$dmy <- rbinom(300, 1, 0.5)
   fit <- suppressWarnings(sfm(y_pcs_z ~ x1 + x2 | z + dmy, data = dat, model_name = "NHN_Z"))
@@ -181,6 +192,7 @@ test_that("on a real NHN_Z fit a dummy determinant reports a first difference", 
   dl <- fit$z_spec$delta
   Eu <- function(Z) unname(sqrt(2 / pi) * exp(drop(Z %*% dl)))
   expect_equal(me[["DeltaE_u.dmy"]], Eu(set_col(Z, "dmy", 1)) - Eu(set_col(Z, "dmy", 0)),
-               tolerance = 1e-12)
+    tolerance = 1e-12
+  )
   expect_identical(me[["dE_u.dz"]], marginal_effects(fit, discrete = NULL)[["dE_u.dz"]])
 })

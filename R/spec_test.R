@@ -34,8 +34,13 @@
 
 ## Asymptotic covariance of the central moments (m2, m3, m4).
 .spec_moment_vcov <- function(m) {
-  m2 <- m[2]; m3 <- m[3]; m4 <- m[4]; m5 <- m[5]
-  m6 <- m[6]; m7 <- m[7]; m8 <- m[8]
+  m2 <- m[2]
+  m3 <- m[3]
+  m4 <- m[4]
+  m5 <- m[5]
+  m6 <- m[6]
+  m7 <- m[7]
+  m8 <- m[8]
   S <- matrix(0, 3, 3, dimnames = list(c("m2", "m3", "m4"), c("m2", "m3", "m4")))
   S[1, 1] <- m4 - m2^2
   S[2, 2] <- m6 - m3^2 - 6 * m2 * m4 + 9 * m2^3
@@ -81,8 +86,10 @@
 
 spec_test <- function(object,
                       noise = c("normal", "logistic", "laplace", "uniform"),
-                      inefficiency = c("halfnormal", "exponential",
-                                       "genexponential"),
+                      inefficiency = c(
+                        "halfnormal", "exponential",
+                        "genexponential"
+                      ),
                       null = c("bootstrap", "asymptotic"),
                       B = 999, level = 0.05, seed = NULL) {
   noise <- match.arg(noise)
@@ -128,7 +135,9 @@ spec_test <- function(object,
 
   ec <- e - mean(e)
   m <- vapply(1:8, function(k) mean(ec^k), numeric(1))
-  m2 <- m[2]; m3 <- m[3]; m4 <- m[4]
+  m2 <- m[2]
+  m3 <- m[3]
+  m4 <- m[4]
   g1u <- .SPEC_INEFF[[inefficiency]][["g1"]]
   g2u <- .SPEC_INEFF[[inefficiency]][["g2"]]
   g2v <- .SPEC_NOISE[[noise]]
@@ -211,7 +220,8 @@ spec_test_all <- function(object, level = 0.05) {
   rows <- list()
   for (v in names(.SPEC_NOISE)) {
     for (u in names(.SPEC_INEFF)) {
-      tt <- tryCatch(spec_test(object, noise = v, inefficiency = u,
+      tt <- tryCatch(spec_test(object,
+        noise = v, inefficiency = u,
         level = level
       ), error = function(e) NULL)
       if (is.null(tt)) next
@@ -236,7 +246,8 @@ print.sfa_spec_test <- function(x, ...) {
   cat("data:  ", x$data.name, "\n", sep = "")
   cat(sprintf("z = %.4f, p-value = %.4g\n", x$statistic, x$p.value))
   cat("alternative hypothesis: ", x$alternative, "\n\n", sep = "")
-  cat(sprintf("  sample skewness            : %+.4f  (this u allows |g1| <= %.4f)\n",
+  cat(sprintf(
+    "  sample skewness            : %+.4f  (this u allows |g1| <= %.4f)\n",
     x$skewness, x$g1u
   ))
   cat(sprintf("  sample excess kurtosis     : %+.4f\n", x$excess_kurtosis))

@@ -10,7 +10,8 @@
     g <- seq(1e-10, 6 * su + 6 * sv + max(-e[i], 0), length.out = 20001)
     k <- which.max(lp(g))
     stats::optimize(lp, c(g[max(k - 1, 1)], g[min(k + 1, length(g))]),
-      maximum = TRUE, tol = 1e-12)$maximum
+      maximum = TRUE, tol = 1e-12
+    )$maximum
   }, numeric(1))
 }
 
@@ -62,7 +63,8 @@ test_that("the NNAK mode follows the cost orientation and shapehet", {
   g <- f
   g$inefdec <- FALSE
   expect_equal(-log(efficiency(g, type = "mode")), .nnak_grid_mode(-e, p[1], p[2], p[3]),
-    tolerance = 1e-6)
+    tolerance = 1e-6
+  )
 
   z <- seq(-1, 1, length.out = length(e))
   h <- f
@@ -70,7 +72,8 @@ test_that("the NNAK mode follows the cost orientation and shapehet", {
   m_i <- p[3] * exp(0.4 * z)
   skip_if(any(m_i < 0.5))
   expect_equal(-log(efficiency(h, type = "mode")), .nnak_grid_mode(e, p[1], p[2], m_i),
-    tolerance = 1e-6)
+    tolerance = 1e-6
+  )
 })
 
 test_that("below shape 1/2 the NNAK mode is refused, not reported as zero", {

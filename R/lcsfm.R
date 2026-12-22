@@ -46,8 +46,10 @@ lcsfm <- function(formula,
 
   ## A determinant block may be written as a pipe segment or as a named
   ## argument.
-  formula <- .sfa_splice_het_formula(formula, model_name, list(classhet = classhet),
-                                     "lcsfm")
+  formula <- .sfa_splice_het_formula(
+    formula, model_name, list(classhet = classhet),
+    "lcsfm"
+  )
   .check_model_formula_pipes(formula, model_name)
   .check_optim_method(Method)
 
@@ -138,7 +140,8 @@ lcsfm <- function(formula,
       for (j in seq_len(J)) {
         sig <- sqrt(sigv[j]^2 + sigu^2)
         lam <- sigu / sigv[j]
-        z2 <- pmin(pmax(-eps * lam / sig,
+        z2 <- pmin(pmax(
+          -eps * lam / sig,
           .SFA_CONSTANTS$CLIP_Z1_LOWER
         ), .SFA_CONSTANTS$CLIP_Z1_UPPER)
         lf[, j] <- log(2) - log(sig) +
@@ -155,7 +158,8 @@ lcsfm <- function(formula,
       eta <- matrix(0, nrow = length(Y), ncol = J)
       if (J > 1L) {
         for (j in seq_len(J - 1L)) {
-          eta[, j] <- pmin(pmax(x[d0 + j],
+          eta[, j] <- pmin(pmax(
+            x[d0 + j],
             -.SFA_CONSTANTS$EXP_CLIP_UPPER
           ), .SFA_CONSTANTS$EXP_CLIP_UPPER)
         }
@@ -164,14 +168,18 @@ lcsfm <- function(formula,
     }
 
     .cn_penalty <- function(x) {
-      if (!isTRUE(penalty_c > 0)) return(0)
+      if (!isTRUE(penalty_c > 0)) {
+        return(0)
+      }
       penalty_c * (J * log(J) + sum(.cn_logpi(x)[1L, ]))
     }
 
     like.fn <- function(x, per_obs = FALSE) {
       like <- .log_row_sum_exp(.cn_logpi(x) + .cn_logf(x))
       like[!is.finite(like)] <- -.SFA_CONSTANTS$NONFINITE_PENALTY / length(like)
-      if (isTRUE(per_obs)) return(like)
+      if (isTRUE(per_obs)) {
+        return(like)
+      }
       -(sum(like[is.finite(like)]) + .cn_penalty(x))
     }
 
@@ -232,7 +240,8 @@ lcsfm <- function(formula,
 
     ## suppressWarnings() above discards R's own "NaNs produced".
     .sm <- if (optHessian == TRUE) {
-      .se_missing_report(out["st_err", ], colnames(out), opt$hessian,
+      .se_missing_report(
+        out["st_err", ], colnames(out), opt$hessian,
         paste0("lcsfm(model_name = \"", model_name, "\"): ")
       )
     } else {
@@ -322,7 +331,8 @@ lcsfm <- function(formula,
         sig <- sqrt(sigv^2 + sigu^2)
         lam <- sigu / sigv
         eps <- inefdec_n * (Y - Xm %*% b_j)
-        z2 <- pmin(pmax(-eps * lam / sig,
+        z2 <- pmin(pmax(
+          -eps * lam / sig,
           .SFA_CONSTANTS$CLIP_Z1_LOWER
         ), .SFA_CONSTANTS$CLIP_Z1_UPPER)
         ## log.p / log = TRUE rather than log(pnorm(.))
@@ -340,7 +350,8 @@ lcsfm <- function(formula,
         d0 <- J * blk
         for (j in seq_len(J - 1L)) {
           d_j <- x[(d0 + (j - 1L) * n_q + 1L):(d0 + j * n_q)]
-          eta[, j] <- pmin(pmax(Qm %*% d_j,
+          eta[, j] <- pmin(pmax(
+            Qm %*% d_j,
             -.SFA_CONSTANTS$EXP_CLIP_UPPER
           ), .SFA_CONSTANTS$EXP_CLIP_UPPER)
         }
@@ -351,7 +362,9 @@ lcsfm <- function(formula,
     ## Chen et al. (2001)'s penalty c log(J^J prod p_j), for L3's modified LR test: keeps
     ## every class probability off 0 and 1, and is exactly 0 at equal probabilities. "LCM" only.
     .lcm_penalty <- function(x) {
-      if (!isTRUE(penalty_c > 0)) return(0)
+      if (!isTRUE(penalty_c > 0)) {
+        return(0)
+      }
       lp <- .lcm_logpi(x)[1L, ]
       penalty_c * (J * log(J) + sum(lp))
     }
@@ -359,7 +372,9 @@ lcsfm <- function(formula,
     like.fn <- function(x, per_obs = FALSE) {
       like <- .log_row_sum_exp(.lcm_logpi(x) + .lcm_logf(x))
       like[!is.finite(like)] <- -.SFA_CONSTANTS$NONFINITE_PENALTY / length(like)
-      if (isTRUE(per_obs)) return(like)
+      if (isTRUE(per_obs)) {
+        return(like)
+      }
       -(sum(like[is.finite(like)]) + .lcm_penalty(x))
     }
 
@@ -392,8 +407,10 @@ lcsfm <- function(formula,
         opt.TF = optHessian, method = Method, optHessian = TRUE, verbose = verbose
       )
       opt <- .polish_fit(like.fn, Opt.Optim$opt, lower_bob, optHessian)
-      list(start_v = if (isTRUE(optHessian)) opt$par else Opt.Optim$start_v,
-           bob1 = Opt.Bobyqa$bob1, opt00 = Opt.Psoptim$opt00, opt = opt)
+      list(
+        start_v = if (isTRUE(optHessian)) opt$par else Opt.Optim$start_v,
+        bob1 = Opt.Bobyqa$bob1, opt00 = Opt.Psoptim$opt00, opt = opt
+      )
     }
     start0 <- start_v
     .fit <- .run_pipe(start_v)
@@ -416,7 +433,8 @@ lcsfm <- function(formula,
             z[ii] <- switch(k,
               rep(sqrt(sum(sc^2) / 2), 2), # split the composed scale evenly
               abs(start0[ii]), # this class's default start
-              rev(sc)) # swap sigma_v and sigma_u
+              rev(sc)
+            ) # swap sigma_v and sigma_u
           }
           r <- tryCatch(.run_pipe(z), error = function(e) NULL)
           f <- if (is.null(r)) Inf else like.fn(r$start_v)
@@ -466,7 +484,8 @@ lcsfm <- function(formula,
 
     ## As above: the only signal was the warning suppressWarnings() ate (A65).
     .sm <- if (optHessian == TRUE) {
-      .se_missing_report(out["st_err", ], colnames(out), opt$hessian,
+      .se_missing_report(
+        out["st_err", ], colnames(out), opt$hessian,
         paste0("lcsfm(model_name = \"", model_name, "\"): ")
       )
     } else {

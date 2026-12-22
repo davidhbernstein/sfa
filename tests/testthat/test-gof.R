@@ -1,7 +1,8 @@
 ## Wang, Amsler and Schmidt (2011) goodness-of-fit tests.
 
 .gof_data <- function(N, seed = 5) {
-  as.data.frame(data_gen_cs(N = N, rand = seed, sig_u = 1, sig_v = 0.5,
+  as.data.frame(data_gen_cs(
+    N = N, rand = seed, sig_u = 1, sig_v = 0.5,
     cons = 0.5, beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1
   ))
 }
@@ -36,7 +37,8 @@ test_that("gof_test() validates its inputs", {
   expect_error(gof_test(f, data = d, cells = 500), "cells")
   expect_error(gof_test(structure(list(), class = "lm")), "sfareg")
   ## too many parameters for too few cells leaves no degrees of freedom
-  expect_error(gof_test(f, data = d, test = "chisq", null = "asymptotic", cells = 3),
+  expect_error(
+    gof_test(f, data = d, test = "chisq", null = "asymptotic", cells = 3),
     "degrees of freedom"
   )
 })
@@ -123,6 +125,8 @@ test_that("gof_test() refuses a fit with variance determinants clearly", {
   skip_on_cran()
   d <- .rpdt_cs()
   fu <- suppressWarnings(sfm(y ~ x1, model_name = "NHN", data = d, uhet = ~z))
-  expect_error(gof_test(fu, test = "chisq", null = "asymptotic"),
-    "homoskedastic fits only")
+  expect_error(
+    gof_test(fu, test = "chisq", null = "asymptotic"),
+    "homoskedastic fits only"
+  )
 })

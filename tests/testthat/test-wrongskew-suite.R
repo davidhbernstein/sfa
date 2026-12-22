@@ -7,10 +7,14 @@
 test_that("the absolute-moment equations are the ones in the paper", {
   ## Eq. (8): (1/n) sum |sqrt(pi/2) e_i - sigma_u| - (r2 + (2/pi) sigma_u^2)^(1/2)
   set.seed(1)
-  e <- rnorm(200); e <- e - mean(e); r2 <- mean(e^2)
+  e <- rnorm(200)
+  e <- e - mean(e)
+  r2 <- mean(e^2)
   for (su in c(0, 0.3, 1.2)) {
-    expect_equal(sfa:::.abs_mom_nhn(su, e, r2),
-      mean(abs(sqrt(pi / 2) * e - su)) - sqrt(r2 + (2 / pi) * su^2))
+    expect_equal(
+      sfa:::.abs_mom_nhn(su, e, r2),
+      mean(abs(sqrt(pi / 2) * e - su)) - sqrt(r2 + (2 / pi) * su^2)
+    )
   }
   ## Eq. (13). The 2 exp(lam^2/2) Phi(-lam) term is written through
   ## log Phi so that large lambda does not overflow, which is the reason the
@@ -19,7 +23,8 @@ test_that("the absolute-moment equations are the ones in the paper", {
     expect_equal(sfa:::.abs_mom_ne(lam, e, r2),
       mean(abs(e * sqrt((1 + lam^2) / r2) - 1)) -
         2 * exp(lam^2 / 2) * pnorm(-lam) - sqrt(2 / pi) * lam,
-      tolerance = 1e-10, info = lam)
+      tolerance = 1e-10, info = lam
+    )
   }
   ## ... and at lambda = 60 the naive form IS Inf while ours is finite.
   expect_false(is.finite(2 * exp(60^2 / 2) * pnorm(-60)))
@@ -33,7 +38,9 @@ test_that("ACOLS solves its own moment conditions", {
   y <- 1 + 0.8 * x + rnorm(n, 0, 0.6) - abs(rnorm(n, 0, 1))
   X <- cbind("(Intercept)" = 1, x = x)
   f <- sfa:::.cols_fit(y, X, "NHN", 1L, moment = "absolute")
-  e <- lm.fit(X, y)$residuals; e <- e - mean(e); r2 <- mean(e^2)
+  e <- lm.fit(X, y)$residuals
+  e <- e - mean(e)
+  r2 <- mean(e^2)
   expect_lt(abs(sfa:::.abs_mom_nhn(f$sigma_u, e, r2)), 1e-8)
   ## and the second condition holds by construction
   expect_equal(f$sigma_v^2 + f$sigma_u^2 * (pi - 2) / pi, r2, tolerance = 1e-8)
@@ -42,7 +49,9 @@ test_that("ACOLS solves its own moment conditions", {
 
   y2 <- 1 + 0.8 * x + rnorm(n, 0, 0.6) - rexp(n, 1)
   f2 <- sfa:::.cols_fit(y2, X, "NE", 1L, moment = "absolute")
-  e2 <- lm.fit(X, y2)$residuals; e2 <- e2 - mean(e2); r22 <- mean(e2^2)
+  e2 <- lm.fit(X, y2)$residuals
+  e2 <- e2 - mean(e2)
+  r22 <- mean(e2^2)
   expect_lt(abs(sfa:::.abs_mom_ne(f2$sigma_v / f2$sigma_u, e2, r22)), 1e-8)
   expect_equal(f2$sigma_v^2 + f2$sigma_u^2, r22, tolerance = 1e-8)
 })
@@ -50,7 +59,8 @@ test_that("ACOLS solves its own moment conditions", {
 test_that("ACOLS keeps the OLS slopes and corrects only the intercept", {
   set.seed(3)
   n <- 200
-  x1 <- rnorm(n); x2 <- runif(n)
+  x1 <- rnorm(n)
+  x2 <- runif(n)
   y <- 2 + x1 - 0.5 * x2 + rnorm(n, 0, 0.5) - abs(rnorm(n, 0, 0.9))
   X <- cbind("(Intercept)" = 1, x1 = x1, x2 = x2)
   ols <- lm.fit(X, y)$coefficients
@@ -66,10 +76,13 @@ test_that("ACOLS keeps the OLS slopes and corrects only the intercept", {
 
 test_that("ACOLS refuses the models the paper does not cover", {
   set.seed(4)
-  X <- cbind(1, rnorm(60)); y <- rnorm(60)
+  X <- cbind(1, rnorm(60))
+  y <- rnorm(60)
   for (m in c("NG", "NB")) {
     expect_error(sfa:::.cols_fit(y, X, m, 1L, moment = "absolute"),
-      "NHN", info = m)
+      "NHN",
+      info = m
+    )
   }
 })
 
@@ -81,19 +94,22 @@ test_that("ACOLS reaches sigma_u = 0 far less often than COLS", {
   skip_on_cran()
   set.seed(20260911)
   lam <- 0.4
-  su <- sqrt(1 / ((pi - 2) / pi + 1 / lam^2)); sv <- su / lam
-  n <- 200; R <- 300
+  su <- sqrt(1 / ((pi - 2) / pi + 1 / lam^2))
+  sv <- su / lam
+  n <- 200
+  R <- 300
   z <- matrix(NA, R, 2)
   for (b in seq_len(R)) {
-    x <- rnorm(n); X <- cbind(1, x)
+    x <- rnorm(n)
+    X <- cbind(1, x)
     y <- 1 + x + rnorm(n, 0, sv) - abs(rnorm(n, 0, su))
     z[b, 1] <- sfa:::.cols_fit(y, X, "NHN", 1L, moment = "third")$sigma_u
     z[b, 2] <- sfa:::.cols_fit(y, X, "NHN", 1L, moment = "absolute")$sigma_u
   }
   cols_fail <- mean(z[, 1] <= 0.01)
   acols_fail <- mean(z[, 2] <= 0.01)
-  expect_gt(cols_fail, 0.40)            # paper: 0.478
-  expect_lt(acols_fail, 0.25)           # paper: 0.146
+  expect_gt(cols_fail, 0.40) # paper: 0.478
+  expect_lt(acols_fail, 0.25) # paper: 0.146
   expect_lt(acols_fail, cols_fail / 2)
 })
 
@@ -111,8 +127,10 @@ test_that("sfm(estimator = \"acols\") wires the branch up", {
   ## not be reported here.
   expect_true(all(is.na(f$out[c("sigv", "sigu"), "st_err"])))
   ## robust = is a likelihood idea and has to be refused.
-  expect_error(sfm(y ~ x, d, model_name = "NHN", estimator = "acols",
-    robust = "mdpd"), "moment estimator")
+  expect_error(sfm(y ~ x, d,
+    model_name = "NHN", estimator = "acols",
+    robust = "mdpd"
+  ), "moment estimator")
 })
 
 ## --- constrained MLE --------------------------------------------------------
@@ -125,7 +143,8 @@ test_that("the CMLE constraints hold at the fitted values", {
   y <- 1 + 0.8 * x + rnorm(n, 0, 0.6) - abs(rnorm(n, 0, 1))
   f <- sfa:::.cmle_fit(y, X, "NHN", 1L)
   eps <- as.numeric(y - X %*% f$beta)
-  m1 <- mean(abs(eps)); s2 <- mean((eps - mean(eps))^2)
+  m1 <- mean(abs(eps))
+  s2 <- mean((eps - mean(eps))^2)
   sg <- sqrt(f$sigma_u^2 + f$sigma_v^2)
   ## Eq. (2.2): E|eps| = sigma sqrt(2/pi)
   expect_equal(m1, sg * sqrt(2 / pi), tolerance = 1e-8)
@@ -140,13 +159,15 @@ test_that("the CMLE constraints hold at the fitted values", {
   expect_equal(mean(abs(e2)),
     2 * g$sigma_u * exp(g$sigma_v^2 / (2 * g$sigma_u^2)) *
       pnorm(-g$sigma_v / g$sigma_u) + sqrt(2 / pi) * g$sigma_v,
-    tolerance = 1e-7)
+    tolerance = 1e-7
+  )
 })
 
 test_that("CMLE is a CONSTRAINED maximum: never above the unconstrained one", {
   set.seed(7)
   n <- 300
-  x <- rnorm(n); X <- cbind(1, x)
+  x <- rnorm(n)
+  X <- cbind(1, x)
   for (mdl in c("NHN", "NE")) {
     u <- if (mdl == "NHN") abs(rnorm(n, 0, 1)) else rexp(n, 1)
     y <- 1 + 0.8 * x + rnorm(n, 0, 0.6) - u
@@ -157,7 +178,8 @@ test_that("CMLE is a CONSTRAINED maximum: never above the unconstrained one", {
       if (is.finite(v)) -v else 1e12
     }
     o <- optim(c(f$beta, log(f$sigma_v), log(f$sigma_u)), nll,
-      method = "Nelder-Mead", control = list(maxit = 5000, reltol = 1e-12))
+      method = "Nelder-Mead", control = list(maxit = 5000, reltol = 1e-12)
+    )
     expect_true(f$loglik <= -o$value + 1e-6, info = mdl)
   }
 })
@@ -170,10 +192,15 @@ test_that("CMLE survives wrong skew where plain ML collapses", {
   n <- 120
   found <- FALSE
   for (try in 1:200) {
-    x <- rnorm(n); X <- cbind(1, x)
+    x <- rnorm(n)
+    X <- cbind(1, x)
     y <- 1 + x + rnorm(n, 0, 0.95) - abs(rnorm(n, 0, 0.4))
-    e <- lm.fit(X, y)$residuals; e <- e - mean(e)
-    if (mean(e^3) > 0) { found <- TRUE; break }
+    e <- lm.fit(X, y)$residuals
+    e <- e - mean(e)
+    if (mean(e^3) > 0) {
+      found <- TRUE
+      break
+    }
   }
   expect_true(found)
   nll <- function(th) {
@@ -181,12 +208,15 @@ test_that("CMLE survives wrong skew where plain ML collapses", {
     if (is.finite(v)) -v else 1e12
   }
   o <- optim(c(lm.fit(X, y)$coefficients, log(0.7), log(0.7)), nll,
-    method = "Nelder-Mead", control = list(maxit = 8000, reltol = 1e-12))
-  o <- optim(o$par, nll, method = "Nelder-Mead",
-    control = list(maxit = 8000, reltol = 1e-12))
+    method = "Nelder-Mead", control = list(maxit = 8000, reltol = 1e-12)
+  )
+  o <- optim(o$par, nll,
+    method = "Nelder-Mead",
+    control = list(maxit = 8000, reltol = 1e-12)
+  )
   f <- sfa:::.cmle_fit(y, X, "NHN", 1L)
-  expect_lt(exp(o$par[4]), 0.01)        # ML on the Waldman boundary
-  expect_gt(f$sigma_u, 0.05)            # CMLE is not
+  expect_lt(exp(o$par[4]), 0.01) # ML on the Waldman boundary
+  expect_gt(f$sigma_u, 0.05) # CMLE is not
 })
 
 test_that("sfm(estimator = \"cmle\") wires the branch up", {
@@ -210,11 +240,18 @@ test_that("the decomposition reproduces the FGM cross moments exactly", {
   ## FACTORS, so the 2-D quadrature can be checked against one-dimensional
   ## integrals that share none of its machinery.
   for (p in list(c(0.5, 0.3, 0.6, -0.7), c(1.2, 0.9, 2.5, 0.5))) {
-    du <- p[1]; dv <- p[2]; av <- p[3]; th <- p[4]
-    A1 <- integrate(function(v) v * (1 - 2 * exp(sfa:::.gl_lp(v, av, dv))) *
-      exp(sfa:::.gl_ld(v, av, dv)), -Inf, Inf)$value
-    A2 <- integrate(function(v) v^2 * (1 - 2 * exp(sfa:::.gl_lp(v, av, dv))) *
-      exp(sfa:::.gl_ld(v, av, dv)), -Inf, Inf)$value
+    du <- p[1]
+    dv <- p[2]
+    av <- p[3]
+    th <- p[4]
+    A1 <- integrate(function(v) {
+      v * (1 - 2 * exp(sfa:::.gl_lp(v, av, dv))) *
+        exp(sfa:::.gl_ld(v, av, dv))
+    }, -Inf, Inf)$value
+    A2 <- integrate(function(v) {
+      v^2 * (1 - 2 * exp(sfa:::.gl_lp(v, av, dv))) *
+        exp(sfa:::.gl_ld(v, av, dv))
+    }, -Inf, Inf)$value
     g <- sfa:::.sd_grid(du, dv, av, "exponential", "glogistic", "fgm", th, 400L)
     cr <- sfa:::.sd_cross(g)
     ## B1 = -du/2 and B2 = -du^2/2 for an exponential u, both exact. The gap
@@ -235,13 +272,18 @@ test_that("the generalized logistic FGM weights have the closed forms we derived
   ## see the note in R/skewness_decomp.R.
   for (av in c(0.4, 1, 2.5, 4)) {
     D <- digamma(2 * av) - digamma(av)
-    A1 <- integrate(function(v) v * (1 - 2 * exp(sfa:::.gl_lp(v, av, 1))) *
-      exp(sfa:::.gl_ld(v, av, 1)), -Inf, Inf, rel.tol = 1e-12)$value
-    A2 <- integrate(function(v) v^2 * (1 - 2 * exp(sfa:::.gl_lp(v, av, 1))) *
-      exp(sfa:::.gl_ld(v, av, 1)), -Inf, Inf, rel.tol = 1e-12)$value
+    A1 <- integrate(function(v) {
+      v * (1 - 2 * exp(sfa:::.gl_lp(v, av, 1))) *
+        exp(sfa:::.gl_ld(v, av, 1))
+    }, -Inf, Inf, rel.tol = 1e-12)$value
+    A2 <- integrate(function(v) {
+      v^2 * (1 - 2 * exp(sfa:::.gl_lp(v, av, 1))) *
+        exp(sfa:::.gl_ld(v, av, 1))
+    }, -Inf, Inf, rel.tol = 1e-12)$value
     expect_equal(A1, -D, tolerance = 1e-9, info = av)
     expect_equal(A2, trigamma(av) - trigamma(2 * av) - D^2,
-      tolerance = 1e-8, info = av)
+      tolerance = 1e-8, info = av
+    )
   }
 })
 
@@ -254,22 +296,30 @@ test_that("the three components sum to the composed third moment", {
     -2 * du^3 + dv^3 * (psigamma(av, 2) - psigamma(1, 2)) +
       1.5 * th * du * dv * (du * D + dv * (trigamma(av) - trigamma(2 * av) - D^2))
   }
-  for (p in list(c(0.5, 0.3, 0.6, -0.7), c(1.2, 0.9, 2.5, 0.5),
-                 c(0.8, 0.6, 1, 0.9), c(1, 0.5, 1.7, 0))) {
-    du <- p[1]; dv <- p[2]; av <- p[3]; th <- p[4]
+  for (p in list(
+    c(0.5, 0.3, 0.6, -0.7), c(1.2, 0.9, 2.5, 0.5),
+    c(0.8, 0.6, 1, 0.9), c(1, 0.5, 1.7, 0)
+  )) {
+    du <- p[1]
+    dv <- p[2]
+    av <- p[3]
+    th <- p[4]
     g <- sfa:::.sd_grid(du, dv, av, "exponential", "glogistic", "fgm", th, 400L)
     cr <- sfa:::.sd_cross(g)
     um <- sfa:::.sd_u_moments(du, "exponential")
     vm <- sfa:::.sd_v_moments(dv, av, "glogistic")
     got <- -um$m3 + vm$m3 + 3 * (cr[["vu2"]] - cr[["v2u"]])
     ## Same quadrature error; measured worst case 1.9e-4 over these sets.
-    expect_equal(got, m3_exact(du, dv, av, th), tolerance = 1e-3,
-      info = paste(p, collapse = " "))
+    expect_equal(got, m3_exact(du, dv, av, th),
+      tolerance = 1e-3,
+      info = paste(p, collapse = " ")
+    )
     ## the variance identity from the same pieces
     expect_equal(vm$var + um$var - 2 * cr[["vu"]],
       du^2 + dv^2 * (trigamma(av) + trigamma(1)) -
         th * du * dv * (digamma(2 * av) - digamma(av)),
-      tolerance = 1e-4, info = paste(p, collapse = " "))
+      tolerance = 1e-4, info = paste(p, collapse = " ")
+    )
   }
 })
 
@@ -289,7 +339,9 @@ test_that("the classic model has nowhere to put a positive third moment", {
   ## -E[(u - Eu)^3] for a half normal is sigma^3 sqrt(2/pi)(1 - 4/pi), which is
   ## NEGATIVE -- that minus sign is the whole wrong-skewness problem.
   expect_equal(s$components[["inefficiency"]],
-    sqrt(2 / pi) * (1 - 4 / pi) * f$out[["sigu", "par"]]^3, tolerance = 1e-10)
+    sqrt(2 / pi) * (1 - 4 / pi) * f$out[["sigu", "par"]]^3,
+    tolerance = 1e-10
+  )
   expect_lt(s$components[["inefficiency"]], 0)
   expect_equal(sum(s$components), s$total)
   expect_output(print(s), "Third-moment decomposition")
@@ -320,7 +372,9 @@ test_that("skewness_decomp reads BOTH parameterizations sfm() reports", {
   sg <- f_ml$out[["sigma", "par"]]
   su <- lam * sg / sqrt(1 + lam^2)
   expect_equal(s_ml$components[["inefficiency"]],
-    sqrt(2 / pi) * (1 - 4 / pi) * su^3, tolerance = 1e-10)
+    sqrt(2 / pi) * (1 - 4 / pi) * su^3,
+    tolerance = 1e-10
+  )
 
   f_c <- sfm(y ~ x, d, model_name = "NHN", estimator = "cmle")
   expect_true("sigu" %in% rownames(f_c$out))

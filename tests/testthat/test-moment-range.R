@@ -87,7 +87,8 @@ test_that("the kurtosis range agrees with brute force over R", {
   }
   ## And with gamma2(u) itself free, as it is for the truncated normal.
   got <- sfa:::.mr_g2_range(3, -0.2429, 6)
-  g <- outer(R, seq(-0.2429, 6, length.out = 501),
+  g <- outer(
+    R, seq(-0.2429, 6, length.out = 501),
     function(r, gu) 3 * (1 - r)^2 + gu * r^2
   )
   expect_equal(got, c(min(g), max(g)), tolerance = 1e-4)
@@ -100,19 +101,29 @@ test_that("the tabulated composed-error moments in PP2021 come back out", {
   R <- snr^2 / (1 + snr^2)
   hn <- sfa:::.mr_ineff_set("halfnormal")
   ex <- sfa:::.mr_ineff_set("exponential")
-  expect_equal(round(-hn$g1max * R^1.5, 3),
-    c(-0.001, -0.089, -0.352, -0.573, -0.712, -0.797, -0.850))
-  expect_equal(round(hn$g2max * R^2, 3),
-    c(0.000, 0.035, 0.217, 0.417, 0.556, 0.646, 0.704))
-  expect_equal(round(-ex$g1max * R^1.5, 3),
-    c(-0.002, -0.179, -0.707, -1.152, -1.431, -1.601, -1.708))
-  expect_equal(round(ex$g2max * R^2, 3),
-    c(0.001, 0.240, 1.500, 2.876, 3.840, 4.459, 4.860))
+  expect_equal(
+    round(-hn$g1max * R^1.5, 3),
+    c(-0.001, -0.089, -0.352, -0.573, -0.712, -0.797, -0.850)
+  )
+  expect_equal(
+    round(hn$g2max * R^2, 3),
+    c(0.000, 0.035, 0.217, 0.417, 0.556, 0.646, 0.704)
+  )
+  expect_equal(
+    round(-ex$g1max * R^1.5, 3),
+    c(-0.002, -0.179, -0.707, -1.152, -1.431, -1.601, -1.708)
+  )
+  expect_equal(
+    round(ex$g2max * R^2, 3),
+    c(0.001, 0.240, 1.500, 2.876, 3.840, 4.459, 4.860)
+  )
 })
 
 test_that("the ranges are the ones PP2021 states in words", {
-  r <- moment_range(noise = c("normal", "uniform", "laplace"),
-    inefficiency = c("halfnormal", "exponential", "truncatednormal", "gamma"))
+  r <- moment_range(
+    noise = c("normal", "uniform", "laplace"),
+    inefficiency = c("halfnormal", "exponential", "truncatednormal", "gamma")
+  )
   pick <- function(v, u) r[r$noise == v & r$inefficiency == u, ]
 
   ## "for the Normal-Half-Normal distributional pair we have that
@@ -154,7 +165,7 @@ test_that("the ranges are the ones PP2021 states in words", {
 
 test_that("Student t noise enters through 6/(df - 4)", {
   r <- moment_range(noise = "t", inefficiency = "halfnormal", df = 10)
-  expect_equal(r$g2_hi, 1)          # gamma2(v) = 6/6 = 1 > gamma2(u), so it is the max
+  expect_equal(r$g2_hi, 1) # gamma2(v) = 6/6 = 1 > gamma2(u), so it is the max
   expect_error(moment_range(noise = "t", df = 4), "greater than 4")
   expect_error(moment_range(noise = "t", df = 3), "greater than 4")
   ## Large df is the normal case.
@@ -166,8 +177,10 @@ test_that("Student t noise enters through 6/(df - 4)", {
 
 test_that("orientation flips the skewness interval and nothing else", {
   p <- moment_range(noise = "normal", inefficiency = "exponential")
-  c_ <- moment_range(noise = "normal", inefficiency = "exponential",
-    inefdec = "cost function")
+  c_ <- moment_range(
+    noise = "normal", inefficiency = "exponential",
+    inefdec = "cost function"
+  )
   expect_equal(c(p$g1_lo, p$g1_hi), c(-2, 0))
   expect_equal(c(c_$g1_lo, c_$g1_hi), c(0, 2))
   expect_equal(c(p$g2_lo, p$g2_hi), c(c_$g2_lo, c_$g2_hi))
@@ -216,8 +229,10 @@ test_that("with no data it is a reference table", {
 
 test_that("a fitted sfm() object carries its own residuals and orientation", {
   skip_on_cran()
-  d <- data_gen_cs(N = 400, rand = 4, sig_u = 1, sig_v = 0.5, cons = 1,
-    beta1 = 0.5, beta2 = 0.5, a = 1, mu = 0.5)
+  d <- data_gen_cs(
+    N = 400, rand = 4, sig_u = 1, sig_v = 0.5, cons = 1,
+    beta1 = 0.5, beta2 = 0.5, a = 1, mu = 0.5
+  )
   f <- sfm(y_pcs ~ x1 + x2, data = d, model_name = "NHN")
   r <- moment_range(f)
   expect_s3_class(r, "sfa_moment_range")

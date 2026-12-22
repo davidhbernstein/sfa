@@ -12,8 +12,10 @@
 ## at all and errored. Both are pinned below.
 
 .vt_cs <- function(n = 300L, seed = 5L) {
-  as.data.frame(data_gen_cs(N = n, rand = seed, sig_u = 1, sig_v = 0.5,
-    cons = 0.5, beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1))
+  as.data.frame(data_gen_cs(
+    N = n, rand = seed, sig_u = 1, sig_v = 0.5,
+    cons = 0.5, beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1
+  ))
 }
 
 test_that("on an identity-scale fit the new types match the sandwich package exactly", {
@@ -26,23 +28,29 @@ test_that("on an identity-scale fit the new types match the sandwich package exa
   ## machine precision. This is the anchor: an independent implementation of
   ## the same quantity.
   expect_equal(unname(vcov(f, type = "sandwich")),
-    unname(sandwich::sandwich(f)), tolerance = 1e-10)
+    unname(sandwich::sandwich(f)),
+    tolerance = 1e-10
+  )
   ## The cluster adjustment is M/(M-1) only -- vcovCL() does NOT also apply the
   ## HC1 factor (n-1)/(n-k). Getting that wrong left the two disagreeing by
   ## exactly (n-1)/(n-k), so this assertion is what pins the correction.
   expect_equal(unname(vcov(f, type = "clustered", cluster = g)),
-    unname(sandwich::vcovCL(f, cluster = g)), tolerance = 1e-10)
+    unname(sandwich::vcovCL(f, cluster = g)),
+    tolerance = 1e-10
+  )
 })
 
 test_that("on a fit whose scales differ, sandwich is delta-mapped to the reported scale", {
   skip_on_cran()
   skip_if_not_installed("sandwich")
-  f <- suppressWarnings(ttsfm(y_ttne ~ x1 + x2, model_name = "TTNE",
-    data = .vt_cs(), keep_objective = TRUE))
+  f <- suppressWarnings(ttsfm(y_ttne ~ x1 + x2,
+    model_name = "TTNE",
+    data = .vt_cs(), keep_objective = TRUE
+  ))
 
   G <- sandwich::estfun(f)
   J <- as.numeric(attr(G, "par_scale"))
-  expect_true(any(abs(J - 1) > 1e-8))          # otherwise this tests nothing
+  expect_true(any(abs(J - 1) > 1e-8)) # otherwise this tests nothing
   Hi <- solve(f$opt$hessian)
   hand <- diag(J) %*% (Hi %*% crossprod(G) %*% Hi) %*% diag(J)
 
@@ -52,7 +60,8 @@ test_that("on a fit whose scales differ, sandwich is delta-mapped to the reporte
   ## matrix, so this fails loudly if the mapping is ever dropped.
   mixed <- (vcov(f) * nobs(f)) %*% (crossprod(G) / nobs(f)) %*% (vcov(f) * nobs(f)) / nobs(f)
   expect_false(isTRUE(all.equal(unname(vcov(f, type = "sandwich")), unname(mixed),
-    tolerance = 1e-6)))
+    tolerance = 1e-6
+  )))
 })
 
 test_that("ivsfm('IVLIML') reports 6 parameters from 11 estimated, on every type", {
@@ -62,18 +71,22 @@ test_that("ivsfm('IVLIML') reports 6 parameters from 11 estimated, on every type
   ## already exercises rather than one invented here.
   set.seed(9)
   n <- 800L
-  z <- stats::rnorm(n); x1 <- stats::rnorm(n); eps <- stats::rnorm(n)
+  z <- stats::rnorm(n)
+  x1 <- stats::rnorm(n)
+  eps <- stats::rnorm(n)
   x2 <- z + eps
   v <- 0.6 * eps + sqrt(1 - 0.6^2) * stats::rnorm(n)
   u <- abs(stats::rnorm(n))
   d <- data.frame(y = 0.5 * x1 + 0.5 * x2 + v - u, x1 = x1, x2 = x2, z = z)
-  f <- suppressWarnings(ivsfm(y ~ x1 + x2, endogenous = ~x2, instruments = ~z,
-    model_name = "IVLIML", data = d, keep_objective = TRUE))
+  f <- suppressWarnings(ivsfm(y ~ x1 + x2,
+    endogenous = ~x2, instruments = ~z,
+    model_name = "IVLIML", data = d, keep_objective = TRUE
+  ))
   skip_if(is.null(f$opt) || is.null(f$objective))
 
   p <- length(coef(f))
   G <- sandwich::estfun(f)
-  skip_if(ncol(G) == p)                        # only meaningful when they differ
+  skip_if(ncol(G) == p) # only meaningful when they differ
 
   for (ty in c("hessian", "bhhh", "sandwich")) {
     V <- vcov(f, type = ty)
@@ -116,17 +129,23 @@ test_that("clustered refuses the mistakes that are easy to make", {
 test_that("a panel fit clusters over FIRMS, and says so when handed N*T", {
   skip_on_cran()
   skip_if_not_installed("sandwich")
-  d <- as.data.frame(data_gen_p(t = 5, N = 40, rand = 5, sig_u = 1, sig_v = 0.3,
-    sig_r = 0.2, sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5))
-  f <- suppressWarnings(psfm(y_tre ~ x1 + x2, model_name = "TRE", data = d,
-    individual = "name", keep_objective = TRUE))
+  d <- as.data.frame(data_gen_p(
+    t = 5, N = 40, rand = 5, sig_u = 1, sig_v = 0.3,
+    sig_r = 0.2, sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5
+  ))
+  f <- suppressWarnings(psfm(y_tre ~ x1 + x2,
+    model_name = "TRE", data = d,
+    individual = "name", keep_objective = TRUE
+  ))
   n_firms <- nrow(sandwich::estfun(f))
   expect_equal(n_firms, 40L)
 
   ## The natural thing to reach for is one row per firm-YEAR, and it is the
   ## wrong length by construction. The message has to name the unit.
-  expect_error(vcov(f, type = "clustered", cluster = rep_len(seq_len(4L), nrow(d))),
-    "firm")
+  expect_error(
+    vcov(f, type = "clustered", cluster = rep_len(seq_len(4L), nrow(d))),
+    "firm"
+  )
   V <- vcov(f, type = "clustered", cluster = rep_len(seq_len(4L), n_firms))
   expect_equal(dim(V), c(length(coef(f)), length(coef(f))))
 })
@@ -139,7 +158,9 @@ test_that("vcov() on a robust fit is the sandwich its reported SEs come from", {
     expect_identical(dimnames(V), list(names(coef(f)), names(coef(f))), info = r)
     expect_equal(sqrt(diag(V)), f$out[, "st_err"], tolerance = 1e-10, info = r)
     expect_equal(unname(confint(f)[, 2] - coef(f)),
-      unname(stats::qnorm(0.975) * f$out[, "st_err"]), tolerance = 1e-10, info = r)
+      unname(stats::qnorm(0.975) * f$out[, "st_err"]),
+      tolerance = 1e-10, info = r
+    )
   }
   ## A robust fit saved without the sandwich falls back, with a warning.
   f$vcov_robust <- NULL

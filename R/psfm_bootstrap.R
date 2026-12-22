@@ -54,24 +54,30 @@ psfm_bootstrap <- function(psfm_object,
     inefdec <- if (is.null(.arg)) {
       formals(psfm)$inefdec ## the fit did not name it, so it took psfm()'s default
     } else {
-      tryCatch(eval(.arg, envir = parent.frame()), error = function(e)
+      tryCatch(eval(.arg, envir = parent.frame()), error = function(e) {
         stop("psfm_bootstrap(): `inefdec` was not supplied, and the value used ",
           "for the original fit could not be recovered from psfm_object$call ",
           "(it reads `", paste(deparse(.arg), collapse = ""), "`, which no ",
           "longer evaluates here). Pass `inefdec` explicitly; it must match ",
           "the fit, or the bootstrap will resample from a differently oriented ",
-          "frontier.", call. = FALSE))
+          "frontier.",
+          call. = FALSE
+        )
+      })
     }
     if (!isTRUE(inefdec) && !isFALSE(inefdec)) {
       stop("psfm_bootstrap(): recovered `inefdec` is not TRUE or FALSE. ",
-        "Pass it explicitly.", call. = FALSE)
+        "Pass it explicitly.",
+        call. = FALSE
+      )
     }
   }
 
   for (.nm in c("numCores", "BOOT", "individual")) {
     if (eval(call("missing", as.name(.nm)))) {
       stop("psfm_bootstrap(): `", .nm, "` has no default and was not supplied.",
-        call. = FALSE)
+        call. = FALSE
+      )
     }
   }
   if (!isTRUE(inefdec) && !isFALSE(inefdec)) {
@@ -91,12 +97,16 @@ psfm_bootstrap <- function(psfm_object,
   if (BOOT > seed_stride) {
     stop("psfm_bootstrap(): BOOT = ", BOOT, " exceeds ", seed_stride,
       ", the spacing that keeps runs with different `seed_offset` from ",
-      "sharing seeds.", call. = FALSE)
+      "sharing seeds.",
+      call. = FALSE
+    )
   }
   if (abs(seed_offset) * seed_stride + BOOT > .Machine$integer.max) {
     stop("psfm_bootstrap(): `seed_offset` must lie between ",
       -floor((.Machine$integer.max - BOOT) / seed_stride), " and ",
-      floor((.Machine$integer.max - BOOT) / seed_stride), ".", call. = FALSE)
+      floor((.Machine$integer.max - BOOT) / seed_stride), ".",
+      call. = FALSE
+    )
   }
 
   if (!requireNamespace("Formula", quietly = TRUE)) {
@@ -187,21 +197,30 @@ psfm_bootstrap <- function(psfm_object,
   ## simulated-ML GTRE fit refitted without this came back in GTRE_FML's layout.
   .fit_arg <- function(nm) {
     a <- if (!is.null(psfm_object$call)) as.list(psfm_object$call)[[nm]] else NULL
-    if (is.null(a)) return(NULL)
-    tryCatch(eval(a, envir = .caller), error = function(e)
+    if (is.null(a)) {
+      return(NULL)
+    }
+    tryCatch(eval(a, envir = .caller), error = function(e) {
       stop("psfm_bootstrap(): the fit's `", nm, "` (", paste(deparse(a), collapse = ""),
-        ") no longer evaluates here, so the refits cannot match the fit.", call. = FALSE))
+        ") no longer evaluates here, so the refits cannot match the fit.",
+        call. = FALSE
+      )
+    })
   }
   refit_extra <- list()
-  for (nm in c("halton_num", "gamma", "tfe_lambda_max", "sim_type", "antithetics",
-               "sim_burn", "sim_scrambling", "sim_prime", "Method", "time", "vhet")) {
+  for (nm in c(
+    "halton_num", "gamma", "tfe_lambda_max", "sim_type", "antithetics",
+    "sim_burn", "sim_scrambling", "sim_prime", "Method", "time", "vhet"
+  )) {
     v <- .fit_arg(nm)
     if (!is.null(v)) refit_extra[[nm]] <- v
   }
   if (identical(model_name, "GTRE")) refit_extra$estimator <- "sml"
   lam_cap <- if (identical(model_name, "TFE")) {
     if (is.null(refit_extra$tfe_lambda_max)) formals(psfm)$tfe_lambda_max else refit_extra$tfe_lambda_max
-  } else Inf
+  } else {
+    Inf
+  }
   lam_sig <- model_name %in% c("GTRE", "TRE", "TFE", "TFE_WMLE")
   gamma_row <- identical(rownames(out)[1], "gamma")
 
@@ -226,7 +245,8 @@ psfm_bootstrap <- function(psfm_object,
   ## The reference for the models with no single total scale in $out (TRE_Z
   ## and GTRE_Z, whose sigma_u varies with z, and FD with `vhet`).
   y_scale <- suppressWarnings(tryCatch(stats::sd(as.numeric(data[[y_name]])),
-    error = function(e) NA_real_))
+    error = function(e) NA_real_
+  ))
   if (!is.finite(y_scale) || y_scale <= 0) y_scale <- 1
 
   ## A refit on a degenerate boundary, or NULL. Where $out holds (lambda,
@@ -235,13 +255,17 @@ psfm_bootstrap <- function(psfm_object,
   degenerate_reason <- function(p) {
     rl <- degenerate_scale_ratio
     if (lam_sig) {
-      l <- p[1]; s <- p[2]
+      l <- p[1]
+      s <- p[2]
       lam <- if (gamma_row) sqrt(l / (1 - l)) else l
-      su <- lam * s / sqrt(1 + lam^2); sv <- su / lam
+      su <- lam * s / sqrt(1 + lam^2)
+      sv <- su / lam
       if (!is.finite(su) || !is.finite(sv) || su < rl * s || sv < rl * s) {
         return(paste0("sigma_u or sigma_v below ", rl, " of sigma"))
       }
-      if (lam >= lam_cap * (1 - 1e-6)) return(paste0("lambda at its cap of ", lam_cap))
+      if (lam >= lam_cap * (1 - 1e-6)) {
+        return(paste0("lambda at its cap of ", lam_cap))
+      }
       return(NULL)
     }
     if (identical(model_name, "GTRE_FML")) {
@@ -338,7 +362,7 @@ psfm_bootstrap <- function(psfm_object,
           call. = FALSE
         )
       }
-      x_rows   <- seq_len(Kx)
+      x_rows <- seq_len(Kx)
       sigr_hat <- out[Kx + 1L, 1]
       sigv_hat <- out[Kx + 2L, 1]
       sig_h_hat <- out[Kx + 3L, 1]
@@ -353,10 +377,10 @@ psfm_bootstrap <- function(psfm_object,
       }
 
       beta_x_hat <- out[x_rows, 1]
-      data_z     <- matrix(1, nrow = n_obs, ncol = 1)
+      data_z <- matrix(1, nrow = n_obs, ncol = 1)
       beta_z_hat <- 2 * log(sig_u_hat)
       beta_h_hat <- 2 * log(sig_h_hat)
-      data_h     <- NULL
+      data_h <- NULL
     } else {
       ## Bare GTRE/TRE: homoskedastic u (and h, for GTRE), no z pipe at all.
       h_type <- if (model_name == "GTRE") "scalar" else "none"
@@ -501,8 +525,11 @@ psfm_bootstrap <- function(psfm_object,
     Kz <- ncol(data_z)
     ## With `vhet` the sig_v2 row is a block of log-variance coefficients.
     vhet_f <- refit_extra$vhet
-    data_zv <- if (is.null(vhet_f)) NULL else
+    data_zv <- if (is.null(vhet_f)) {
+      NULL
+    } else {
       .het_design(vhet_f, data, "vhet", caller = "psfm_bootstrap")
+    }
     Kv <- if (is.null(data_zv)) 1L else ncol(data_zv)
 
     expected_n_par <- 2 + Kv + Kx + Kz
@@ -510,16 +537,22 @@ psfm_bootstrap <- function(psfm_object,
       stop("Row count of psfm_object$out (", n_par, ") does not match the expected ",
         "FD layout (2 + ", if (is.null(data_zv)) "1" else "Kv", " + Kx + Kz = ",
         expected_n_par, ").",
-        if (is.null(data_zv) && any(startsWith(rownames(out), "Zv."))) paste0(
-          " The fit has `vhet` rows, but its `vhet` could not be read from ",
-          "psfm_object$call."),
+        if (is.null(data_zv) && any(startsWith(rownames(out), "Zv."))) {
+          paste0(
+            " The fit has `vhet` rows, but its `vhet` could not be read from ",
+            "psfm_object$call."
+          )
+        },
         call. = FALSE
       )
     }
 
     sig_u2_hat <- out[1, 1]
-    sig_v_it <- if (is.null(data_zv)) rep(sqrt(out[2, 1]), n_obs) else
+    sig_v_it <- if (is.null(data_zv)) {
+      rep(sqrt(out[2, 1]), n_obs)
+    } else {
       sqrt(exp(as.vector(data_zv %*% out[1L + seq_len(Kv), 1])))
+    }
     mu_hat <- out[2 + Kv, 1]
     x_rows <- (3 + Kv):(2 + Kv + Kx)
     ## Empty when the fit has no inefficiency determinants (#202).

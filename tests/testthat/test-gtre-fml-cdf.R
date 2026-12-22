@@ -4,12 +4,16 @@ test_that("the panel CSN CDF matches integrate() where the 64-node rule did not"
   skip_on_cran()
   set.seed(4)
   exact <- function(z, w, D) {
-    f <- function(eta) exp(vapply(eta, function(e) sum(pnorm((z - w * e) / sqrt(D), log.p = TRUE)), 1) +
-      dnorm(eta, log = TRUE))
+    f <- function(eta) {
+      exp(vapply(eta, function(e) sum(pnorm((z - w * e) / sqrt(D), log.p = TRUE)), 1) +
+        dnorm(eta, log = TRUE))
+    }
     br <- sort(unique(c(-40, z[w != 0] / w[w != 0], 40)))
     br <- br[br >= -40 & br <= 40]
-    log(sum(mapply(function(l, r) integrate(f, l, r, rel.tol = 1e-13, subdivisions = 5000L)$value,
-      head(br, -1), br[-1])))
+    log(sum(mapply(
+      function(l, r) integrate(f, l, r, rel.tol = 1e-13, subdivisions = 5000L)$value,
+      head(br, -1), br[-1]
+    )))
   }
   for (sv in c(0.5, 0.03, 0.01)) {
     P <- sfa:::.csn_gtre_parts(0.4, sv, 0.3, 0.6, 3L)

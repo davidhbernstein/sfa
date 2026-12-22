@@ -19,8 +19,10 @@ test_that("CSS recovers the frontier under firm-specific quadratic effects", {
     th[d$name, 1] + th[d$name, 2] * d$t + th[d$name, 3] * d$t^2 +
     rnorm(nrow(d), 0, .2)
 
-  f <- psfm(y ~ x1 + x2, model_name = "CSS", data = d,
-    individual = "name", time = "year")
+  f <- psfm(y ~ x1 + x2,
+    model_name = "CSS", data = d,
+    individual = "name", time = "year"
+  )
 
   expect_s3_class(f, "sfareg")
   expect_identical(names(coef(f)), c("x1", "x2"))
@@ -44,8 +46,10 @@ test_that("LS recovers the common temporal pattern and the frontier", {
   d$y <- 0.6 * d$x1 + 0.3 * d$x2 + delta_true[d$t] * ai[d$name] +
     rnorm(nrow(d), 0, .2)
 
-  g <- psfm(y ~ x1 + x2, model_name = "LS", data = d,
-    individual = "name", time = "year")
+  g <- psfm(y ~ x1 + x2,
+    model_name = "LS", data = d,
+    individual = "name", time = "year"
+  )
 
   expect_true(all(abs(coef(g) - c(0.6, 0.3)) < 3 * g$std.errors))
   expect_true(g$ls_converged)
@@ -220,7 +224,9 @@ test_that("SSCRE's balanced-panel variance components are the no-Mundlak Swamy-A
 test_that(".ls93_resid_factor matches a brute-force dummy projection", {
   set.seed(404)
   for (cfg in list(c(12, 5), c(25, 4), c(8, 7), c(30, 3))) {
-    N <- cfg[1]; Tn <- cfg[2]; n <- N * Tn
+    N <- cfg[1]
+    Tn <- cfg[2]
+    n <- N * Tn
     id <- factor(rep(seq_len(N), each = Tn))
     tf <- factor(rep(seq_len(Tn), N))
     alpha <- rnorm(N, 1, 1)
@@ -244,7 +250,9 @@ test_that(".ls93_resid_factor matches a brute-force dummy projection", {
 ## delta column is the largest, and hence which one is dropped.
 test_that(".ls93_resid_factor does not depend on the alpha/delta scale split", {
   set.seed(405)
-  N <- 20; Tn <- 6; n <- N * Tn
+  N <- 20
+  Tn <- 6
+  n <- N * Tn
   id <- factor(rep(seq_len(N), each = Tn))
   tf <- factor(rep(seq_len(Tn), N))
   alpha <- rnorm(N, 1, 1)
@@ -282,8 +290,10 @@ test_that("LS standard errors exceed the raw-X formula they replaced", {
   d$y <- 0.6 * d$x1 + 0.3 * d$x2 +
     ai[d$name] * delta_true[d$t] + rnorm(nrow(d), 0, 0.2)
 
-  g <- psfm(y ~ x1 + x2, model_name = "LS", data = d,
-    individual = "name", time = "year")
+  g <- psfm(y ~ x1 + x2,
+    model_name = "LS", data = d,
+    individual = "name", time = "year"
+  )
 
   X <- model.matrix(y ~ x1 + x2, data = d)
   X <- X[, setdiff(colnames(X), "(Intercept)"), drop = FALSE]
@@ -300,10 +310,14 @@ test_that("LS standard errors exceed the raw-X formula they replaced", {
 test_that("SSCRE fits time dummies on a balanced panel (B14)", {
   d <- .rpc_b()
   d$yr <- as.numeric(as.character(d$year))
-  cre <- psfm(y_ssfe ~ x1 + x2 + factor(yr), model_name = "SSCRE", data = d,
-    individual = "name")
-  fe <- psfm(y_ssfe ~ x1 + x2 + factor(yr), model_name = "SSFE", data = d,
-    individual = "name")
+  cre <- psfm(y_ssfe ~ x1 + x2 + factor(yr),
+    model_name = "SSCRE", data = d,
+    individual = "name"
+  )
+  fe <- psfm(y_ssfe ~ x1 + x2 + factor(yr),
+    model_name = "SSFE", data = d,
+    individual = "name"
+  )
   ## Mundlak's equivalence still holds; the dummies' means (1/T for every
   ## firm) are left out rather than made collinear with the intercept.
   expect_equal(coef(cre)[c("x1", "x2")], coef(fe)[c("x1", "x2")], tolerance = 1e-6)
@@ -315,12 +329,16 @@ test_that("psfm('CSS') counts a short firm's own parameters in df.residual", {
   d$t <- as.numeric(as.character(d$year))
   d$id <- factor(d$name)
   d <- d[!(as.integer(d$id) <= 8 & d$t > 2), ] # 8 firms observed twice
-  f <- suppressWarnings(psfm(y_tre ~ x1 + x2, "CSS", data = d,
-    individual = "name", time = "year"))
+  f <- suppressWarnings(psfm(y_tre ~ x1 + x2, "CSS",
+    data = d,
+    individual = "name", time = "year"
+  ))
   ## The same estimator as least squares on firm-specific quadratics.
   l <- stats::lm(y_tre ~ x1 + x2 + id + id:t + id:I(t^2) - 1, data = d)
   expect_identical(as.integer(f$df.residual), as.integer(stats::df.residual(l)))
   expect_equal(unname(f$out[, 1]), unname(stats::coef(l)[c("x1", "x2")]), tolerance = 1e-8)
   expect_equal(unname(f$out[, 2]),
-    unname(summary(l)$coefficients[c("x1", "x2"), 2]), tolerance = 1e-8)
+    unname(summary(l)$coefficients[c("x1", "x2"), 2]),
+    tolerance = 1e-8
+  )
 })

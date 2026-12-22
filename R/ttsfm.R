@@ -16,7 +16,9 @@
     }
     return(.TT_PENALTY)
   }
-  if (isTRUE(per_obs)) return(ll)
+  if (isTRUE(per_obs)) {
+    return(ll)
+  }
   -sum(ll)
 }
 
@@ -30,14 +32,17 @@
   ## Grouping only pays when the groups are large.
   if (length(ru) > 0.5 * n) {
     return(mapply(function(xx, yy, rr) {
-      mnormt::pmnorm(c(xx, yy), mean = c(0, 0),
-        varcov = matrix(c(1, rr, rr, 1), 2, 2))
+      mnormt::pmnorm(c(xx, yy),
+        mean = c(0, 0),
+        varcov = matrix(c(1, rr, rr, 1), 2, 2)
+      )
     }, xvec, yvec, rhovec))
   }
   out <- numeric(n)
   for (r in ru) {
     i <- which(rhovec == r)
-    out[i] <- mnormt::pmnorm(cbind(xvec[i], yvec[i]), mean = c(0, 0),
+    out[i] <- mnormt::pmnorm(cbind(xvec[i], yvec[i]),
+      mean = c(0, 0),
       varcov = matrix(c(1, r, r, 1), 2, 2)
     )
   }
@@ -48,12 +53,16 @@
 ## Keep whichever optimizer stage actually attained the lowest objective.
 .tt_best_stage <- function(fn, cands, model_name, verbose = FALSE, optHessian = TRUE) {
   cands <- Filter(function(z) !is.null(z) && !is.null(z$par) && all(is.finite(z$par)), cands)
-  if (!length(cands)) return(NULL)
+  if (!length(cands)) {
+    return(NULL)
+  }
   vals <- vapply(cands, function(z) {
     v <- suppressWarnings(tryCatch(fn(z$par), error = function(e) NA_real_))
     if (is.null(v) || length(v) != 1L || !is.finite(v)) NA_real_ else v
   }, numeric(1))
-  if (all(is.na(vals))) return(NULL)
+  if (all(is.na(vals))) {
+    return(NULL)
+  }
   k <- which.min(vals)
   ## optim() is the stage the chain ends on and the one with an exact Hessian.
   ko <- match("optim", names(cands))
@@ -62,13 +71,18 @@
     k <- ko
   }
   if (isTRUE(verbose)) {
-    message(sprintf("ttsfm() %s: stage objectives %s; keeping %s.", model_name,
-      paste(sprintf("%s = %.4f", names(cands), vals), collapse = ", "), names(cands)[k]))
+    message(sprintf(
+      "ttsfm() %s: stage objectives %s; keeping %s.", model_name,
+      paste(sprintf("%s = %.4f", names(cands), vals), collapse = ", "), names(cands)[k]
+    ))
   }
   ## Stages 1 and 2 return their OWN shapes, not optim()'s.
-  list(opt = .tt_as_optim(cands[[k]], fn, vals[[k]], names(cands)[k], optHessian,
-                          ref = if (!is.na(ko)) cands[[ko]]),
-       which = names(cands)[k], values = vals)
+  list(
+    opt = .tt_as_optim(cands[[k]], fn, vals[[k]], names(cands)[k], optHessian,
+      ref = if (!is.na(ko)) cands[[ko]]
+    ),
+    which = names(cands)[k], values = vals
+  )
 }
 
 ## Put a non-optim stage into optim()'s shape.
@@ -145,7 +159,8 @@
 
   list(
     par = p2, se = s2, tval = p2 / s2, jac = jac,
-    names = c(x_vars_vec,
+    names = c(
+      x_vars_vec,
       if (hom_v) "sigma_v" else paste0("Zv.", zv_names),
       if (hom_u) "sigma_u" else paste0("Zu.", z_vars),
       if (hom_w) "sigma_w" else paste0("Zw.", zp_vars)
@@ -226,8 +241,10 @@ ttsfm <- function(formula,
 
   ## A determinant block may be written as a pipe segment or as a named
   ## argument.
-  formula <- .sfa_splice_het_formula(formula, model_name, list(uhet = uhet, whet = whet),
-                                     "ttsfm")
+  formula <- .sfa_splice_het_formula(
+    formula, model_name, list(uhet = uhet, whet = whet),
+    "ttsfm"
+  )
   .check_model_formula_pipes(formula, model_name)
   .check_optim_method(Method)
 
@@ -303,8 +320,10 @@ ttsfm <- function(formula,
   ## sigv as exp(p[nr + 1]).
   sigma_v <- log(0.2 * uy)
 
-  DR2 <- data_proc2(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var, x_vars_vec, halton_num = NA, individual = NA, N, model_name, rand.gtre = NULL,
-    fancy_vars_zp = DR1$fancy_vars_zp, data_zp = DR1$data_zp)
+  DR2 <- data_proc2(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var, x_vars_vec,
+    halton_num = NA, individual = NA, N, model_name, rand.gtre = NULL,
+    fancy_vars_zp = DR1$fancy_vars_zp, data_zp = DR1$data_zp
+  )
 
   data <- DR2$data
   Y <- DR2$Y
@@ -363,8 +382,10 @@ ttsfm <- function(formula,
     }
   }
 
-  .tt_units <- c(.unit_beta(data_i_vars, uy), .unit_z(Zv), .unit_z(data_z_vars),
-    .unit_z(data_zp_vars))
+  .tt_units <- c(
+    .unit_beta(data_i_vars, uy), .unit_z(Zv), .unit_z(data_z_vars),
+    .unit_z(data_zp_vars)
+  )
 
   ## Output label matrix
   out <- matrix(0, nrow = 3, ncol = length(start_v))
@@ -381,7 +402,8 @@ ttsfm <- function(formula,
     ## A fit that could not report a standard error used to say nothing about
     ## it, however long it had taken to get there (A53).
     .sm <- if (optHessian == TRUE) {
-      .se_missing_report(out["st_err", ], colnames(out), opt$hessian,
+      .se_missing_report(
+        out["st_err", ], colnames(out), opt$hessian,
         paste0("ttsfm(model_name = \"", model_name, "\"): ")
       )
     } else {
@@ -408,7 +430,8 @@ ttsfm <- function(formula,
       if (length(used_rows) == results$nobs) results$used_rows <- used_rows
       results$sigma_v <- as.numeric(
         .tt_sigv(opt$par[n_x_vars + seq_len(n_zv_vars)],
-                 clip = identical(model_name, "TTHN"))
+          clip = identical(model_name, "TTHN")
+        )
       )
     }
     if (isTRUE(keep_objective)) results$objective <- fn
@@ -450,10 +473,18 @@ ttsfm <- function(formula,
       l2 <- pnorm(b, log.p = TRUE) + a
       .b1 <- which(!is.finite(alpha) | abs(alpha) > 50)
       .b2 <- which(!is.finite(a) | abs(a) > 50)
-      if (length(.b1)) l1[.b1] <- .log_exp_phi(as.numeric(e)[.b1], rep_len(sigv, length(e))[.b1],
-        rep_len(as.numeric(1 / sigu), length(e))[.b1])
-      if (length(.b2)) l2[.b2] <- .log_exp_phi(-as.numeric(e)[.b2], rep_len(sigv, length(e))[.b2],
-        rep_len(as.numeric(1 / sigw), length(e))[.b2])
+      if (length(.b1)) {
+        l1[.b1] <- .log_exp_phi(
+          as.numeric(e)[.b1], rep_len(sigv, length(e))[.b1],
+          rep_len(as.numeric(1 / sigu), length(e))[.b1]
+        )
+      }
+      if (length(.b2)) {
+        l2[.b2] <- .log_exp_phi(
+          -as.numeric(e)[.b2], rep_len(sigv, length(e))[.b2],
+          rep_len(as.numeric(1 / sigw), length(e))[.b2]
+        )
+      }
       ll <- -log(denom) + pmax(l1, l2) + log1p(exp(-abs(l1 - l2)))
 
       ## NOTE: fn is passed to minimizers (bobyqa/psoptim/optim all minimize
@@ -625,7 +656,9 @@ ttsfm <- function(formula,
       dtol <- 8 * .Machine$double.eps * pmax(abs(PP$p1), abs(PP$p2))
       if (any(!is.finite(D)) || any(D <= pmax(dtol, .Machine$double.xmin))) {
         ## Refuse the draw, but keep one entry per observation under per_obs.
-        if (isTRUE(per_obs)) return(rep(-.TT_PENALTY / length(D), length(D)))
+        if (isTRUE(per_obs)) {
+          return(rep(-.TT_PENALTY / length(D), length(D)))
+        }
         return(.TT_PENALTY)
       }
 
@@ -654,14 +687,20 @@ ttsfm <- function(formula,
     ## off, and that is a request, not an accident.
     if (optHessian == TRUE) {
       .bs <- .tt_best_stage(fn, list(bobyqa = Opt$bob1, psoptim = Opt$opt00, optim = opt),
-                            model_name, verbose = verbose, optHessian = optHessian)
+        model_name,
+        verbose = verbose, optHessian = optHessian
+      )
       if (!is.null(.bs) && !identical(.bs$which, "optim")) {
         warning(sprintf(
           "ttsfm() %s: the final optimizer stage did not attain the best objective: %s reached %.10g against optim()'s %s, so the %s result is returned instead. The TTHN log-likelihood has a nearly flat direction in sigma_v (see ?ttsfm), and a later stage can travel along it without improving.",
           model_name, .bs$which, .bs$values[[.bs$which]],
-          if ("optim" %in% names(.bs$values) && is.finite(.bs$values[["optim"]]))
-            sprintf("%.10g", .bs$values[["optim"]]) else "a non-finite value",
-          .bs$which), call. = FALSE)
+          if ("optim" %in% names(.bs$values) && is.finite(.bs$values[["optim"]])) {
+            sprintf("%.10g", .bs$values[["optim"]])
+          } else {
+            "a non-finite value"
+          },
+          .bs$which
+        ), call. = FALSE)
         opt <- .bs$opt
       }
     }
@@ -904,7 +943,8 @@ ttsfm <- function(formula,
   .sfa_staged_optimize(fn, start_v, lower = function(s, differ) {
     ## .generate_sfa_bounds() leads with two slots for sigma_v and sigma_r.
     base <- .generate_sfa_bounds(formula, prep,
-      inf_sub = if (is.null(differ)) -Inf else min(s[-iv]) - differ)[-c(1:2)]
+      inf_sub = if (is.null(differ)) -Inf else min(s[-iv]) - differ
+    )[-c(1:2)]
     append(base, if (is.null(differ)) rep(-Inf, n_zv_vars) else s[iv] - differ, after = n_x_vars)
   }, ...)
 }
@@ -946,7 +986,9 @@ ttsfm <- function(formula,
     (f1(par + e) - f1(par - e)) / (2 * h[i])
   }, numeric(1))
   ch <- tryCatch(chol((hess + t(hess)) / 2), error = function(e) NULL)
-  if (!all(is.finite(g)) || is.null(ch)) return(FALSE)
+  if (!all(is.finite(g)) || is.null(ch)) {
+    return(FALSE)
+  }
   dec <- sum(backsolve(ch, g, transpose = TRUE)^2) / 2
   is.finite(dec) && dec <= sqrt(.Machine$double.eps) * max(1, abs(val))
 }

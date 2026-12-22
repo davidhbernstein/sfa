@@ -4,7 +4,7 @@ influence_sfa <- function(object, scale = TRUE) {
   if (!inherits(object, "sfareg")) {
     stop("`object` must be an \"sfareg\" fit.", call. = FALSE)
   }
-  G <- estfun.sfareg(object)          # n x p per-observation scores
+  G <- estfun.sfareg(object) # n x p per-observation scores
   ## G is on the ESTIMATION scale, so it has to be paired with a covariance on
   ## the SAME scale.
   jac <- object$par_scale

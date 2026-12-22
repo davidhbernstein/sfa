@@ -65,8 +65,10 @@
   eps_floor <- .Machine$double.eps
 
   if (n < 4L) {
-    return(list(sigma_u = 0.1, sigma_v = 0.1, eu = 0.1, lambda = 1,
-                rule = rule, wrong_skew = NA, candidates = NULL))
+    return(list(
+      sigma_u = 0.1, sigma_v = 0.1, eu = 0.1, lambda = 1,
+      rule = rule, wrong_skew = NA, candidates = NULL
+    ))
   }
 
   e <- e - mean(e) ## OLS residuals are already centred; harmless if not
@@ -119,9 +121,11 @@
   ## sigma_v from the second moment: Var(eps) = sigma_u^2 + sigma_v^2.
   sv <- sqrt(max(m2 - su^2, eps_floor))
 
-  list(sigma_u = su, sigma_v = sv, eu = su, lambda = su / sv,
-       rule = rule, wrong_skew = wrong_skew, lambda_hat = lam_hat,
-       lambda_star = ls, candidates = cand, moments = c(m2 = m2, m3 = m3))
+  list(
+    sigma_u = su, sigma_v = sv, eu = su, lambda = su / sv,
+    rule = rule, wrong_skew = wrong_skew, lambda_hat = lam_hat,
+    lambda_star = ls, candidates = cand, moments = c(m2 = m2, m3 = m3)
+  )
 }
 
 ## Drop-in replacement for the `model_name == "NE"` branch of start_cs().

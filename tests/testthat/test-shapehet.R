@@ -14,7 +14,9 @@
 test_that("shapehet is refused where there is no shape parameter to vary", {
   set.seed(1)
   n <- 200
-  x1 <- rnorm(n); x2 <- rnorm(n); z <- rnorm(n)
+  x1 <- rnorm(n)
+  x2 <- rnorm(n)
+  z <- rnorm(n)
   y <- 1 + 0.5 * x1 + 0.5 * x2 + rnorm(n, 0, 0.3) - abs(rnorm(n))
   d <- data.frame(y, x1, x2, z)
 
@@ -45,16 +47,25 @@ test_that("an NG shapehet fit stores its shape design and honours start_val", {
   skip_on_cran()
   set.seed(5)
   n <- 300
-  x <- rnorm(n); k <- rnorm(n); z <- rnorm(n)
+  x <- rnorm(n)
+  k <- rnorm(n)
+  z <- rnorm(n)
   d <- data.frame(x, k, z,
-    y = 1 + 0.5 * x + 0.5 * k + rnorm(n, 0, 0.2) - rgamma(n, 2 * exp(0.4 * z), scale = 0.3))
+    y = 1 + 0.5 * x + 0.5 * k + rnorm(n, 0, 0.2) - rgamma(n, 2 * exp(0.4 * z), scale = 0.3)
+  )
   f <- suppressWarnings(sfm(y ~ x + k, d, model_name = "NG", shapehet = ~z))
   p <- coef(f)
   expect_equal(meanefficiency(f)$mean_efficiency,
-    mean((1 + p[["sigu"]])^(-p[["mu"]] * exp(p[["shape.z"]] * z))), tolerance = 1e-10)
-  g <- suppressWarnings(sfm(y ~ x + k, d, model_name = "NG", shapehet = ~z,
-    start_val = unname(p)))
+    mean((1 + p[["sigu"]])^(-p[["mu"]] * exp(p[["shape.z"]] * z))),
+    tolerance = 1e-10
+  )
+  g <- suppressWarnings(sfm(y ~ x + k, d,
+    model_name = "NG", shapehet = ~z,
+    start_val = unname(p)
+  ))
   expect_equal(unname(coef(g)), unname(p), tolerance = 1e-4)
-  expect_error(sfm(y ~ x + k, d, model_name = "NG", shapehet = ~z,
-    start_val = unname(p)[-7]), "has length 6")
+  expect_error(sfm(y ~ x + k, d,
+    model_name = "NG", shapehet = ~z,
+    start_val = unname(p)[-7]
+  ), "has length 6")
 })

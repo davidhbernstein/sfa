@@ -109,20 +109,28 @@ test_that("gof_test() bootstraps a log-response fit on the fitted scale", {
 
 test_that("an I() response fits as the same column made by hand (B12)", {
   d <- .rpc_b()
-  d$ny_tfe <- -d$y_tfe; d$ny_ssfe <- -d$y_ssfe; d$ny_tre <- -d$y_tre
+  d$ny_tfe <- -d$y_tfe
+  d$ny_ssfe <- -d$y_ssfe
+  d$ny_tre <- -d$y_tre
   cases <- list(
     list("SSFE", I(-y_ssfe) ~ x1 + x2, ny_ssfe ~ x1 + x2),
     list("SSRE", I(-y_ssfe) ~ x1 + x2, ny_ssfe ~ x1 + x2),
     list("TFE_WMLE", I(-y_tfe) ~ x1_w + x2_w, ny_tfe ~ x1_w + x2_w),
-    list("TRE", I(-y_tre) ~ x1 + x2, ny_tre ~ x1 + x2))
+    list("TRE", I(-y_tre) ~ x1 + x2, ny_tre ~ x1 + x2)
+  )
   for (k in cases) {
-    a <- suppressWarnings(psfm(k[[2]], model_name = k[[1]], data = d, individual = "name",
-      inefdec = FALSE))
-    b <- suppressWarnings(psfm(k[[3]], model_name = k[[1]], data = d, individual = "name",
-      inefdec = FALSE))
+    a <- suppressWarnings(psfm(k[[2]],
+      model_name = k[[1]], data = d, individual = "name",
+      inefdec = FALSE
+    ))
+    b <- suppressWarnings(psfm(k[[3]],
+      model_name = k[[1]], data = d, individual = "name",
+      inefdec = FALSE
+    ))
     expect_equal(a$out, b$out, tolerance = 1e-8, info = k[[1]])
     expect_equal(suppressMessages(efficiency(a)), suppressMessages(efficiency(b)),
-      tolerance = 1e-8, info = k[[1]])
+      tolerance = 1e-8, info = k[[1]]
+    )
     expect_equal(unname(residuals(a)), unname(residuals(b)), tolerance = 1e-8, info = k[[1]])
     ## The user's label is kept for display.
     expect_identical(deparse(a$formula[[2]]), deparse(k[[2]][[2]]), info = k[[1]])

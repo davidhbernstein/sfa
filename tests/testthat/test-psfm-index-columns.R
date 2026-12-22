@@ -19,7 +19,8 @@ test_that("a `time` column missing from `data` is an error naming it", {
     for (m in c("PL80", "BC92", "K1990", "K1990modified", "CSS", "TRE")) {
       expect_error(
         fit_idx(d, individual = "name", time = "t", model_name = m),
-        msg, fixed = TRUE
+        msg,
+        fixed = TRUE
       )
     }
   }
@@ -33,7 +34,8 @@ test_that("an `individual` column missing from `data` is an error naming it", {
     }
     expect_error(
       suppressWarnings(fit_idx(d, individual = "nm", model_name = "GTRE")),
-      msg, fixed = TRUE
+      msg,
+      fixed = TRUE
     )
   }
 })
@@ -41,11 +43,17 @@ test_that("an `individual` column missing from `data` is an error naming it", {
 test_that("`individual` and `time` must each be a single character string", {
   for (d in list(pd_idx, df_idx)) {
     expect_error(fit_idx(d, individual = "name", time = c("year", "cons")),
-      "`time` must be a single column name", fixed = TRUE)
+      "`time` must be a single column name",
+      fixed = TRUE
+    )
     expect_error(fit_idx(d, individual = "name", time = 2),
-      "`time` must be a single column name", fixed = TRUE)
+      "`time` must be a single column name",
+      fixed = TRUE
+    )
     expect_error(fit_idx(d, individual = 1),
-      "`individual` must be a single column name", fixed = TRUE)
+      "`individual` must be a single column name",
+      fixed = TRUE
+    )
   }
 })
 
@@ -55,15 +63,22 @@ test_that("an indexed panel whose columns exist is passed through untouched", {
 })
 
 test_that("a pdata.frame's own index is used when `time` is left NULL (B5)", {
-  pd <- data_gen_p(t = 6, N = 40, rand = 7, sig_u = 1, sig_v = 0.3, sig_r = 0.2,
-    sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5)
+  pd <- data_gen_p(
+    t = 6, N = 40, rand = 7, sig_u = 1, sig_v = 0.3, sig_r = 0.2,
+    sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5
+  )
   d <- as.data.frame(pd)
-  d$name <- as.numeric(as.character(d$name)); d$year <- as.numeric(as.character(d$year))
-  drop <- which(d$name <= 10 & d$year == 2)   # a gap for a quarter of the firms
-  a <- psfm(y_bc92 ~ x1 + x2, model_name = "BC92", data = d[-drop, ],
-    individual = "name", time = "year")
-  b <- psfm(y_bc92 ~ x1 + x2, model_name = "BC92", data = pd[-drop, ],
-    individual = "name")
+  d$name <- as.numeric(as.character(d$name))
+  d$year <- as.numeric(as.character(d$year))
+  drop <- which(d$name <= 10 & d$year == 2) # a gap for a quarter of the firms
+  a <- psfm(y_bc92 ~ x1 + x2,
+    model_name = "BC92", data = d[-drop, ],
+    individual = "name", time = "year"
+  )
+  b <- psfm(y_bc92 ~ x1 + x2,
+    model_name = "BC92", data = pd[-drop, ],
+    individual = "name"
+  )
   expect_equal(b$out, a$out)
   ## The pdata.frame supplies `individual` too, as ?psfm says.
   c <- psfm(y_bc92 ~ x1 + x2, model_name = "BC92", data = pd[-drop, ])
@@ -103,12 +118,16 @@ test_that("FD and TFE_WMLE scores follow $data for an unsorted pdata.frame", {
   key <- function(f) paste(f$data$name, f$data$year)
   for (spec in list(list("FD", y_fd ~ x_fd | z_fd), list("TFE_WMLE", y_tfe ~ x1_w + x2_w))) {
     f1 <- suppressWarnings(suppressMessages(
-      psfm(spec[[2]], model_name = spec[[1]], data = P$p, individual = "name", time = "year")))
+      psfm(spec[[2]], model_name = spec[[1]], data = P$p, individual = "name", time = "year")
+    ))
     f2 <- suppressWarnings(suppressMessages(
-      psfm(spec[[2]], model_name = spec[[1]], data = sh, individual = "name", time = "year")))
+      psfm(spec[[2]], model_name = spec[[1]], data = sh, individual = "name", time = "year")
+    ))
     e1 <- f1$exp_u_hat[match(key(f2), key(f1))]
-    expect_equal(as.numeric(f2$exp_u_hat), as.numeric(e1), tolerance = 1e-4,
-      info = spec[[1]])
+    expect_equal(as.numeric(f2$exp_u_hat), as.numeric(e1),
+      tolerance = 1e-4,
+      info = spec[[1]]
+    )
   }
 })
 
@@ -116,28 +135,38 @@ test_that("rows with a missing individual or time are dropped with a warning", {
   P <- .dp_panel()
   a <- P$df
   a$name[3] <- NA
-  expect_warning(f <- psfm(y_ssfe ~ x1 + x2, model_name = "SSFE", data = a,
-    individual = "name", time = "year"), "missing `name`")
+  expect_warning(f <- psfm(y_ssfe ~ x1 + x2,
+    model_name = "SSFE", data = a,
+    individual = "name", time = "year"
+  ), "missing `name`")
   expect_equal(nrow(f$data), nrow(a) - 1L)
   expect_false(anyNA(f$exp_u_hat))
   b <- P$df
   b$year[7] <- NA
-  expect_warning(f <- psfm(y_ssfe ~ x1 + x2, model_name = "CSS", data = b,
-    individual = "name", time = "year"), "missing `name` or `year`")
+  expect_warning(f <- psfm(y_ssfe ~ x1 + x2,
+    model_name = "CSS", data = b,
+    individual = "name", time = "year"
+  ), "missing `name` or `year`")
   expect_equal(nrow(f$data), nrow(b) - 1L)
   b$name <- NA
-  expect_error(psfm(y_ssfe ~ x1 + x2, model_name = "SSFE", data = b,
-    individual = "name", time = "year"), "every row")
+  expect_error(psfm(y_ssfe ~ x1 + x2,
+    model_name = "SSFE", data = b,
+    individual = "name", time = "year"
+  ), "every row")
 })
 
 test_that("non-numeric period labels are numbered by position", {
   P <- .dp_panel()
   df <- P$df
   df$per <- paste0("p", df$year)
-  f_num <- psfm(y_bc92 ~ x1 + x2, model_name = "CSS", data = df,
-    individual = "name", time = "year")
-  f_lab <- psfm(y_bc92 ~ x1 + x2, model_name = "CSS", data = df,
-    individual = "name", time = "per")
+  f_num <- psfm(y_bc92 ~ x1 + x2,
+    model_name = "CSS", data = df,
+    individual = "name", time = "year"
+  )
+  f_lab <- psfm(y_bc92 ~ x1 + x2,
+    model_name = "CSS", data = df,
+    individual = "name", time = "per"
+  )
   expect_equal(f_lab$out[, "par"], f_num$out[, "par"], tolerance = 1e-10)
   expect_equal(sfa:::.panel_time_numeric(factor(c("2003", "2001"))), c(2003, 2001))
   expect_equal(sfa:::.panel_time_numeric(c("q2", "q1", "q3")), c(2, 1, 3))
@@ -148,8 +177,10 @@ test_that("period labels are numbered in time order, not alphabetically", {
   expect_equal(tn(c("t1", "t2", "t10", "t2")), c(1, 2, 3, 2))
   expect_equal(tn(factor(c("t10", "t9", "t1"))), c(3, 2, 1))
   expect_equal(tn(c("2002Q1", "2001Q4", "2001Q10")), c(3, 1, 2))
-  expect_equal(tn(factor(c("Feb", "Jan", "Mar"), levels = c("Jan", "Feb", "Mar"))),
-    c(2, 1, 3))
+  expect_equal(
+    tn(factor(c("Feb", "Jan", "Mar"), levels = c("Jan", "Feb", "Mar"))),
+    c(2, 1, 3)
+  )
   expect_equal(tn(factor(c("b", "a"), levels = c("b", "a"), ordered = TRUE)), c(1, 2))
   d <- as.Date(c("2001-03-01", "2001-01-01"))
   expect_equal(tn(d), as.numeric(d))
@@ -160,10 +191,14 @@ test_that("CSS with t1..t12 labels matches the numeric fit", {
   P <- .dp_panel(t = 12, N = 25)
   df <- P$df
   df$per <- paste0("t", df$year)
-  f_num <- psfm(y_bc92 ~ x1 + x2, model_name = "CSS", data = df,
-    individual = "name", time = "year")
-  f_lab <- psfm(y_bc92 ~ x1 + x2, model_name = "CSS", data = df,
-    individual = "name", time = "per")
+  f_num <- psfm(y_bc92 ~ x1 + x2,
+    model_name = "CSS", data = df,
+    individual = "name", time = "year"
+  )
+  f_lab <- psfm(y_bc92 ~ x1 + x2,
+    model_name = "CSS", data = df,
+    individual = "name", time = "per"
+  )
   expect_equal(f_lab$out[, "par"], f_num$out[, "par"], tolerance = 1e-10)
 })
 
@@ -172,10 +207,14 @@ test_that("BC92 with non-numeric period labels matches the numeric fit", {
   P <- .dp_panel()
   df <- P$df
   df$per <- paste0("p", df$year)
-  f_num <- suppressWarnings(psfm(y_bc92 ~ x1 + x2, model_name = "BC92", data = df,
-    individual = "name", time = "year"))
-  f_lab <- suppressWarnings(psfm(y_bc92 ~ x1 + x2, model_name = "BC92", data = df,
-    individual = "name", time = "per"))
+  f_num <- suppressWarnings(psfm(y_bc92 ~ x1 + x2,
+    model_name = "BC92", data = df,
+    individual = "name", time = "year"
+  ))
+  f_lab <- suppressWarnings(psfm(y_bc92 ~ x1 + x2,
+    model_name = "BC92", data = df,
+    individual = "name", time = "per"
+  ))
   expect_equal(f_lab$out[, "par"], f_num$out[, "par"], tolerance = 1e-4)
   expect_gt(abs(f_lab$out["time", "par"]), 0.01)
 })
@@ -185,18 +224,24 @@ test_that("FD and BC92 with t1..t12 labels match the numeric fit", {
   P <- .dp_panel(t = 12, N = 25)
   df <- P$df
   df$per <- paste0("t", df$year)
-  fit <- function(f, m, tm, dat = df) suppressMessages(suppressWarnings(
-    psfm(f, model_name = m, data = dat, individual = "name", time = tm, PSopt = FALSE)))
+  fit <- function(f, m, tm, dat = df) {
+    suppressMessages(suppressWarnings(
+      psfm(f, model_name = m, data = dat, individual = "name", time = tm, PSopt = FALSE)
+    ))
+  }
   for (m in c("FD", "BC92")) {
     f <- if (m == "FD") y_fd ~ x_fd | z_fd else y_bc92 ~ x1 + x2
     expect_equal(fit(f, m, "per")$out[, "par"], fit(f, m, "year")$out[, "par"],
-      tolerance = 1e-10, info = m)
+      tolerance = 1e-10, info = m
+    )
   }
   pd <- plm::pdata.frame(df, index = c("name", "per"))
   f_pd <- suppressMessages(suppressWarnings(
-    psfm(y_fd ~ x_fd | z_fd, model_name = "FD", data = pd, PSopt = FALSE)))
+    psfm(y_fd ~ x_fd | z_fd, model_name = "FD", data = pd, PSopt = FALSE)
+  ))
   expect_equal(f_pd$out[, "par"], fit(y_fd ~ x_fd | z_fd, "FD", "year")$out[, "par"],
-    tolerance = 1e-10)
+    tolerance = 1e-10
+  )
 })
 
 test_that("psfm(y ~ .) does not take the panel index columns as regressors", {

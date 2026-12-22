@@ -179,11 +179,13 @@
       "Inspect $kss$eigenvalues, and set kss_L explicitly if a larger ",
       "dimension is warranted; a longer panel is the real remedy.",
       if (smooth_auto_off) {
-        paste0(" Without smoothing (kss_smooth = \"auto\" does not smooth below ",
+        paste0(
+          " Without smoothing (kss_smooth = \"auto\" does not smooth below ",
           .KSS_SMOOTH_MIN_T, " periods) the criterion often reaches the cap ",
           "on a short panel. Too many factors leave the slope unbiased but ",
           "make the scores noisier; kss_smooth = \"gcv\" tends to choose ",
-          "fewer, at the risk of biasing the slope.")
+          "fewer, at the risk of biasing the slope."
+        )
       },
       call. = FALSE
     )
@@ -225,10 +227,12 @@
   ## Everything above works on the (firm x period) matrix; `ord` maps it back
   ## to the order the rows arrived in.
   ord <- cbind(as.integer(idf), as.integer(tf))
-  list(beta = b, se = se, df = df, sigma2 = s2,
-       alpha_it = alpha[ord],
-       residuals = matrix(resid, n, Tn)[ord],
-       basis = G, loadings = theta, L = L, kappa = kappa,
-       smooth_auto_off = smooth_auto_off,
-       eigenvalues = ev$values, iterations = it, converged = converged)
+  list(
+    beta = b, se = se, df = df, sigma2 = s2,
+    alpha_it = alpha[ord],
+    residuals = matrix(resid, n, Tn)[ord],
+    basis = G, loadings = theta, L = L, kappa = kappa,
+    smooth_auto_off = smooth_auto_off,
+    eigenvalues = ev$values, iterations = it, converged = converged
+  )
 }

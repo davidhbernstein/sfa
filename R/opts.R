@@ -17,7 +17,9 @@
 }
 
 .with_units <- function(fn, units) {
-  if (is.null(units) || !all(is.finite(units)) || all(units == 1)) return(fn)
+  if (is.null(units) || !all(is.finite(units)) || all(units == 1)) {
+    return(fn)
+  }
   attr(fn, "units") <- as.numeric(units)
   fn
 }
@@ -47,7 +49,9 @@
 ## A start_v +/- differ box, widened in units above 1; a small positive floor
 ## shrinks in units below 1.
 .unit_box <- function(bound, start, u) {
-  if (is.null(u)) return(bound)
+  if (is.null(u)) {
+    return(bound)
+  }
   b <- rep_len(bound, length(start))
   wide <- is.finite(b) & u > 1 & !(b >= 0 & b <= 1e-5)
   b[wide] <- start[wide] + (b[wide] - start[wide]) * u[wide]
@@ -58,10 +62,14 @@
 
 ## Does this point look like a real optimum, or like a boundary collapse?
 .sfa_point_credible <- function(fn, par, val, lower = NA, upper = NA) {
-  if (!is.finite(val)) return(FALSE)
+  if (!is.finite(val)) {
+    return(FALSE)
+  }
   ## Exactly 0 catches -0. A summed log-likelihood of exactly zero means every
   ## density evaluated to exactly 1: a collapse, not a fit (gap A49).
-  if (val == 0) return(FALSE)
+  if (val == 0) {
+    return(FALSE)
+  }
   lo <- rep_len(lower, length(par))
   up <- rep_len(upper, length(par))
   ## AT a bound, or BEYOND it.
@@ -69,12 +77,20 @@
   if (is.null(u)) u <- 1
   tol_lo <- 1e-8 * pmax(pmin(u, 1), abs(lo))
   tol_up <- 1e-8 * pmax(pmin(u, 1), abs(up))
-  if (any(is.finite(lo) & par <= lo + tol_lo)) return(FALSE)
-  if (any(is.finite(up) & par >= up - tol_up)) return(FALSE)
+  if (any(is.finite(lo) & par <= lo + tol_lo)) {
+    return(FALSE)
+  }
+  if (any(is.finite(up) & par >= up - tol_up)) {
+    return(FALSE)
+  }
   pc <- tryCatch(suppressWarnings(fn(par, per_obs = TRUE)), error = function(e) NULL)
   if (!is.null(pc) && length(pc) > 1L && all(is.finite(pc))) {
-    if (all(pc == 0)) return(FALSE)
-    if (min(pc) == max(pc)) return(FALSE)
+    if (all(pc == 0)) {
+      return(FALSE)
+    }
+    if (min(pc) == max(pc)) {
+      return(FALSE)
+    }
   }
   TRUE
 }
@@ -194,9 +210,13 @@ opt.bobyqa <- function(fn, start_v, lower.bobyqa, upper.bobyqa = Inf, maxit.boby
 ## gradient step but takes the outer one in raw units.
 .hess_u <- function(par, fn, gr = NULL, control = list()) {
   u <- .units(fn, length(par))
-  if (is.null(u)) return(stats::optimHess(par, fn, gr, control = control))
+  if (is.null(u)) {
+    return(stats::optimHess(par, fn, gr, control = control))
+  }
   h <- stats::optimHess(par / u, function(z) fn(z * u),
-    if (!is.null(gr)) function(z) gr(z * u) * u, control = control)
+    if (!is.null(gr)) function(z) gr(z * u) * u,
+    control = control
+  )
   structure(h / outer(u, u), units = u)
 }
 
@@ -402,7 +422,9 @@ opt.psoptim <- function(fn, start_v, lower.psoptim, upper.psoptim = NA, maxit.ps
     convergence = vapply(runs, function(r) if (is.null(r)) NA_integer_ else as.integer(r$convergence), integer(1)),
     iterations = vapply(runs, function(r) if (is.null(r)) NA_integer_ else as.integer(r$iterations), integer(1))
   )
-  if (all(is.na(obj))) return(NULL)
+  if (all(is.na(obj))) {
+    return(NULL)
+  }
   b <- which.min(obj)
   r <- runs[[b]]
   np <- length(r$par)
@@ -449,18 +471,23 @@ opt.psoptim <- function(fn, start_v, lower.psoptim, upper.psoptim = NA, maxit.ps
 ## stats::optim() with the objective's units, for the multistart polishes.
 .optim_u <- function(par, fn, ..., hessian = FALSE, control = list()) {
   u <- .units(fn, length(par))
-  if (is.null(u)) return(stats::optim(par, fn, ..., hessian = hessian, control = control))
+  if (is.null(u)) {
+    return(stats::optim(par, fn, ..., hessian = hessian, control = control))
+  }
   o <- stats::optim(par, fn, ..., control = c(control, list(parscale = u)))
   if (isTRUE(hessian)) {
-    o$hessian <- tryCatch(.hess_u(o$par, fn), error = function(e)
-      matrix(NA_real_, length(par), length(par)))
+    o$hessian <- tryCatch(.hess_u(o$par, fn), error = function(e) {
+      matrix(NA_real_, length(par), length(par))
+    })
   }
   o
 }
 
 ## stats::nlminb() in par / units.
 .nlminb_u <- function(start, fn, lower = -Inf, units = NULL, ...) {
-  if (is.null(units)) return(stats::nlminb(start, fn, lower = lower, ...))
+  if (is.null(units)) {
+    return(stats::nlminb(start, fn, lower = lower, ...))
+  }
   o <- stats::nlminb(start / units, function(z) fn(z * units), lower = lower / units, ...)
   o$par <- o$par * units
   o

@@ -3,8 +3,10 @@
 ## degenerate boundary refit as a draw.
 
 .bt_data <- function(seed = 11, N = 30, t = 5) {
-  as.data.frame(data_gen_p(t = t, N = N, rand = seed, sig_u = 1, sig_v = 0.3,
-    sig_r = 0.4, sig_h = 0.8, cons = 0.5, beta1 = 0.5, beta2 = 0.5))
+  as.data.frame(data_gen_p(
+    t = t, N = N, rand = seed, sig_u = 1, sig_v = 0.3,
+    sig_r = 0.4, sig_h = 0.8, cons = 0.5, beta1 = 0.5, beta2 = 0.5
+  ))
 }
 
 test_that("TFE_WMLE refits move off their start, so the SEs are not 0", {
@@ -17,8 +19,10 @@ test_that("TFE_WMLE refits move off their start, so the SEs are not 0", {
 
 test_that("a simulated-ML GTRE fit is refitted by simulated ML, in its own layout", {
   skip_on_cran()
-  f <- suppressWarnings(psfm(y_gtre ~ x1 + x2, "GTRE", .bt_data(), individual = "name",
-    estimator = "sml", halton_num = 30))
+  f <- suppressWarnings(psfm(y_gtre ~ x1 + x2, "GTRE", .bt_data(),
+    individual = "name",
+    estimator = "sml", halton_num = 30
+  ))
   expect_identical(f$model_name, "GTRE")
   b <- suppressWarnings(psfm_bootstrap(f, numCores = 1, BOOT = 2, individual = "name"))
   P <- b$boot_par[, rownames(f$out), drop = FALSE]
@@ -34,7 +38,11 @@ test_that("a TFE refit on the lambda cap is excluded, not counted as a draw", {
   f <- suppressWarnings(psfm(y_tfe ~ x1 + x2, "TFE", .bt_data(N = 40, t = 6), individual = "name"))
   w <- character(0)
   b <- withCallingHandlers(psfm_bootstrap(f, numCores = 1, BOOT = 4, individual = "name"),
-    warning = function(x) { w <<- c(w, conditionMessage(x)); invokeRestart("muffleWarning") })
+    warning = function(x) {
+      w <<- c(w, conditionMessage(x))
+      invokeRestart("muffleWarning")
+    }
+  )
   lam <- b$boot_par[, "lambda"]
   expect_false(any(lam >= 100 * (1 - 1e-6), na.rm = TRUE))
   if (any(is.na(lam))) expect_true(any(grepl("lambda at its cap", w)))
@@ -51,11 +59,14 @@ test_that("psfm_bootstrap() validates BOOT and inefdec before any work", {
 test_that("psfm_bootstrap(): loglik is the log-likelihood, and gamma = TRUE filters as FALSE does (B7, B8)", {
   skip_on_cran()
   d <- .rpc_b(t = 4, N = 25)
-  d$name <- as.numeric(as.character(d$name)); d$year <- as.numeric(as.character(d$year))
+  d$name <- as.numeric(as.character(d$name))
+  d$year <- as.numeric(as.character(d$year))
   bp <- list()
   for (g in c(FALSE, TRUE)) {
-    f <- suppressWarnings(psfm(y_tfe ~ x1_w + x2_w, model_name = "TFE_WMLE", data = d,
-      individual = "name", gamma = g))
+    f <- suppressWarnings(psfm(y_tfe ~ x1_w + x2_w,
+      model_name = "TFE_WMLE", data = d,
+      individual = "name", gamma = g
+    ))
     b <- suppressWarnings(psfm_bootstrap(f, numCores = 1, BOOT = 4, individual = "name"))
     bp[[as.character(g)]] <- b$boot_par
   }
@@ -91,8 +102,10 @@ test_that("TRE_Z and FD fits bootstrap to finite standard errors (#178)", {
   expect_named(b$se, rownames(f$out))
   expect_true(all(is.finite(b$se)))
   ## FD on the smaller panel sits at sig_u2 = 0, so it uses the default one.
-  g <- suppressWarnings(psfm(y_fd ~ x_fd | z_fd, "FD", .bt_data(), individual = "name",
-    time = "year"))
+  g <- suppressWarnings(psfm(y_fd ~ x_fd | z_fd, "FD", .bt_data(),
+    individual = "name",
+    time = "year"
+  ))
   bg <- suppressWarnings(psfm_bootstrap(g, numCores = 1, BOOT = 2, individual = "name"))
   expect_named(bg$se, rownames(g$out))
   expect_true(any(is.finite(bg$boot_par[, "x_fd"])))

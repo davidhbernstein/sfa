@@ -37,15 +37,18 @@
     return(NULL)
   }
 
-  list(Q = Q, logdet_Sig = logdet_Sig, logdet_Q = logdet_Q,
-       a = a, b = b, Sigma = diag(a, BigT) + b, r_Q = 1 / a2, q_Q = qq)
+  list(
+    Q = Q, logdet_Sig = logdet_Sig, logdet_Q = logdet_Q,
+    a = a, b = b, Sigma = diag(a, BigT) + b, r_Q = 1 / a2, q_Q = qq
+  )
 }
 
 ## Orthant probability log Pr(w <= 0) for w ~ N(m, r I + q J), one per ROW of M
 ## (A100).
 .equi_log_orthant <- function(M, r, q, n_nodes = 48L) {
   if (!is.matrix(M)) M <- matrix(M, nrow = 1L)
-  n <- nrow(M); Tn <- ncol(M)
+  n <- nrow(M)
+  Tn <- ncol(M)
   if (!(is.finite(r) && r > 0 && is.finite(q) && r + Tn * q > 0)) {
     return(rep(NA_real_, n))
   }
@@ -59,28 +62,32 @@
   A <- -M / sr
   b <- -sqrt(q) / sr
   g <- function(cc) -cc^2 / 2 + rowSums(pnorm(A + b * cc, log.p = TRUE))
-  cc <- rep(0, n); gc <- g(cc)
+  cc <- rep(0, n)
+  gc <- g(cc)
   for (it in 1:100) {
     X <- A + b * cc
     Mi <- exp(dnorm(X, log = TRUE) - pnorm(X, log.p = TRUE))
     g1 <- -cc + b * rowSums(Mi)
     g2 <- -1 - b^2 * rowSums(.mills_curv(Mi, X))
     step <- -g1 / g2
-    for (h in 1:40) {                  # damped: never step downhill
-      cn <- cc + step; gn <- g(cn)
+    for (h in 1:40) { # damped: never step downhill
+      cn <- cc + step
+      gn <- g(cn)
       bad <- !(gn >= gc - 1e-12 * abs(gc))
       if (!any(bad)) break
       step[bad] <- step[bad] / 2
     }
-    cc <- cn; gc <- gn
+    cc <- cn
+    gc <- gn
     if (max(abs(step)) < 1e-12) break
   }
   X <- A + b * cc
   Mi <- exp(dnorm(X, log = TRUE) - pnorm(X, log.p = TRUE))
   sd_c <- 1 / sqrt(1 + b^2 * rowSums(.mills_curv(Mi, X)))
   gh <- .gauss_hermite_nodes(n_nodes)
-  L <- vapply(seq_along(gh$nodes), function(k)
-    g(cc + sqrt(2) * sd_c * gh$nodes[k]) + gh$nodes[k]^2 + log(gh$weights[k]), numeric(n))
+  L <- vapply(seq_along(gh$nodes), function(k) {
+    g(cc + sqrt(2) * sd_c * gh$nodes[k]) + gh$nodes[k]^2 + log(gh$weights[k])
+  }, numeric(n))
   if (!is.matrix(L)) L <- matrix(L, nrow = n)
   mx <- apply(L, 1L, max)
   mx + log(rowSums(exp(L - mx))) + log(sqrt(2) * sd_c) - 0.5 * log(2 * pi)
@@ -89,14 +96,18 @@
 ## Faddeeva function w(z) = exp(-z^2) erfc(-iz) for Im(z) > 0: Weideman's (1994)
 ## rational expansion, 64 terms, about 1e-15 relative.
 .FADDEEVA_COEF <- local({
-  N <- 64L; M <- 2L * N; M2 <- 2L * M; L <- sqrt(N / sqrt(2))
+  N <- 64L
+  M <- 2L * N
+  M2 <- 2L * M
+  L <- sqrt(N / sqrt(2))
   t <- L * tan(((-M + 1):(M - 1)) * pi / (2 * M))
   f <- c(0, exp(-t^2) * (L^2 + t^2))
   a <- Re(stats::fft(c(f[(M + 1):M2], f[1:M]))) / M2
   list(a = rev(a[2:(N + 1)]), L = L)
 })
 .faddeeva_uhp <- function(z) {
-  L <- .FADDEEVA_COEF$L; Z <- (L + 1i * z) / (L - 1i * z)
+  L <- .FADDEEVA_COEF$L
+  Z <- (L + 1i * z) / (L - 1i * z)
   p <- 0
   for (ak in .FADDEEVA_COEF$a) p <- p * Z + ak
   2 * p / (L - 1i * z)^2 + (1 / sqrt(pi)) / (L - 1i * z)
@@ -104,7 +115,8 @@
 
 ## log Phi(z) for complex z, through w(); Re(z) >= 0 by Phi(z) = 1 - Phi(-z).
 .log_pnorm_c <- function(z) {
-  out <- complex(length(z)); neg <- Re(z) < 0
+  out <- complex(length(z))
+  neg <- Re(z) < 0
   out[neg] <- log(0.5) - z[neg]^2 / 2 + log(.faddeeva_uhp(-1i * z[neg] / sqrt(2)))
   zp <- -z[!neg]
   l <- log(0.5) - zp^2 / 2 + log(.faddeeva_uhp(-1i * zp / sqrt(2)))
@@ -120,18 +132,21 @@
 .equi_log_orthant_neg <- function(A, g, delta) {
   n <- nrow(A)
   h <- function(k) k^2 / 2 + rowSums(pnorm(A + g * k, log.p = TRUE))
-  k <- rep(0, n); hk <- h(k)
+  k <- rep(0, n)
+  hk <- h(k)
   for (it in 1:100) {
     X <- A + g * k
     Mi <- exp(dnorm(X, log = TRUE) - pnorm(X, log.p = TRUE))
     step <- -(k + g * rowSums(Mi)) / (1 - g^2 * rowSums(.mills_curv(Mi, X)))
-    for (j in 1:40) {                  # damped: h is convex, never step uphill
-      kn <- k + step; hn <- h(kn)
+    for (j in 1:40) { # damped: h is convex, never step uphill
+      kn <- k + step
+      hn <- h(kn)
       bad <- !(hn <= hk + 1e-12 * abs(hk))
       if (!any(bad)) break
       step[bad] <- step[bad] / 2
     }
-    k <- kn; hk <- hn
+    k <- kn
+    hk <- hn
     if (max(abs(step)) < 1e-12) break
   }
   X <- A + g * k
@@ -141,16 +156,23 @@
   K <- ceiling((sqrt(90 / delta) + 10 * sd) / hs)
   out <- rep(NA_real_, n)
   ok <- is.finite(k) & K <= 20000L
-  if (!any(ok)) return(out)
-  B <- (A + g * k)[ok, , drop = FALSE]; kk <- k[ok]; hh <- hs[ok]; KK <- K[ok]
-  m <- sum(ok); Kmax <- max(KK)
+  if (!any(ok)) {
+    return(out)
+  }
+  B <- (A + g * k)[ok, , drop = FALSE]
+  kk <- k[ok]
+  hh <- hs[ok]
+  KK <- K[ok]
+  m <- sum(ok)
+  Kmax <- max(KK)
   Lr <- Li <- matrix(NA_real_, m, Kmax + 1L)
   for (j in 0:Kmax) {
     a <- j <= KK
     x <- j * hh[a]
     lc <- -(x + 1i * kk[a])^2 / 2 +
       rowSums(matrix(.log_pnorm_c(as.vector(B[a, , drop = FALSE] - 1i * g * x)), sum(a)))
-    Lr[a, j + 1L] <- Re(lc); Li[a, j + 1L] <- Im(lc)
+    Lr[a, j + 1L] <- Re(lc)
+    Li[a, j + 1L] <- Im(lc)
   }
   wt <- matrix(rep(c(0.5, rep(1, Kmax)), each = m), m)
   mx <- apply(Lr, 1L, max, na.rm = TRUE)
@@ -167,32 +189,41 @@
 ## The previous q < 0 route, kept as the fallback for rows the saddle-point
 ## integral rejects: Miwa (deterministic) up to T = 8, GenzBretz beyond.
 .equi_log_orthant_pmvnorm <- function(M, r, q) {
-  Tn <- ncol(M); S <- diag(r, Tn) + q
-  alg <- if (Tn <= 8L) mvtnorm::Miwa(steps = 512L) else
+  Tn <- ncol(M)
+  S <- diag(r, Tn) + q
+  alg <- if (Tn <= 8L) {
+    mvtnorm::Miwa(steps = 512L)
+  } else {
     mvtnorm::GenzBretz(maxpts = 1e6, abseps = 1e-12, releps = 1e-8)
-  .rng_state <- .rng_snapshot(); on.exit(.rng_restore(.rng_state), add = TRUE)
+  }
+  .rng_state <- .rng_snapshot()
+  on.exit(.rng_restore(.rng_state), add = TRUE)
   set.seed(20261118L)
   apply(M, 1L, function(m) {
-    p <- tryCatch(as.numeric(mvtnorm::pmvnorm(upper = rep(0, Tn), mean = m,
-      sigma = S, algorithm = alg)), error = function(e) NA_real_)
+    p <- tryCatch(as.numeric(mvtnorm::pmvnorm(
+      upper = rep(0, Tn), mean = m,
+      sigma = S, algorithm = alg
+    )), error = function(e) NA_real_)
     if (is.finite(p) && p > 0) log(p) else NA_real_
   })
 }
 
 ## Posterior scores for the firm's w ~ N(mu_i, r I + q J) truncated to w <= 0.
 .pl_mvtn_scores <- function(MU, r, q) {
-  Tn <- ncol(MU); v <- r + q
+  Tn <- ncol(MU)
+  v <- r + q
   lP <- .equi_log_orthant(MU, r, q)
   BC <- U <- matrix(NA_real_, nrow(MU), Tn)
   qc <- q * r / v
   LF <- matrix(NA_real_, nrow(MU), Tn)
   for (t in seq_len(Tn)) {
-    sh <- MU + q; sh[, t] <- sh[, t] + r          # mu + Q e_t
+    sh <- MU + q
+    sh[, t] <- sh[, t] + r # mu + Q e_t
     BC[, t] <- exp(MU[, t] + v / 2 + .equi_log_orthant(sh, r, q) - lP)
     Mc <- MU[, -t, drop = FALSE] - (q / v) * MU[, t]
     LF[, t] <- dnorm(0, MU[, t], sqrt(v), log = TRUE) + .equi_log_orthant(Mc, r, qc) - lP
   }
-  FP <- exp(LF)                                   # F_s / Pr
+  FP <- exp(LF) # F_s / Pr
   Ew <- MU - (r * FP + q * rowSums(FP))
   list(u_hat = pmax(-Ew, 0), exp_u_hat = pmin(pmax(BC, 0), 1))
 }
@@ -238,15 +269,18 @@
 
   ## u <= 0 is PL's sign convention, i.e. inefficiency SUBTRACTS from a
   ## production frontier. inefdec_n flips it for a cost frontier.
-  E <- t(vapply(seq_len(nfirm), function(i)
-    inefdec_n * (Y_list[[i]] - as.numeric(X_list[[i]] %*% beta)), numeric(BigT)))
-  QE <- E %*% Qi                                  # Q symmetric
+  E <- t(vapply(seq_len(nfirm), function(i) {
+    inefdec_n * (Y_list[[i]] - as.numeric(X_list[[i]] %*% beta))
+  }, numeric(BigT)))
+  QE <- E %*% Qi # Q symmetric
   MU <- QE / s2
   quad <- rowSums(E^2) / s2 - rowSums(E * QE) / s2^2
   lP <- .equi_log_orthant(MU, pr$r_Q, pr$q_Q)
   ll_i <- const - 0.5 * quad + lP
   if (any(!is.finite(ll_i))) {
-    if (!isTRUE(per_obs)) return(.PL_MVTN_PEN())
+    if (!isTRUE(per_obs)) {
+      return(.PL_MVTN_PEN())
+    }
     ll_i[!is.finite(ll_i)] <- -.PL_MVTN_PEN() / nfirm
   }
   if (isTRUE(per_obs)) {
@@ -385,8 +419,9 @@
   pr <- .pl_mvtn_parts(opt$par[2], opt$par[3], opt$par[1], BigT)
   u_hat <- exp_u_hat <- rep(NA_real_, length(Yall))
   if (!is.null(pr)) {
-    E <- t(vapply(seq_along(Y_list), function(i)
-      inefdec_n * (Y_list[[i]] - as.numeric(X_list[[i]] %*% opt$par[-(1:3)])), numeric(BigT)))
+    E <- t(vapply(seq_along(Y_list), function(i) {
+      inefdec_n * (Y_list[[i]] - as.numeric(X_list[[i]] %*% opt$par[-(1:3)]))
+    }, numeric(BigT)))
     sc <- .pl_mvtn_scores(E %*% pr$Q / opt$par[1]^2, pr$r_Q, pr$q_Q)
     for (i in seq_along(Y_list)) {
       u_hat[gid == i] <- sc$u_hat[i, ]

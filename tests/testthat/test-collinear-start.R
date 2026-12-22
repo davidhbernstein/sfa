@@ -57,8 +57,10 @@ test_that(".re_start_design() reduces at COLUMN granularity", {
 test_that(".remap_start_names() and .expand_start_se() align by name", {
   map <- c(.v1 = "x1", .v2 = "factor(year)2003")
   v <- c("(Intercept)" = 1, .v1 = 2, .v2 = 3)
-  expect_identical(names(.remap_start_names(v, map)),
-                   c("(Intercept)", "x1", "factor(year)2003"))
+  expect_identical(
+    names(.remap_start_names(v, map)),
+    c("(Intercept)", "x1", "factor(year)2003")
+  )
   se <- .expand_start_se(c(x1 = 0.1, x2 = 0.2), c("x1", "zzz", "x2"))
   expect_equal(unname(se), c(0.1, NA, 0.2))
   ## a column the starting-value fit could not identify gets NA, not a
@@ -87,22 +89,29 @@ test_that("collinear_action is honoured for a partially collinear factor", {
   skip_on_cran()
   d <- .mk_cohort_panel()
   expect_error(
-    psfm(y ~ x1 + x2 + factor(year), model_name = "GTRE_SEQ1", data = d,
-         individual = "id", collinear_action = "error"),
+    psfm(y ~ x1 + x2 + factor(year),
+      model_name = "GTRE_SEQ1", data = d,
+      individual = "id", collinear_action = "error"
+    ),
     "Collinearity detected"
   )
   ## "warn_drop" cannot remove part of a factor term; it must say so rather
   ## than silently doing nothing.
   expect_warning(
-    psfm(y ~ x1 + x2 + factor(year), model_name = "GTRE_SEQ1", data = d,
-         individual = "id", collinear_action = "warn_drop"),
+    psfm(y ~ x1 + x2 + factor(year),
+      model_name = "GTRE_SEQ1", data = d,
+      individual = "id", collinear_action = "warn_drop"
+    ),
     "could not remove these"
   )
 })
 
 test_that(".gtre_two_step_se() matches the sampling sd of the moment inversion", {
   skip_on_cran()
-  su <- 1; sv <- 0.5; n <- 2000; R <- 300
+  su <- 1
+  sv <- 0.5
+  n <- 2000
+  R <- 300
   set.seed(99)
   est <- se <- matrix(NA_real_, R, 2)
   for (r in seq_len(R)) {
@@ -148,7 +157,8 @@ test_that("models that do not use the RE starting regression never run it", {
       error = function(e) e
     )
     expect_false(inherits(fit, "error"),
-                 info = paste(mn, if (inherits(fit, "error")) conditionMessage(fit)))
+      info = paste(mn, if (inherits(fit, "error")) conditionMessage(fit))
+    )
     if (!inherits(fit, "error")) expect_s3_class(fit, "sfareg")
   }
 })
@@ -161,6 +171,8 @@ test_that(".RE_START_MODELS lists exactly the models that read the RE start", {
     .RE_START_MODELS,
     c("TRE_Z", "GTRE_Z", "TRE", "GTRE", "GTRE_FML", "GTRE_SEQ1", "GTRE_SEQ2")
   )
-  expect_false(any(c("PL80", "BC92", "K1990", "K1990modified", "SSFE",
-                     "TFE", "TFE_WMLE", "FD") %in% .RE_START_MODELS))
+  expect_false(any(c(
+    "PL80", "BC92", "K1990", "K1990modified", "SSFE",
+    "TFE", "TFE_WMLE", "FD"
+  ) %in% .RE_START_MODELS))
 })

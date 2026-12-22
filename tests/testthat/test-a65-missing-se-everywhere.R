@@ -14,9 +14,11 @@
 ## test-a53-missing-se-report.R, where the input is constructed.
 
 .a65_zisf <- function(N, seed) {
-  as.data.frame(data_gen_cs(N = N, rand = seed, sig_u = 1, sig_v = 0.3,
-                            cons = 0.5, beta1 = 0.5, beta2 = 0.5,
-                            mu = 0.5, a = 5))
+  as.data.frame(data_gen_cs(
+    N = N, rand = seed, sig_u = 1, sig_v = 0.3,
+    cons = 0.5, beta1 = 0.5, beta2 = 0.5,
+    mu = 0.5, a = 5
+  ))
 }
 
 test_that("zsfm('ZISF') names the standard errors it could not compute", {
@@ -36,7 +38,8 @@ test_that("zsfm('ZISF') names the standard errors it could not compute", {
   )
   se <- f$out[, "st_err"]
   bad <- names(se)[!is.finite(se)]
-  skip_if_not(length(bad) > 0L,
+  skip_if_not(
+    length(bad) > 0L,
     "every standard error is finite on this platform, so there is nothing to report"
   )
 
@@ -71,14 +74,18 @@ test_that("psfm('GTRE_FML') names the standard errors it could not compute", {
   ## Platform-dependent in exactly the way A64's end-to-end case was: that one
   ## had to be gated after all five CI platforms disagreed with this Mac, so
   ## this is gated from the start.
-  d <- as.data.frame(data_gen_p(t = 5, N = 40, rand = 1, sig_u = 1,
-                                sig_v = 0.3, sig_r = 0.2, sig_h = 0.4,
-                                cons = 0.5, beta1 = 0.5, beta2 = 0.5,
-                                eta = 0.1))
+  d <- as.data.frame(data_gen_p(
+    t = 5, N = 40, rand = 1, sig_u = 1,
+    sig_v = 0.3, sig_r = 0.2, sig_h = 0.4,
+    cons = 0.5, beta1 = 0.5, beta2 = 0.5,
+    eta = 0.1
+  ))
   w <- character(0)
   f <- withCallingHandlers(
-    psfm(y_gtre ~ x1 + x2, model_name = "GTRE_FML", data = d,
-         individual = "name"),
+    psfm(y_gtre ~ x1 + x2,
+      model_name = "GTRE_FML", data = d,
+      individual = "name"
+    ),
     warning = function(cnd) {
       w <<- c(w, conditionMessage(cnd))
       invokeRestart("muffleWarning")
@@ -86,7 +93,8 @@ test_that("psfm('GTRE_FML') names the standard errors it could not compute", {
   )
   se <- f$out[, "st_err"]
   bad <- names(se)[!is.finite(se)]
-  skip_if_not(length(bad) > 0L,
+  skip_if_not(
+    length(bad) > 0L,
     "every standard error is finite on this platform, so there is nothing to report"
   )
 
@@ -111,7 +119,8 @@ test_that("an ordinary ZISF fit is left alone", {
   f <- suppressWarnings(
     zsfm(y_zisf ~ x1 + x2, model_name = "ZISF", data = .a65_zisf(300, 1))
   )
-  skip_if_not(all(is.finite(f$out[, "st_err"])),
+  skip_if_not(
+    all(is.finite(f$out[, "st_err"])),
     "this platform's N = 300 fit lost a standard error of its own"
   )
   expect_null(f$se_unresolved)

@@ -1,10 +1,14 @@
 ## bread() and estfun(), which are all `sandwich` needs to work on these fits.
 
 .sw_fit <- function(N = 400) {
-  d <- data_gen_cs(N = N, rand = 1, sig_u = 0.8, sig_v = 0.3, cons = 0.5,
-                   beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1)
-  list(fit = sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d,
-                 keep_objective = TRUE), data = d)
+  d <- data_gen_cs(
+    N = N, rand = 1, sig_u = 0.8, sig_v = 0.3, cons = 0.5,
+    beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1
+  )
+  list(fit = sfm(y_pcs ~ x1 + x2,
+    model_name = "NHN", data = d,
+    keep_objective = TRUE
+  ), data = d)
 }
 
 test_that("estfun agrees with the ANALYTIC gradient", {
@@ -71,14 +75,18 @@ test_that("sandwich and vcovCL produce usable covariances", {
 
 test_that("it refuses fits it cannot build scores for", {
   skip_on_cran()
-  d <- data_gen_cs(N = 150, rand = 1, sig_u = 0.8, sig_v = 0.3, cons = 0.5,
-                   beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1)
+  d <- data_gen_cs(
+    N = 150, rand = 1, sig_u = 0.8, sig_v = 0.3, cons = 0.5,
+    beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1
+  )
   ## keep_objective defaults to FALSE, so there is no likelihood to difference.
   f0 <- sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d)
   expect_error(sfa:::estfun.sfareg(f0), "keep_objective")
   ## The robust divergences do not maximise a log-likelihood at all.
-  fr <- sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d,
-            robust = "mdpd", keep_objective = TRUE)
+  fr <- sfm(y_pcs ~ x1 + x2,
+    model_name = "NHN", data = d,
+    robust = "mdpd", keep_objective = TRUE
+  )
   expect_error(sfa:::estfun.sfareg(fr), "do not maximise a log-likelihood")
 })
 
@@ -162,11 +170,14 @@ test_that("estfun() zeroes a score only when BOTH sides are inadmissible", {
 
 test_that("bread() and estfun() name what a fit lacks (#178)", {
   f <- .sw_fit(N = 150)$fit
-  g <- f; g$n_units <- NA_real_
+  g <- f
+  g$n_units <- NA_real_
   expect_error(sfa:::bread.sfareg(g), "number of observations is unavailable")
-  g <- f; g$opt$par <- NULL
+  g <- f
+  g$opt$par <- NULL
   expect_error(sfa:::estfun.sfareg(g), "this fit has no parameter vector")
-  g <- f; g$objective <- function(par, per_obs = FALSE) {
+  g <- f
+  g$objective <- function(par, per_obs = FALSE) {
     if (per_obs) stop("old closure") else 0
   }
   expect_error(sfa:::estfun.sfareg(g), "does not return per-observation")

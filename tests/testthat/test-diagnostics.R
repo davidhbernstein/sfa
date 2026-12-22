@@ -2,8 +2,10 @@
 ## convergence line that print()/summary() now emit.
 
 diag_data <- function(N = 250, seed = 3) {
-  data_gen_cs(N = N, rand = seed, sig_u = 1, sig_v = 0.3, cons = 0.5,
-              beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5)
+  data_gen_cs(
+    N = N, rand = seed, sig_u = 1, sig_v = 0.3, cons = 0.5,
+    beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5
+  )
 }
 
 test_that("sfa_diagnostics() refuses non-sfareg input", {
@@ -34,8 +36,10 @@ test_that("a healthy fit reports convergence, a PD Hessian and no flags", {
 
 test_that("keep_objective stores the true objective and enables the gradient", {
   skip_on_cran()
-  f <- sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = diag_data(200),
-           keep_objective = TRUE)
+  f <- sfm(y_pcs ~ x1 + x2,
+    model_name = "NHN", data = diag_data(200),
+    keep_objective = TRUE
+  )
   expect_true(is.function(f$objective))
   ## the stored closure must reproduce the optimizer's own value
   expect_equal(f$objective(f$opt$par), f$opt$value, tolerance = 1e-8)
@@ -61,11 +65,15 @@ test_that("weak identification is detected and named", {
   ## ill-conditioned, so how much of the vcov survives is platform arithmetic,
   ## not a property of the package -- assert the contract, and the ridge itself
   ## whenever the pair carrying it survives.
-  f <- suppressWarnings(sfm(y_pcs_nak ~ x1 + x2, model_name = "NNAK",
-                            data = diag_data(300)))
+  f <- suppressWarnings(sfm(y_pcs_nak ~ x1 + x2,
+    model_name = "NNAK",
+    data = diag_data(300)
+  ))
   d <- sfa_diagnostics(f)
-  skip_if(is.null(d$correlation),
-          "fewer than two parameters have a usable variance on this platform")
+  skip_if(
+    is.null(d$correlation),
+    "fewer than two parameters have a usable variance on this platform"
+  )
 
   R <- d$correlation$correlation
   expect_true(is.matrix(R) && nrow(R) == ncol(R))
@@ -149,8 +157,10 @@ test_that("a non-zero code with a clean gradient is called benign, not a failure
   ## Measured behaviour, not a guess: L-BFGS-B routinely returns code 52 from
   ## the final polish stage because the staged minimizer already converged and
   ## it cannot take a step. Such a fit must NOT be reported as failed.
-  f <- suppressWarnings(sfm(y_pcs ~ x1 + x2, model_name = "NHN",
-                            data = diag_data(150), keep_objective = TRUE))
+  f <- suppressWarnings(sfm(y_pcs ~ x1 + x2,
+    model_name = "NHN",
+    data = diag_data(150), keep_objective = TRUE
+  ))
   d <- sfa_diagnostics(f)
   if (identical(as.integer(d$convergence$code), 0L)) skip("this draw converged cleanly")
   expect_lt(d$gradient$max_rel, 1e-3)
@@ -174,10 +184,12 @@ test_that("a line-search code without the objective is left unverified", {
 
 test_that("a non-zero code WITH a bad gradient is called a failure", {
   skip_on_cran()
-  f <- suppressWarnings(sfm(y_pcs ~ x1 + x2, model_name = "NHN",
-                            data = diag_data(150), keep_objective = TRUE))
+  f <- suppressWarnings(sfm(y_pcs ~ x1 + x2,
+    model_name = "NHN",
+    data = diag_data(150), keep_objective = TRUE
+  ))
   f$opt$convergence <- 52L
-  f$opt$par <- f$opt$par + 5      ## move well off the optimum
+  f$opt$par <- f$opt$par + 5 ## move well off the optimum
   d <- sfa_diagnostics(f)
   expect_false(isTRUE(d$convergence$benign_nonzero))
   expect_true(any(grepl("is not at an optimum", d$flags)))
@@ -186,7 +198,8 @@ test_that("a non-zero code WITH a bad gradient is called a failure", {
 test_that("a singular Hessian is reported, not silently ignored", {
   f <- sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = diag_data(150))
   H <- f$opt$hessian
-  H[, 1] <- 0; H[1, ] <- 0          ## exactly flat in one direction
+  H[, 1] <- 0
+  H[1, ] <- 0 ## exactly flat in one direction
   f$opt$hessian <- H
   d <- suppressWarnings(sfa_diagnostics(f))
   expect_false(d$hessian$pos_def)
@@ -195,8 +208,10 @@ test_that("a singular Hessian is reported, not silently ignored", {
 
 test_that("plot() draws, and degrades rather than misleading", {
   skip_on_cran()
-  f <- sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = diag_data(150),
-           keep_objective = TRUE)
+  f <- sfm(y_pcs ~ x1 + x2,
+    model_name = "NHN", data = diag_data(150),
+    keep_objective = TRUE
+  )
   tmp <- tempfile(fileext = ".png")
   grDevices::png(tmp, width = 900, height = 700)
   expect_silent(invisible(plot(f)))
@@ -223,13 +238,17 @@ test_that("sfa_diagnostics labels estimation-scale quantities on that scale", {
   skip_on_cran()
   set.seed(9)
   n <- 300
-  w1 <- rnorm(n); w2 <- rnorm(n); x1 <- rnorm(n)
+  w1 <- rnorm(n)
+  w2 <- rnorm(n)
+  x1 <- rnorm(n)
   x2 <- 0.7 * w1 + 0.5 * w2 + rnorm(n)
   y <- 1 + 0.5 * x1 + 0.5 * x2 - abs(rnorm(n, 0, 0.8)) + rnorm(n, 0, 0.3)
   di <- data.frame(y = y, x1 = x1, x2 = x2, w1 = w1, w2 = w2)
-  f <- suppressWarnings(ivsfm(y ~ x1 + x2, endogenous = ~x2,
+  f <- suppressWarnings(ivsfm(y ~ x1 + x2,
+    endogenous = ~x2,
     instruments = ~ w1 + w2, model_name = "IVLIML", data = di,
-    keep_objective = TRUE))
+    keep_objective = TRUE
+  ))
   d <- sfa_diagnostics(f)
 
   expect_gt(length(f$opt$par), length(coef(f)))
@@ -247,8 +266,10 @@ test_that("sfa_diagnostics labels estimation-scale quantities on that scale", {
 
   ## The correlation diagnostic is built from vcov(), which IS on the reported
   ## scale, so it keeps the reported names.
-  expect_equal(dim(d$correlation$correlation),
-    c(length(coef(f)), length(coef(f))))
+  expect_equal(
+    dim(d$correlation$correlation),
+    c(length(coef(f)), length(coef(f)))
+  )
 
   ## print() discloses the second scale rather than showing six names for
   ## eleven numbers.
@@ -259,8 +280,10 @@ test_that("sfa_diagnostics labels estimation-scale quantities on that scale", {
 test_that("sfa_diagnostics does not call a divergence a log-likelihood", {
   skip_on_cran()
   d <- as.data.frame(cs_small(N = 300))
-  f <- suppressWarnings(sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d,
-    robust = "mdpd", keep_objective = TRUE))
+  f <- suppressWarnings(sfm(y_pcs ~ x1 + x2,
+    model_name = "NHN", data = d,
+    robust = "mdpd", keep_objective = TRUE
+  ))
   dg <- sfa_diagnostics(f)
   ## Was -opt$value under the name logLik.
   expect_true(is.na(dg$convergence$logLik))
@@ -279,8 +302,10 @@ test_that("sfa_diagnostics does not call a divergence a log-likelihood", {
 
 test_that("rescaling a regressor does not raise the relative gradient", {
   skip_on_cran()
-  d <- data_gen_cs(N = 300, rand = 7, sig_u = 0.5, sig_v = 0.2, cons = 5,
-    beta1 = 1.5, beta2 = 2, a = 5, mu = 0.1)
+  d <- data_gen_cs(
+    N = 300, rand = 7, sig_u = 0.5, sig_v = 0.2, cons = 5,
+    beta1 = 1.5, beta2 = 2, a = 5, mu = 0.1
+  )
   f1 <- sfm(y_pcs_tn ~ x1 + x2, model_name = "NTN", data = d, keep_objective = TRUE)
   d$x1 <- d$x1 * 1000
   f2 <- sfm(y_pcs_tn ~ x1 + x2, model_name = "NTN", data = d, keep_objective = TRUE)
@@ -294,8 +319,10 @@ test_that("rescaling a regressor does not raise the relative gradient", {
 
 test_that("the condition number and flattest direction do not move with units", {
   skip_on_cran()
-  d <- data_gen_cs(N = 500, rand = 1, sig_u = 0.5, sig_v = 0.2, cons = 5,
-    beta1 = 1.5, beta2 = 2, a = 5, mu = 0.1)
+  d <- data_gen_cs(
+    N = 500, rand = 1, sig_u = 0.5, sig_v = 0.2, cons = 5,
+    beta1 = 1.5, beta2 = 2, a = 5, mu = 0.1
+  )
   a <- sfa_diagnostics(sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d))$hessian
   d$x1 <- d$x1 * 1000
   b <- sfa_diagnostics(sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d))$hessian
@@ -304,14 +331,17 @@ test_that("the condition number and flattest direction do not move with units", 
   expect_equal(b$condition, a$condition, tolerance = 1e-3)
   expect_lt(b$condition, 1e4)
   expect_equal(abs(b$flat_direction[names(a$flat_direction)]), abs(a$flat_direction),
-    tolerance = 1e-3)
+    tolerance = 1e-3
+  )
   expect_identical(b$pos_def, a$pos_def)
 })
 
 test_that("the unit-diagonal condition still sees a near-duplicate regressor", {
   skip_on_cran()
-  d <- data_gen_cs(N = 500, rand = 1, sig_u = 0.5, sig_v = 0.2, cons = 5,
-    beta1 = 1.5, beta2 = 2, a = 5, mu = 0.1)
+  d <- data_gen_cs(
+    N = 500, rand = 1, sig_u = 0.5, sig_v = 0.2, cons = 5,
+    beta1 = 1.5, beta2 = 2, a = 5, mu = 0.1
+  )
   set.seed(9)
   d$x3 <- d$x1 + 1e-4 * rnorm(nrow(d))
   g <- sfa_diagnostics(suppressWarnings(sfm(y_pcs ~ x1 + x2 + x3, model_name = "NHN", data = d)))
@@ -322,8 +352,10 @@ test_that("the unit-diagonal condition still sees a near-duplicate regressor", {
 
 test_that("the condition flag fires at a 0.995-correlated regressor and not on an ordinary fit", {
   skip_on_cran()
-  d <- data_gen_cs(N = 500, rand = 1, sig_u = 0.5, sig_v = 0.2, cons = 5,
-    beta1 = 1.5, beta2 = 2, a = 5, mu = 0.1)
+  d <- data_gen_cs(
+    N = 500, rand = 1, sig_u = 0.5, sig_v = 0.2, cons = 5,
+    beta1 = 1.5, beta2 = 2, a = 5, mu = 0.1
+  )
   a <- sfa_diagnostics(sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d))
   expect_false(any(grepl("condition number", a$flags)))
   set.seed(9)

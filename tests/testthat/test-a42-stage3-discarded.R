@@ -74,7 +74,8 @@ test_that("opt.optim keeps a better stage-2 point instead of discarding it", {
   ))
   ## The regime this pins is the simulated surface's; TRE_Z defaults to
   ## quadrature since 1.3.0.
-  fit <- suppressWarnings(psfm(y_tre_z ~ x1 + x2 | z_gtre, model_name = "TRE_Z",
+  fit <- suppressWarnings(psfm(y_tre_z ~ x1 + x2 | z_gtre,
+    model_name = "TRE_Z",
     data = d, individual = "name", integration = "simulate"
   ))
   ## Before the guard this reported 294.1174926; stage 2 had reached

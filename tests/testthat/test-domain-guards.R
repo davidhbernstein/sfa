@@ -18,8 +18,10 @@ test_that("no likelihood branch returns .Machine$double.xmax as its penalty", {
   ## TTNLS each returned xmax, and TTHN's fits were failing with optim()'s
   ## ABNORMAL_TERMINATION_IN_LNSRCH -- the same non-finite-gradient mechanism
   ## this test exists to prevent, in a file it never read.
-  want <- c("sfm.R", "ttsfm.R", "zsfm.R", "lcsfm.R", "psfm.R", "selsfm.R",
-    "ivsfm.R", "copsfm.R")
+  want <- c(
+    "sfm.R", "ttsfm.R", "zsfm.R", "lcsfm.R", "psfm.R", "selsfm.R",
+    "ivsfm.R", "copsfm.R"
+  )
   roots <- c("../../R", "../../../R", "R")
   root <- roots[dir.exists(roots)]
   skip_if(!length(root), "R/ source not reachable (installed package)")
@@ -52,8 +54,10 @@ test_that("no likelihood branch returns .Machine$double.xmax as its penalty", {
 ## It is deliberately NOT failed here; this test draws the line at the form that
 ## is non-finite on the first difference.
 test_that("no likelihood uses .Machine$double.xmax as a penalty VALUE", {
-  want <- c("sfm.R", "ttsfm.R", "zsfm.R", "lcsfm.R", "psfm.R", "selsfm.R",
-    "ivsfm.R", "copsfm.R")
+  want <- c(
+    "sfm.R", "ttsfm.R", "zsfm.R", "lcsfm.R", "psfm.R", "selsfm.R",
+    "ivsfm.R", "copsfm.R"
+  )
   roots <- c("../../R", "../../../R", "R")
   root <- roots[dir.exists(roots)]
   skip_if(!length(root), "R/ source not reachable (installed package)")
@@ -66,7 +70,7 @@ test_that("no likelihood uses .Machine$double.xmax as a penalty VALUE", {
     ln <- readLines(f, warn = FALSE)
     for (i in seq_along(ln)) {
       s <- sub("^[[:space:]]+", "", ln[i])
-      if (startsWith(s, "#")) next                       # comment line
+      if (startsWith(s, "#")) next # comment line
       if (!grepl("\\.Machine\\$double\\.xmax", s)) next
       ## Allowed: wrapped in sqrt(), i.e. the A56 general guard.
       if (grepl("sqrt\\([^()]*\\.Machine\\$double\\.xmax", s)) next
@@ -80,7 +84,9 @@ test_that("no likelihood uses .Machine$double.xmax as a penalty VALUE", {
       "A bare .Machine$double.xmax used as a penalty value sums to xmax over ",
       "the observations and makes optim()'s finite difference non-finite. Use ",
       ".SFA_CONSTANTS$DOMAIN_PENALTY_PER_OBS. Offending lines:\n",
-      paste(bad, collapse = "\n")))
+      paste(bad, collapse = "\n")
+    )
+  )
 })
 
 test_that("the tHN domain penalty is the swept per-observation constant", {
@@ -103,14 +109,21 @@ test_that("models with domain guards fit without aborting", {
   ## the penalties were made finite.
   cfgs <- list(c(0.3, 0.4), c(1, 0.3), c(0.2, 0.8))
   for (mn in c("NGE", "NU", "NE")) {
-    yv <- switch(mn, NGE = "y_pcs_ge", NU = "y_pcs_u", NE = "y_pcs_e")
+    yv <- switch(mn,
+      NGE = "y_pcs_ge",
+      NU = "y_pcs_u",
+      NE = "y_pcs_e"
+    )
     errs <- 0L
     for (cfg in cfgs) {
       for (r in 1:5) {
-        d <- data_gen_cs(N = 150, rand = r, sig_u = cfg[1], sig_v = cfg[2], cons = 0.5,
-                         beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1)
+        d <- data_gen_cs(
+          N = 150, rand = r, sig_u = cfg[1], sig_v = cfg[2], cons = 0.5,
+          beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1
+        )
         f <- try(suppressWarnings(suppressMessages(
-          sfm(as.formula(paste(yv, "~ x1 + x2")), model_name = mn, data = d))), silent = TRUE)
+          sfm(as.formula(paste(yv, "~ x1 + x2")), model_name = mn, data = d)
+        )), silent = TRUE)
         if (inherits(f, "try-error")) errs <- errs + 1L
       }
     }

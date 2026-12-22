@@ -135,7 +135,8 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
         call. = FALSE
       )
     }
-    return(.sfa_map_vcov(V, attr(G, "par_index"), attr(G, "par_scale"),
+    return(.sfa_map_vcov(
+      V, attr(G, "par_index"), attr(G, "par_scale"),
       p, nm, "vcov(type = \"bhhh\")"
     ))
   }
@@ -214,7 +215,8 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
       meat <- crossprod(Gc) * (M / (M - 1))
     }
     V <- Hi %*% meat %*% Hi
-    return(.sfa_map_vcov(V, attr(G, "par_index"), attr(G, "par_scale"),
+    return(.sfa_map_vcov(
+      V, attr(G, "par_index"), attr(G, "par_scale"),
       p, nm, what
     ))
   }
@@ -268,7 +270,9 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
         .sfa_map_vcov(V, object$par_index, object$par_scale, p, nm, "vcov()"),
         error = function(e) NULL
       )
-      if (!is.null(V)) return(.sfa_mask_vcov(V, object, p, nm, "vcov()"))
+      if (!is.null(V)) {
+        return(.sfa_mask_vcov(V, object, p, nm, "vcov()"))
+      }
     }
     warning("Hessian stored on this fit could not be inverted; falling back to a diagonal approximation built from the reported standard errors.", call. = FALSE)
   }
@@ -312,13 +316,17 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
   est <- object$estimator
   mn <- object$model_name
   if (!is.null(est) && est %in% c("cols", "acols")) {
-    return(paste0("sfm(estimator = \"", est, "\") estimates by the method ",
-      "of moments, not maximum likelihood"))
+    return(paste0(
+      "sfm(estimator = \"", est, "\") estimates by the method ",
+      "of moments, not maximum likelihood"
+    ))
   }
   if (!is.null(mn) && mn %in% c("GTRE_SEQ1", "GTRE_SEQ2", "SSFE")) {
-    return(paste0("psfm(\"", mn, "\") is a ",
+    return(paste0(
+      "psfm(\"", mn, "\") is a ",
       if (mn == "SSFE") "fixed-effects (LSDV)" else "moment-based",
-      " estimator, not maximum likelihood"))
+      " estimator, not maximum likelihood"
+    ))
   }
   "this fit stores no optimizer output"
 }
@@ -342,7 +350,9 @@ logLik.sfareg <- function(object, ...) {
   }
   if (is.null(object$opt) || is.null(object$opt$value)) {
     warning("logLik(): ", .sfa_not_ml_reason(object), ", so logLik() is not ",
-      "defined for it.", call. = FALSE)
+      "defined for it.",
+      call. = FALSE
+    )
     ## Return a properly classed logLik carrying NA rather than a bare
     ## NA_real_.
     val <- NA_real_
@@ -357,7 +367,8 @@ logLik.sfareg <- function(object, ...) {
       "so it has no log-likelihood and logLik(), AIC() and BIC() are NA.",
       call. = FALSE
     )
-    return(structure(NA_real_, df = .sfa_npar(object), nobs = nobs.sfareg(object),
+    return(structure(NA_real_,
+      df = .sfa_npar(object), nobs = nobs.sfareg(object),
       class = "logLik"
     ))
   }
@@ -433,8 +444,10 @@ nobs.sfareg <- function(object, ...) {
 
 ## Arguments of the entry points that hold a formula whose variables must be
 ## complete for a row to be used.
-.SFA_ROW_ARGS <- c("uhet", "vhet", "muhet", "scaling", "shapehet", "hhet",
-  "ghet", "whet", "classhet", "endogenous", "instruments")
+.SFA_ROW_ARGS <- c(
+  "uhet", "vhet", "muhet", "scaling", "shapehet", "hhet",
+  "ghet", "whet", "classhet", "endogenous", "instruments"
+)
 
 ## The rows a fit actually used: complete cases across every pipe segment at
 ## once, response included, the rule data_proc2() applies (gap A44), and
@@ -503,7 +516,8 @@ nobs.sfareg <- function(object, ...) {
         ## missing variance determinant, and the lengths would disagree.
         as.numeric(stats::resid(stats::lm(f1, data = .sfa_complete_rows(object, dat))))
       },
-      error = function(e) NULL, warning = function(w) NULL
+      error = function(e) NULL,
+      warning = function(w) NULL
     )
     if (!is.null(own)) {
       if (length(own) != length(orr)) {
@@ -639,7 +653,8 @@ nobs.sfareg <- function(object, ...) {
       {
         d0 <- .sfa_complete_rows(object, .sfa_data(object))
         stats::model.frame(stats::delete.response(stats::terms(f1, data = d0)),
-          data = d0)
+          data = d0
+        )
       },
       error = function(e) NULL
     )
@@ -647,7 +662,8 @@ nobs.sfareg <- function(object, ...) {
       mm <- stats::model.matrix(tt, data = dat)
     } else {
       tr <- stats::terms(ref)
-      mf <- stats::model.frame(tr, data = dat, xlev = stats::.getXlevels(tr, ref),
+      mf <- stats::model.frame(tr,
+        data = dat, xlev = stats::.getXlevels(tr, ref),
         na.action = stats::na.pass
       )
       mm <- stats::model.matrix(tr, mf)
@@ -740,9 +756,11 @@ predict.sfareg <- function(object, newdata = NULL,
 }
 
 .cost_fit_unknown <- function(what) {
-  paste0(what, ": cannot tell whether this fit is a production or a cost ",
+  paste0(
+    what, ": cannot tell whether this fit is a production or a cost ",
     "frontier, because its call gives `inefdec` as a name that no longer ",
-    "evaluates. Refit with inefdec = TRUE or FALSE written out.")
+    "evaluates. Refit with inefdec = TRUE or FALSE written out."
+  )
 }
 
 fitted.sfareg <- function(object, ...) .sfa_xb(object)$xb

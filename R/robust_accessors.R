@@ -34,7 +34,9 @@
     if (is.null(s)) {
       stop("Could not recover ", what, " from the fit: its coefficients are ",
         "neither (sigma_v, sigma_u) nor (lambda, sigma). Names present: ",
-        paste(names(object$coefficients), collapse = ", "), call. = FALSE)
+        paste(names(object$coefficients), collapse = ", "),
+        call. = FALSE
+      )
     }
     return(unname(s[[what]]))
   }
@@ -47,7 +49,9 @@
   if (!inherits(object, "sfareg")) {
     stop("Not an 'sfareg' fit.", call. = FALSE)
   }
-  if (!is.null(object$residuals)) return(as.numeric(object$residuals))
+  if (!is.null(object$residuals)) {
+    return(as.numeric(object$residuals))
+  }
   cl <- object$call
   if (is.null(cl)) {
     stop("The fit carries no call; cannot rebuild residuals.", call. = FALSE)
@@ -55,11 +59,16 @@
   env <- environment(object$formula) %||% parent.frame()
   dat <- object[["data", exact = TRUE]]
   if (is.null(dat)) dat <- tryCatch(eval(cl$data, envir = env), error = function(e) NULL)
-  if (is.null(dat)) dat <- tryCatch(eval(cl$data, envir = parent.frame()),
-    error = function(e) NULL)
+  if (is.null(dat)) {
+    dat <- tryCatch(eval(cl$data, envir = parent.frame()),
+      error = function(e) NULL
+    )
+  }
   if (is.null(dat)) {
     stop("Could not re-fetch the data named in the fit's call (`",
-      deparse(cl$data), "`). Supply the residuals directly.", call. = FALSE)
+      deparse(cl$data), "`). Supply the residuals directly.",
+      call. = FALSE
+    )
   }
   mf <- stats::model.frame(object$formula, data = dat)
   X <- stats::model.matrix(object$formula, mf)
@@ -68,7 +77,8 @@
   beta <- cf[.frontier_index(colnames(X), names(cf))]
   if (length(beta) != ncol(X)) {
     stop("Could not match the frontier coefficients to the design matrix.",
-      call. = FALSE)
+      call. = FALSE
+    )
   }
   ## Orientation through the one resolver, not an inline eval (gap A43).
   cost <- .is_cost_fit(object)
@@ -90,14 +100,20 @@
   }
   if (!identical(object$model_name, "NHN")) {
     stop("Tuning selection is implemented for the Normal--Half-Normal model; ",
-      "this fit is '", object$model_name, "'.", call. = FALSE)
+      "this fit is '", object$model_name, "'.",
+      call. = FALSE
+    )
   }
   cl <- object$call
   env <- environment(object$formula) %||% parent.frame(2)
   .rf <- .sfa_refit_env(object, env)
   cl <- .rf$call
   env <- .rf$env
-  tune_arg <- switch(method, mlqe = "c_mlqe", psi = "eta", mdpd = "alpha")
+  tune_arg <- switch(method,
+    mlqe = "c_mlqe",
+    psi = "eta",
+    mdpd = "alpha"
+  )
 
   function(cc, start) {
     cl2 <- cl
@@ -106,19 +122,25 @@
     cl2$start_from <- start
     cl2$verbose <- FALSE
     fit <- tryCatch(suppressMessages(suppressWarnings(eval(cl2, envir = env))),
-      error = function(e) NULL)
-    if (is.null(fit)) return(list(ok = FALSE))
+      error = function(e) NULL
+    )
+    if (is.null(fit)) {
+      return(list(ok = FALSE))
+    }
     s <- tryCatch(.robust_scales(fit$coefficients), error = function(e) NULL)
     sv <- if (is.null(s)) NA_real_ else unname(s[["sigma_v"]])
     su <- if (is.null(s)) NA_real_ else unname(s[["sigma_u"]])
     e <- tryCatch(.robust_residuals(fit), error = function(e) NULL)
     ok <- is.finite(sv) && is.finite(su) && sv > 1e-8 && su > 1e-8 && !is.null(e)
-    list(ok = ok, fit = fit,
+    list(
+      ok = ok, fit = fit,
       sigma_v = sv, sigma_u = su, residuals = e,
       ## The optimiser's attained objective, negated so larger is better. Only
       ## ever compared between two starts at the SAME tuning value, which is
       ## the only comparison it supports: across c the objective changes.
       objective = tryCatch(-as.numeric(fit$opt[["value"]]),
-        error = function(e) NA_real_))
+        error = function(e) NA_real_
+      )
+    )
   }
 }

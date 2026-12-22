@@ -2,8 +2,10 @@
 ## that end inside. The default must stay exactly as it was.
 
 .corner_data <- function(s, N = 200, sv = 0.02) {
-  as.data.frame(data_gen_cs(N = N, rand = s, sig_u = 1, sig_v = sv, cons = 0.5,
-    beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5))
+  as.data.frame(data_gen_cs(
+    N = N, rand = s, sig_u = 1, sig_v = sv, cons = 0.5,
+    beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5
+  ))
 }
 
 test_that("corner = \"collapsed\" is the default and leaves the fit unchanged", {
@@ -17,11 +19,15 @@ test_that("corner = \"collapsed\" is the default and leaves the fit unchanged", 
     expect_identical(a$std.errors, b$std.errors)
     expect_null(a$corner)
   }
-  dp <- as.data.frame(data_gen_p(t = 5, N = 40, rand = 4, sig_u = 1, sig_v = 0.3,
-    sig_r = 0.2, sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5))
+  dp <- as.data.frame(data_gen_p(
+    t = 5, N = 40, rand = 4, sig_u = 1, sig_v = 0.3,
+    sig_r = 0.2, sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5
+  ))
   a <- suppressWarnings(sfm(y_gtre ~ x1 + x2, data = dp, model_name = "NHN"))
-  b <- suppressWarnings(sfm(y_gtre ~ x1 + x2, data = dp, model_name = "NHN",
-    corner = "collapsed"))
+  b <- suppressWarnings(sfm(y_gtre ~ x1 + x2,
+    data = dp, model_name = "NHN",
+    corner = "collapsed"
+  ))
   expect_identical(a$coefficients, b$coefficients)
   expect_identical(a$opt$value, b$opt$value)
   expect_error(sfm(y_pcs ~ x1 + x2, data = d, corner = "sometimes"), "should be one of")
@@ -29,10 +35,14 @@ test_that("corner = \"collapsed\" is the default and leaves the fit unchanged", 
 
 test_that("corner = \"always\" refuses the fits it does not cover", {
   d <- .corner_data(2)
-  expect_error(sfm(y_pcs ~ x1 + x2, data = d, vhet = ~ x1, corner = "always"),
-    "corner = \"always\" is not available")
-  expect_error(sfm(y_pcs ~ x1 + x2, data = d, robust = "mlqe", corner = "always"),
-    "corner = \"always\" is not available")
+  expect_error(
+    sfm(y_pcs ~ x1 + x2, data = d, vhet = ~x1, corner = "always"),
+    "corner = \"always\" is not available"
+  )
+  expect_error(
+    sfm(y_pcs ~ x1 + x2, data = d, robust = "mlqe", corner = "always"),
+    "corner = \"always\" is not available"
+  )
 })
 
 test_that("corner = \"always\" moves an interior NHN fit to a higher corner", {
@@ -42,7 +52,8 @@ test_that("corner = \"always\" moves an interior NHN fit to a higher corner", {
   a <- suppressWarnings(sfm(y_pcs ~ x1 + x2, data = d, model_name = "NHN"))
   expect_warning(
     b <- sfm(y_pcs ~ x1 + x2, data = d, model_name = "NHN", corner = "always"),
-    "collapsed to its lower bound")
+    "collapsed to its lower bound"
+  )
   expect_false(isTRUE(a$sigma_v_at_bound))
   expect_gt(as.numeric(logLik(b)) - as.numeric(logLik(a)), 1)
   expect_true(b$corner$walked)
@@ -62,8 +73,10 @@ test_that("corner = \"always\" moves an interior NHN fit to a higher corner", {
 
 test_that("corner = \"always\" never lowers the likelihood", {
   skip_on_cran()
-  spec <- list(NHN = y_pcs ~ x1 + x2, NE = y_pcs_e ~ x1 + x2, NU = y_pcs_u ~ x1 + x2,
-    NHN_Z = y_pcs_z ~ x1 + x2 | z)
+  spec <- list(
+    NHN = y_pcs ~ x1 + x2, NE = y_pcs_e ~ x1 + x2, NU = y_pcs_u ~ x1 + x2,
+    NHN_Z = y_pcs_z ~ x1 + x2 | z
+  )
   for (s in 2:3) {
     d <- .corner_data(s, sv = 0.1)
     for (m in names(spec)) {
@@ -80,8 +93,10 @@ test_that("corner = \"always\" changes nothing for NR and NTN", {
   skip_on_cran()
   d <- .corner_data(3, N = 150, sv = 0.5)
   a <- suppressWarnings(sfm(y_pcs_tn ~ x1 + x2, data = d, model_name = "NTN"))
-  b <- suppressWarnings(sfm(y_pcs_tn ~ x1 + x2, data = d, model_name = "NTN",
-    corner = "always"))
+  b <- suppressWarnings(sfm(y_pcs_tn ~ x1 + x2,
+    data = d, model_name = "NTN",
+    corner = "always"
+  ))
   expect_identical(a$coefficients, b$coefficients)
   expect_identical(a$opt$value, b$opt$value)
   expect_false(b$corner$walked)
@@ -97,7 +112,9 @@ test_that("corner = \"always\" keeps a higher interior point as an interior fit"
   local_mocked_bindings(
     .sv_corner_probe = function(...) NULL,
     .sv_corner_search = function(fn, opt, ..., interior = FALSE) {
-      if (!isTRUE(interior)) return(real_search(fn, opt, ..., interior = interior))
+      if (!isTRUE(interior)) {
+        return(real_search(fn, opt, ..., interior = interior))
+      }
       list(par = opt$par, value = opt$value - 0.01)
     }
   )

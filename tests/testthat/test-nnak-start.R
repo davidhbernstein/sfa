@@ -12,8 +12,10 @@ test_that("the NNAK start is taken from the data, not from constants", {
   d <- cs_small(N = 400)
   ## Read the start from start_cs() itself: the fitted object's $start_v is
   ## overwritten by the three-stage scaffold and is not the initial value.
-  sc <- sfa:::start_cs(y_pcs_nak ~ x1 + x2, d, c("(Intercept)", "x1", "x2"),
-                       1, "NNAK", 3, FALSE, 0, NULL)
+  sc <- sfa:::start_cs(
+    y_pcs_nak ~ x1 + x2, d, c("(Intercept)", "x1", "x2"),
+    1, "NNAK", 3, FALSE, 0, NULL
+  )
 
   sv <- sc$start_v
   expect_length(sv, 6)
@@ -28,8 +30,10 @@ test_that("the NNAK start is taken from the data, not from constants", {
 test_that("the NNAK start matches the half-normal moment fit and shifts the intercept", {
   skip_on_cran()
   d <- cs_small(N = 400)
-  sc <- sfa:::start_cs(y_pcs_nak ~ x1 + x2, d, c("(Intercept)", "x1", "x2"),
-                       1, "NNAK", 3, FALSE, 0, NULL)
+  sc <- sfa:::start_cs(
+    y_pcs_nak ~ x1 + x2, d, c("(Intercept)", "x1", "x2"),
+    1, "NNAK", 3, FALSE, 0, NULL
+  )
 
   ## Reconstruct the intended construction independently of start_cs().
   ols <- lm(y_pcs_nak ~ x1 + x2, data = d)
@@ -46,7 +50,8 @@ test_that("the NNAK start matches the half-normal moment fit and shifts the inte
   ## OLS is biased downward by E[u] because the composed error has non-zero
   ## mean, and starting uncorrected leaves the frontier a whole E[u] too low.
   expect_equal(sc$start_v[4], unname(coef(ols)[1]) + su * sqrt(2 / pi),
-               tolerance = 1e-8)
+    tolerance = 1e-8
+  )
   expect_gt(sc$start_v[4], unname(coef(ols)[1]))
 })
 
@@ -54,8 +59,10 @@ test_that("the moment start rescues a sample where the constant start collapsed"
   skip_on_cran()
   ## rand = 701 is one of the two samples that drove sigma_u to ~0 under the
   ## old start. The truth is sigma_u = 1, m = 1, beta0 = 0.5.
-  d <- data_gen_cs(N = 3000, rand = 701, sig_u = 1, sig_v = 0.3, cons = 0.5,
-                   beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5)
+  d <- data_gen_cs(
+    N = 3000, rand = 701, sig_u = 1, sig_v = 0.3, cons = 0.5,
+    beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5
+  )
   fit <- sfm(y_pcs_nak ~ x1 + x2, model_name = "NNAK", data = d)
   p <- fit$out[, "par"]
 
@@ -74,8 +81,10 @@ test_that("a wrong-skewed sample falls back instead of erroring", {
   ## a NaN start into the optimizer.
   d <- cs_small(N = 200)
   d$flipped <- -d$y_pcs_nak
-  sc <- sfa:::start_cs(flipped ~ x1 + x2, d, c("(Intercept)", "x1", "x2"),
-                       1, "NNAK", 3, FALSE, 0, NULL)
+  sc <- sfa:::start_cs(
+    flipped ~ x1 + x2, d, c("(Intercept)", "x1", "x2"),
+    1, "NNAK", 3, FALSE, 0, NULL
+  )
   expect_true(all(is.finite(sc$start_v)))
   ## No admissible moment solution here, so it must be the old constants.
   expect_equal(sc$start_v[1], 0.1)

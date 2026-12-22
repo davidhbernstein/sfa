@@ -27,8 +27,10 @@ test_that("a regressor named like a scale parameter is not mistaken for it", {
     m <- suppressWarnings(sfm(reformulate(nm, "y"), d2, model_name = "NHN"))
     expect_equal(fitted(m), fitted(base), tolerance = 1e-6)
   }
-  expect_identical(sfa:::.frontier_index(c("(Intercept)", "gamma"),
-    c("(Intercept)", "gamma", "sigmaSq", "gamma")), c(`(Intercept)` = 1L, gamma = 2L))
+  expect_identical(sfa:::.frontier_index(
+    c("(Intercept)", "gamma"),
+    c("(Intercept)", "gamma", "sigmaSq", "gamma")
+  ), c(`(Intercept)` = 1L, gamma = 2L))
   expect_identical(unname(sfa:::.frontier_index("sigma", c("lambda", "sigma", "sigma"))), 3L)
 })
 
@@ -51,21 +53,27 @@ test_that("missing values in transformed terms drop the same rows everywhere", {
 test_that("selsfm() and ivsfm() do not read row names as positions", {
   set.seed(2)
   n <- 400
-  w <- rnorm(n); e <- rnorm(n); z <- rnorm(n)
+  w <- rnorm(n)
+  e <- rnorm(n)
+  z <- rnorm(n)
   d <- data.frame(w, z, x = w + 0.5 * e + rnorm(n))
   d$y <- 1 + 0.5 * d$x + 0.3 * e + rnorm(n, 0, 0.3) - abs(rnorm(n))
   d$s <- as.integer(0.5 + z + rnorm(n) > 0)
   D <- d[sample(n), ]
   P <- D
   rownames(P) <- NULL
-  expect_equal(coef(ivsfm(y ~ x, ~x, ~w, D, model_name = "C2SLS")),
-    coef(ivsfm(y ~ x, ~x, ~w, d, model_name = "C2SLS")))
+  expect_equal(
+    coef(ivsfm(y ~ x, ~x, ~w, D, model_name = "C2SLS")),
+    coef(ivsfm(y ~ x, ~x, ~w, d, model_name = "C2SLS"))
+  )
   s1 <- suppressWarnings(selsfm(s ~ z, y ~ x, D))
   expect_equal(coef(s1), coef(suppressWarnings(selsfm(s ~ z, y ~ x, P))))
   expect_length(fitted(s1), nobs(s1))
   ## Instruments enter as written.
-  expect_equal(coef(ivsfm(y ~ x, ~x, ~ I(w^3), d, model_name = "C2SLS")),
-    coef(ivsfm(y ~ x, ~x, ~w3, transform(d, w3 = w^3), model_name = "C2SLS")))
+  expect_equal(
+    coef(ivsfm(y ~ x, ~x, ~ I(w^3), d, model_name = "C2SLS")),
+    coef(ivsfm(y ~ x, ~x, ~w3, transform(d, w3 = w^3), model_name = "C2SLS"))
+  )
   ## The KTS scales are estimated as logs; vcov() is on the reported scale.
   k <- suppressWarnings(selsfm(s ~ z, y ~ w, d, model_name = "kts"))
   ok <- is.finite(k$std.errors)
@@ -75,22 +83,28 @@ test_that("selsfm() and ivsfm() do not read row names as positions", {
 test_that("shapehet scores use the observation's shape and the frontier slopes alone", {
   set.seed(5)
   n <- 300
-  x <- rnorm(n); k <- rnorm(n); z <- rnorm(n)
+  x <- rnorm(n)
+  k <- rnorm(n)
+  z <- rnorm(n)
   d <- data.frame(x, k, z,
-    y = 1 + 0.5 * x + 0.5 * k + rnorm(n, 0, 0.2) - rgamma(n, 2 * exp(0.4 * z), scale = 0.3))
+    y = 1 + 0.5 * x + 0.5 * k + rnorm(n, 0, 0.2) - rgamma(n, 2 * exp(0.4 * z), scale = 0.3)
+  )
   expect_no_warning(
     f <- withCallingHandlers(sfm(y ~ x + k, d, model_name = "NG", shapehet = ~z),
       warning = function(w) {
         if (!grepl("recycled|multiple", conditionMessage(w))) invokeRestart("muffleWarning")
-      })
+      }
+    )
   )
   p <- coef(f)
   e <- d$y - p[["(Intercept)"]] - p[["x"]] * x - p[["k"]] * k
   mu <- p[["mu"]] * exp(p[["shape.z"]] * z)
   i <- 1:5
   ref <- vapply(i, function(j) {
-    g <- function(u, a) exp(a * u + dgamma(u, mu[j], scale = p[["sigu"]], log = TRUE) +
-      dnorm(e[j] + u, 0, p[["sigv"]], log = TRUE) - 0)
+    g <- function(u, a) {
+      exp(a * u + dgamma(u, mu[j], scale = p[["sigu"]], log = TRUE) +
+        dnorm(e[j] + u, 0, p[["sigv"]], log = TRUE) - 0)
+    }
     hi <- max(-e[j], 0) + 12 * p[["sigv"]] + 5
     q <- function(a) integrate(g, 0, hi, a = a, rel.tol = 1e-9, subdivisions = 2000L)$value
     q(-1) / q(0)
@@ -101,8 +115,10 @@ test_that("shapehet scores use the observation's shape and the frontier slopes a
 test_that("sfm() refuses weights it would ignore", {
   d <- rv_data()
   for (e in c("cols", "cmle")) {
-    expect_error(sfm(y ~ x, d, model_name = "NHN", estimator = e, weights = rep(1, 300)),
-      "not implemented")
+    expect_error(
+      sfm(y ~ x, d, model_name = "NHN", estimator = e, weights = rep(1, 300)),
+      "not implemented"
+    )
   }
 })
 
@@ -123,8 +139,10 @@ test_that("moment_range() reads a cost fit's residuals with their own sign", {
 })
 
 test_that("meanefficiency() integrates a concentrated density", {
-  f <- structure(list(model_name = "NLN",
-    out = cbind(par = c(sigv = 1, sigu = 0.02, mu = -6))), class = "sfareg")
+  f <- structure(list(
+    model_name = "NLN",
+    out = cbind(par = c(sigv = 1, sigu = 0.02, mu = -6))
+  ), class = "sfareg")
   expect_equal(meanefficiency(f)$mean_efficiency, exp(-exp(-6)), tolerance = 1e-5)
 })
 
@@ -149,19 +167,25 @@ test_that("include.scales = FALSE keeps a regressor called k", {
 
 test_that("panel fits: gamma scores, names, intercepts, balance check, empty units", {
   set.seed(3)
-  N <- 60; Tt <- 6; n <- N * Tt
+  N <- 60
+  Tt <- 6
+  n <- N * Tt
   d <- data.frame(id = rep(1:N, each = Tt), t = rep(1:Tt, N), x = rnorm(n))
   d$y <- 5 + 0.5 * d$x + rep(rnorm(N, 0, 0.4), each = Tt) + rnorm(n, 0, 0.5) - abs(rnorm(n))
   q <- function(e) suppressMessages(suppressWarnings(e))
   b <- q(psfm(y ~ x, d, model_name = "TFE_WMLE", individual = "id", gamma = TRUE))
   ## Scores at b's OWN parameters, with gamma turned into lambda.
-  g <- coef(b)[["gamma"]]; sg <- coef(b)[["sig"]]
-  su <- sqrt(g) * sg; sv <- sqrt(1 - g) * sg
+  g <- coef(b)[["gamma"]]
+  sg <- coef(b)[["sig"]]
+  su <- sqrt(g) * sg
+  sv <- sqrt(1 - g) * sg
   ## The firm intercept carries its own E[u], so rebuild it from the firm means.
   r <- b$data$y - coef(b)[["x"]] * b$data$x
   eps <- as.numeric(r) - ave(as.numeric(r), as.character(b$data$id)) - sqrt(2 / pi) * su
   expect_equal(efficiency(b),
-    sfa:::.te_battese_coelli(-eps * su^2 / sg^2, su * sv / sg), tolerance = 1e-8)
+    sfa:::.te_battese_coelli(-eps * su^2 / sg^2, su * sv / sg),
+    tolerance = 1e-8
+  )
   for (m in c("CSS", "LS", "KSS")) {
     expect_named(coef(q(psfm(y ~ x, d, model_name = m, individual = "id", time = "t"))), "x")
   }
@@ -172,7 +196,8 @@ test_that("panel fits: gamma scores, names, intercepts, balance check, empty uni
   e$y[1:Tt] <- NA
   expect_equal(nobs(q(psfm(y ~ x, e, model_name = "TRE", individual = "id"))), n - Tt)
   expect_message(suppressWarnings(
-    psfm(y ~ x, d[sample(n), ], model_name = "CSS", individual = "id", time = "t")), "sorted")
+    psfm(y ~ x, d[sample(n), ], model_name = "CSS", individual = "id", time = "t")
+  ), "sorted")
 })
 
 test_that("TTNLS has no log-likelihood", {
@@ -229,9 +254,11 @@ test_that("GTRE_Z uses a lone variance covariate written without an intercept", 
   d <- rv_panel()
   fit <- function(zz) {
     d$zz <- zz
-    suppressWarnings(psfm(y ~ x | -1 + zz | 1, model_name = "GTRE_Z", data = d,
+    suppressWarnings(psfm(y ~ x | -1 + zz | 1,
+      model_name = "GTRE_Z", data = d,
       individual = "id", halton_num = 10, rand.gtre = 1, maxit.bobyqa = 50,
-      maxit.psoptim = 1, maxit.optim = 5, optHessian = FALSE))
+      maxit.psoptim = 1, maxit.optim = 5, optHessian = FALSE
+    ))
   }
   a <- fit(d$z)
   b <- fit(d$z^3)
@@ -248,9 +275,11 @@ test_that("GTRE's default estimator falls back to sml when NA rows unbalance the
   d$x[5] <- NA
   w <- character(0)
   m <- withCallingHandlers(
-    psfm(y ~ x, model_name = "GTRE", data = d, individual = "id",
+    psfm(y ~ x,
+      model_name = "GTRE", data = d, individual = "id",
       halton_num = 10, maxit.bobyqa = 50, maxit.psoptim = 1, maxit.optim = 5,
-      optHessian = FALSE),
+      optHessian = FALSE
+    ),
     warning = function(cw) {
       w <<- c(w, conditionMessage(cw))
       invokeRestart("muffleWarning")
@@ -264,13 +293,19 @@ test_that("collinear_action = \"warn_drop\" keeps the variance segment and the f
   d <- rv_panel(N = 40)
   e <- rnorm(nrow(d))
   d$x2 <- d$x + e - ave(e, d$id)
-  m <- suppressWarnings(psfm(y ~ x + x2 | z, model_name = "TRE_Z", data = d,
+  m <- suppressWarnings(psfm(y ~ x + x2 | z,
+    model_name = "TRE_Z", data = d,
     individual = "id", collinear_action = "warn_drop", maxit.psoptim = 1,
-    maxit.optim = 20))
+    maxit.optim = 20
+  ))
   expect_true("z" %in% rownames(m$out))
   expect_false("x2" %in% rownames(m$out))
-  f <- function() suppressWarnings(psfm(y ~ -1 + x + x2 | z, model_name = "TRE_Z",
-    data = d, individual = "id", collinear_action = "warn_drop",
-    maxit.psoptim = 1, maxit.optim = 20))
+  f <- function() {
+    suppressWarnings(psfm(y ~ -1 + x + x2 | z,
+      model_name = "TRE_Z",
+      data = d, individual = "id", collinear_action = "warn_drop",
+      maxit.psoptim = 1, maxit.optim = 20
+    ))
+  }
   expect_false(any(grepl("Intercept x", rownames(f()$out))))
 })

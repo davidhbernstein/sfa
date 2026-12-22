@@ -29,8 +29,10 @@ test_that("LCM stores E[exp(-u) | e] over the class mixture", {
   y <- c(1, 3)[cls] + c(0.5, 1)[cls] * x1 + rnorm(n, 0, 0.2) -
     abs(rnorm(n, 0, c(0.5, 1)[cls]))
   ## (sigv, sigu, b0, b1) per class, then logit P(class 1) = qlogis(0.6).
-  f <- lcsfm(y ~ x1, "LCM", data.frame(y, x1), n_class = 2,
-             start_val = c(0.2, 0.5, 1, 0.5, 0.2, 1, 3, 1, qlogis(0.6)))
+  f <- lcsfm(y ~ x1, "LCM", data.frame(y, x1),
+    n_class = 2,
+    start_val = c(0.2, 0.5, 1, 0.5, 0.2, 1, 3, 1, qlogis(0.6))
+  )
   p <- f$out[, "par"]
 
   te <- efficiency(f)
@@ -44,8 +46,10 @@ test_that("LCM stores E[exp(-u) | e] over the class mixture", {
   su <- abs(p[c("sigu_class1", "sigu_class2")])
   w1 <- plogis(p[["logit_(Intercept)_class1"]])
   for (i in c(1, 50, 120, 200, 299)) {
-    e <- y[i] - c(p[["(Intercept)_class1"]] + p[["x1_class1"]] * x1[i],
-                  p[["(Intercept)_class2"]] + p[["x1_class2"]] * x1[i])
+    e <- y[i] - c(
+      p[["(Intercept)_class1"]] + p[["x1_class1"]] * x1[i],
+      p[["(Intercept)_class2"]] + p[["x1_class2"]] * x1[i]
+    )
     ## Class-specific residuals, so integrate each class with its own e.
     num <- den <- 0
     for (j in 1:2) {
@@ -65,9 +69,11 @@ test_that("LCM_CN stores both E[u | e] and E[exp(-u) | e]", {
   cont <- rbinom(n, 1, 0.2)
   y <- 1 + 0.5 * x1 + ifelse(cont == 1, rnorm(n, 0, 1.2), rnorm(n, 0, 0.3)) -
     abs(rnorm(n, 0, 0.8))
-  f <- lcsfm(y ~ x1, model_name = "LCM_CN", data = data.frame(y, x1), n_class = 2,
-             start_val = c(0.3, 1.2, 0.8, 1, 0.5, qlogis(0.8)))
-  p <- unname(f$out[, "par"])        # [sigv_1, sigv_2, sigu, beta0, beta1, logit]
+  f <- lcsfm(y ~ x1,
+    model_name = "LCM_CN", data = data.frame(y, x1), n_class = 2,
+    start_val = c(0.3, 1.2, 0.8, 1, 0.5, qlogis(0.8))
+  )
+  p <- unname(f$out[, "par"]) # [sigv_1, sigv_2, sigu, beta0, beta1, logit]
 
   expect_length(f$exp_u_hat, n)
   expect_length(f$jlms, n)
@@ -75,14 +81,18 @@ test_that("LCM_CN stores both E[u | e] and E[exp(-u) | e]", {
   expect_equal(efficiency(f, type = "jlms"), exp(-f$jlms))
   expect_true(all(f$exp_u_hat >= exp(-f$jlms) - 1e-12))
 
-  sv <- abs(p[1:2]); su <- abs(p[3]); w1 <- plogis(p[6])
+  sv <- abs(p[1:2])
+  su <- abs(p[3])
+  w1 <- plogis(p[6])
   for (i in c(2, 77, 300, 555)) {
     e <- y[i] - p[4] - p[5] * x1[i]
     expect_equal(f$exp_u_hat[i],
-                 .lc_post(e, c(w1, 1 - w1), sv, c(su, su), function(u) exp(-u)),
-                 tolerance = 1e-8)
+      .lc_post(e, c(w1, 1 - w1), sv, c(su, su), function(u) exp(-u)),
+      tolerance = 1e-8
+    )
     expect_equal(f$jlms[i],
-                 .lc_post(e, c(w1, 1 - w1), sv, c(su, su), identity),
-                 tolerance = 1e-8)
+      .lc_post(e, c(w1, 1 - w1), sv, c(su, su), identity),
+      tolerance = 1e-8
+    )
   }
 })

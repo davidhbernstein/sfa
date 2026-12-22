@@ -11,13 +11,18 @@ test_that("cols and cmle score a cost frontier on the production-oriented residu
   dc <- d
   dc$y_pcs <- -dc$y_pcs
   for (est in c("cols", "cmle")) {
-    p <- suppressWarnings(sfm(y_pcs ~ x1 + x2, data = d, model_name = "NHN",
-      estimator = est))
-    cst <- suppressWarnings(sfm(y_pcs ~ x1 + x2, data = dc, model_name = "NHN",
-      estimator = est, inefdec = FALSE))
+    p <- suppressWarnings(sfm(y_pcs ~ x1 + x2,
+      data = d, model_name = "NHN",
+      estimator = est
+    ))
+    cst <- suppressWarnings(sfm(y_pcs ~ x1 + x2,
+      data = dc, model_name = "NHN",
+      estimator = est, inefdec = FALSE
+    ))
     skip_if(all(is.na(p$exp_u_hat)), "sigma_u collapsed under wrong skew")
     expect_equal(as.numeric(cst$exp_u_hat), as.numeric(p$exp_u_hat),
-      tolerance = 1e-6, label = est)
+      tolerance = 1e-6, label = est
+    )
   }
 })
 
@@ -26,7 +31,9 @@ test_that("sfm('NR') stores E[u | e], checked against a posterior built by hand 
   f <- suppressWarnings(sfm(y_pcs_r ~ x1 + x2, data = d, model_name = "NR"))
   expect_false(is.null(f$u_hat))
   b <- f$out[, "par"]
-  sv <- b[[1]]; su <- b[[2]]; beta <- b[-(1:2)]
+  sv <- b[[1]]
+  su <- b[[2]]
+  beta <- b[-(1:2)]
   e <- as.numeric(d$y_pcs_r - cbind(1, d$x1, d$x2) %*% beta)
   ## The Rayleigh density the package uses, f(u) = 2u/su^2 exp(-u^2/su^2).
   ## exp_u_hat must come out of the same posterior, which certifies the density.
@@ -48,14 +55,21 @@ test_that("sfm('NR') stores E[u | e], checked against a posterior built by hand 
 test_that("ivsfm() and selsfm() report E[exp(-u) | e] under type = 'bc' (A102)", {
   set.seed(1)
   n <- 600
-  w1 <- rnorm(n); w2 <- rnorm(n); x1 <- rnorm(n); eta <- rnorm(n)
+  w1 <- rnorm(n)
+  w2 <- rnorm(n)
+  x1 <- rnorm(n)
+  eta <- rnorm(n)
   v <- 0.5 * (0.6 * eta + 0.8 * rnorm(n))
   x2 <- 0.9 * w1 - 0.7 * w2 + 0.5 * x1 + eta
-  d <- data.frame(y = 0.5 + 0.8 * x1 - 0.6 * x2 + v - abs(rnorm(n)),
-    x1 = x1, x2 = x2, w1 = w1, w2 = w2)
+  d <- data.frame(
+    y = 0.5 + 0.8 * x1 - 0.6 * x2 + v - abs(rnorm(n)),
+    x1 = x1, x2 = x2, w1 = w1, w2 = w2
+  )
   for (mn in c("IVLIML", "IVCF", "C2SLS")) {
-    f <- suppressWarnings(ivsfm(y ~ x1 + x2, endogenous = ~x2,
-      instruments = ~ w1 + w2, data = d, model_name = mn))
+    f <- suppressWarnings(ivsfm(y ~ x1 + x2,
+      endogenous = ~x2,
+      instruments = ~ w1 + w2, data = d, model_name = mn
+    ))
     bc <- as.numeric(efficiency(f, type = "bc"))
     jl <- as.numeric(efficiency(f, type = "jlms"))
     ## Jensen: E[exp(-u)] >= exp(-E[u]), strictly for a non-degenerate
@@ -67,7 +81,9 @@ test_that("ivsfm() and selsfm() report E[exp(-u) | e] under type = 'bc' (A102)",
   ## selsfm("greene"): over the same simulated weights, so Jensen holds draw
   ## by draw whatever Nsim is.
   set.seed(2)
-  z1 <- rnorm(n); z2 <- rnorm(n); w <- rnorm(n)
+  z1 <- rnorm(n)
+  z2 <- rnorm(n)
+  w <- rnorm(n)
   sel <- as.numeric(0.2 + 0.7 * z1 - 0.5 * z2 + w > 0)
   ys <- 0.5 + 0.8 * x1 - 0.3 * x2 + 0.5 * (0.6 * w + 0.8 * rnorm(n)) - abs(rnorm(n))
   ys[sel == 0] <- NA

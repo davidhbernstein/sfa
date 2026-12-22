@@ -36,7 +36,8 @@ test_that("the two links are reparameterizations, not different models", {
     ## it breaks any lookup of a NAMED determinant covariate too -- and NEWS
     ## says so under "Breaking changes".
     expect_equal(unname(coef(a)[["Zu.z"]]) / unname(coef(b)[["Zu.z"]]), 0.5,
-                 tolerance = 0.02, info = m)
+      tolerance = 0.02, info = m
+    )
     ## The frontier is untouched by the reparameterization.
     expect_equal(unname(coef(a)[["x1"]]), unname(coef(b)[["x1"]]), tolerance = 1e-3, info = m)
     expect_identical(b$z_spec$link, "var")
@@ -61,6 +62,8 @@ test_that("marginal effects follow the link that was actually used", {
 test_that("an invalid link is refused", {
   d <- cs_small(N = 120)
   d$z <- runif(nrow(d), -1, 1)
-  expect_error(sfm(y_pcs ~ x1 + x2 | z, model_name = "NHN_Z", data = d, z_link = "logit"),
-               "should be one of")
+  expect_error(
+    sfm(y_pcs ~ x1 + x2 | z, model_name = "NHN_Z", data = d, z_link = "logit"),
+    "should be one of"
+  )
 })

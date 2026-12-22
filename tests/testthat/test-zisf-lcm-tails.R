@@ -4,8 +4,10 @@
 ## 0 / 0 = NaN below zz ~ -37. Both are now taken in logs.
 
 test_that(".jlms_u() is finite where the levels ratio was NaN", {
-  sig <- 1.05; lambda <- 3.2
-  sigv <- sig / sqrt(1 + lambda^2); sigu <- lambda * sigv
+  sig <- 1.05
+  lambda <- 3.2
+  sigv <- sig / sqrt(1 + lambda^2)
+  sigu <- lambda * sigv
   sstar <- sigu * sigv / sig
   mu <- -14 * sigu^2 / sig^2
   z <- mu / sstar
@@ -23,7 +25,8 @@ test_that(".jlms_u() is finite where the levels ratio was NaN", {
 test_that("zsfm() returns finite efficiencies and posterior probabilities with an extreme residual", {
   skip_on_cran()
   set.seed(8)
-  n <- 300; x <- rnorm(n)
+  n <- 300
+  x <- rnorm(n)
   u <- ifelse(runif(n) > 0.4, abs(rnorm(n)), 0)
   y <- 1 + 0.5 * x + rnorm(n, 0, 0.3) - u
   y[1] <- y[1] + 60

@@ -427,9 +427,12 @@ plot.npsfareg <- function(x, ...) {
   ## x$data would be the untransformed q, and the full-length one.
   yv <- paste(deparse(x$formula[[2L]]), collapse = " ")
   y <- x$frontier + x$residuals
-  op <- graphics::par(mfrow = c(1L, 2L)); on.exit(graphics::par(op), add = TRUE)
-  graphics::plot(x$frontier, y, xlab = "fitted frontier", ylab = yv,
-    main = paste0("npsfm(method = \"", x$method, "\")"), ...)
+  op <- graphics::par(mfrow = c(1L, 2L))
+  on.exit(graphics::par(op), add = TRUE)
+  graphics::plot(x$frontier, y,
+    xlab = "fitted frontier", ylab = yv,
+    main = paste0("npsfm(method = \"", x$method, "\")"), ...
+  )
   graphics::abline(0, 1, lty = 2)
   if (!is.null(x$exp_u_hat)) {
     graphics::hist(x$exp_u_hat, xlab = "E[exp(-u) | e]", main = "Efficiency scores")
@@ -627,7 +630,7 @@ plot.npsfareg <- function(x, ...) {
     fits <- .npsfm_lapply(seq_len(n), local_j, cores)
     for (j in seq_len(n)) ab[j, ] <- fits[[j]]
     ## Step 3: global update of (lambda, sigma) from the local intercepts
-    e_opt <- yv - ab[, 1L]   ## composed errors eps = v - u, not centered
+    e_opt <- yv - ab[, 1L] ## composed errors eps = v - u, not centered
     new_theta <- tryCatch(
       stats::optim(theta, .my_global_nll,
         method = "L-BFGS-B",
@@ -676,7 +679,8 @@ plot.npsfareg <- function(x, ...) {
       call. = FALSE
     )
   }
-  fit <- DEA::dea(as.matrix(X), as.matrix(Y), rts = rts, orientation = "out",
+  fit <- DEA::dea(as.matrix(X), as.matrix(Y),
+    rts = rts, orientation = "out",
     slack = FALSE, peers = FALSE
   )
   as.numeric(fit$eff)

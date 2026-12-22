@@ -14,8 +14,10 @@ test_that("a sigma_v boundary fit is flagged, warned, and carries no standard er
   ## Whichever side of the bound each fit lands on, the report must match it.
   for (mn in c("NHN_Z", "NE_Z")) {
     for (s in c(2, 6, 42)) {
-      d <- as.data.frame(data_gen_cs(N = 200, rand = s, sig_u = 1, sig_v = 0.3,
-        cons = 0.5, beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5))
+      d <- as.data.frame(data_gen_cs(
+        N = 200, rand = s, sig_u = 1, sig_v = 0.3,
+        cons = 0.5, beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5
+      ))
       w <- character()
       f <- withCallingHandlers(
         sfm(y_pcs_z ~ x1 + x2 | z, model_name = mn, data = d),

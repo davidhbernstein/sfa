@@ -15,17 +15,23 @@
   b <- integrate(function(u) exp(-u) * k(u), 0, Inf, rel.tol = 1e-11)$value
   c <- integrate(function(u) u * k(u), 0, Inf, rel.tol = 1e-11)$value
   den <- p0 * f0 + (1 - p0) * a
-  c(bc = (p0 * f0 + (1 - p0) * b) / den, u = (1 - p0) * c / den,
-    p0 = p0 * f0 / den, u_cond = c / a)
+  c(
+    bc = (p0 * f0 + (1 - p0) * b) / den, u = (1 - p0) * c / den,
+    p0 = p0 * f0 / den, u_cond = c / a
+  )
 }
 
 test_that("zsfm(): efficiency() reports the posterior over both regimes (A88)", {
   skip_on_cran()
-  d <- data_gen_cs(N = 200, rand = 23, sig_u = 1, sig_v = .3, cons = .5,
-                   beta1 = .5, beta2 = .5, a = 5, mu = .5)
+  d <- data_gen_cs(
+    N = 200, rand = 23, sig_u = 1, sig_v = .3, cons = .5,
+    beta1 = .5, beta2 = .5, a = 5, mu = .5
+  )
   f <- suppressWarnings(zsfm(y_zisf ~ x1 + x2, "ZISF", data = d))
   p <- setNames(f$out[, "par"], rownames(f$out))
-  p0 <- exp(-abs(p[["gamma"]])); sv <- abs(p[["sigv"]]); su <- abs(p[["sigu"]])
+  p0 <- exp(-abs(p[["gamma"]]))
+  sv <- abs(p[["sigv"]])
+  su <- abs(p[["sigu"]])
   skip_if(sv < 0.02, "sigma_v on its boundary: the posterior is degenerate")
   e <- as.numeric(residuals(f))
 
@@ -38,7 +44,7 @@ test_that("zsfm(): efficiency() reports the posterior over both regimes (A88)", 
   idx <- unique(c(order(f$post.prob, decreasing = TRUE)[1:3], order(f$post.prob)[1:2]))
   ref <- t(vapply(e[idx], .a88_post, numeric(4), p0 = p0, sv = sv, su = su))
   expect_equal(f$post.prob[idx], ref[, "p0"], tolerance = 1e-7)
-  expect_equal(f$jlms[idx], ref[, "u_cond"], tolerance = 1e-7)  # unchanged meaning
+  expect_equal(f$jlms[idx], ref[, "u_cond"], tolerance = 1e-7) # unchanged meaning
   expect_equal(efficiency(f)[idx], ref[, "bc"], tolerance = 1e-7)
   expect_equal(efficiency(f, type = "jlms")[idx], exp(-ref[, "u"]), tolerance = 1e-7)
   expect_equal(predict(f, type = "efficiency")[idx], ref[, "bc"], tolerance = 1e-7)
@@ -46,8 +52,10 @@ test_that("zsfm(): efficiency() reports the posterior over both regimes (A88)", 
 
 test_that("zsfm(\"ZISF_Z\"): the two-regime slots follow the per-observation mixing probability", {
   skip_on_cran()
-  d <- data_gen_cs(N = 200, rand = 23, sig_u = 1, sig_v = .3, cons = .5,
-                   beta1 = .5, beta2 = .5, a = 5, mu = .5)
+  d <- data_gen_cs(
+    N = 200, rand = 23, sig_u = 1, sig_v = .3, cons = .5,
+    beta1 = .5, beta2 = .5, a = 5, mu = .5
+  )
   f <- suppressWarnings(zsfm(y_zisf_z ~ x1 + x2 | z, "ZISF_Z", data = d))
   expect_length(f$exp_u_hat, nrow(d))
   expect_equal(f$u_hat, as.numeric((1 - f$post.prob) * f$jlms))

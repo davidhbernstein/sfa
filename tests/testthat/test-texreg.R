@@ -55,13 +55,17 @@ test_that("a moment-based fit renders without a log-likelihood row", {
   ## made against a likelihood-based column beside it.
   set.seed(3)
   n <- 600
-  w1 <- rnorm(n); w2 <- rnorm(n); x1 <- rnorm(n); eta <- rnorm(n)
+  w1 <- rnorm(n)
+  w2 <- rnorm(n)
+  x1 <- rnorm(n)
+  eta <- rnorm(n)
   v <- 0.5 * (0.6 * eta + sqrt(1 - 0.36) * rnorm(n))
   x2 <- 0.9 * w1 - 0.7 * w2 + 0.5 * x1 + eta
   y <- 0.5 + 0.8 * x1 - 0.6 * x2 + v - abs(rnorm(n))
   d <- data.frame(y = y, x1 = x1, x2 = x2, w1 = w1, w2 = w2)
 
-  f <- ivsfm(y ~ x1 + x2, endogenous = ~x2, instruments = ~ w1 + w2,
+  f <- ivsfm(y ~ x1 + x2,
+    endogenous = ~x2, instruments = ~ w1 + w2,
     data = d, model_name = "C2SLS"
   )
   tr <- extract.sfareg(f)

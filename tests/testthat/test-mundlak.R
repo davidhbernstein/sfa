@@ -11,7 +11,7 @@ mund_panel <- function(seed = 1, N = 30, Tt = 5, rho = 1.5) {
   mu <- rnorm(N)
   id <- rep(seq_len(N), each = Tt)
   x <- mu[id] + rnorm(N * Tt, 0, 0.7)
-  z <- rep(rnorm(N), each = Tt)      # time-invariant environmental factor
+  z <- rep(rnorm(N), each = Tt) # time-invariant environmental factor
   a <- rho * mu + rnorm(N, 0, 0.3)
   data.frame(
     y = 1 + 0.5 * x + a[id] + rnorm(N * Tt, 0, 0.3) - abs(rnorm(N * Tt, 0, 0.6)),
@@ -70,7 +70,7 @@ test_that("`~ .` means every frontier regressor, and only those", {
   ## z1 is a variance determinant here, so it must not be averaged.
   out <- sfa:::.apply_mundlak(y ~ x + z | z, d, id = d$id, mundlak = ~.)
   expect_true("mbar_x" %in% out$added)
-  expect_false("mbar_z" %in% out$added)   # z is constant within firm
+  expect_false("mbar_z" %in% out$added) # z is constant within firm
   expect_identical(sfa:::.frontier_vars(y ~ x + z | z), c("x", "z"))
   expect_identical(sfa:::.frontier_vars(y ~ x1 | z1 | z2), "x1")
 })
@@ -80,12 +80,14 @@ test_that("the refusals name the reason", {
   expect_error(sfa:::.apply_mundlak(y ~ x, d, d$id, mundlak = "x"), "must be a formula")
   expect_error(sfa:::.apply_mundlak(y ~ x, d, d$id, mundlak = ~nope), "not in `data`")
   ## Nothing varies within firm -> the means would all be collinear.
-  expect_error(sfa:::.apply_mundlak(y ~ z, d, d$id, mundlak = ~z),
+  expect_error(
+    sfa:::.apply_mundlak(y ~ z, d, d$id, mundlak = ~z),
     "collinear"
   )
   ## Naming a non-frontier variable still works but warns, because Mundlak's
   ## device is about the regressors the effect correlates with.
-  expect_warning(sfa:::.apply_mundlak(y ~ x | z, d, d$id, mundlak = ~ x + t),
+  expect_warning(
+    sfa:::.apply_mundlak(y ~ x | z, d, d$id, mundlak = ~ x + t),
     "not frontier regressors"
   )
 })
@@ -110,7 +112,8 @@ test_that("the between-groups collinearity warning is expected, and harmless", {
   ## FATAL is caught.
   d <- mund_panel(N = 40, Tt = 5)
   expect_warning(
-    f <- psfm(y ~ x, model_name = "TRE", data = d, individual = "id",
+    f <- psfm(y ~ x,
+      model_name = "TRE", data = d, individual = "id",
       halton_num = 50, rand.gtre = 7, mundlak = ~x
     ),
     "starting-value"
@@ -122,7 +125,8 @@ test_that("the between-groups collinearity warning is expected, and harmless", {
 test_that("psfm() widens the frontier and reports the extra coefficient", {
   skip_on_cran()
   d <- mund_panel(N = 40, Tt = 5)
-  f <- suppressWarnings(psfm(y ~ x, model_name = "TRE", data = d,
+  f <- suppressWarnings(psfm(y ~ x,
+    model_name = "TRE", data = d,
     individual = "id", halton_num = 50, rand.gtre = 7, mundlak = ~x
   ))
   expect_true("mbar_x" %in% rownames(f$out))
@@ -149,26 +153,32 @@ test_that("mundlak is refused for the models that difference the effect out", {
 test_that("mundlak = ~ . averages the frontier's transformed columns (B4)", {
   d <- .rpc_b(N = 40)
   d$ex1 <- exp(d$x1)
-  a <- suppressWarnings(psfm(y_tre ~ log(ex1) + x2, model_name = "SSRE", data = d,
-    individual = "name", mundlak = ~ .))
+  a <- suppressWarnings(psfm(y_tre ~ log(ex1) + x2,
+    model_name = "SSRE", data = d,
+    individual = "name", mundlak = ~.
+  ))
   d$m_lx1 <- ave(log(d$ex1), d$name)
   d$m_x2 <- ave(d$x2, d$name)
-  b <- suppressWarnings(psfm(y_tre ~ log(ex1) + x2 + m_lx1 + m_x2, model_name = "SSRE",
-    data = d, individual = "name"))
+  b <- suppressWarnings(psfm(y_tre ~ log(ex1) + x2 + m_lx1 + m_x2,
+    model_name = "SSRE",
+    data = d, individual = "name"
+  ))
   expect_equal(unname(a$out[, "par"]), unname(b$out[, "par"]), tolerance = 1e-8)
   expect_true(all(c("mbar_log.ex1.", "mbar_x2") %in% rownames(a$out)))
 })
 
 test_that("mundlak gives a factor regressor the means of its dummy columns (B4)", {
-  d <- data.frame(id = rep(1:6, each = 4), g = factor(rep(c("a", "b", "c", "a"), 6)),
-    x = rnorm(24))
+  d <- data.frame(
+    id = rep(1:6, each = 4), g = factor(rep(c("a", "b", "c", "a"), 6)),
+    x = rnorm(24)
+  )
   d$g[c(2, 7)] <- "c"
   ## Review pass e-a: with only rows 2 and 7 changed, mbar_gb + mbar_gc is 0.5
   ## for every firm, collinear with the intercept, and .apply_mundlak() now
   ## leaves such a mean out. Row 6 makes the two means vary independently, so
   ## the test still checks what it was written for.
   d$g[6] <- "a"
-  out <- .apply_mundlak(y ~ x + g, d, id = d$id, mundlak = ~ .)
+  out <- .apply_mundlak(y ~ x + g, d, id = d$id, mundlak = ~.)
   expect_identical(out$added, c("mbar_x", "mbar_gb", "mbar_gc"))
   expect_equal(out$data$mbar_gc, ave(as.numeric(d$g == "c"), d$id))
 })
@@ -180,7 +190,9 @@ test_that("mundlak means are taken over the estimation sample", {
   m <- sfa:::.apply_mundlak(y_ssfe ~ x1 + x2, df, as.character(df$name), ~x1)
   ok <- !is.na(df$y_ssfe)
   expect_equal(m$data$mbar_x1[ok],
-    as.numeric(ave(df$x1[ok], as.character(df$name[ok]))), tolerance = 1e-12)
+    as.numeric(ave(df$x1[ok], as.character(df$name[ok]))),
+    tolerance = 1e-12
+  )
   expect_true(all(is.na(m$data$mbar_x1[!ok])))
 })
 
@@ -189,11 +201,15 @@ test_that("a mundlak fit carries the estimation-sample means", {
   P <- .dp_panel()
   df <- P$df
   df$y_tre[df$year %in% 4:5 & df$name <= 20] <- NA
-  f <- suppressWarnings(psfm(y_tre ~ x1 + x2, model_name = "TRE", data = df,
-    individual = "name", time = "year", mundlak = ~x1))
+  f <- suppressWarnings(psfm(y_tre ~ x1 + x2,
+    model_name = "TRE", data = df,
+    individual = "name", time = "year", mundlak = ~x1
+  ))
   kept <- as.data.frame(f$data)
   expect_equal(as.numeric(kept$mbar_x1),
-    as.numeric(ave(as.numeric(kept$x1), as.character(kept$name))), tolerance = 1e-12)
+    as.numeric(ave(as.numeric(kept$x1), as.character(kept$name))),
+    tolerance = 1e-12
+  )
 })
 
 test_that("mundlak leaves out a mean that is collinear with the frontier", {
@@ -206,28 +222,30 @@ test_that("mundlak leaves out a mean that is collinear with the frontier", {
   d$yr <- as.numeric(as.character(d$year))
 
   pd <- sfa:::.as_panel_data(d, "name", NULL)
-  m3 <- sfa:::.apply_mundlak(y_tre ~ x1 + x2 + x3, pd, as.character(pd$name), ~ .)
+  m3 <- sfa:::.apply_mundlak(y_tre ~ x1 + x2 + x3, pd, as.character(pd$name), ~.)
   expect_identical(m3$added, c("mbar_x1", "mbar_x2"))
-  m4 <- sfa:::.apply_mundlak(y_tre ~ x1 + x2 + x4, pd, as.character(pd$name), ~ .)
+  m4 <- sfa:::.apply_mundlak(y_tre ~ x1 + x2 + x4, pd, as.character(pd$name), ~.)
   expect_identical(m4$added, c("mbar_x1", "mbar_x2"))
   expect_false("mbar_x4" %in% names(m4$data))
   ## Period dummies on a balanced panel: every firm's mean is 1/T.
-  my <- sfa:::.apply_mundlak(y_tre ~ x1 + factor(yr), pd, as.character(pd$name), ~ .)
+  my <- sfa:::.apply_mundlak(y_tre ~ x1 + factor(yr), pd, as.character(pd$name), ~.)
   expect_identical(my$added, "mbar_x1")
   expect_message(
-    sfa:::.apply_mundlak(y_tre ~ x1 + x3, pd, as.character(pd$name), ~ ., verbose = TRUE),
+    sfa:::.apply_mundlak(y_tre ~ x1 + x3, pd, as.character(pd$name), ~., verbose = TRUE),
     "mbar_x3"
   )
   expect_error(
-    sfa:::.apply_mundlak(y_tre ~ x1 + x3, pd, as.character(pd$name), ~ x3),
+    sfa:::.apply_mundlak(y_tre ~ x1 + x3, pd, as.character(pd$name), ~x3),
     "collinear with the frontier"
   )
 
   ## These used to stop with "non-conformable arguments".
-  f3 <- psfm(y_tre ~ x1 + x2 + x3, "SSRE", data = d, individual = "name", mundlak = ~ .)
+  f3 <- psfm(y_tre ~ x1 + x2 + x3, "SSRE", data = d, individual = "name", mundlak = ~.)
   expect_true(all(is.finite(f3$out[, 2])))
-  fy <- psfm(y_tre ~ x1 + x2 + factor(yr), "SSRE", data = d, individual = "name",
-    mundlak = ~ .)
+  fy <- psfm(y_tre ~ x1 + x2 + factor(yr), "SSRE",
+    data = d, individual = "name",
+    mundlak = ~.
+  )
   cre <- psfm(y_tre ~ x1 + x2 + factor(yr), "SSCRE", data = d, individual = "name")
   expect_equal(unname(fy$out[, 1:2]), unname(cre$out[, 1:2]), tolerance = 1e-8)
 })
@@ -238,8 +256,10 @@ test_that("psfm('TRE', mundlak) with a collinear mean reports usable standard er
   set.seed(3)
   e <- rnorm(nrow(d))
   d$x4 <- d$x1 + d$x2 + e - ave(e, d$name)
-  f <- suppressWarnings(psfm(y_tre ~ x1 + x2 + x4, "TRE", data = d,
-    individual = "name", mundlak = ~ ., trace = 0))
+  f <- suppressWarnings(psfm(y_tre ~ x1 + x2 + x4, "TRE",
+    data = d,
+    individual = "name", mundlak = ~., trace = 0
+  ))
   expect_false("mbar_x4" %in% rownames(f$out))
   ## The mean coefficients' standard errors were in the thousands.
   expect_true(all(is.finite(f$out[, 2])))
@@ -250,7 +270,7 @@ test_that("psfm('SSRE', mundlak = ~ .) fits an unbalanced panel, as SSCRE does",
   d <- .rpe_a_panel()
   set.seed(4)
   du <- d[-sample(nrow(d), 30), ]
-  re <- psfm(y_tre ~ x1 + x2, "SSRE", data = du, individual = "name", mundlak = ~ .)
+  re <- psfm(y_tre ~ x1 + x2, "SSRE", data = du, individual = "name", mundlak = ~.)
   cre <- psfm(y_tre ~ x1 + x2, "SSCRE", data = du, individual = "name")
   expect_equal(unname(re$out), unname(cre$out), tolerance = 1e-8)
   expect_equal(re$u_hat, cre$u_hat, tolerance = 1e-8)
@@ -259,13 +279,13 @@ test_that("psfm('SSRE', mundlak = ~ .) fits an unbalanced panel, as SSCRE does",
   dn <- d
   dn$x2[c(3, 50)] <- NA
   expect_error(
-    psfm(y_tre ~ x1 + x2, "SSRE", data = dn, individual = "name", mundlak = ~ .),
+    psfm(y_tre ~ x1 + x2, "SSRE", data = dn, individual = "name", mundlak = ~.),
     NA
   )
   ## A subset of the regressors does not reproduce the components: a clear
   ## refusal rather than plm's singular between regression.
   expect_error(
-    psfm(y_tre ~ x1 + x2, "SSRE", data = du, individual = "name", mundlak = ~ x1),
+    psfm(y_tre ~ x1 + x2, "SSRE", data = du, individual = "name", mundlak = ~x1),
     "SSCRE"
   )
 })

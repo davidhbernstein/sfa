@@ -14,21 +14,25 @@
 
 cs_data <- function(seed = 1, n = 300) {
   set.seed(seed)
-  x1 <- rnorm(n); x2 <- rnorm(n)
+  x1 <- rnorm(n)
+  x2 <- rnorm(n)
   data.frame(y = 0.5 + 0.8 * x1 - 0.4 * x2 + rnorm(n, 0, 0.5) -
     abs(rnorm(n, 0, 1)), x1 = x1, x2 = x2)
 }
 
 tt_data <- function(seed = 11, n = 300) {
   set.seed(seed)
-  x1 <- rnorm(n); x2 <- rnorm(n)
+  x1 <- rnorm(n)
+  x2 <- rnorm(n)
   data.frame(y = 1 + 0.8 * x1 - 0.4 * x2 + rnorm(n, 0, 0.3) -
     abs(rnorm(n, 0, 0.9)) + abs(rnorm(n, 0, 0.7)), x1 = x1, x2 = x2)
 }
 
 iv_data <- function(seed = 3, n = 500) {
   set.seed(seed)
-  w1 <- rnorm(n); w2 <- rnorm(n); e <- rnorm(n)
+  w1 <- rnorm(n)
+  w2 <- rnorm(n)
+  e <- rnorm(n)
   x2 <- 0.7 * w1 - 0.3 * w2 + e
   x1 <- rnorm(n)
   data.frame(y = 0.5 + 0.8 * x1 - 0.6 * x2 + (0.6 * e + rnorm(n, 0, 0.4)) -
@@ -37,7 +41,9 @@ iv_data <- function(seed = 3, n = 500) {
 
 lcm_data <- function(seed = 2, n = 500) {
   set.seed(seed)
-  x1 <- rnorm(n); x2 <- rnorm(n); cl <- rbinom(n, 1, 0.5)
+  x1 <- rnorm(n)
+  x2 <- rnorm(n)
+  cl <- rbinom(n, 1, 0.5)
   y <- ifelse(cl == 1, 2 + 1.5 * x1 - 0.5 * x2, -2 + 0.2 * x1 + 1.0 * x2) +
     rnorm(n, 0, 0.4) - abs(rnorm(n, 0, 0.8))
   data.frame(y = y, x1 = x1, x2 = x2)
@@ -46,19 +52,29 @@ lcm_data <- function(seed = 2, n = 500) {
 ## One fitted example per newly-supported entry point, fitted once and reused:
 ## several of these are simulated-ML and not cheap.
 opg_fits <- local({
-  d <- cs_data(); dt <- tt_data(); di <- iv_data()
+  d <- cs_data()
+  dt <- tt_data()
+  di <- iv_data()
   suppressWarnings(list(
-    zsfm   = zsfm(y ~ x1 + x2, "ZISF", d, keep_objective = TRUE),
-    lcsfm  = lcsfm(y ~ x1 + x2, "LCM", lcm_data(), n_class = 2,
-      keep_objective = TRUE),
-    ttne   = ttsfm(y ~ x1 + x2, "TTNE", dt, keep_objective = TRUE),
-    tthn   = ttsfm(y ~ x1 + x2, "TTHN", dt, keep_objective = TRUE),
-    copsfm = copsfm(y ~ x1 + x2, data = d, copula = "gaussian",
-      keep_objective = TRUE),
-    ivcf   = ivsfm(y ~ x1 + x2, endogenous = ~x2, instruments = ~ w1 + w2,
-      data = di, model_name = "IVCF", keep_objective = TRUE),
-    ivliml = ivsfm(y ~ x1 + x2, endogenous = ~x2, instruments = ~ w1 + w2,
-      data = di, model_name = "IVLIML", keep_objective = TRUE)
+    zsfm = zsfm(y ~ x1 + x2, "ZISF", d, keep_objective = TRUE),
+    lcsfm = lcsfm(y ~ x1 + x2, "LCM", lcm_data(),
+      n_class = 2,
+      keep_objective = TRUE
+    ),
+    ttne = ttsfm(y ~ x1 + x2, "TTNE", dt, keep_objective = TRUE),
+    tthn = ttsfm(y ~ x1 + x2, "TTHN", dt, keep_objective = TRUE),
+    copsfm = copsfm(y ~ x1 + x2,
+      data = d, copula = "gaussian",
+      keep_objective = TRUE
+    ),
+    ivcf = ivsfm(y ~ x1 + x2,
+      endogenous = ~x2, instruments = ~ w1 + w2,
+      data = di, model_name = "IVCF", keep_objective = TRUE
+    ),
+    ivliml = ivsfm(y ~ x1 + x2,
+      endogenous = ~x2, instruments = ~ w1 + w2,
+      data = di, model_name = "IVLIML", keep_objective = TRUE
+    )
   ))
 })
 
@@ -134,7 +150,8 @@ test_that("the stored Jacobian is the exp() factor it is supposed to be", {
   expect_equal(unname(f$par_scale[i]), unname(coef(f)[i]), tolerance = 1e-8)
   ## Slopes are reported as estimated, so their factor is exactly 1.
   expect_equal(unname(f$par_scale[match(c("x1", "x2"), names(coef(f)))]),
-    c(1, 1), tolerance = 1e-12
+    c(1, 1),
+    tolerance = 1e-12
   )
   ## ttsfm() under the default "sd" link is the same exp() map on all three.
   g <- opg_fits$tthn
@@ -164,7 +181,8 @@ test_that("ivsfm('IVLIML') marginalises its reduced-form parameters", {
   ## come back square on the reported count, not the estimated one.
   expect_gt(length(f$opt$par), length(coef(f)))
   expect_true(is.matrix(f$par_scale))
-  expect_identical(dim(f$par_scale),
+  expect_identical(
+    dim(f$par_scale),
     c(length(coef(f)), length(f$opt$par))
   )
   expect_identical(dim(vcov(f)), c(6L, 6L))
@@ -201,8 +219,10 @@ test_that("the estimators with no likelihood say so instead of pretending", {
     "no effect"
   )
   expect_warning(
-    ivsfm(y ~ x1 + x2, endogenous = ~x2, instruments = ~ w1 + w2,
-      data = iv_data(), model_name = "C2SLS", keep_objective = TRUE),
+    ivsfm(y ~ x1 + x2,
+      endogenous = ~x2, instruments = ~ w1 + w2,
+      data = iv_data(), model_name = "C2SLS", keep_objective = TRUE
+    ),
     "no effect"
   )
 })

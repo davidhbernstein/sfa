@@ -40,7 +40,6 @@
 }
 
 
-
 ## Columns of a design that are 0/1 dummies (exactly the values 0 and 1).
 .sfa_me_is_binary <- function(x) {
   u <- unique(x)
@@ -72,7 +71,9 @@
 ## values.
 .sfa_me_moments_at <- function(zs, ss, ms, mu_fixed, scaling, set = NULL) {
   put <- function(M) {
-    if (is.null(M) || is.null(set)) return(M)
+    if (is.null(M) || is.null(set)) {
+      return(M)
+    }
     for (nm in intersect(names(set), colnames(M))) M[, nm] <- set[[nm]]
     M
   }
@@ -190,9 +191,13 @@ marginal_effects <- function(object, average = FALSE, component = c("u", "h"),
   half <- if (identical(zs$link, "sd")) 1 else 0.5
 
   varying <- function(M) {
-    if (is.null(M) || !ncol(M)) return(character(0))
-    colnames(M)[vapply(seq_len(ncol(M)), function(j) length(unique(M[, j])) > 1L,
-                       logical(1))]
+    if (is.null(M) || !ncol(M)) {
+      return(character(0))
+    }
+    colnames(M)[vapply(
+      seq_len(ncol(M)), function(j) length(unique(M[, j])) > 1L,
+      logical(1)
+    )]
   }
   nm <- varying(Z)
   ## The truncated normal has a second design, for mu. A covariate may sit in
@@ -296,7 +301,9 @@ marginal_effects <- function(object, average = FALSE, component = c("u", "h"),
 ## Which reported covariates get a discrete change, and how.
 .sfa_me_resolve_discrete <- function(discrete, nm, object, zs, ss, scaling) {
   none <- list(cols = character(0), values = list(), group = list())
-  if (is.null(discrete) || isFALSE(discrete)) return(none)
+  if (is.null(discrete) || isFALSE(discrete)) {
+    return(none)
+  }
   if (!is.character(discrete) || !length(discrete) || anyNA(discrete)) {
     stop("`discrete` must be \"auto\", a character vector of determinant ",
       "names, or NULL for derivatives throughout.",
@@ -356,7 +363,9 @@ marginal_effects <- function(object, average = FALSE, component = c("u", "h"),
   if (is.null(map)) {
     stop("marginal_effects(se = \"delta\"): the variance-block parameters of this ",
       "fit could not be matched to its coefficients, so no standard error can be ",
-      "formed. Use se = \"none\".", call. = FALSE)
+      "formed. Use se = \"none\".",
+      call. = FALSE
+    )
   }
   why <- NULL
   V <- withCallingHandlers(tryCatch(stats::vcov(object), error = function(e) {
@@ -379,7 +388,9 @@ marginal_effects <- function(object, average = FALSE, component = c("u", "h"),
   if (!is.null(why)) {
     stop("marginal_effects(se = \"delta\"): no standard errors for this fit. ",
       "The delta method needs vcov() for the variance-block parameters, and here: ",
-      why, call. = FALSE)
+      why,
+      call. = FALSE
+    )
   }
   f <- function(theta) {
     o <- .sfa_me_set_params(object, map, theta)
@@ -394,13 +405,16 @@ marginal_effects <- function(object, average = FALSE, component = c("u", "h"),
     }))
     est <- attr(base, "average")[eff]
     s <- sqrt(pmax(rowSums((Ja %*% V) * Ja), 0))
-    out <- data.frame(effect = eff, estimate = unname(est), se = s,
-      lower = unname(est) - q * s, upper = unname(est) + q * s)
+    out <- data.frame(
+      effect = eff, estimate = unname(est), se = s,
+      lower = unname(est) - q * s, upper = unname(est) + q * s
+    )
     attr(out, "level") <- level
     return(out)
   }
   s <- matrix(sqrt(pmax(rowSums((J %*% V) * J), 0)), n, length(eff),
-    dimnames = list(NULL, eff))
+    dimnames = list(NULL, eff)
+  )
   est <- as.matrix(base[, eff, drop = FALSE])
   attr(base, "se") <- as.data.frame(s, check.names = FALSE)
   attr(base, "lower") <- as.data.frame(est - q * s, check.names = FALSE)
@@ -413,7 +427,9 @@ marginal_effects <- function(object, average = FALSE, component = c("u", "h"),
 ## by exact value (and name suffix on a tie). NULL when any is missing or ambiguous.
 .sfa_me_param_map <- function(object, component) {
   cf <- stats::coef(object)
-  if (is.null(names(cf))) return(NULL)
+  if (is.null(names(cf))) {
+    return(NULL)
+  }
   zs <- if (identical(component, "h")) object$z_spec_h else object$z_spec
   ss <- if (identical(component, "u")) object[["s_spec"]] else NULL
   ms <- if (identical(zs$family, "truncnormal")) object[["mu_spec"]] else NULL
@@ -428,20 +444,28 @@ marginal_effects <- function(object, average = FALSE, component = c("u", "h"),
     for (j in seq_along(d)) {
       hit <- setdiff(which(cf == d[[j]]), idx)
       if (length(hit) > 1L && !is.null(lab)) hit <- hit[endsWith(names(cf)[hit], lab[j])]
-      if (length(hit) != 1L) return(NULL)
+      if (length(hit) != 1L) {
+        return(NULL)
+      }
       idx <- c(idx, hit)
       where[[length(where) + 1L]] <- list(slot = sl, j = j)
     }
   }
   if (identical(zs$family, "truncnormal") && (is.null(ms) || is.null(ms[["Z"]]))) {
     o <- object[["out"]]
-    if (is.null(o) || !("mu" %in% rownames(o))) return(NULL)
+    if (is.null(o) || !("mu" %in% rownames(o))) {
+      return(NULL)
+    }
     hit <- setdiff(which(names(cf) == "mu" & cf == o["mu", "par"]), idx)
-    if (length(hit) != 1L) return(NULL)
+    if (length(hit) != 1L) {
+      return(NULL)
+    }
     idx <- c(idx, hit)
     where[[length(where) + 1L]] <- list(slot = "mu_fixed", j = 1L)
   }
-  if (!length(idx)) return(NULL)
+  if (!length(idx)) {
+    return(NULL)
+  }
   list(idx = idx, where = where, component = component)
 }
 

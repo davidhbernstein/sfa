@@ -1,7 +1,8 @@
 ## The general composed-error CDF (prerequisite for goodness-of-fit testing).
 
 test_that("the general path reproduces pcomposed() for the half-normal", {
-  su <- 1.3; sv <- 0.7
+  su <- 1.3
+  sv <- 0.7
   par <- c(lambda = su / sv, sigma = sqrt(su^2 + sv^2))
   qs <- c(-8, -4, -2, -1, 0, 1, 2, 4)
   for (dec in c(TRUE, FALSE)) {
@@ -44,11 +45,14 @@ test_that("THT is a scale mixture, NOT an independent t-plus-half-normal", {
   ## Tancredi's composed error divides v and u by the SAME sqrt(V/a). The
   ## independent-convolution reading is a different distribution, and this
   ## test pins the difference so the two models cannot be merged by accident.
-  su <- 1.2; sv <- 0.5; a <- 9
-  set.seed(9); R <- 3e5
+  su <- 1.2
+  sv <- 0.5
+  a <- 9
+  set.seed(9)
+  R <- 3e5
   W <- rgamma(R, shape = a / 2, rate = a / 2)
-  mix <- (rnorm(R, 0, sv) - abs(rnorm(R, 0, su))) / sqrt(W)   ## skew-t: correct
-  ind <- sv * rt(R, df = a) - abs(rnorm(R, 0, su))            ## tHN: different
+  mix <- (rnorm(R, 0, sv) - abs(rnorm(R, 0, su))) / sqrt(W) ## skew-t: correct
+  ind <- sv * rt(R, df = a) - abs(rnorm(R, 0, su)) ## tHN: different
   qs <- as.numeric(quantile(mix, c(.05, .25, .5, .75, .95)))
   thy <- pcomposed_model(qs, "THT", c(sigu = su, sigv = sv, a = a))
   emp_mix <- vapply(qs, function(q) mean(mix <= q), numeric(1))
@@ -68,7 +72,8 @@ test_that("bad input is refused clearly", {
 
 test_that("composed_cdf() maps a fit's residuals onto a uniform", {
   skip_on_cran()
-  d <- as.data.frame(data_gen_cs(N = 400, rand = 5, sig_u = 1, sig_v = 0.5,
+  d <- as.data.frame(data_gen_cs(
+    N = 400, rand = 5, sig_u = 1, sig_v = 0.5,
     cons = 0.5, beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1
   ))
   f <- sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d)
@@ -84,13 +89,17 @@ test_that("composed_cdf() takes NHN COLS scales and refuses het fits", {
   set.seed(10)
   n <- 300
   x <- runif(n)
-  d <- data.frame(y = 1 + 0.5 * x + rnorm(n, 0, 0.3) - abs(rnorm(n, 0, 0.5)),
-    x = x, z = rnorm(n))
+  d <- data.frame(
+    y = 1 + 0.5 * x + rnorm(n, 0, 0.3) - abs(rnorm(n, 0, 0.5)),
+    x = x, z = rnorm(n)
+  )
   f <- sfm(y ~ x, model_name = "NHN", estimator = "cols", data = d)
   p <- coef(f)
   e <- d$y - p[["(Intercept)"]] - p[["x"]] * d$x
   expect_equal(composed_cdf(f, data = d),
-    pcomposed(e, p[["sigu"]], p[["sigv"]]), tolerance = 1e-8)
+    pcomposed(e, p[["sigu"]], p[["sigv"]]),
+    tolerance = 1e-8
+  )
   h <- sfm(y ~ x, model_name = "NHN", uhet = ~z, data = d)
   expect_error(composed_cdf(h, data = d), "not supported for covariate-dependent")
 })

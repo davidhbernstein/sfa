@@ -70,7 +70,9 @@ pcomposed <- function(q, sigma_u, sigma_v, inefdec = TRUE,
     }
     u <- abs(stats::rnorm(as.integer(R))) * sigma_u
     out <- vapply(q, function(qi) {
-      if (is.na(qi)) return(as.numeric(qi))
+      if (is.na(qi)) {
+        return(as.numeric(qi))
+      }
       lg <- stats::pnorm(sgn * (qi + s * u) / sigma_v, log.p = TRUE)
       .logmeanexp(lg)
     }, numeric(1))
@@ -107,7 +109,9 @@ pcomposed <- function(q, sigma_u, sigma_v, inefdec = TRUE,
 ## is the far tail, where every term underflows to zero if exponentiated first.
 .logsumexp <- function(x) {
   x <- x[is.finite(x)]
-  if (!length(x)) return(-Inf)
+  if (!length(x)) {
+    return(-Inf)
+  }
   m <- max(x)
   m + log(sum(exp(x - m)))
 }
@@ -115,7 +119,9 @@ pcomposed <- function(q, sigma_u, sigma_v, inefdec = TRUE,
 .logmeanexp <- function(x) {
   n <- length(x)
   x <- x[is.finite(x)]
-  if (!length(x)) return(-Inf)
+  if (!length(x)) {
+    return(-Inf)
+  }
   m <- max(x)
   m + log(sum(exp(x - m))) - log(n)
 }

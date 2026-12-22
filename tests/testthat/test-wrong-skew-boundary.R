@@ -13,8 +13,10 @@ test_that("the boundary case is flagged, and only when skew is wrong", {
   ## skew region. Seed 4 is one of them; seeds 1-3 are not.
   flagged <- list()
   for (r in 1:6) {
-    d <- data_gen_cs(N = 100, rand = r, sig_u = 0.3, sig_v = 0.4, cons = 0.5,
-                     beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1)
+    d <- data_gen_cs(
+      N = 100, rand = r, sig_u = 0.3, sig_v = 0.4, cons = 0.5,
+      beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1
+    )
     f <- suppressWarnings(sfm(y_pcs_e ~ x1 + x2, model_name = "NE", data = d))
     expect_false(is.null(f$wrong_skew), info = paste("seed", r))
     expect_false(is.null(f$sigma_u_at_bound), info = paste("seed", r))
@@ -33,8 +35,10 @@ test_that("the boundary case is flagged, and only when skew is wrong", {
 test_that("the warning fires on the boundary case and stays quiet otherwise", {
   skip_on_cran()
   grab <- function(r) {
-    d <- data_gen_cs(N = 100, rand = r, sig_u = 0.3, sig_v = 0.4, cons = 0.5,
-                     beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1)
+    d <- data_gen_cs(
+      N = 100, rand = r, sig_u = 0.3, sig_v = 0.4, cons = 0.5,
+      beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1
+    )
     w <- character(0)
     f <- withCallingHandlers(
       suppressMessages(sfm(y_pcs_e ~ x1 + x2, model_name = "NE", data = d)),
@@ -42,7 +46,8 @@ test_that("the warning fires on the boundary case and stays quiet otherwise", {
         m <- conditionMessage(x)
         if (!grepl("NaNs produced", m)) w <<- c(w, m)
         invokeRestart("muffleWarning")
-      })
+      }
+    )
     list(fit = f, warns = w)
   }
   bad <- grab(4)
@@ -64,8 +69,10 @@ test_that("the boundary threshold is not knife-edge", {
   ## passed locally and failed R CMD check on CI's macOS. Every sample must now
   ## sit at least 5x clear of the threshold on whichever side it belongs.
   ratios <- vapply(1:6, function(r) {
-    d <- data_gen_cs(N = 100, rand = r, sig_u = 0.3, sig_v = 0.4, cons = 0.5,
-                     beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1)
+    d <- data_gen_cs(
+      N = 100, rand = r, sig_u = 0.3, sig_v = 0.4, cons = 0.5,
+      beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1
+    )
     f <- suppressWarnings(sfm(y_pcs_e ~ x1 + x2, model_name = "NE", data = d))
     X <- stats::model.matrix(y_pcs_e ~ x1 + x2, d)
     unname(coef(f)[["sigu"]]) / stats::sd(stats::lm.fit(X, d$y_pcs_e)$residuals)

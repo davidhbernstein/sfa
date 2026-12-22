@@ -148,8 +148,10 @@ uhet_test <- function(object, z, data = NULL) {
   ## that z is read on the same rows when the fit dropped some for an NA.
   keep <- match(rownames(mf), rownames(as.data.frame(data)))
   Z <- if (inherits(z, "formula")) {
-    zf <- stats::model.frame(z, data = as.data.frame(data)[keep, , drop = FALSE],
-      na.action = stats::na.pass)
+    zf <- stats::model.frame(z,
+      data = as.data.frame(data)[keep, , drop = FALSE],
+      na.action = stats::na.pass
+    )
     if (anyNA(zf)) {
       stop("uhet_test(): `z` has missing values on rows the fit used.",
         call. = FALSE

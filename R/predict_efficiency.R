@@ -45,7 +45,8 @@
     ))
   }
   tr <- stats::terms(ref)
-  mf <- stats::model.frame(tr, data = newdata, xlev = stats::.getXlevels(tr, ref),
+  mf <- stats::model.frame(tr,
+    data = newdata, xlev = stats::.getXlevels(tr, ref),
     na.action = stats::na.pass
   )
   stats::model.matrix(tr, mf)
@@ -171,7 +172,9 @@
   ## Rows with a missing response, regressor or determinant predict NA.
   ok <- is.finite(eps_all) & (if (is.null(sig_u_z)) TRUE else is.finite(sig_u_z))
   out <- rep(NA_real_, length(eps_all))
-  if (!any(ok)) return(out)
+  if (!any(ok)) {
+    return(out)
+  }
   eps_hat <- eps_all[ok]
   if (!is.null(sig_u_z)) sig_u_z <- sig_u_z[ok]
 
@@ -221,8 +224,10 @@
     NGE = {
       sig_v <- par[1]
       lam <- 1 / par[2]
-      d <- pmin(.log_exp_phi(eps_hat, sig_v, 2 * lam) - .log_exp_phi(eps_hat, sig_v, lam),
-        -.Machine$double.eps)
+      d <- pmin(
+        .log_exp_phi(eps_hat, sig_v, 2 * lam) - .log_exp_phi(eps_hat, sig_v, lam),
+        -.Machine$double.eps
+      )
       w1 <- -1 / expm1(d)
       w2 <- w1 - 1
       pmin(pmax(w1 * .te_battese_coelli(-eps_hat - lam * sig_v^2, sig_v) -
@@ -247,8 +252,10 @@
       eps_hat <- as.numeric(eps_hat)
       om2 <- sig_v^2 + sig_u^2
       mu_star <- -eps_hat * sig_u^2 / om2
-      s_star <- sqrt(pmax((a + eps_hat^2 / om2) * sig_v^2 * sig_u^2 / (om2 * (a + 1)),
-        .Machine$double.xmin))
+      s_star <- sqrt(pmax(
+        (a + eps_hat^2 / om2) * sig_v^2 * sig_u^2 / (om2 * (a + 1)),
+        .Machine$double.xmin
+      ))
       nu_t <- a + 1
       gl <- .gauss_legendre_01(256L)
       F0 <- stats::pt(-mu_star / s_star, df = nu_t)
@@ -262,8 +269,10 @@
       sig_u <- par[2]
       r1 <- 1 / sig_u
       r2 <- (1 + par[3]) / sig_u
-      d <- pmin(.log_exp_phi(eps_hat, sig_v, r2) - (log(2) + .log_exp_phi(eps_hat, sig_v, r1)),
-        -.Machine$double.eps)
+      d <- pmin(
+        .log_exp_phi(eps_hat, sig_v, r2) - (log(2) + .log_exp_phi(eps_hat, sig_v, r1)),
+        -.Machine$double.eps
+      )
       w1 <- -1 / expm1(d)
       w2 <- w1 - 1
       pmin(pmax(w1 * .te_battese_coelli(-eps_hat - r1 * sig_v^2, sig_v) -
@@ -311,11 +320,19 @@
 ## "date", "posix" or "number" when a period column is read by value, NA when
 ## psfm() ordered its labels instead (.panel_time_numeric()).
 .eff_newdata_time_kind <- function(z) {
-  if (inherits(z, "Date")) return("date")
-  if (inherits(z, "POSIXt")) return("posix")
-  if (is.numeric(z) && !is.factor(z)) return("number")
+  if (inherits(z, "Date")) {
+    return("date")
+  }
+  if (inherits(z, "POSIXt")) {
+    return("posix")
+  }
+  if (is.numeric(z) && !is.factor(z)) {
+    return("number")
+  }
   num <- suppressWarnings(as.numeric(as.character(z)))
-  if (!anyNA(num[!is.na(z)])) return("number")
+  if (!anyNA(num[!is.na(z)])) {
+    return("number")
+  }
   NA_character_
 }
 
@@ -326,7 +343,9 @@
   lab <- as.character(new_time)
   t_new <- unname(pi$time_map[lab])
   unseen <- !is.na(lab) & is.na(t_new)
-  if (!any(unseen)) return(t_new)
+  if (!any(unseen)) {
+    return(t_new)
+  }
   est_time <- object$data[[pi$time]]
   kind_est <- .eff_newdata_time_kind(est_time)
   kind_new <- .eff_newdata_time_kind(new_time)

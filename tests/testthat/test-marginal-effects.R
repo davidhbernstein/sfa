@@ -32,9 +32,11 @@ test_that("marginal effects match a finite difference of the moments", {
     for (i in c(1L, 7L, 50L)) {
       z0 <- zs$Z[i, 2]
       expect_equal(me$dE_u.dz[i], (mom_e(z0 + h) - mom_e(z0 - h)) / (2 * h),
-                   tolerance = 1e-5, info = paste(mn, i))
+        tolerance = 1e-5, info = paste(mn, i)
+      )
       expect_equal(me$dVar_u.dz[i], (mom_v(z0 + h) - mom_v(z0 - h)) / (2 * h),
-                   tolerance = 1e-5, info = paste(mn, i))
+        tolerance = 1e-5, info = paste(mn, i)
+      )
     }
   }
 })
@@ -47,7 +49,8 @@ test_that("the reported moments are consistent with the reported sigma_u", {
   expect_equal(me$Var_u, me$sigma_u^2 * (1 - 2 / pi), tolerance = 1e-12)
   ## Under the SD link the effect on the variance is exactly twice delta*Var.
   expect_equal(me$dVar_u.dz / me$Var_u, rep(2 * fit$z_spec$delta[[2]], nrow(me)),
-               tolerance = 1e-12)
+    tolerance = 1e-12
+  )
 })
 
 test_that("average = TRUE agrees with the column means", {
@@ -67,10 +70,16 @@ test_that("the variance link halves the effect on E[u] relative to the SD link",
   Z <- cbind("(Intercept)" = rep(1, 5), z = c(-1, -0.5, 0, 0.5, 1))
   dl <- c("(Intercept)" = 0.9, z = 0.6)
   mk <- function(link) {
-    structure(list(model_name = "fake",
-                   z_spec = list(Z = Z, delta = dl, link = link,
-                                 family = "halfnormal")),
-              class = "sfareg")
+    structure(
+      list(
+        model_name = "fake",
+        z_spec = list(
+          Z = Z, delta = dl, link = link,
+          family = "halfnormal"
+        )
+      ),
+      class = "sfareg"
+    )
   }
   sd_me <- marginal_effects(mk("sd"))
   var_me <- marginal_effects(mk("variance"))
@@ -97,20 +106,28 @@ test_that("intercept-only and homoskedastic fits are refused by name", {
 
   ## A z design with no varying column has nothing to differentiate.
   const <- structure(
-    list(model_name = "fake",
-         z_spec = list(Z = cbind("(Intercept)" = rep(1, 4)),
-                       delta = c("(Intercept)" = 0.5),
-                       link = "sd", family = "halfnormal")),
-    class = "sfareg")
+    list(
+      model_name = "fake",
+      z_spec = list(
+        Z = cbind("(Intercept)" = rep(1, 4)),
+        delta = c("(Intercept)" = 0.5),
+        link = "sd", family = "halfnormal"
+      )
+    ),
+    class = "sfareg"
+  )
   expect_error(marginal_effects(const), "constant")
 })
 
 test_that("the NHN_Z z design keeps the formula's names", {
   set.seed(26)
   n <- 300
-  x <- runif(n); k <- sample(1:3, n, TRUE)
-  d <- data.frame(y = 1 + 0.5 * x + rnorm(n, 0, 0.3) - abs(rnorm(n, 0, exp(-0.9 + 0.3 * k))),
-    x = x, k = k)
+  x <- runif(n)
+  k <- sample(1:3, n, TRUE)
+  d <- data.frame(
+    y = 1 + 0.5 * x + rnorm(n, 0, 0.3) - abs(rnorm(n, 0, exp(-0.9 + 0.3 * k))),
+    x = x, k = k
+  )
   a <- sfm(y ~ x | I(k^2), model_name = "NHN_Z", data = d)
   expect_true("I(k^2)" %in% colnames(a$z_spec$Z))
   expect_true("I(k^2)" %in% names(a$z_spec$delta))

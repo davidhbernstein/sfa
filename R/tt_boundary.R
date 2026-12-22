@@ -6,7 +6,7 @@ tt_boundary_report <- function(object, data = NULL,
                                sigma_v_starts = c(0.05, 0.3, 1),
                                tol = 1e-3, tol_loglik = 1e-4, ...) {
   if (!inherits(object, "sfareg") ||
-      !identical(object$model_name, "TTHN") &&
+    !identical(object$model_name, "TTHN") &&
       !identical(object$model_name, "TTNE")) {
     stop("`object` must be a ttsfm() fit with model_name \"TTHN\" or ",
       "\"TTNE\". The diagnostic is about the two-tier noise scale and has no ",
@@ -22,7 +22,7 @@ tt_boundary_report <- function(object, data = NULL,
     )
   }
   if (!is.numeric(sigma_v_starts) || !length(sigma_v_starts) ||
-      any(!is.finite(sigma_v_starts)) || any(sigma_v_starts <= 0)) {
+    any(!is.finite(sigma_v_starts)) || any(sigma_v_starts <= 0)) {
     stop("`sigma_v_starts` must be a vector of positive, finite starting ",
       "values for sigma_v.",
       call. = FALSE
@@ -59,14 +59,17 @@ tt_boundary_report <- function(object, data = NULL,
   if (!is.na(i_w)) raw[i_w] <- to_eta(pmax(p0[i_w], .Machine$double.eps))
 
   ll0 <- suppressWarnings(as.numeric(stats::logLik(object)))
-  rows <- data.frame(start = "as returned", sigma_v_start = NA_real_,
-    sigma_v = unname(p0[i_v]), logLik = ll0, stringsAsFactors = FALSE)
+  rows <- data.frame(
+    start = "as returned", sigma_v_start = NA_real_,
+    sigma_v = unname(p0[i_v]), logLik = ll0, stringsAsFactors = FALSE
+  )
 
   for (sv in sigma_v_starts) {
     st <- raw
     st[i_v] <- log(sv)
     fit <- tryCatch(
-      suppressWarnings(ttsfm(object$formula, data = data,
+      suppressWarnings(ttsfm(object$formula,
+        data = data,
         model_name = object$model_name, z_link = z_link, start_val = unname(st), ...
       )),
       error = function(e) NULL
@@ -74,7 +77,9 @@ tt_boundary_report <- function(object, data = NULL,
     rows <- rbind(rows, data.frame(
       start = sprintf("sigma_v = %g", sv), sigma_v_start = sv,
       sigma_v = if (is.null(fit)) NA_real_ else unname(fit$out[["sigma_v", "par"]]),
-      logLik = if (is.null(fit)) NA_real_ else {
+      logLik = if (is.null(fit)) {
+        NA_real_
+      } else {
         suppressWarnings(as.numeric(stats::logLik(fit)))
       },
       stringsAsFactors = FALSE
@@ -98,7 +103,9 @@ tt_boundary_report <- function(object, data = NULL,
     returned_is_best = isTRUE(best == 1L),
     gap = if (length(rows$logLik) > 1) {
       max(rows$logLik[-1], na.rm = TRUE) - ll0
-    } else NA_real_,
+    } else {
+      NA_real_
+    },
     tol_loglik = tol_loglik,
     collapsed = collapsed, tol = tol,
     lm_logLik = ll_lm, lm_gap = ll0 - ll_lm,
@@ -119,7 +126,9 @@ print.sfa_tt_boundary <- function(x, ...) {
   cat("\n")
   if (x$collapsed) {
     cat("The returned fit has sigma_v <", format(x$tol),
-      "and has collapsed.\n", sep = " ")
+      "and has collapsed.\n",
+      sep = " "
+    )
   }
   if (isTRUE(x$returned_is_best)) {
     cat("No restart found a higher likelihood.")
@@ -128,8 +137,10 @@ print.sfa_tt_boundary <- function(x, ...) {
     }
     cat("\n")
   } else {
-    cat("A restart found a higher likelihood, by",
-      format(round(x$gap, 4)), "log units:", x$best, "\n")
+    cat(
+      "A restart found a higher likelihood, by",
+      format(round(x$gap, 4)), "log units:", x$best, "\n"
+    )
     cat("The returned fit is not the maximum. Refit from that start.\n")
   }
   if (is.finite(x$lm_gap)) {
@@ -139,8 +150,11 @@ print.sfa_tt_boundary <- function(x, ...) {
       " (lm logLik ", format(round(x$lm_logLik, 2)), ").",
       if (x$lm_gap > 0 && isTRUE(x$collapsed)) {
         " A collapsed sigma_v is not\nthe same thing as no frontier."
-      } else "",
-      "\n", sep = ""
+      } else {
+        ""
+      },
+      "\n",
+      sep = ""
     )
   }
   invisible(x)

@@ -118,8 +118,10 @@ psfm <- function(formula,
   if (!is.logical(antithetics) || length(antithetics) != 1L || is.na(antithetics)) {
     stop("`antithetics` must be TRUE or FALSE.", call. = FALSE)
   }
-  sim_ctrl <- list(sim_type = sim_type, antithetics = antithetics,
-                   burn = sim_burn, scrambling = sim_scrambling, prime = sim_prime)
+  sim_ctrl <- list(
+    sim_type = sim_type, antithetics = antithetics,
+    burn = sim_burn, scrambling = sim_scrambling, prime = sim_prime
+  )
 
   ## `estimator` selects HOW the four-component GTRE model is estimated.
   estimator_supplied <- !missing(estimator)
@@ -288,8 +290,10 @@ psfm <- function(formula,
 
   ## A determinant block may be written as a pipe segment or as a named
   ## argument.
-  formula <- .sfa_splice_het_formula(formula, model_name, list(uhet = uhet, hhet = hhet, scaling = scaling),
-                                     "psfm")
+  formula <- .sfa_splice_het_formula(
+    formula, model_name, list(uhet = uhet, hhet = hhet, scaling = scaling),
+    "psfm"
+  )
   .check_model_formula_pipes(formula, model_name)
   .check_optim_method(Method)
 
@@ -303,7 +307,8 @@ psfm <- function(formula,
   ## Without `time`, plm's index adds a period column called "time" of its
   ## own, which the dot picked up too.
   formula <- .expand_dot_panel(formula, data,
-    exclude = unique(c(individual, time, names(attr(data, "index")))))
+    exclude = unique(c(individual, time, names(attr(data, "index"))))
+  )
 
   ## Mundlak adjustment terms (L10).
   if (!is.null(mundlak)) {
@@ -363,7 +368,8 @@ psfm <- function(formula,
           formula <- if (.nrhs > 1L) {
             .segs <- vapply(seq.int(2L, .nrhs), function(k) {
               paste(deparse(stats::formula(.FF, lhs = 0, rhs = k)[[2L]], width.cutoff = 500L),
-                collapse = " ")
+                collapse = " "
+              )
             }, character(1))
             .f <- stats::as.formula(paste(
               paste(deparse(fx_probe, width.cutoff = 500L), collapse = " "),
@@ -510,8 +516,10 @@ psfm <- function(formula,
       Start.Time <- start.time()
       data <- data[rownames(data_x), , drop = FALSE]
       su <- .classical_panel_setup(formula_x, data, individual, time, y_var, model_name)
-      .kss_check_L(kss_L, kss_L_max, nlevels(droplevels(as.factor(su$id))),
-        length(unique(su$t)))
+      .kss_check_L(
+        kss_L, kss_L_max, nlevels(droplevels(as.factor(su$id))),
+        length(unique(su$t))
+      )
       KS <- .fit_kss(su$y, su$X, su$id, su$t, kss_L, kss_smooth, kss_L_max)
       SC <- .classical_panel_scores(KS$alpha_it, su$t, inefdec)
       End.Time <- end.time(Start.Time)
@@ -554,7 +562,8 @@ psfm <- function(formula,
       Start.Time <- start.time()
       data <- data[rownames(data_x), , drop = FALSE]
       RE <- .fit_ss_re(formula_x, data, individual, model_name, inefdec,
-        mundlak_added = if (!is.null(mundlak)) .mund$added else character(0))
+        mundlak_added = if (!is.null(mundlak)) .mund$added else character(0)
+      )
       End.Time <- end.time(Start.Time)
 
       out <- matrix(0, nrow = 3, ncol = length(RE$beta))
@@ -700,13 +709,17 @@ psfm <- function(formula,
       start_v <- start_val
     } else {
       .su0 <- start_v[1] * start_v[2] / sqrt(1 + start_v[1]^2)
-      start_v <- unname(c(.su0, .het_block_start(Zv, .su0 / start_v[1], "var"), start_v[3],
-        start_v[-(1:3)]))
+      start_v <- unname(c(
+        .su0, .het_block_start(Zv, .su0 / start_v[1], "var"), start_v[3],
+        start_v[-(1:3)]
+      ))
     }
     if (length(start_v) != 2L + nzv + n_x_vars) {
       stop("psfm(): `start_val` for \"TRE\" with `vhet` needs ", 2L + nzv + n_x_vars,
         " values (sigu, the ", nzv, " Zv coefficients, sigr, then the frontier), not ",
-        length(start_v), ".", call. = FALSE)
+        length(start_v), ".",
+        call. = FALSE
+      )
     }
     out <- matrix(0, nrow = 3, ncol = length(start_v))
     rownames(out) <- c("par", "st_err", "t-val")
@@ -722,12 +735,16 @@ psfm <- function(formula,
       cap = function(x) sqrt(.SFA_CONSTANTS$MAX_VALUE / length(x))
     )
     fn <- .with_units(fn, c(.uy, .unit_z(Zv), .uy, .ub))
-    .lo_fix <- c(.SFA_CONSTANTS$MIN_POSITIVE, rep(-Inf, nzv), .SFA_CONSTANTS$MIN_POSITIVE,
-      rep(-Inf, n_x_vars))
+    .lo_fix <- c(
+      .SFA_CONSTANTS$MIN_POSITIVE, rep(-Inf, nzv), .SFA_CONSTANTS$MIN_POSITIVE,
+      rep(-Inf, n_x_vars)
+    )
     .run_tre_v <- function(sv) {
       .sfa_staged_optimize(fn, sv,
         lower = function(s, differ) {
-          if (is.null(differ)) return(.lo_fix)
+          if (is.null(differ)) {
+            return(.lo_fix)
+          }
           pmax(.lo_fix, c(-Inf, s[1L + seq_len(nzv)] - differ, -Inf, s[.bi] - differ))
         },
         maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
@@ -740,16 +757,20 @@ psfm <- function(formula,
     Opt <- .run_tre_v(start_v)
     ## sigma_r collapsed to 0: restart off the boundary (A113).
     if (isFALSE(is.numeric(start_val))) {
-      .rs <- .tre_sigr_restart(Opt$opt, fn, .run_tre_v, idx = nzv + 2L, ref = abs(Opt$opt$par[1]),
-        cands = c(abs(start0[nzv + 2L]), 0.5 * abs(Opt$opt$par[1]), abs(Opt$opt$par[1])))
+      .rs <- .tre_sigr_restart(Opt$opt, fn, .run_tre_v,
+        idx = nzv + 2L, ref = abs(Opt$opt$par[1]),
+        cands = c(abs(start0[nzv + 2L]), 0.5 * abs(Opt$opt$par[1]), abs(Opt$opt$par[1]))
+      )
       if (!is.null(.rs)) Opt <- .rs
     }
     opt <- Opt$opt
     start_v <- Opt$start_v
     End.Time <- end.time(Start.Time)
 
-    .ft <- .psfm_fill_out(out, opt, optHessian, model_name, unusable = .hessian_unusable(opt$hessian),
-      lower = .lo_fix, units = .units(fn, length(opt$par)))
+    .ft <- .psfm_fill_out(out, opt, optHessian, model_name,
+      unusable = .hessian_unusable(opt$hessian),
+      lower = .lo_fix, units = .units(fn, length(opt$par))
+    )
     out <- .ft$out
     .sm <- .ft$sm
 
@@ -759,7 +780,8 @@ psfm <- function(formula,
     .te <- .tre_posterior_te(eps_hat, .idt, opt$par[1], .sv_hat, opt$par[nzv + 2L])
 
     results <- .psfm_re_results(out, opt, data, End.Time, start_v, model_name, formula,
-      U = .te$U, call = call)
+      U = .te$U, call = call
+    )
     results$inefdec <- isTRUE(inefdec)
     results$u_hat <- .te$u
     results$vhet <- vhet
@@ -806,7 +828,8 @@ psfm <- function(formula,
       half <- function(e, clip) {
         e <- inefdec_n * (e - xb)
         .re_sim_logmean_stacked(e, x[1], x[2], .first1, t,
-          floor = e * 0 + .Machine$double.xmin, clip = clip)
+          floor = e * 0 + .Machine$double.xmin, clip = clip
+        )
       }
       if (GTRE) {
         ## The draw and its reflection, averaged on the DENSITY scale: the
@@ -825,7 +848,9 @@ psfm <- function(formula,
       }
 
       fn1_apply <- -prod_vec_n
-      if (isTRUE(per_obs)) return(-fn1_apply)
+      if (isTRUE(per_obs)) {
+        return(-fn1_apply)
+      }
       fn1_apply[is.nan(fn1_apply)] <- sqrt(.SFA_CONSTANTS$MAX_VALUE / length(x))
       fn1_apply[is.infinite(fn1_apply)] <- sqrt(.SFA_CONSTANTS$MAX_VALUE / length(x))
 
@@ -857,7 +882,9 @@ psfm <- function(formula,
         c_neg <- x[3] * .H1 + x[4] * .H2 * inefdec_n
         ll <- .log_mean_exp2(ll, .gtre_sim_logdens((base + c_neg) * inefdec_n, lam, sig, .gid, N))
       }
-      if (isTRUE(per_obs)) return(unname(ll))
+      if (isTRUE(per_obs)) {
+        return(unname(ll))
+      }
       ll[!is.finite(ll)] <- -sqrt(.SFA_CONSTANTS$MAX_VALUE / length(x))
       -sum(ll[is.finite(ll)])
     }
@@ -865,14 +892,18 @@ psfm <- function(formula,
     ## torch: the same stacked likelihood as fn_1_vec, evaluated on the device
     ## chosen by .sim_torch_setup(). The draws are moved there once, here.
     if (!is.null(.torch_setup)) {
-      .tprep <- .sim_torch_prep(.torch_setup, .yv, .Xall, .H1,
-        if (model_name == "GTRE") .H2 else NULL, .gid, N)
+      .tprep <- .sim_torch_prep(
+        .torch_setup, .yv, .Xall, .H1,
+        if (model_name == "GTRE") .H2 else NULL, .gid, N
+      )
       fn_1_torch <- function(x, per_obs = FALSE) {
         if (!all(is.finite(x)) || x[2] <= 0) {
           return(if (isTRUE(per_obs)) rep(-sqrt(.SFA_CONSTANTS$MAX_VALUE), N) else sqrt(.SFA_CONSTANTS$MAX_VALUE))
         }
         ll <- .gtre_sim_ll_torch(x, .tprep, model_name, inefdec_n, n_x_vars)
-        if (isTRUE(per_obs)) return(ll)
+        if (isTRUE(per_obs)) {
+          return(ll)
+        }
         ll[!is.finite(ll)] <- -sqrt(.SFA_CONSTANTS$MAX_VALUE / length(x))
         -sum(ll)
       }
@@ -880,16 +911,24 @@ psfm <- function(formula,
 
     ## integration = "quadrature" (TRE only): the exact likelihood, the same
     ## integral as fn_1_vec without the draws.
-    fn_1_quad <- if (is.null(.gh_quad)) NULL else .tre_quad_objective(
-      unpack = function(x) list(beta = x[4:as.numeric(n_x_vars + 3)], lam = x[1], sig = x[2], sig_r = x[3]),
-      positive = 2L, y = .yv, X = .Xall, gid = .gid, N = N, inefdec_n = inefdec_n, gh = .gh_quad,
-      bail = sqrt(.SFA_CONSTANTS$MAX_VALUE),
-      cap = function(x) sqrt(.SFA_CONSTANTS$MAX_VALUE / length(x))
-    )
+    fn_1_quad <- if (is.null(.gh_quad)) {
+      NULL
+    } else {
+      .tre_quad_objective(
+        unpack = function(x) list(beta = x[4:as.numeric(n_x_vars + 3)], lam = x[1], sig = x[2], sig_r = x[3]),
+        positive = 2L, y = .yv, X = .Xall, gid = .gid, N = N, inefdec_n = inefdec_n, gh = .gh_quad,
+        bail = sqrt(.SFA_CONSTANTS$MAX_VALUE),
+        cap = function(x) sqrt(.SFA_CONSTANTS$MAX_VALUE / length(x))
+      )
+    }
 
     fn_1 <- function(x, per_obs = FALSE) {
-      if (!is.null(.gh_quad)) return(fn_1_quad(x, per_obs))
-      if (!is.null(.torch_setup)) return(fn_1_torch(x, per_obs))
+      if (!is.null(.gh_quad)) {
+        return(fn_1_quad(x, per_obs))
+      }
+      if (!is.null(.torch_setup)) {
+        return(fn_1_torch(x, per_obs))
+      }
       if (isTRUE(getOption("sfa.gtre_vectorized", FALSE))) fn_1_vec(x, per_obs) else fn_1_loop(x, per_obs)
     }
 
@@ -965,8 +1004,10 @@ psfm <- function(formula,
       ## TRE's sigma_r (layout lambda, sigma, sigr, ...) collapsed to 0: restart
       ## off the boundary (A113). GTRE's two persistent scales are left alone.
       if (model_name == "TRE" && isFALSE(is.numeric(start_val))) {
-        .rs <- .tre_sigr_restart(.fit$opt, fn_1, .run_pipe, idx = 3L, ref = abs(.fit$opt$par[2]),
-          cands = c(abs(start0[3]), 0.5 * abs(.fit$opt$par[2]), abs(.fit$opt$par[2])))
+        .rs <- .tre_sigr_restart(.fit$opt, fn_1, .run_pipe,
+          idx = 3L, ref = abs(.fit$opt$par[2]),
+          cands = c(abs(start0[3]), 0.5 * abs(.fit$opt$par[2]), abs(.fit$opt$par[2]))
+        )
         if (!is.null(.rs)) .fit <- .rs
       }
       opt <- .fit$opt
@@ -1039,9 +1080,10 @@ psfm <- function(formula,
     }
 
     results <- .psfm_re_results(out, opt, data, End.Time, start_v, model_name, formula,
-      U = U, H = if (model_name == "GTRE") H else NULL, call = call)
+      U = U, H = if (model_name == "GTRE") H else NULL, call = call
+    )
     results$inefdec <- isTRUE(inefdec)
-    if (model_name == "TRE") results$u_hat <- u_hat   # E[u_it | e_i], same posterior as U
+    if (model_name == "TRE") results$u_hat <- u_hat # E[u_it | e_i], same posterior as U
     if (!is.null(.sm)) results$se_unresolved <- .sm
 
     ## A persistent scale on the zero boundary. Reported, not suppressed: it is
@@ -1071,8 +1113,10 @@ psfm <- function(formula,
     results$derivatives <- derivatives
     results$optimizer <- optimizer
     if (!is.null(.newton)) {
-      results$newton <- list(starts = .newton$starts, chosen = .newton$chosen,
-                             start_points = .newton$start_points)
+      results$newton <- list(
+        starts = .newton$starts, chosen = .newton$chosen,
+        start_points = .newton$start_points
+      )
     }
 
     return(results)
@@ -1102,7 +1146,8 @@ psfm <- function(formula,
 
     ## Draws and firm-level lists
     FD <- .re_firm_data(data, individual, N, y_var, halton_num, rand.gtre, sim_ctrl,
-      blocks = list(x = x_vars_vec, z = z_vars, zp = zp_vars))
+      blocks = list(x = x_vars_vec, z = z_vars, zp = zp_vars)
+    )
     t <- FD$t
     Y <- FD$y
     D1 <- FD$d1
@@ -1185,9 +1230,13 @@ psfm <- function(formula,
       E <- inefdec_n * (E - .per_firm_matvec(data_i_vars, beta))
 
       ll_vec <- -.re_sim_logmean_stacked(E, sigma_u / sig_v, sqrt(sig_v^2 + sigma_u^2),
-        .first, t, floor = .Machine$double.xmin)
+        .first, t,
+        floor = .Machine$double.xmin
+      )
       ll_vec[bad] <- .bail
-      if (isTRUE(per_obs)) return(-ll_vec)
+      if (isTRUE(per_obs)) {
+        return(-ll_vec)
+      }
 
       ll_vec[which(ll_vec == Inf)] <- .bail
       ll_vec[which(ll_vec == -Inf)] <- -.bail
@@ -1203,7 +1252,8 @@ psfm <- function(formula,
     Opt <- .sfa_staged_optimize(fn, start_v,
       lower = function(s, differ) {
         .generate_sfa_bounds(formula, prep,
-          inf_sub = if (is.null(differ)) -Inf else min(s[-c(1:2)]) - differ)
+          inf_sub = if (is.null(differ)) -Inf else min(s[-c(1:2)]) - differ
+        )
       },
       maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
       maxit.psoptim = maxit.psoptim, PSopt = PSopt, maxit.optim = maxit.optim,
@@ -1226,7 +1276,9 @@ psfm <- function(formula,
     eta_h <- as.numeric(.make_var_design(data, zp_vars, rows = NULL, int_name = "int_h") %*% delta_p)
     if (any(!is.finite(eta_u)) || any(!is.finite(eta_h))) {
       stop("psfm(model_name = \"GTRE_Z\"): non-finite variance linear predictor. ",
-        "Check Z*delta and Zp*delta_p.", call. = FALSE)
+        "Check Z*delta and Zp*delta_p.",
+        call. = FALSE
+      )
     }
     ## Bound before exponentiating to prevent numerical overflow.
     sd_of <- function(eta) sqrt(exp(pmin(pmax(eta, -40), 40)))
@@ -1243,15 +1295,18 @@ psfm <- function(formula,
     ## covariance is not positive definite (gap A38), gets NA efficiencies
     ## rather than taking the whole fit down with it.
     if (length(.te$failed)) {
-      warning(sprintf(paste0("psfm(model_name = \"GTRE_Z\"): the efficiency posterior could not ",
+      warning(sprintf(paste0(
+        "psfm(model_name = \"GTRE_Z\"): the efficiency posterior could not ",
         "be computed (not invertible, or not positive definite) for firm(s) %s, so their U and H are NA. The parameter estimates ",
-        "are unaffected."), paste(.te$failed, collapse = ", ")), call. = FALSE)
+        "are unaffected."
+      ), paste(.te$failed, collapse = ", ")), call. = FALSE)
     }
     U <- .te$U
     H <- .te$H
 
     .ft <- .psfm_fill_out(out, opt, optHessian, model_name,
-      unusable = is.null(opt$hessian) || any(diag(opt$hessian) <= 0))
+      unusable = is.null(opt$hessian) || any(diag(opt$hessian) <= 0)
+    )
     out <- .ft$out
     .sm <- .ft$sm
 
@@ -1351,7 +1406,8 @@ psfm <- function(formula,
     }
 
     results <- .psfm_re_results(out, opt, data, End.Time, start_v, model_name, formula,
-      U = U, H = H, call = call)
+      U = U, H = H, call = call
+    )
     results$out_opg <- t(out_opg)
     results$out_sandwich <- t(out_sandwich)
     results$inefdec <- isTRUE(inefdec)
@@ -1359,9 +1415,12 @@ psfm <- function(formula,
 
     ## Both determinant blocks.
     results$z_spec <- .psfm_z_spec(data, z_vars, results$out[, "par"], "halfnormal",
-                                   anchor = 3L + n_x_vars)
+      anchor = 3L + n_x_vars
+    )
     results$z_spec_h <- .psfm_z_spec(data, zp_vars, results$out[, "par"],
-                                     "halfnormal", anchor = 3L + n_x_vars + n_z_vars)
+      "halfnormal",
+      anchor = 3L + n_x_vars + n_z_vars
+    )
 
     if (isTRUE(keep_objective)) results$objective <- fn
     if (isTRUE(keep_objective)) results$n_units <- N
@@ -1385,13 +1444,17 @@ psfm <- function(formula,
     if (isTRUE(is.numeric(start_val))) {
       start_v <- start_val
     } else {
-      start_v <- unname(c(.het_block_start(Zv, sigma_v, "var"), sigma_r,
-        if (!is.na(beta_0_st)) beta_0, beta_hat, .delta0(.Zu, 2 * log(.uy))))
+      start_v <- unname(c(
+        .het_block_start(Zv, sigma_v, "var"), sigma_r,
+        if (!is.na(beta_0_st)) beta_0, beta_hat, .delta0(.Zu, 2 * log(.uy))
+      ))
     }
     if (length(start_v) != 1L + nzv + n_x_vars + n_z_vars) {
       stop("psfm(): `start_val` for \"TRE_Z\" with `vhet` needs ",
         1L + nzv + n_x_vars + n_z_vars, " values (the ", nzv, " Zv coefficients, sigr, ",
-        "the frontier, then the z block), not ", length(start_v), ".", call. = FALSE)
+        "the frontier, then the z block), not ", length(start_v), ".",
+        call. = FALSE
+      )
     }
     out <- matrix(0, nrow = 3, ncol = length(start_v))
     rownames(out) <- c("par", "st_err", "t-val")
@@ -1411,7 +1474,9 @@ psfm <- function(formula,
     .run_tre_zv <- function(sv) {
       .sfa_staged_optimize(fn, sv,
         lower = function(s, differ) {
-          if (is.null(differ)) return(.lo_fix)
+          if (is.null(differ)) {
+            return(.lo_fix)
+          }
           pmax(.lo_fix, replace(s - differ, .ri, -Inf))
         },
         maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
@@ -1425,16 +1490,20 @@ psfm <- function(formula,
     ## sigma_r collapsed to 0: restart off the boundary (A113), against the median sigma_v.
     if (isFALSE(is.numeric(start_val))) {
       .svm <- stats::median(.sv_of(Opt$opt$par[seq_len(nzv)]))
-      .rs <- .tre_sigr_restart(Opt$opt, fn, .run_tre_zv, idx = .ri, ref = .svm,
-        cands = c(abs(start0[.ri]), 0.5 * .svm, .svm))
+      .rs <- .tre_sigr_restart(Opt$opt, fn, .run_tre_zv,
+        idx = .ri, ref = .svm,
+        cands = c(abs(start0[.ri]), 0.5 * .svm, .svm)
+      )
       if (!is.null(.rs)) Opt <- .rs
     }
     opt <- Opt$opt
     start_v <- Opt$start_v
     End.Time <- end.time(Start.Time)
 
-    .ft <- .psfm_fill_out(out, opt, optHessian, model_name, unusable = .hessian_unusable(opt$hessian),
-      lower = .lo_fix, units = .units(fn, length(opt$par)))
+    .ft <- .psfm_fill_out(out, opt, optHessian, model_name,
+      unusable = .hessian_unusable(opt$hessian),
+      lower = .lo_fix, units = .units(fn, length(opt$par))
+    )
     out <- .ft$out
     .sm <- .ft$sm
     if (length(colnames(out)[which(colnames(out) == "(Intercept)")]) == 2) {
@@ -1447,7 +1516,8 @@ psfm <- function(formula,
     .te <- .tre_posterior_te(eps_hat, .idt, .su_hat, .sv_hat, opt$par[.ri])
 
     results <- .psfm_re_results(out, opt, data, End.Time, start_v, model_name, formula,
-      U = .te$U, call = call)
+      U = .te$U, call = call
+    )
     results$inefdec <- isTRUE(inefdec)
     results$u_hat <- .te$u
     results$vhet <- vhet
@@ -1455,7 +1525,8 @@ psfm <- function(formula,
     if (!is.null(.sm)) results$se_unresolved <- .sm
     if (!is.null(.ft$se_at_bound)) results$se_at_bound <- .ft$se_at_bound
     results$z_spec <- .psfm_z_spec(data, z_vars, out["par", ], "halfnormal",
-                                   anchor = 2L + nzv + n_x_vars)
+      anchor = 2L + nzv + n_x_vars
+    )
     results$integration <- integration
     if (isTRUE(keep_objective)) {
       results$objective <- fn
@@ -1483,7 +1554,8 @@ psfm <- function(formula,
     .out_cols(out) <- c("sigv", "sigr", colnames(data_x), z_vars)
 
     FD <- .re_firm_data(data, individual, N, y_var, halton_num, rand.gtre, sim_ctrl,
-      blocks = list(x = x_vars_vec, z = z_vars))
+      blocks = list(x = x_vars_vec, z = z_vars)
+    )
     t <- FD$t
     Y <- FD$y
     D1 <- FD$d1
@@ -1501,12 +1573,16 @@ psfm <- function(formula,
       x_x_vec <- x[3:as.numeric(n_x_vars + 2)]
       z_z_vec <- x[(n_x_vars + 3):(n_x_vars + 2 + n_z_vars)]
 
-      e <- .Ys - (inefdec_n * x[2] * D1)[.gs, , drop = FALSE]   # orientation-equivariant (A108)
+      e <- .Ys - (inefdec_n * x[2] * D1)[.gs, , drop = FALSE] # orientation-equivariant (A108)
       e <- inefdec_n * (e - .per_firm_matvec(data_i_vars, x_x_vec))
       sigma_u_fun <- sqrt(exp(.per_firm_matvec(data_z_vars, z_z_vec)))
       fn1_apply <- -.re_sim_logmean_stacked(e, sigma_u_fun / x[1], sqrt(x[1]^2 + sigma_u_fun^2),
-        .first_s, t, floor = .Machine$double.xmin)
-      if (isTRUE(per_obs)) return(-fn1_apply)
+        .first_s, t,
+        floor = .Machine$double.xmin
+      )
+      if (isTRUE(per_obs)) {
+        return(-fn1_apply)
+      }
 
       fn1_apply[which(fn1_apply == Inf)] <- (.SFA_CONSTANTS$MAX_VALUE)^.1
       fn1_apply[which(fn1_apply == -Inf)] <- -(.SFA_CONSTANTS$MAX_VALUE)^.1
@@ -1524,8 +1600,10 @@ psfm <- function(formula,
       fn <- .tre_quad_objective(
         unpack = function(x) {
           su <- sqrt(exp(as.vector(.Zz %*% x[(n_x_vars + 3):(n_x_vars + 2 + n_z_vars)])))
-          list(beta = x[3:as.numeric(n_x_vars + 2)], lam = su / x[1],
-               sig = sqrt(x[1]^2 + su^2), sig_r = x[2])
+          list(
+            beta = x[3:as.numeric(n_x_vars + 2)], lam = su / x[1],
+            sig = sqrt(x[1]^2 + su^2), sig_r = x[2]
+          )
         },
         positive = 1L, y = .yz, X = .Xz, gid = .gz, N = N, inefdec_n = inefdec_n, gh = .gh_quad,
         bail = (.SFA_CONSTANTS$MAX_VALUE)^.1, cap = function(x) (.SFA_CONSTANTS$MAX_VALUE)^.1
@@ -1550,17 +1628,21 @@ psfm <- function(formula,
     Opt <- .run_tre_z(start_v)
     ## sigma_r collapsed to 0: restart off the boundary (A113).
     if (isFALSE(is.numeric(start_val))) {
-      .rs <- .tre_sigr_restart(Opt$opt, fn, .run_tre_z, idx = 2L, ref = abs(Opt$opt$par[1]),
-        cands = c(abs(start0[2]), 0.5 * abs(Opt$opt$par[1]), abs(Opt$opt$par[1])))
+      .rs <- .tre_sigr_restart(Opt$opt, fn, .run_tre_z,
+        idx = 2L, ref = abs(Opt$opt$par[1]),
+        cands = c(abs(start0[2]), 0.5 * abs(Opt$opt$par[1]), abs(Opt$opt$par[1]))
+      )
       if (!is.null(.rs)) Opt <- .rs
     }
     opt <- Opt$opt
     start_v <- Opt$start_v
     End.Time <- end.time(Start.Time)
 
-    .ft <- .psfm_fill_out(out, opt, optHessian, model_name, unusable = .hessian_unusable(opt$hessian),
+    .ft <- .psfm_fill_out(out, opt, optHessian, model_name,
+      unusable = .hessian_unusable(opt$hessian),
       lower = c(rep(.SFA_CONSTANTS$MIN_POSITIVE, 2), rep(-Inf, length(opt$par) - 2L)),
-      units = .units(fn, length(opt$par)))
+      units = .units(fn, length(opt$par))
+    )
     out <- .ft$out
     .sm <- .ft$sm
 
@@ -1590,16 +1672,18 @@ psfm <- function(formula,
 
     ## Results
     results <- .psfm_re_results(out, opt, data, End.Time, start_v, model_name, formula,
-      U = U, call = call)
+      U = U, call = call
+    )
     results$inefdec <- isTRUE(inefdec)
-    results$u_hat <- u_hat   # E[u_it | e_i], same posterior as U
+    results$u_hat <- u_hat # E[u_it | e_i], same posterior as U
     ## Appended, not rebuilt: re-listing a long value vector against a
     ## long name vector to add one field is how a misalignment gets in.
     if (!is.null(.sm)) results$se_unresolved <- .sm
     if (!is.null(.ft$se_at_bound)) results$se_at_bound <- .ft$se_at_bound
     ## The variance-determinant block.
     results$z_spec <- .psfm_z_spec(data, z_vars, out["par", ], "halfnormal",
-                                   anchor = 3L + n_x_vars)
+      anchor = 3L + n_x_vars
+    )
     results$integration <- integration
 
     if (isTRUE(keep_objective)) results$objective <- fn
@@ -1701,7 +1785,8 @@ psfm <- function(formula,
     }
 
     like.fml <- .with_units(like.fml, c(
-      if (isTRUE(intercept == 0)) c(.uy, .ub) else .ub, rep(.uy, 4)))
+      if (isTRUE(intercept == 0)) c(.uy, .ub) else .ub, rep(.uy, 4)
+    ))
 
     ## Pick between the random-effects and two-step starts on the likelihood
     ## itself.
@@ -1806,7 +1891,8 @@ psfm <- function(formula,
     End.Time <- end.time(Start.Time)
 
     .ft <- .psfm_fill_out(out, opt, optHessian, model_name,
-      unusable = .hessian_unusable(opt$hessian))
+      unusable = .hessian_unusable(opt$hessian)
+    )
     out <- .ft$out
     .sm <- .ft$sm
 
@@ -1856,7 +1942,8 @@ psfm <- function(formula,
   }
   if (model_name == "TFE_WMLE") {
     Start.Tfe <- start.tfe(formula_x, data, model_name, start_val, intercept, x_vars_vec, gamma, individual, N, y_var, n_x_vars,
-      inefdec_n = inefdec_n)
+      inefdec_n = inefdec_n
+    )
 
     data_i <- Start.Tfe$data_i
     data_i_vars <- Start.Tfe$data_i_vars
@@ -2011,7 +2098,8 @@ psfm <- function(formula,
     .ft <- .psfm_fill_out(out, opt, optHessian, model_name,
       unusable = .hessian_unusable(opt$hessian),
       lower = c(rep(.SFA_CONSTANTS$MIN_POSITIVE, 2), rep(-Inf, length(opt$par) - 2L)),
-      units = .units(like.tfe, length(opt$par)))
+      units = .units(like.tfe, length(opt$par))
+    )
     out <- .ft$out
     .sm <- .ft$sm
     results <- list(t(out), c(opt), End.Time, start_v, r_hat_m, exp_u_hat, model_name, formula, data, .out_row(out, "par"), .out_row(out, "st_err"), .out_row(out, "t-val"), call)
@@ -2031,7 +2119,8 @@ psfm <- function(formula,
   if (model_name == "TFE") {
     ## Greene's (2005) true fixed effects stochastic frontier.
     Start.Tfe <- start.tfe(formula_x, data, model_name, start_val, intercept, x_vars_vec, gamma, individual, N, y_var, n_x_vars,
-      inefdec_n = inefdec_n)
+      inefdec_n = inefdec_n
+    )
 
     out <- Start.Tfe$out
     start_v <- Start.Tfe$start_v
@@ -2187,7 +2276,8 @@ psfm <- function(formula,
     )
 
     .ft <- .psfm_fill_out(out, opt, optHessian, model_name,
-      unusable = .hessian_unusable(opt$hessian))
+      unusable = .hessian_unusable(opt$hessian)
+    )
     out <- .ft$out
     .sm <- .ft$sm
 
@@ -2263,9 +2353,11 @@ psfm <- function(formula,
 
     out <- matrix(0, nrow = 3, ncol = length(start_v))
     rownames(out) <- c("par", "st_err", "t-val")
-    .out_cols(out) <- c("sig_u2",
+    .out_cols(out) <- c(
+      "sig_u2",
       if (is.null(vhet)) "sig_v2" else paste0("Zv.", colnames(Zv)),
-      "mu", x_vars_vec, z_vars)
+      "mu", x_vars_vec, z_vars
+    )
 
 
     indiv <- noquote(as.vector(unique(data[, c(individual)])))
@@ -2326,7 +2418,8 @@ psfm <- function(formula,
         "reported at or near their starting values) and the efficiency ",
         "scores are not meaningful. Give the scaling function a ",
         "time-varying determinant, as y ~ x | z or scaling = ~ z.",
-        call. = FALSE)
+        call. = FALSE
+      )
     }
     .fd_T_first <- vapply(split(seq_len(N), t), `[`, 1L, 1L)
     like.fd <- function(x, per_obs = FALSE) {
@@ -2405,23 +2498,29 @@ psfm <- function(formula,
     }
 
     ## h = exp(z'delta) has no intercept, so u* carries the response's units.
-    like.fd <- .with_units(like.fd, c(.uy^2, if (is.null(vhet)) .uy^2 else .unit_z(Zv),
-      .uy, .ub, .unit_z(.Zu)))
+    like.fd <- .with_units(like.fd, c(
+      .uy^2, if (is.null(vhet)) .uy^2 else .unit_z(Zv),
+      .uy, .ub, .unit_z(.Zu)
+    ))
 
     ## Lower bounds.
     .fd_lower <- function(free) {
-      c(0.000001,
+      c(
+        0.000001,
         if (is.null(vhet)) 0.000001 else rep(free, n_zv_vars),
-        rep(-Inf, n_x_vars + 1), rep(-Inf, length(z_vars)))
+        rep(-Inf, n_x_vars + 1), rep(-Inf, length(z_vars))
+      )
     }
     .fd_lower_ps <- function(differ, start_v) {
-      c(.SFA_CONSTANTS$MIN_POSITIVE,
+      c(
+        .SFA_CONSTANTS$MIN_POSITIVE,
         if (is.null(vhet)) {
           .SFA_CONSTANTS$MIN_POSITIVE
         } else {
           start_v[1L + seq_len(n_zv_vars)] - differ
         },
-        start_v[-seq_len(1L + n_zv_vars)] - differ)
+        start_v[-seq_len(1L + n_zv_vars)] - differ
+      )
     }
 
     differ <- 2
@@ -2457,8 +2556,10 @@ psfm <- function(formula,
     .fd_fit <- .fd_pipeline(start_v)
     .fd_ms <- NULL
     if (.ms_k > 0L) {
-      .fd_ms <- .fd_multistart(.fd_fit, .fd_pipeline, like.fd, .ms_k, .fd_start0,
-        .Zu, n_zv_vars, n_x_vars)
+      .fd_ms <- .fd_multistart(
+        .fd_fit, .fd_pipeline, like.fd, .ms_k, .fd_start0,
+        .Zu, n_zv_vars, n_x_vars
+      )
       .fd_fit <- .fd_ms$fit
     }
     opt <- .fd_fit$opt
@@ -2527,7 +2628,8 @@ psfm <- function(formula,
       unusable = .hessian_unusable(opt$hessian),
       inverse = function(h, units) if (is.null(units)) qr.solve(h) else .solve_hessian(h, units),
       lower = .unit_box(.fd_lower(-Inf), opt$par, .units(like.fd, length(opt$par))),
-      units = .units(like.fd, length(opt$par)))
+      units = .units(like.fd, length(opt$par))
+    )
     out <- .ft$out
     .sm <- .ft$sm
     results <- list(t(out), c(opt), End.Time, start_v, model_name, formula, u_hat, h_hat, exp_u_hat, data, .out_row(out, "par"), .out_row(out, "st_err"), .out_row(out, "t-val"), call)
@@ -2550,8 +2652,10 @@ psfm <- function(formula,
       results$n_units <- N
     }
     if (!is.null(.fd_ms)) {
-      results$multistart <- list(starts = .fd_ms$starts, chosen = .fd_ms$chosen,
-        start_points = .fd_ms$start_points)
+      results$multistart <- list(
+        starts = .fd_ms$starts, chosen = .fd_ms$chosen,
+        start_points = .fd_ms$start_points
+      )
     }
     return(results)
   }
@@ -2787,7 +2891,9 @@ psfm <- function(formula,
         stop("psfm(model_name = \"", model_name, "\"): `start_val` needs ", n_par,
           " values (sigma_v, sigma_u, the ", K_pl, " frontier coefficients",
           if (n_decay) paste0(", ", paste(decay_names, collapse = ", ")), "), not ",
-          length(start_val), ".", call. = FALSE)
+          length(start_val), ".",
+          call. = FALSE
+        )
       }
       start_v <- as.numeric(start_val)
     }
@@ -2969,11 +3075,15 @@ psfm <- function(formula,
 
     ## Name-aligned for the same reason as GTRE_SEQ1 above.
     st_err <- if (is.na(beta_0_st)) {
-      c(gamma_uv_se, sigmaSq_uv_se, gamma_hr_se, sigmaSq_hr_se,
-        .expand_start_se(beta_se_named, colnames(out)[-c(1:4)]))
+      c(
+        gamma_uv_se, sigmaSq_uv_se, gamma_hr_se, sigmaSq_hr_se,
+        .expand_start_se(beta_se_named, colnames(out)[-c(1:4)])
+      )
     } else {
-      c(gamma_uv_se, sigmaSq_uv_se, gamma_hr_se, sigmaSq_hr_se, beta_0_se,
-        .expand_start_se(beta_se_named, colnames(out)[-c(1:5)]))
+      c(
+        gamma_uv_se, sigmaSq_uv_se, gamma_hr_se, sigmaSq_hr_se, beta_0_se,
+        .expand_start_se(beta_se_named, colnames(out)[-c(1:5)])
+      )
     }
     t_val <- start_v / st_err
     out[1, ] <- start_v
@@ -3068,16 +3178,21 @@ psfm <- function(formula,
 
 ## psfm(multistart =): 0 for off, else how many grid points to refit from.
 .fd_multistart_k <- function(multistart, model_name) {
-  if (isFALSE(multistart)) return(0L)
+  if (isFALSE(multistart)) {
+    return(0L)
+  }
   k <- if (isTRUE(multistart)) 3L else multistart
   if (!is.numeric(k) || length(k) != 1L || !is.finite(k) || k < 1 || k != round(k)) {
     stop("psfm(): multistart must be FALSE, TRUE (3 refits) or a positive whole number of refits.",
-      call. = FALSE)
+      call. = FALSE
+    )
   }
   if (!identical(model_name, "FD")) {
     stop("psfm(): multistart is available for model_name = \"FD\" only, whose likelihood ",
       "has the flat ridge in (sig_u2, mu, delta) it searches. It is not available for ",
-      "model_name = \"", model_name, "\".", call. = FALSE)
+      "model_name = \"", model_name, "\".",
+      call. = FALSE
+    )
   }
   as.integer(k)
 }
@@ -3093,21 +3208,27 @@ psfm <- function(formula,
   sdz[!is.finite(sdz) | sdz <= 0] <- 1
   steps <- c(-1, -0.3, 0.3, 1)
   d_hat <- par[i_d]
-  deltas <- unlist(lapply(seq_along(i_d), function(j) lapply(steps, function(c0) {
-    d <- d_hat
-    d[j] <- c0 / sdz[j]
-    d
-  })), recursive = FALSE)
+  deltas <- unlist(lapply(seq_along(i_d), function(j) {
+    lapply(steps, function(c0) {
+      d <- d_hat
+      d[j] <- c0 / sdz[j]
+      d
+    })
+  }), recursive = FALSE)
   if (length(i_d) > 1L && any(d_hat != 0)) {
     deltas <- c(deltas, lapply(c(-1, 0.5, 2), function(c0) c0 * d_hat))
   }
   pts <- list()
-  for (su2 in c(0.3, 1, 3) * s0) for (mu in c(-1, 0, 0.5) * sqrt(s0)) for (d in deltas) {
-    p <- par
-    p[1L] <- su2
-    p[i_mu] <- mu
-    p[i_d] <- d
-    pts[[length(pts) + 1L]] <- p
+  for (su2 in c(0.3, 1, 3) * s0) {
+    for (mu in c(-1, 0, 0.5) * sqrt(s0)) {
+      for (d in deltas) {
+        p <- par
+        p[1L] <- su2
+        p[i_mu] <- mu
+        p[i_d] <- d
+        pts[[length(pts) + 1L]] <- p
+      }
+    }
   }
   g <- vapply(pts, function(p) {
     v <- tryCatch(fn(p), error = function(e) NA_real_)
@@ -3128,9 +3249,13 @@ psfm <- function(formula,
     j <- which.min(val[-1L]) + 1L
     if (val[j] < val[1L] - 1e-6) b <- j
   }
-  starts <- data.frame(start = c("default", paste("grid", seq_along(sel))),
+  starts <- data.frame(
+    start = c("default", paste("grid", seq_along(sel))),
     grid_objective = c(NA_real_, g[sel]), objective = val,
-    convergence = as.integer(conv), chosen = seq_along(val) == b)
-  list(fit = if (b == 1L) fit0 else refits[[b - 1L]], starts = starts, chosen = b,
-    start_points = do.call(rbind, c(list(start0), pts[sel])))
+    convergence = as.integer(conv), chosen = seq_along(val) == b
+  )
+  list(
+    fit = if (b == 1L) fit0 else refits[[b - 1L]], starts = starts, chosen = b,
+    start_points = do.call(rbind, c(list(start0), pts[sel]))
+  )
 }

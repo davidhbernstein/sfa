@@ -3,7 +3,8 @@
 .ks_data <- function(n, seed, rho = 0.9, delta = 0, dgp = c("NHN", "NE")) {
   dgp <- match.arg(dgp)
   set.seed(seed)
-  x1 <- rnorm(n); x2 <- rnorm(n)
+  x1 <- rnorm(n)
+  x2 <- rnorm(n)
   z <- rho * x1 + sqrt(1 - rho^2) * rnorm(n)
   us <- if (dgp == "NHN") abs(rnorm(n, 0, 1)) else rexp(n, rate = 1)
   y <- 0.5 + 0.5 * x1 + 0.5 * x2 + rnorm(n, 0, 0.5) - exp(z * delta) * us
@@ -77,11 +78,14 @@ test_that("a wrong-skew fit is refused: there is no inefficiency to explain", {
   skip_on_cran()
   set.seed(15)
   n <- 400
-  x1 <- rnorm(n); x2 <- rnorm(n); z <- rnorm(n)
+  x1 <- rnorm(n)
+  x2 <- rnorm(n)
+  z <- rnorm(n)
   ## cost data read as production -> sigma_u collapses to the boundary
   y <- 0.5 + 0.5 * x1 + 0.5 * x2 + rnorm(n, 0, 0.5) + abs(rnorm(n, 0, 1))
   d <- data.frame(y, x1, x2, z)
-  f <- suppressWarnings(sfm(y ~ x1 + x2, model_name = "NHN", data = d,
+  f <- suppressWarnings(sfm(y ~ x1 + x2,
+    model_name = "NHN", data = d,
     keep_objective = TRUE
   ))
   skip_if_not(isTRUE(f$wrong_skew) || isTRUE(f$sigma_u_at_bound))
@@ -96,7 +100,8 @@ test_that("the first-step score matches an analytic half-normal score", {
   d <- .ks_data(800, 21, rho = 0.5)
   f <- sfm(y ~ x1 + x2, model_name = "NHN", data = d, keep_objective = TRUE)
   psi <- f$out[, "par"]
-  lam <- psi[["lambda"]]; sg <- psi[["sigma"]]
+  lam <- psi[["lambda"]]
+  sg <- psi[["sigma"]]
   X <- model.matrix(y ~ x1 + x2, d)
   eps <- as.numeric(d$y - X %*% psi[colnames(X)])
   zz <- -eps * lam / sg
@@ -130,11 +135,15 @@ test_that("uhet_test() refuses weighted, robust and moment-estimator fits", {
   d <- .rpdt_cs(500, 5)
   ## Constant weights without rescaling leave every estimate unchanged, and
   ## used to change the corrected statistic.
-  fw <- sfm(y ~ x1, model_name = "NHN", data = d, keep_objective = TRUE,
-    weights = rep(2, nrow(d)), wscale = FALSE)
+  fw <- sfm(y ~ x1,
+    model_name = "NHN", data = d, keep_objective = TRUE,
+    weights = rep(2, nrow(d)), wscale = FALSE
+  )
   expect_error(uhet_test(fw, ~z), "weights")
-  fr <- sfm(y ~ x1, model_name = "NHN", data = d, keep_objective = TRUE,
-    robust = "mdpd")
+  fr <- sfm(y ~ x1,
+    model_name = "NHN", data = d, keep_objective = TRUE,
+    robust = "mdpd"
+  )
   expect_error(uhet_test(fr, ~z), "robust divergence")
   fc <- sfm(y ~ x1, model_name = "NHN", data = d, estimator = "cols")
   expect_error(uhet_test(fc, ~z), "estimator = \"cols\"")

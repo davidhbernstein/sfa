@@ -100,7 +100,8 @@ test_that("selsfm recovers the parameters it was simulated from", {
 
 test_that("a cost frontier flips the sign of the inefficiency term", {
   dd <- sel_data(3, n = 1200, cost = TRUE)
-  fc <- sel_fit(d ~ z1 + z2, y ~ x1 + x2, dd, Nsim = 100, seed = 3,
+  fc <- sel_fit(d ~ z1 + z2, y ~ x1 + x2, dd,
+    Nsim = 100, seed = 3,
     inefdec = FALSE
   )
   expect_equal(fc$S, -1)

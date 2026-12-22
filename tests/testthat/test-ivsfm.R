@@ -24,7 +24,8 @@ iv_data <- function(seed, n = 800, rho = 0.6, su = 1.0, sv = 0.5,
 test_that("ivsfm returns a well-formed sfareg for each estimator", {
   d <- iv_data(1)
   for (mn in c("IVLIML", "IVCF", "C2SLS")) {
-    f <- ivsfm(y ~ x1 + x2, endogenous = ~x2, instruments = ~ w1 + w2,
+    f <- ivsfm(y ~ x1 + x2,
+      endogenous = ~x2, instruments = ~ w1 + w2,
       data = d, model_name = mn
     )
     expect_s3_class(f, "sfareg")
@@ -49,7 +50,8 @@ test_that("ivsfm returns a well-formed sfareg for each estimator", {
 test_that("the ML estimators report rho and keep it inside the unit interval", {
   d <- iv_data(2)
   for (mn in c("IVLIML", "IVCF")) {
-    f <- ivsfm(y ~ x1 + x2, endogenous = ~x2, instruments = ~ w1 + w2,
+    f <- ivsfm(y ~ x1 + x2,
+      endogenous = ~x2, instruments = ~ w1 + w2,
       data = d, model_name = mn
     )
     expect_true("rho_x2" %in% rownames(f$out))
@@ -61,7 +63,8 @@ test_that("the ML estimators report rho and keep it inside the unit interval", {
     expect_lt(f$sigma_c, f$out["sigma_v", "par"] + 1e-8)
   }
   ## C2SLS never models the correlation it corrects for, so it reports none.
-  fc <- ivsfm(y ~ x1 + x2, endogenous = ~x2, instruments = ~ w1 + w2,
+  fc <- ivsfm(y ~ x1 + x2,
+    endogenous = ~x2, instruments = ~ w1 + w2,
     data = d, model_name = "C2SLS"
   )
   expect_false("rho_x2" %in% rownames(fc$out))
@@ -73,7 +76,8 @@ test_that("ivsfm removes the endogeneity bias an uncorrected fit carries", {
   naive <- sfm(y ~ x1 + x2, model_name = "NHN", data = d)
   b_naive <- naive$out[, "par"][["x2"]]
 
-  f <- ivsfm(y ~ x1 + x2, endogenous = ~x2, instruments = ~ w1 + w2,
+  f <- ivsfm(y ~ x1 + x2,
+    endogenous = ~x2, instruments = ~ w1 + w2,
     data = d, model_name = "IVLIML"
   )
   b_iv <- f$out["x2", "par"]
@@ -89,7 +93,8 @@ test_that("ivsfm removes the endogeneity bias an uncorrected fit carries", {
 
 test_that("environmental variables give the 2017 model and recover delta", {
   d <- iv_data(3, n = 2000, with_q = TRUE)
-  f <- ivsfm(y ~ x1 + x2, endogenous = ~x2, instruments = ~ w1 + w2,
+  f <- ivsfm(y ~ x1 + x2,
+    endogenous = ~x2, instruments = ~ w1 + w2,
     uhet = ~q, data = d, model_name = "IVLIML"
   )
   expect_true("delta_q" %in% rownames(f$out))
@@ -98,7 +103,8 @@ test_that("environmental variables give the 2017 model and recover delta", {
   expect_equal(unname(f$out["x2", "par"]), -0.6, tolerance = 0.12)
 
   ## Without uhet the same data is fitted by the 2016 model, which has no delta.
-  g <- ivsfm(y ~ x1 + x2, endogenous = ~x2, instruments = ~ w1 + w2,
+  g <- ivsfm(y ~ x1 + x2,
+    endogenous = ~x2, instruments = ~ w1 + w2,
     data = d, model_name = "IVLIML"
   )
   expect_false(any(grepl("^delta", rownames(g$out))))
@@ -107,7 +113,8 @@ test_that("environmental variables give the 2017 model and recover delta", {
 
 test_that("a cost frontier flips the sign of the inefficiency term", {
   d <- iv_data(4, n = 1500, cost = TRUE)
-  fc <- ivsfm(y ~ x1 + x2, endogenous = ~x2, instruments = ~ w1 + w2,
+  fc <- ivsfm(y ~ x1 + x2,
+    endogenous = ~x2, instruments = ~ w1 + w2,
     data = d, model_name = "IVLIML", inefdec = FALSE
   )
   expect_equal(fc$S, -1)
@@ -120,7 +127,8 @@ test_that("C2SLS refuses uhet rather than ignoring it", {
   ## return the same fit, jlms included, as without it, with no delta_ rows.
   d <- iv_data(3, n = 600, with_q = TRUE)
   expect_error(
-    ivsfm(y ~ x1 + x2, endogenous = ~x2, instruments = ~ w1 + w2,
+    ivsfm(y ~ x1 + x2,
+      endogenous = ~x2, instruments = ~ w1 + w2,
       uhet = ~q, data = d, model_name = "C2SLS"
     ),
     "uhet"
@@ -129,7 +137,8 @@ test_that("C2SLS refuses uhet rather than ignoring it", {
 
 test_that("C2SLS is moment-based, so it reports no likelihood", {
   d <- iv_data(5)
-  f <- ivsfm(y ~ x1 + x2, endogenous = ~x2, instruments = ~ w1 + w2,
+  f <- ivsfm(y ~ x1 + x2,
+    endogenous = ~x2, instruments = ~ w1 + w2,
     data = d, model_name = "C2SLS"
   )
   ## Same footing as GTRE_SEQ1/GTRE_SEQ2: no $opt, so logLik() is NA with a
@@ -145,7 +154,8 @@ test_that("the 2SLS residual uses the actual endogenous regressor", {
   ## sigma_u. Verified by reconstructing both and checking which one the fit
   ## reproduces.
   d <- iv_data(6, n = 1200)
-  f <- ivsfm(y ~ x1 + x2, endogenous = ~x2, instruments = ~ w1 + w2,
+  f <- ivsfm(y ~ x1 + x2,
+    endogenous = ~x2, instruments = ~ w1 + w2,
     data = d, model_name = "C2SLS"
   )
   X <- model.matrix(~ x1 + x2, d)
@@ -202,10 +212,12 @@ test_that("ivsfm rejects malformed calls", {
 
 test_that("IVLIML and IVCF agree closely but are not the same estimator", {
   d <- iv_data(9, n = 1500)
-  a <- ivsfm(y ~ x1 + x2, endogenous = ~x2, instruments = ~ w1 + w2,
+  a <- ivsfm(y ~ x1 + x2,
+    endogenous = ~x2, instruments = ~ w1 + w2,
     data = d, model_name = "IVLIML"
   )
-  b <- ivsfm(y ~ x1 + x2, endogenous = ~x2, instruments = ~ w1 + w2,
+  b <- ivsfm(y ~ x1 + x2,
+    endogenous = ~x2, instruments = ~ w1 + w2,
     data = d, model_name = "IVCF"
   )
   ## Both are consistent, so they should land close together...
@@ -230,7 +242,9 @@ test_that("IVLIML and IVCF agree closely but are not the same estimator", {
 hou_data <- function(seed, rho, NN = 100L, TT = 20L) {
   set.seed(10000L * as.integer(100 * rho) + seed)
   n <- NN * TT
-  x1 <- rnorm(n); z <- rnorm(n); eps <- rnorm(n)
+  x1 <- rnorm(n)
+  z <- rnorm(n)
+  eps <- rnorm(n)
   x2 <- z + eps
   v <- rho * eps + sqrt(1 - rho^2) * rnorm(n)
   u <- rep(abs(rnorm(NN)), each = TT)
@@ -241,7 +255,8 @@ test_that("IVLIML does not walk into the rho = -10/sqrt(101) corner", {
   rho_bound <- -10 / sqrt(101)
   for (s in c(6L, 25L)) {
     d <- hou_data(s, 0.8)
-    f <- ivsfm(y ~ 0 + x1 + x2, endogenous = ~x2, instruments = ~z,
+    f <- ivsfm(y ~ 0 + x1 + x2,
+      endogenous = ~x2, instruments = ~z,
       data = d, model_name = "IVLIML"
     )
     p <- f$out[, "par"]
@@ -262,7 +277,8 @@ test_that("ivsfm() reports rho with the right sign for a cost frontier", {
   expect_gt(fc$rho, 0.4)
   ## The mirror: -y on the production data is a cost frontier with noise -v,
   ## so rho flips and nothing else changes.
-  dm <- d; dm$y <- -d$y
+  dm <- d
+  dm$y <- -d$y
   fm <- ivsfm(y ~ x1 + x2, ~x2, ~w1, data = dm, model_name = "IVCF", inefdec = FALSE)
   expect_equal(fm$rho, -fp$rho, tolerance = 1e-4)
   expect_equal(fm$opt$value, fp$opt$value, tolerance = 1e-8)
@@ -287,25 +303,33 @@ test_that("ivsfm() accepts a transformed endogenous regressor", {
   d <- .rp3d_iv()
   d$ex2 <- exp(d$x2)
   f0 <- ivsfm(y ~ x1 + x2, ~x2, ~w1, data = d, model_name = "IVCF")
-  f1 <- ivsfm(y ~ x1 + log(ex2), ~log(ex2), ~w1, data = d, model_name = "IVCF")
+  f1 <- ivsfm(y ~ x1 + log(ex2), ~ log(ex2), ~w1, data = d, model_name = "IVCF")
   expect_equal(unname(f1$coefficients), unname(f0$coefficients), tolerance = 1e-4)
   expect_true("rho_log(ex2)" %in% names(f1$coefficients))
   expect_identical(rownames(f1$vcov_rho), "rho_log(ex2)")
   ## Declared untransformed, it does not match the frontier term.
-  expect_error(ivsfm(y ~ x1 + log(ex2), ~ex2, ~w1, data = d, model_name = "IVCF"),
-    "appear in neither the frontier")
+  expect_error(
+    ivsfm(y ~ x1 + log(ex2), ~ex2, ~w1, data = d, model_name = "IVCF"),
+    "appear in neither the frontier"
+  )
 })
 
 test_that("ivsfm() refuses a frontier term that hides an endogenous variable", {
   d <- .rp3d_iv()
   ## I(x2^2) used to be kept as an exogenous regressor and instrument.
-  expect_error(ivsfm(y ~ x1 + x2 + I(x2^2), ~x2, ~w1, data = d, model_name = "IVCF"),
-    "I\\(x2\\^2\\)")
-  expect_error(ivsfm(y ~ x1 * x2, ~x2, ~w1, data = d, model_name = "IVCF"),
-    "x1:x2")
+  expect_error(
+    ivsfm(y ~ x1 + x2 + I(x2^2), ~x2, ~w1, data = d, model_name = "IVCF"),
+    "I\\(x2\\^2\\)"
+  )
+  expect_error(
+    ivsfm(y ~ x1 * x2, ~x2, ~w1, data = d, model_name = "IVCF"),
+    "x1:x2"
+  )
   ## Listed as endogenous, with enough instruments, it fits.
-  f <- ivsfm(y ~ x1 + x2 + I(x2^2), ~x2 + I(x2^2), ~w1 + I(w1^2), data = d,
-    model_name = "IVCF")
+  f <- ivsfm(y ~ x1 + x2 + I(x2^2), ~ x2 + I(x2^2), ~ w1 + I(w1^2),
+    data = d,
+    model_name = "IVCF"
+  )
   expect_true(all(c("rho_x2", "rho_I(x2^2)") %in% names(f$coefficients)))
 })
 
@@ -317,7 +341,9 @@ test_that("ivsfm(): an exogenous uhet variable is an instrument in the reduced f
   ## biased (delta 0.71 against a true 0.5 at n = 5000).
   set.seed(8)
   n <- 1500
-  x1 <- rnorm(n); w <- rnorm(n); q1 <- rnorm(n)
+  x1 <- rnorm(n)
+  w <- rnorm(n)
+  q1 <- rnorm(n)
   xi <- rnorm(n)
   v <- 0.3 * (0.6 * xi + 0.8 * rnorm(n))
   x2 <- 0.5 * w + 1.0 * q1 + 0.3 * x1 + xi
@@ -327,8 +353,10 @@ test_that("ivsfm(): an exogenous uhet variable is an instrument in the reduced f
   f <- ivsfm(y ~ x1 + x2, ~x2, ~w, data = d, uhet = ~q1, model_name = "IVCF")
   ## Listing q1 among the instruments as well changes nothing: it is already
   ## there.
-  g <- ivsfm(y ~ x1 + x2, ~x2, ~ w + q1, data = d, uhet = ~q1,
-    model_name = "IVCF")
+  g <- ivsfm(y ~ x1 + x2, ~x2, ~ w + q1,
+    data = d, uhet = ~q1,
+    model_name = "IVCF"
+  )
   expect_equal(coef(f), coef(g), tolerance = 1e-6)
   expect_equal(nrow(f$Pi), 4L) # intercept, x1, q1, w
   expect_equal(unname(coef(f)["delta_q1"]), 0.5, tolerance = 0.15)
