@@ -1,7 +1,10 @@
 ## Cross-sectional data generator.
-data_gen_cs <- function(N, rand, sig_u, sig_v, cons, beta1, beta2, a, mu, sig_w = sig_u,
-                        shape_g = 2, m_nak = 1, mu_ln = -0.5, k_w = 1.5,
-                        lam_tsl = 1.5) {
+data_gen_cs <- function(
+  N, rand, sig_u, sig_v, cons, beta1, beta2, a, mu,
+  sig_w = sig_u,
+  shape_g = 2, m_nak = 1, mu_ln = -0.5, k_w = 1.5,
+  lam_tsl = 1.5
+) {
   if (!is.null(rand)) {
     .rng_state <- .rng_snapshot()
     on.exit(.rng_restore(.rng_state), add = TRUE)
@@ -21,7 +24,8 @@ data_gen_cs <- function(N, rand, sig_u, sig_v, cons, beta1, beta2, a, mu, sig_w 
 
   ## NHN with Z -- targets sfm(model_name="NHN_Z", formula = y_pcs_z~x1+x2|z).
   z <- runif(n, 1, 2)
-  uz <- abs(rnorm(n, 0, exp(0.9 + 0.6 * z))) ## u_it half-normal error term with z var and cons
+  ## u_it half-normal error term with z var and cons
+  uz <- abs(rnorm(n, 0, exp(0.9 + 0.6 * z)))
 
   ## Normal exponential -- targets sfm(model_name="NE").
   phi <- 1 / sig_u
@@ -50,12 +54,14 @@ data_gen_cs <- function(N, rand, sig_u, sig_v, cons, beta1, beta2, a, mu, sig_w 
 
   ## Homoskedastic two-tier, exponential -- targets ttsfm(model_name="TTNE")
   ## and ttsfm(model_name="TTNLS"), formula = y_ttne~x1+x2 (no pipes).
-  w_tt <- rexp(n, rate = 1 / sig_w) ## w_it exponential, second one-sided component
+  ## w_it exponential, second one-sided component
+  w_tt <- rexp(n, rate = 1 / sig_w)
   y_ttne <- cons + beta1 * x1 + beta2 * x2 + v + w_tt - u_e
 
   ## Homoskedastic two-tier, half-normal -- targets
   ## ttsfm(model_name="TTHN"), formula = y_tthn~x1+x2 (no pipes).
-  w_tt_hn <- abs(rnorm(n, 0, sig_w)) ## w_it half-normal, second one-sided component
+  ## w_it half-normal, second one-sided component
+  w_tt_hn <- abs(rnorm(n, 0, sig_w))
   y_tthn <- cons + beta1 * x1 + beta2 * x2 + v + w_tt_hn - u
 
   ## Heteroskedastic (z/zp) two-tier, half-normal -- targets
@@ -87,7 +93,7 @@ data_gen_cs <- function(N, rand, sig_u, sig_v, cons, beta1, beta2, a, mu, sig_w 
   y_pcs_c <- cons + beta1 * x1 + beta2 * x2 + v_c - u_c
   y_pcs_u <- cons + beta1 * x1 + beta2 * x2 + v - u_u
 
-  ## Normal + Cauchy - half-normal
+  ## Normal plus Cauchy noise, minus half-normal inefficiency.
   y_pcs_w <- cons + beta1 * x1 + beta2 * x2 + v + v_c - u
 
   ## The five distributions below are drawn HERE, after every pre-existing
@@ -119,8 +125,9 @@ data_gen_cs <- function(N, rand, sig_u, sig_v, cons, beta1, beta2, a, mu, sig_w 
   ## Normal Weibull -- targets sfm(model_name="NW").
   u_w <- rweibull(n, shape = k_w, scale = sig_u)
 
-  ## Outcomes for the five distributions added above. Each pairs with exactly one
-  ## model_name -- see DATA_GENERATION_REFERENCE.md for the true-value triples.
+  ## Outcomes for the five distributions added above. Each pairs with exactly
+  ## one model_name -- see DATA_GENERATION_REFERENCE.md for the true-value
+  ## triples.
   y_pcs_g <- cons + beta1 * x1 + beta2 * x2 + v - u_g ## NG
   y_pcs_nak <- cons + beta1 * x1 + beta2 * x2 + v - u_nak ## NNAK
   y_pcs_tsl <- cons + beta1 * x1 + beta2 * x2 + v - u_tsl ## TSL
@@ -149,16 +156,20 @@ data_gen_cs <- function(N, rand, sig_u, sig_v, cons, beta1, beta2, a, mu, sig_w 
     uz_e, y_pcs_ez,
     w_tt, y_ttne, w_tt_hn, y_tthn, zp, wz_hn, y_tthn_z,
     eff_ind, y_zisf, prob_z_true, eff_ind_z, y_zisf_z,
-    u_g, y_pcs_g, u_nak, y_pcs_nak, u_tsl, y_pcs_tsl, u_ge, y_pcs_ge, u_ln, y_pcs_ln, u_w, y_pcs_wb,
+    u_g, y_pcs_g, u_nak, y_pcs_nak, u_tsl, y_pcs_tsl, u_ge, y_pcs_ge, u_ln,
+    y_pcs_ln, u_w, y_pcs_wb,
     lam_st, u_st, v_st, y_pcs_st, v_thn, u_thn, y_pcs_thn, u_r, y_pcs_r
   ))
   colnames(data_trial) <- c(
-    "name", "cons", "x1", "x2", "u", "uz", "v", "u_t", "v_t", "u_c", "v_c", "u_e", "u_u", "u_tn",
-    "y_pcs", "y_pcs_t", "y_pcs_e", "y_pcs_c", "y_pcs_u", "y_pcs_z", "y_pcs_w", "y_pcs_tn", "z",
+    "name", "cons", "x1", "x2", "u", "uz", "v", "u_t", "v_t", "u_c", "v_c",
+    "u_e", "u_u", "u_tn",
+    "y_pcs", "y_pcs_t", "y_pcs_e", "y_pcs_c", "y_pcs_u", "y_pcs_z", "y_pcs_w",
+    "y_pcs_tn", "z",
     "uz_e", "y_pcs_ez",
     "w_tt", "y_ttne", "w_tt_hn", "y_tthn", "zp", "wz_hn", "y_tthn_z",
     "eff_ind", "y_zisf", "prob_z_true", "eff_ind_z", "y_zisf_z",
-    "u_g", "y_pcs_g", "u_nak", "y_pcs_nak", "u_tsl", "y_pcs_tsl", "u_ge", "y_pcs_ge",
+    "u_g", "y_pcs_g", "u_nak", "y_pcs_nak", "u_tsl", "y_pcs_tsl", "u_ge",
+    "y_pcs_ge",
     "u_ln", "y_pcs_ln", "u_w", "y_pcs_wb",
     "lam_st", "u_st", "v_st", "y_pcs_st", "v_thn", "u_thn", "y_pcs_thn",
     "u_r", "y_pcs_r"
@@ -166,5 +177,5 @@ data_gen_cs <- function(N, rand, sig_u, sig_v, cons, beta1, beta2, a, mu, sig_w 
 
   data_rand <- data.frame(data_trial)
   data_rand$con <- 1
-  return(data_rand)
+  data_rand
 }

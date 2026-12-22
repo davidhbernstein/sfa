@@ -6,7 +6,10 @@
   if (is.null(f)) {
     return(matrix(1, nrow = n, ncol = 1L, dimnames = list(NULL, "(Intercept)")))
   }
-  tt <- tryCatch(stats::delete.response(stats::terms(stats::as.formula(f), data = data)),
+  tt <- tryCatch(
+    stats::delete.response(stats::terms(stats::as.formula(f),
+      data = data
+    )),
     error = function(e) {
       stop(caller, "(): `", label, "` could not be interpreted as a formula: ",
         conditionMessage(e),
@@ -67,7 +70,14 @@
     if (m3 < 0) (m3 / k)^(1 / 3) else NA_real_
   }
   if (!is.finite(s_u) || s_u <= 0) s_u <- 0.5 * sd_e
-  v_share <- if (identical(family, "exponential")) s_u^2 else (1 - 2 / pi) * s_u^2
+  v_share <- if (identical(
+    family,
+    "exponential"
+  )) {
+    s_u^2
+  } else {
+    (1 - 2 / pi) * s_u^2
+  }
   s_v <- sqrt(max(m2 - v_share, 0.1 * m2))
   e_u <- if (identical(family, "exponential")) s_u else s_u * sqrt(2 / pi)
   list(sigma_u = s_u, sigma_v = s_v, E_u = e_u)
@@ -154,7 +164,9 @@
     ## overflows to a non-finite value that aborts the fit outright.
     ll[!is.finite(ll)] <- -1e12 / n
     if (!is.null(wts)) ll <- wts * ll
-    if (isTRUE(per_obs)) return(ll)
+    if (isTRUE(per_obs)) {
+      return(ll)
+    }
     v <- -sum(ll)
     if (is.finite(v)) v else 1e12
   }
@@ -210,13 +222,16 @@
   }
 
   uy <- .unit_of(stats::sd(e0))
-  units <- c(.unit_beta(X, uy), .unit_z(Zv), .unit_z(Zu),
-    if (n_m > 0L) uy * .unit_z(Zmu), if (n_s > 0L) .unit_z(Zs))
+  units <- c(
+    .unit_beta(X, uy), .unit_z(Zv), .unit_z(Zu),
+    if (n_m > 0L) uy * .unit_z(Zmu), if (n_s > 0L) .unit_z(Zs)
+  )
   nll <- .with_units(nll, units)
 
-  Start.Time <- start.time()
+  start_time <- .start_time()
   fit1 <- tryCatch(
-    suppressWarnings(.nlminb_u(start_v, nll, units = .units(nll, length(start_v)),
+    suppressWarnings(.nlminb_u(start_v, nll,
+      units = .units(nll, length(start_v)),
       control = list(iter.max = maxit.nlminb, trace = if (verbose) 10L else 0L)
     )),
     error = function(e) NULL
@@ -241,16 +256,19 @@
       call. = FALSE
     )
   }
-  End.Time <- end.time(Start.Time)
+  end_time <- .end_time(start_time)
   names(opt$par) <- nms
 
   st_err <- rep(NA_real_, length(opt$par))
   if (isTRUE(optHessian) && !is.null(opt$hessian)) {
-    vc <- tryCatch(suppressWarnings(.solve_hessian(opt$hessian)), error = function(e) NULL)
+    vc <- tryCatch(suppressWarnings(.solve_hessian(opt$hessian)),
+      error = function(e) NULL
+    )
     if (!is.null(vc)) st_err <- suppressWarnings(.sfa_se_from_var(diag(vc)))
   }
 
-  out <- matrix(NA_real_, nrow = 3L, ncol = length(opt$par),
+  out <- matrix(NA_real_,
+    nrow = 3L, ncol = length(opt$par),
     dimnames = list(c("par", "st_err", "t-val"), nms)
   )
   out[1, ] <- opt$par
@@ -262,7 +280,7 @@
   sig_star <- rep_len(post$sigma_star, length(post$mu_star))
 
   list(
-    out = out, opt = opt, start_v = start_v, total_time = End.Time,
+    out = out, opt = opt, start_v = start_v, total_time = end_time,
     objective = nll, n_blocks = c(beta = n_b, v = n_v, u = n_u, mu = n_m),
     exp_u_hat = .te_battese_coelli(post$mu_star, sig_star),
     u_hat = .jlms_u(post$mu_star, sig_star),

@@ -8,8 +8,10 @@
 ## names, and PL80_MVTN stored `out` untransposed.
 
 .cf_panel <- function(seed = 21, N = 40, t = 5) {
-  as.data.frame(data_gen_p(t = t, N = N, rand = seed, sig_u = 1, sig_v = 0.3,
-    sig_r = 0.2, sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5))
+  as.data.frame(data_gen_p(
+    t = t, N = N, rand = seed, sig_u = 1, sig_v = 0.3,
+    sig_r = 0.2, sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5
+  ))
 }
 
 .cf_check <- function(fit, N, label) {
@@ -74,7 +76,9 @@
   Hi <- .sfa_solve_equilibrated(fit$opt$hessian)
   if (!is.null(Hi)) {
     expect_equal(unname(suppressWarnings(bread.sfareg(fit))),
-      unname(Hi * N), tolerance = 1e-8, info = label)
+      unname(Hi * N),
+      tolerance = 1e-8, info = label
+    )
     if (same_scale) {
       ## bread() and vcov() NO LONGER AGREE EVERYWHERE, by design. vcov()'s
       ## default path withholds a parameter's row and column wherever the fit
@@ -86,41 +90,53 @@
       ok <- is.finite(V)
       if (any(ok)) {
         expect_equal(unname(suppressWarnings(bread.sfareg(fit)))[ok],
-          unname(V)[ok], tolerance = 1e-8, info = label)
+          unname(V)[ok],
+          tolerance = 1e-8, info = label
+        )
       }
     }
   } else if (same_scale) {
     ## vcov() warns here too, for the same reason and by design.
     expect_equal(unname(suppressWarnings(bread.sfareg(fit))),
-      unname(suppressWarnings(stats::vcov(fit)) * N), tolerance = 1e-8,
-      info = paste(label, "(singular Hessian, documented fallback)"))
+      unname(suppressWarnings(stats::vcov(fit)) * N),
+      tolerance = 1e-8,
+      info = paste(label, "(singular Hessian, documented fallback)")
+    )
   } else {
     expect_error(bread.sfareg(fit), "no invertible Hessian", info = label)
   }
   invisible(foc)
 }
 
-test_that("the closed-form time-decay panel models retain per-firm contributions", {
+test_that(paste0(
+  "the closed-form time-decay panel models retain per-firm ",
+  "contributions"
+), {
   skip_on_cran()
   d <- .cf_panel()
   asserted <- logical(0)
   for (m in c("PL80", "BC92", "K1990", "K1990modified")) {
-    fit <- suppressWarnings(psfm(y_bc92 ~ x1 + x2, model_name = m, data = d,
-      individual = "name", time = "year", keep_objective = TRUE))
+    fit <- suppressWarnings(psfm(y_bc92 ~ x1 + x2,
+      model_name = m, data = d,
+      individual = "name", time = "year", keep_objective = TRUE
+    ))
     asserted <- c(asserted, .cf_check(fit, 40L, m))
   }
   ## Teeth. The boundary exemption in .cf_check() is correct but it must not
   ## be able to skip EVERY model and leave a test that asserts nothing about
   ## the first-order conditions.
   expect_true(any(asserted),
-    info = "no closed-form model exercised the FOC assertion")
+    info = "no closed-form model exercised the FOC assertion"
+  )
 })
 
 test_that("PL80's vcov() is on the REPORTED scale, not the estimation scale", {
   skip_on_cran()
   d <- .cf_panel()
-  fit <- suppressWarnings(psfm(y_bc92 ~ x1 + x2, model_name = "PL80", data = d,
-    individual = "name", time = "year", keep_objective = TRUE))
+  fit <- suppressWarnings(psfm(y_bc92 ~ x1 + x2,
+    model_name = "PL80", data = d,
+    individual = "name", time = "year", keep_objective = TRUE
+  ))
 
   ## This model ESTIMATES (sigma_v, sigma_u, beta) and REPORTS
   ## (beta, sigmaSq, gamma) -- a permutation as well as a transformation.
@@ -129,8 +145,10 @@ test_that("PL80's vcov() is on the REPORTED scale, not the estimation scale", {
   ## Var(sigma_v). The Jacobian is stored on the fit precisely to stop that.
   expect_false(is.null(fit$par_scale))
   expect_true(is.matrix(fit$par_scale))
-  expect_equal(dim(fit$par_scale),
-    c(length(fit$coefficients), length(fit$opt$par)))
+  expect_equal(
+    dim(fit$par_scale),
+    c(length(fit$coefficients), length(fit$opt$par))
+  )
 
   V <- stats::vcov(fit)
   expect_identical(colnames(V), names(fit$coefficients))
@@ -147,14 +165,17 @@ test_that("PL80's vcov() is on the REPORTED scale, not the estimation scale", {
   ci <- stats::confint(fit)
   expect_equal(unname(ci[, 1]),
     unname(fit$coefficients - stats::qnorm(0.975) * fit$std.errors),
-    tolerance = 1e-6)
+    tolerance = 1e-6
+  )
 })
 
 test_that("BHHH and Hessian standard errors agree on the slopes", {
   skip_on_cran()
   d <- .cf_panel()
-  fit <- suppressWarnings(psfm(y_bc92 ~ x1 + x2, model_name = "PL80", data = d,
-    individual = "name", time = "year", keep_objective = TRUE))
+  fit <- suppressWarnings(psfm(y_bc92 ~ x1 + x2,
+    model_name = "PL80", data = d,
+    individual = "name", time = "year", keep_objective = TRUE
+  ))
   vb <- sqrt(diag(stats::vcov(fit, type = "bhhh")))
   expect_identical(names(vb), names(fit$coefficients))
   ## Only the slopes. The variance parameters of a time-invariant panel model
@@ -172,8 +193,10 @@ test_that("PL80_MVTN stores out as p x 3 like every other entry point", {
   ## bound, where the score does not vanish and .cf_check()'s first-order
   ## condition does not apply.
   d <- .cf_panel(seed = 5, N = 60, t = 4)
-  fit <- suppressWarnings(psfm(y_pl_mvtn ~ x1 + x2, model_name = "PL80_MVTN",
-    data = d, individual = "name", keep_objective = TRUE))
+  fit <- suppressWarnings(psfm(y_pl_mvtn ~ x1 + x2,
+    model_name = "PL80_MVTN",
+    data = d, individual = "name", keep_objective = TRUE
+  ))
   ## Was 3 x p, so the documented fit$out[, "par"] failed with "subscript out
   ## of bounds" on this model alone.
   expect_equal(dim(fit$out), c(length(fit$coefficients), 3L))
@@ -193,8 +216,10 @@ test_that("PL80_MVTN reaches a maximum rather than stopping short of one", {
   ## improved by perturbing one parameter at a time.
   for (N in c(40L, 60L)) {
     d <- .cf_panel(seed = 5, N = N, t = 4)
-    fit <- suppressWarnings(psfm(y_pl_mvtn ~ x1 + x2, model_name = "PL80_MVTN",
-      data = d, individual = "name", keep_objective = TRUE))
+    fit <- suppressWarnings(psfm(y_pl_mvtn ~ x1 + x2,
+      model_name = "PL80_MVTN",
+      data = d, individual = "name", keep_objective = TRUE
+    ))
     par <- fit$opt$par
     v0 <- fit$objective(par)
     lower <- c(1e-3, 1e-3, -1 / (4 - 1) + 0.02, rep(-Inf, length(par) - 3))
@@ -217,12 +242,16 @@ test_that("PL80_MVTN reaches a maximum rather than stopping short of one", {
 test_that("TFE_WMLE and FD retain per-firm contributions", {
   skip_on_cran()
   d <- .cf_panel()
-  fit <- suppressWarnings(psfm(y_tfe ~ x1 + x2, model_name = "TFE_WMLE",
-    data = d, individual = "name", time = "year", keep_objective = TRUE))
+  fit <- suppressWarnings(psfm(y_tfe ~ x1 + x2,
+    model_name = "TFE_WMLE",
+    data = d, individual = "name", time = "year", keep_objective = TRUE
+  ))
   .cf_check(fit, 40L, "TFE_WMLE")
 
-  fd <- suppressWarnings(psfm(y_fd ~ x1 + x2 | z_gtre, model_name = "FD",
-    data = d, individual = "name", time = "year", keep_objective = TRUE))
+  fd <- suppressWarnings(psfm(y_fd ~ x1 + x2 | z_gtre,
+    model_name = "FD",
+    data = d, individual = "name", time = "year", keep_objective = TRUE
+  ))
   .cf_check(fd, 40L, "FD")
 
   ## FD's Hessian is routinely indefinite, so several of its printed standard
@@ -238,20 +267,29 @@ test_that("GTRE_FML retains per-firm contributions", {
   ## zero boundary the numerical score is meaningless, because perturbing it
   ## downwards leaves the admissible region and hits the likelihood penalty --
   ## that is a property of the boundary, not of the score code.
-  d <- as.data.frame(data_gen_p(t = 5, N = 40, rand = 3, sig_u = 0.8,
-    sig_v = 0.4, sig_r = 0.7, sig_h = 0.6, cons = 1, beta1 = 0.5, beta2 = 0.5))
-  fit <- suppressWarnings(psfm(y_gtre ~ x1 + x2, model_name = "GTRE_FML",
-    data = d, individual = "name", keep_objective = TRUE))
+  d <- as.data.frame(data_gen_p(
+    t = 5, N = 40, rand = 3, sig_u = 0.8,
+    sig_v = 0.4, sig_r = 0.7, sig_h = 0.6, cons = 1, beta1 = 0.5, beta2 = 0.5
+  ))
+  fit <- suppressWarnings(psfm(y_gtre ~ x1 + x2,
+    model_name = "GTRE_FML",
+    data = d, individual = "name", keep_objective = TRUE
+  ))
   skip_if(isTRUE(fit$sigma_r_at_bound), "sigr collapsed in this sample")
   .cf_check(fit, 40L, "GTRE_FML")
 })
 
-test_that("clustered standard errors now work for the closed-form panel models", {
+test_that(paste0(
+  "clustered standard errors now work for the closed-form ",
+  "panel models"
+), {
   skip_on_cran()
   skip_if_not_installed("sandwich")
   d <- .cf_panel()
-  fit <- suppressWarnings(psfm(y_bc92 ~ x1 + x2, model_name = "PL80", data = d,
-    individual = "name", time = "year", keep_objective = TRUE))
+  fit <- suppressWarnings(psfm(y_bc92 ~ x1 + x2,
+    model_name = "PL80", data = d,
+    individual = "name", time = "year", keep_objective = TRUE
+  ))
   ## Contributions are per firm, so the cluster variable is one entry per
   ## FIRM, in firm order -- a coarser grouping such as a region.
   set.seed(4)

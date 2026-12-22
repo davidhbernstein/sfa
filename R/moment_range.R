@@ -30,11 +30,16 @@
       g2 <- 8 * (pi - 3) / (pi - 2)^2
       list(g1min = g1, g1max = g1, g2min = g2, g2max = g2, fixed = TRUE)
     },
-    exponential = list(g1min = 2, g1max = 2, g2min = 6, g2max = 6, fixed = TRUE),
+    exponential = list(
+      g1min = 2, g1max = 2, g2min = 6, g2max = 6,
+      fixed = TRUE
+    ),
     genexponential = {
       g <- .MR_GENEXP
-      list(g1min = g[["g1"]], g1max = g[["g1"]],
-           g2min = g[["g2"]], g2max = g[["g2"]], fixed = TRUE)
+      list(
+        g1min = g[["g1"]], g1max = g[["g1"]],
+        g2min = g[["g2"]], g2max = g[["g2"]], fixed = TRUE
+      )
     },
     truncatednormal = list(
       g1min = 0, g1max = 2,
@@ -98,8 +103,10 @@
     ## because the attainable range below is for the residuals as they stand.
     prod <- .sfa_inefdec(object)
     if (is.null(object$epsilon_hat) && isFALSE(prod)) e <- -e
-    list(e = as.numeric(e), name = deparse(object$call$formula),
-         production = prod)
+    list(
+      e = as.numeric(e), name = deparse(object$call$formula),
+      production = prod
+    )
   } else if (is.numeric(object)) {
     list(e = as.numeric(object), name = nm, production = NA)
   } else {
@@ -111,10 +118,15 @@
 }
 
 moment_range <- function(object = NULL,
-                         noise = c("normal", "logistic", "laplace", "uniform", "t"),
-                         inefficiency = c("halfnormal", "exponential",
-                                          "genexponential", "truncatednormal",
-                                          "gamma"),
+                         noise = c(
+                           "normal", "logistic", "laplace", "uniform",
+                           "t"
+                         ),
+                         inefficiency = c(
+                           "halfnormal", "exponential",
+                           "genexponential", "truncatednormal",
+                           "gamma"
+                         ),
                          inefdec = NULL, df = 8) {
   noise <- match.arg(noise, several.ok = TRUE)
   inefficiency <- match.arg(inefficiency, several.ok = TRUE)
@@ -138,10 +150,14 @@ moment_range <- function(object = NULL,
     e <- r$e[is.finite(r$e)]
     n <- length(e)
     if (n < 10L) {
-      stop("moment_range(): ", n, " usable residuals is too few.", call. = FALSE)
+      stop("moment_range(): ", n, " usable residuals is too few.",
+        call. = FALSE
+      )
     }
     ec <- e - mean(e)
-    m2 <- mean(ec^2); m3 <- mean(ec^3); m4 <- mean(ec^4)
+    m2 <- mean(ec^2)
+    m3 <- mean(ec^3)
+    m4 <- mean(ec^4)
     g1 <- m3 / m2^(3 / 2)
     g2 <- m4 / m2^2 - 3
   }
@@ -177,14 +193,22 @@ moment_range <- function(object = NULL,
         g1_lo = g1lo, g1_hi = g1hi,
         g2_lo = g2r[1], g2_hi = g2r[2],
         skew_ok = skew_ok, kurt_ok = kurt_ok,
-        verdict = if (n == 0L) NA_character_ else {
+        verdict = if (n == 0L) {
+          NA_character_
+        } else {
           bad <- character(0)
           if (isTRUE(type1)) {
             "type I (wrong skew)"
           } else {
             if (!isTRUE(skew_ok)) bad <- c(bad, "skew")
             if (!isTRUE(kurt_ok)) bad <- c(bad, "kurt")
-            if (!length(bad)) "ok" else paste0("type II (", paste(bad, collapse = "+"), ")")
+            if (!length(bad)) {
+              "ok"
+            } else {
+              paste0("type II (", paste(bad,
+                collapse = "+"
+              ), ")")
+            }
           }
         },
         stringsAsFactors = FALSE
@@ -204,7 +228,8 @@ moment_range <- function(object = NULL,
 }
 
 print.sfa_moment_range <- function(x, ...) {
-  g1 <- attr(x, "skewness"); g2 <- attr(x, "excess_kurtosis")
+  g1 <- attr(x, "skewness")
+  g2 <- attr(x, "excess_kurtosis")
   n <- attr(x, "nobs")
   cat("\nAttainable skewness and excess kurtosis of the composed error\n",
     "Papadopoulos and Parmeter (2021), sections 2.1-2.2\n\n",

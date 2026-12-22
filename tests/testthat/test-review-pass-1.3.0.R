@@ -2,9 +2,13 @@
 
 .rp_data <- function(n = 200, seed = 42) {
   set.seed(seed)
-  x1 <- rnorm(n); x2 <- runif(n); z <- rnorm(n)
+  x1 <- rnorm(n)
+  x2 <- runif(n)
+  z <- rnorm(n)
   data.frame(
-    y  = 1 + 0.5 * x1 + 0.5 * x2 + rnorm(n, sd = 0.3) - abs(rnorm(n)) * exp(0.4 * z),
+    y = 1 + 0.5 * x1 + 0.5 * x2 + rnorm(n,
+      sd = 0.3
+    ) - abs(rnorm(n)) * exp(0.4 * z),
     ye = 1 + 0.5 * x1 + 0.5 * x2 + rnorm(n, sd = 0.3) - rexp(n) * exp(0.4 * z),
     x1 = x1, x2 = x2, z = z
   )
@@ -23,26 +27,46 @@ test_that("a `y ~ .` formula fits the same model as the spelled-out one", {
 .rp_brute <- function(fit, pr) {
   o <- .u_obs_spec(fit)
   pdf_i <- function(u, i) {
-    if (o$family == "exponential") stats::dexp(u, 1 / o$su[i]) else
+    if (o$family == "exponential") {
+      stats::dexp(u, 1 / o$su[i])
+    } else {
       stats::dnorm(u, o$mu[i], o$su[i]) / stats::pnorm(o$mu[i] / o$su[i])
+    }
   }
   ii <- seq_along(o$su)
-  m <- mean(vapply(ii, function(i) stats::integrate(function(u) exp(-u) * pdf_i(u, i),
-    0, Inf, rel.tol = 1e-12)$value, 0))
-  cdf <- function(q) mean(vapply(ii, function(i) stats::integrate(function(u) pdf_i(u, i),
-    0, q, rel.tol = 1e-12)$value, 0))
+  m <- mean(vapply(ii, function(i) {
+    stats::integrate(function(u) exp(-u) * pdf_i(u, i),
+      0, Inf,
+      rel.tol = 1e-12
+    )$value
+  }, 0))
+  cdf <- function(q) {
+    mean(vapply(ii, function(i) {
+      stats::integrate(function(u) pdf_i(u, i),
+        0, q,
+        rel.tol = 1e-12
+      )$value
+    }, 0))
+  }
   q <- stats::uniroot(function(q) cdf(q) - pr, c(0, 50), tol = 1e-12)$root
-  s <- mean(vapply(ii, function(i) stats::integrate(function(u) exp(-u) * pdf_i(u, i),
-    0, q, rel.tol = 1e-12)$value, 0)) / pr
+  s <- mean(vapply(ii, function(i) {
+    stats::integrate(function(u) exp(-u) * pdf_i(u, i),
+      0, q,
+      rel.tol = 1e-12
+    )$value
+  }, 0)) / pr
   c(m, s)
 }
 
-test_that("meanefficiency() handles covariate-dependent u (it used to always error)", {
+test_that(paste0(
+  "meanefficiency() handles covariate-dependent u (it used ",
+  "to always error)"
+), {
   d <- .rp_data(n = 60)
   fits <- list(
     suppressWarnings(sfm(y ~ x1 + x2 | z, data = d, model_name = "NHN_Z")),
     suppressWarnings(sfm(ye ~ x1 + x2 | z, data = d, model_name = "NE_Z")),
-    suppressWarnings(sfm(y ~ x1 + x2, muhet = ~ z, data = d, model_name = "NTN"))
+    suppressWarnings(sfm(y ~ x1 + x2, muhet = ~z, data = d, model_name = "NTN"))
   )
   for (f in fits) {
     me <- meanefficiency(f, p = c(0.5, 1))

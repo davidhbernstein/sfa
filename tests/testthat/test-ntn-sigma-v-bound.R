@@ -37,8 +37,10 @@ test_that("NTN flags and warns when sigma_v collapses, and only then", {
     best <- -Inf
     for (st in list(c(start, -10), c(.5, .5, .5, 0, -10))) {
       o <- stats::nlminb(st, h)
-      o <- stats::optim(o$par, h, method = "Nelder-Mead",
-        control = list(maxit = 5000, reltol = 1e-12))
+      o <- stats::optim(o$par, h,
+        method = "Nelder-Mead",
+        control = list(maxit = 5000, reltol = 1e-12)
+      )
       best <- max(best, -o$value)
     }
     best
@@ -46,15 +48,18 @@ test_that("NTN flags and warns when sigma_v collapses, and only then", {
 
   n_flag <- 0L
   for (r in 1:12) {
-    d <- data_gen_cs(N = 150, rand = r, cons = .5, beta1 = .5, beta2 = .5,
-      sig_u = 1, sig_v = .5, mu = .5, a = 5)
+    d <- data_gen_cs(
+      N = 150, rand = r, cons = .5, beta1 = .5, beta2 = .5,
+      sig_u = 1, sig_v = .5, mu = .5, a = 5
+    )
     warned <- FALSE
     f <- withCallingHandlers(
       sfm(y_pcs_tn ~ x1 + x2, data = d, model_name = "NTN"),
       warning = function(w) {
         if (grepl("sigma_v has collapsed", conditionMessage(w))) warned <<- TRUE
         invokeRestart("muffleWarning")
-      })
+      }
+    )
     p <- f$out[, "par"]
     su <- p[["lambda"]] * p[["sigma"]] / sqrt(1 + p[["lambda"]]^2)
     lim <- exact_limit(d, c(p[c("x1", "x2")], p[["mu"]], log(su)))
@@ -89,14 +94,19 @@ test_that("the boundary criterion is not a tuned cut", {
   ## orders of magnitude apart, with the threshold in the middle of empty
   ## space. Asserted so that a future change which narrows that gap fails here
   ## rather than silently making the flag sensitive to the cut.
-  lo <- numeric(0); hi <- numeric(0)
+  lo <- numeric(0)
+  hi <- numeric(0)
   for (r in 1:12) {
-    d <- data_gen_cs(N = 150, rand = r, cons = .5, beta1 = .5, beta2 = .5,
-      sig_u = 1, sig_v = .5, mu = .5, a = 5)
+    d <- data_gen_cs(
+      N = 150, rand = r, cons = .5, beta1 = .5, beta2 = .5,
+      sig_u = 1, sig_v = .5, mu = .5, a = 5
+    )
     f <- suppressWarnings(sfm(y_pcs_tn ~ x1 + x2, data = d, model_name = "NTN"))
     p <- f$out[, "par"]
-    lam <- p[["lambda"]]; sg <- p[["sigma"]]
-    su <- lam * sg / sqrt(1 + lam^2); sv <- su / lam
+    lam <- p[["lambda"]]
+    sg <- p[["sigma"]]
+    su <- lam * sg / sqrt(1 + lam^2)
+    sv <- su / lam
     rt <- sv / sqrt(su^2 + sv^2)
     if (isTRUE(f$ntn_sigma_v_at_bound)) lo <- c(lo, rt) else hi <- c(hi, rt)
   }
@@ -111,10 +121,14 @@ test_that("the lambda ladder reaches the corner from a start on the mu ridge", {
   skip_on_cran()
   ## The CI failures on Ubuntu R oldrel were the ladder stuck on the
   ## mu -> -Inf ridge. Its frontier seed does not depend on that start.
-  d <- data_gen_cs(N = 150, rand = 9, cons = .5, beta1 = .5, beta2 = .5,
-    sig_u = 1, sig_v = .5, mu = .5, a = 5)
-  f <- suppressWarnings(sfm(y_pcs_tn ~ x1 + x2, data = d, model_name = "NTN",
-    keep_objective = TRUE))
+  d <- data_gen_cs(
+    N = 150, rand = 9, cons = .5, beta1 = .5, beta2 = .5,
+    sig_u = 1, sig_v = .5, mu = .5, a = 5
+  )
+  f <- suppressWarnings(sfm(y_pcs_tn ~ x1 + x2,
+    data = d, model_name = "NTN",
+    keep_objective = TRUE
+  ))
   X <- cbind(1, d$x1, d$x2)
   p <- f$opt$par
   p[1:3] <- c(4, 26, -1555)

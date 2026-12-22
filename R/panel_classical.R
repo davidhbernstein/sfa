@@ -3,13 +3,19 @@
 ## A period column as numbers. Numbers, strings of numbers and dates keep their
 ## values. An ordered factor, or a factor whose levels were set out of sorted
 ## order, is numbered by its levels. Any other label is numbered by a
-## digit-aware sort ("t2" before "t10"; "2001Q4" before "2002Q1"); labels with no
-## digits at all ("Jan") are refused, since no sort recovers their order.
+## digit-aware sort ("t2" before "t10"; "2001Q4" before "2002Q1"); labels with
+## no digits at all ("Jan") are refused, since no sort recovers their order.
 .panel_time_numeric <- function(z) {
-  if (inherits(z, c("Date", "POSIXt"))) return(as.numeric(z))
-  if (is.numeric(z) && !is.factor(z)) return(as.numeric(z))
+  if (inherits(z, c("Date", "POSIXt"))) {
+    return(as.numeric(z))
+  }
+  if (is.numeric(z) && !is.factor(z)) {
+    return(as.numeric(z))
+  }
   num <- suppressWarnings(as.numeric(as.character(z)))
-  if (!anyNA(num[!is.na(z)])) return(num)
+  if (!anyNA(num[!is.na(z)])) {
+    return(num)
+  }
   if (is.factor(z)) {
     lv <- levels(z)
     if (is.ordered(z) || !identical(lv, sort(lv, method = "radix"))) {
@@ -20,9 +26,11 @@
   u <- unique(lab[!is.na(lab)])
   if (!all(grepl("[0-9]", u))) {
     stop("The period labels are not numbers and some contain no digits (",
-         paste(utils::head(u[!grepl("[0-9]", u)], 3), collapse = ", "),
-         "), so their time order cannot be inferred. Supply `time` as numbers, ",
-         "dates, or a factor with its levels in time order.", call. = FALSE)
+      paste(utils::head(u[!grepl("[0-9]", u)], 3), collapse = ", "),
+      "), so their time order cannot be inferred. Supply `time` as numbers, ",
+      "dates, or a factor with its levels in time order.",
+      call. = FALSE
+    )
   }
   key <- vapply(u, function(s) {
     m <- gregexpr("[0-9]+", s)
@@ -57,7 +65,9 @@
   } else {
     .panel_time_numeric(data[[time]])
   }
-  list(X = X, y = y, id = id, t = tv, idx = split(seq_len(nrow(data)), id, drop = TRUE))
+  list(X = X, y = y, id = id, t = tv, idx = split(seq_len(nrow(data)), id,
+    drop = TRUE
+  ))
 }
 
 ## Cornwell, Schmidt and Sickles (1990): firm-specific quadratic in time.
@@ -133,7 +143,8 @@
   ## The firm trajectories, recovered from the residual of the frontier.
   r <- y - as.numeric(X %*% beta)
   alpha_it <- numeric(n)
-  theta <- matrix(NA_real_, nrow = length(idx), ncol = 3L,
+  theta <- matrix(NA_real_,
+    nrow = length(idx), ncol = 3L,
     dimnames = list(names(idx), c("const", "t", "t2"))
   )
   for (k in seq_along(idx)) {
@@ -144,8 +155,10 @@
     alpha_it[ii] <- as.numeric(Wl[[k]] %*% th)
   }
 
-  list(beta = beta, se = se, df = df, alpha_it = alpha_it, theta = theta,
-       sigma2 = s2, residuals = r - alpha_it)
+  list(
+    beta = beta, se = se, df = df, alpha_it = alpha_it, theta = theta,
+    sigma2 = s2, residuals = r - alpha_it
+  )
 }
 
 ## Residualize W on the LS factor's own derivatives, delta_t for alpha_i and
@@ -159,7 +172,7 @@
   ## firm block is a projection on one vector per firm.
   sweep_firm <- function(M) {
     for (ii in idx) {
-      d  <- d_i[ii]
+      d <- d_i[ii]
       dd <- sum(d * d)
       if (!is.finite(dd) || dd <= .SFA_CONSTANTS$MIN_POSITIVE) next
       M[ii, ] <- M[ii, , drop = FALSE] -
@@ -168,18 +181,18 @@
     M
   }
 
-  ti   <- as.integer(tf)
+  ti <- as.integer(tf)
   keep <- seq_len(nlevels(tf))[-which.max(abs(delta))]
-  Zt   <- matrix(0, nrow(W), length(keep))
+  Zt <- matrix(0, nrow(W), length(keep))
   for (k in seq_along(keep)) {
     sel <- ti == keep[k]
     Zt[sel, k] <- a_i[sel]
   }
 
-  MW  <- sweep_firm(W)
+  MW <- sweep_firm(W)
   MZt <- sweep_firm(Zt)
-  Q   <- qr(MZt)
-  r   <- if (isTRUE(Q$rank > 0L)) qr.resid(Q, MW) else MW
+  Q <- qr(MZt)
+  r <- if (isTRUE(Q$rank > 0L)) qr.resid(Q, MW) else MW
   if (is.null(dim(r))) r <- matrix(r, ncol = ncol(W))
   colnames(r) <- colnames(W)
   r
@@ -276,15 +289,19 @@
     .ls93_resid_factor(X, id, tf, alpha, delta, setup$idx),
     error = function(e) NULL
   )
-  vc <- if (is.null(MX)) NULL else {
+  vc <- if (is.null(MX)) {
+    NULL
+  } else {
     tryCatch(s2 * solve(crossprod(MX)), error = function(e) NULL)
   }
   se <- if (is.null(vc)) rep(NA_real_, K) else .sfa_se_from_var(diag(vc))
   names(b) <- colnames(X)
 
-  list(beta = b, se = se, df = df, alpha_it = as.numeric(alpha_it),
-       alpha = alpha, delta = delta, sigma2 = s2, residuals = resid,
-       iterations = it, converged = converged, ssr = ssr_old)
+  list(
+    beta = b, se = se, df = df, alpha_it = as.numeric(alpha_it),
+    alpha = alpha, delta = delta, sigma2 = s2, residuals = resid,
+    iterations = it, converged = converged, ssr = ssr_old
+  )
 }
 
 ## Both estimators identify inefficiency only RELATIVE to the best firm in each
@@ -337,7 +354,8 @@
     gm <- gm[, across, drop = FALSE]
     mund <- mund[across]
     data <- cbind(data, as.data.frame(gm))
-    form <- stats::update(stats::formula(formula_x),
+    form <- stats::update(
+      stats::formula(formula_x),
       stats::reformulate(c(".", mund))
     )
   }
@@ -347,8 +365,10 @@
     length(unique(as.integer(table(as.character(data[[individual]]))))) > 1L
   ## The model without any of the means, whose Swamy-Arora components these are.
   formula_0 <- if (length(ext)) {
-    stats::update(stats::formula(formula_x),
-      stats::as.formula(paste(". ~ . -", paste(ext, collapse = " - "))))
+    stats::update(
+      stats::formula(formula_x),
+      stats::as.formula(paste(". ~ . -", paste(ext, collapse = " - ")))
+    )
   } else {
     formula_x
   }
@@ -371,19 +391,31 @@
       ), formula_0),
       error = function(e) NULL
     )
-    if (is.null(e0) || !isTRUE(all.equal(plm::ercomp(fit)$sigma2, e0$sigma2, tolerance = 1e-8))) {
+    if (is.null(e0) || !isTRUE(all.equal(plm::ercomp(fit)$sigma2, e0$sigma2,
+      tolerance = 1e-8
+    ))) {
       if (!cre) {
         stop("psfm(model_name = \"SSRE\") with `mundlak`: on this unbalanced ",
-          "panel the variance components could not be matched to Swamy-Arora's ",
+          paste0(
+            "panel the variance components could not be matched to ",
+            "Swamy-Arora's "
+          ),
           "for the model without the means (they match when every ",
           "time-varying regressor has its mean, as in mundlak = ~ .), so the ",
           "model is not fitted. Use model_name = \"SSCRE\", or mundlak = ~ .",
           call. = FALSE
         )
       }
-      stop("psfm(model_name = \"SSCRE\"): on this unbalanced panel the variance ",
-        "components could not be matched to Swamy-Arora's for the model without ",
-        "the Mundlak means, so SSCRE is not fitted. model_name = \"SSFE\" gives ",
+      stop("psfm(model_name = \"SSCRE\"): on this unbalanced panel the ",
+        "variance ",
+        paste0(
+          "components could not be matched to Swamy-Arora's for the ",
+          "model without "
+        ),
+        paste0(
+          "the Mundlak means, so SSCRE is not fitted. model_name = ",
+          "\"SSFE\" gives "
+        ),
         "the same slopes on time-varying regressors.",
         call. = FALSE
       )
@@ -408,36 +440,56 @@
   key <- as.character(data[[individual]])
   u_hat <- unname(u_i[match(key, names(u_i))])
 
-  list(beta = cf, se = se, alpha_i = alpha_hat,
-       u_hat = u_hat, exp_u_hat = exp(-u_hat),
-       mundlak = mund, theta = plm::ercomp(fit)$theta,
-       ercomp = plm::ercomp(fit), plm_fit = fit)
+  list(
+    beta = cf, se = se, alpha_i = alpha_hat,
+    u_hat = u_hat, exp_u_hat = exp(-u_hat),
+    mundlak = mund, theta = plm::ercomp(fit)$theta,
+    ercomp = plm::ercomp(fit), plm_fit = fit
+  )
 }
 
 
 ## Message for a singular random-effects variance-component step in SSRE/SSCRE.
-.ss_re_singular_message <- function(err, formula_x, data, individual, model_name) {
-  head <- paste0("psfm(model_name = \"", model_name, "\"): the random-effects ",
-    "variance components cannot be estimated.\n")
+.ss_re_singular_message <- function(
+  err, formula_x, data, individual,
+  model_name
+) {
+  head <- paste0(
+    "psfm(model_name = \"", model_name, "\"): the random-effects ",
+    "variance components cannot be estimated.\n"
+  )
   chk <- tryCatch(.check_collinearity(formula_x, data, individual),
     error = function(e) NULL
   )
   if (!is.null(chk) && length(chk$between_drop)) {
-    return(paste0(head,
+    return(paste0(
+      head,
       "  The between-firm design is rank deficient: ", chk$between_cols,
       " columns, rank ", chk$between_rank, ".\n",
-      "  Collinear between firms: ", paste(chk$between_drop, collapse = ", "), "\n",
-      "  ", model_name, " is a GLS estimator whose variance components come from ",
+      "  Collinear between firms: ", paste(chk$between_drop, collapse = ", "),
+      "\n",
+      "  ", model_name, " is a GLS estimator whose variance components come ",
+      "from ",
       "that between regression,\n",
-      "  so unlike the ML models this cannot be repaired at the starting values.\n",
-      "  Options: remove or merge those columns (for factor(year) in an unbalanced ",
+      paste0(
+        "  so unlike the ML models this cannot be repaired at the ",
+        "starting values.\n"
+      ),
+      paste0(
+        "  Options: remove or merge those columns (for factor(year) in ",
+        "an unbalanced "
+      ),
       "panel,\n",
-      "  broader period groups or a time trend), or use model_name = \"SSFE\", ",
+      paste0(
+        "  broader period groups or a time trend), or use model_name = ",
+        "\"SSFE\", "
+      ),
       "whose within\n",
       "  estimator does not use the between regression."
     ))
   }
-  paste0(head,
+  paste0(
+    head,
     "  The variance-component step failed on a singular system (",
     conditionMessage(err), ").\n",
     "  No exact collinearity was found in the between-firm design, so it is ",

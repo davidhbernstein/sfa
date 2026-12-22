@@ -14,8 +14,8 @@ bread.sfareg <- function(x, ...) {
   if (!is.null(H)) {
     Hi <- .sfa_solve_equilibrated(H)
     if (!is.null(Hi)) {
-      nmE <- .sfa_est_names(x)
-      dimnames(Hi) <- list(nmE, nmE)
+      nm_e <- .sfa_est_names(x)
+      dimnames(Hi) <- list(nm_e, nm_e)
       return(Hi * n)
     }
   }
@@ -34,14 +34,18 @@ bread.sfareg <- function(x, ...) {
 
 ## Invert a Hessian after equilibrating it to unit diagonal.
 .sfa_solve_equilibrated <- function(H) {
-  if (!is.matrix(H) || nrow(H) != ncol(H) || !all(is.finite(H))) return(NULL)
+  if (!is.matrix(H) || nrow(H) != ncol(H) || !all(is.finite(H))) {
+    return(NULL)
+  }
   dg <- diag(H)
   if (all(is.finite(dg)) && all(dg > 0)) {
     sc <- 1 / sqrt(dg)
     Vs <- tryCatch(solve(H * outer(sc, sc)), error = function(e) NULL)
     if (!is.null(Vs)) {
       V <- Vs * outer(sc, sc)
-      if (all(is.finite(V))) return(V)
+      if (all(is.finite(V))) {
+        return(V)
+      }
     }
   }
   tryCatch(solve(H), error = function(e) NULL)
@@ -58,37 +62,66 @@ bread.sfareg <- function(x, ...) {
     cmax[!is.finite(cmax)] <- 0
     ref <- stats::median(cmax[cmax > 0])
     if (is.finite(ref) && ref > 0) {
-      lab <- if (!is.null(nm) && length(nm) == length(cmax)) nm else
+      lab <- if (!is.null(nm) && length(nm) == length(cmax)) {
+        nm
+      } else {
         paste0("[", seq_along(cmax), "]")
+      }
       dead <- lab[cmax < 1e-6 * ref]
       huge <- lab[cmax > 1e6 * ref]
     }
   }
   par <- if (!is.null(x$opt)) x$opt$par else NULL
   if (!is.null(par) && length(par)) {
-    lab <- if (!is.null(nm) && length(nm) == length(par)) nm else
+    lab <- if (!is.null(nm) && length(nm) == length(par)) {
+      nm
+    } else {
       paste0("[", seq_along(par), "]")
+    }
     pinned <- lab[is.finite(par) & abs(par) <= 1e-10]
   }
   msg <- character(0)
   if (length(dead)) {
-    msg <- c(msg, sprintf("the likelihood is flat in %s (score column%s numerically zero)",
-      paste(dQuote(dead, FALSE), collapse = ", "), if (length(dead) > 1L) "s" else ""))
+    msg <- c(msg, sprintf(
+      "the likelihood is flat in %s (score column%s numerically zero)",
+      paste(dQuote(dead, FALSE), collapse = ", "),
+      if (length(dead) > 1L) "s" else ""
+    ))
   }
   if (length(pinned)) {
-    msg <- c(msg, sprintf("%s sits at zero to machine precision",
-      paste(dQuote(pinned, FALSE), collapse = ", ")))
+    msg <- c(msg, sprintf(
+      "%s sits at zero to machine precision",
+      paste(dQuote(pinned, FALSE), collapse = ", ")
+    ))
   }
   if (length(huge)) {
-    msg <- c(msg, sprintf("%s carries a score of order %.0e, which cancels catastrophically in the cross-product",
+    msg <- c(msg, sprintf(
+      paste0(
+        "%s carries a score of order %.0e, which cancels ",
+        "catastrophically in the cross-product"
+      ),
       paste(dQuote(huge, FALSE), collapse = ", "),
-      max(apply(abs(G[, match(huge, if (!is.null(nm) && length(nm) == ncol(G)) nm else paste0("[", seq_len(ncol(G)), "]")), drop = FALSE]), 2L, max))))
+      max(apply(abs(G[, match(
+        huge,
+        if (!is.null(nm) && length(nm) == ncol(G)) {
+          nm
+        } else {
+          paste0(
+            "[",
+            seq_len(ncol(G)), "]"
+          )
+        }
+      ), drop = FALSE]), 2L, max))
+    ))
   }
   if (!is.null(H) && is.matrix(H) && nrow(H) == ncol(H) && all(is.finite(H))) {
     ## NORMALISE BY THE DIAGONAL FIRST.
     dg <- diag(H)
-    lab <- if (!is.null(nm) && length(nm) == nrow(H)) nm else
+    lab <- if (!is.null(nm) && length(nm) == nrow(H)) {
+      nm
+    } else {
       paste0("[", seq_len(nrow(H)), "]")
+    }
     if (all(is.finite(dg)) && all(dg > 0)) {
       sc <- 1 / sqrt(dg)
       Hs <- H * outer(sc, sc)
@@ -98,12 +131,17 @@ bread.sfareg <- function(x, ...) {
         flat <- which(av < 1e-8)
         if (length(flat)) {
           who <- unique(unlist(lapply(flat, function(k) {
-            w <- abs(ev$vectors[, k]); lab[w >= 0.5 * max(w)]
+            w <- abs(ev$vectors[, k])
+            lab[w >= 0.5 * max(w)]
           })))
           msg <- c(msg, sprintf(
-            "the likelihood is flat in %d direction%s of the scaled Hessian, loading on %s",
+            paste0(
+              "the likelihood is flat in %d direction%s of the scaled ",
+              "Hessian, loading on %s"
+            ),
             length(flat), if (length(flat) > 1L) "s" else "",
-            paste(dQuote(who, FALSE), collapse = ", ")))
+            paste(dQuote(who, FALSE), collapse = ", ")
+          ))
         }
       }
     }
@@ -111,19 +149,28 @@ bread.sfareg <- function(x, ...) {
     ## is not at a maximum in that parameter.
     bad <- lab[is.finite(dg) & dg <= 0]
     if (length(bad)) {
-      msg <- c(msg, sprintf("the Hessian has non-positive curvature in %s, so the fit is not at a maximum in %s",
+      msg <- c(msg, sprintf(
+        paste0(
+          "the Hessian has non-positive curvature in %s, so the fit is ",
+          "not at a maximum in %s"
+        ),
         paste(dQuote(bad, FALSE), collapse = ", "),
-        if (length(bad) > 1L) "those directions" else "that direction"))
+        if (length(bad) > 1L) "those directions" else "that direction"
+      ))
     }
   }
-  if (!length(msg)) return(NULL)
-  paste0(" Likely cause: ", paste(msg, collapse = "; "),
+  if (!length(msg)) {
+    return(NULL)
+  }
+  paste0(
+    " Likely cause: ", paste(msg, collapse = "; "),
     ". A parameter the likelihood is flat in has no standard error under any ",
-    "estimator; refit without it, or on a design that identifies it.")
+    "estimator; refit without it, or on a design that identifies it."
+  )
 }
 
-## Per-observation scores d loglik_i / d theta (n x p), by central differences of the
-## likelihood kept by keep_objective = TRUE, step scaled per parameter.
+## Per-observation scores d loglik_i / d theta (n x p), by central differences
+## of the likelihood kept by keep_objective = TRUE, step scaled per parameter.
 estfun.sfareg <- function(x, ...) {
   if (!is.null(x$robust) && !identical(x$robust, "mle")) {
     stop("estfun(): the robust divergence estimators (robust = ",
@@ -137,7 +184,8 @@ estfun.sfareg <- function(x, ...) {
   ## below would only send the user round in a circle.
   if (is.character(x$estimator) && length(x$estimator) == 1L &&
     x$estimator %in% c("cols", "acols", "cmle")) {
-    stop("estfun(): a fit by sfm(estimator = ", dQuote(x$estimator, FALSE), ") keeps ",
+    stop("estfun(): a fit by sfm(estimator = ", dQuote(x$estimator, FALSE),
+      ") keeps ",
       "no likelihood, with or without keep_objective = TRUE, so a score ",
       "matrix is not available for it. Use cols_boot for \"cols\"/\"acols\" ",
       "standard errors, or refit by maximum likelihood.",
