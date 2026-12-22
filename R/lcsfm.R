@@ -396,8 +396,15 @@ lcsfm <- function(formula,
            bob1 = Opt.Bobyqa$bob1, opt00 = Opt.Psoptim$opt00, opt = opt)
     }
     start0 <- start_v
-    ## Every run is unpolished; only the run kept is polished, once (#224).
-    .fit <- .run_pipe(start_v)
+    ## The first fit is polished as before; restarts run unpolished and only the best is polished (#224).
+    .pol <- function(r) {
+      if (isTRUE(optHessian)) {
+        r$opt <- .polish_fit(like.fn, r$opt, lower_bob, optHessian)
+        r$start_v <- r$opt$par
+      }
+      r
+    }
+    .fit <- .pol(.run_pipe(start_v))
 
     ## A class whose final sigma_u or sigma_v has collapsed to ~0 is restarted
     ## off the boundary three ways; the best objective is kept (gap A111).
@@ -409,6 +416,8 @@ lcsfm <- function(formula,
       }, logical(1))
       if (any(.col)) {
         .best_f <- like.fn(.x)
+        .best_r <- NULL
+        .best_rf <- Inf
         for (k in 1:3) {
           z <- as.numeric(.x)
           for (j in which(.col)) {
@@ -421,16 +430,17 @@ lcsfm <- function(formula,
           }
           r <- tryCatch(.run_pipe(z), error = function(e) NULL)
           f <- if (is.null(r)) Inf else like.fn(r$start_v)
-          if (is.finite(f) && f < .best_f) {
-            .fit <- r
-            .best_f <- f
+          if (is.finite(f) && f < .best_rf) {
+            .best_r <- r
+            .best_rf <- f
           }
         }
+        if (!is.null(.best_r)) {
+          .best_r <- .pol(.best_r)
+          f <- like.fn(.best_r$start_v)
+          if (is.finite(f) && f < .best_f) .fit <- .best_r
+        }
       }
-    }
-    if (isTRUE(optHessian)) {
-      .fit$opt <- .polish_fit(like.fn, .fit$opt, lower_bob, optHessian)
-      .fit$start_v <- .fit$opt$par
     }
     start_v <- .fit$start_v
     bob1 <- .fit$bob1
