@@ -1,4 +1,4 @@
-## #187: sfm(orientation = "input"), ln y = f(ln x - eta) + v.
+## Issue 187: sfm() with orientation = "input", ln y = f(ln x - eta) + v.
 
 .io_data <- function(n = 300, family = "hn",
                      B = matrix(c(0.05, -0.02, -0.02, 0.04), 2),
