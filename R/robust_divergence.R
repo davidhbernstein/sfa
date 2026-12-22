@@ -5,7 +5,9 @@
 .dens_nhn <- function(e, sigma_v, sigma_u, log = FALSE) {
   sigma <- sqrt(sigma_v^2 + sigma_u^2)
   lambda <- sigma_u / sigma_v
-  logdens <- log(2) - log(sigma) + dnorm(e / sigma, log = TRUE) + pnorm(-lambda * e / sigma, log.p = TRUE)
+  logdens <- log(2) - log(sigma) + dnorm(e / sigma,
+    log = TRUE
+  ) + pnorm(-lambda * e / sigma, log.p = TRUE)
   if (log) logdens else pmax(exp(logdens), .Machine$double.xmin)
 }
 
@@ -18,7 +20,10 @@
   sigma <- sqrt(sigma_v^2 + sigma_u^2)
   lambda <- sigma_u / sigma_v
   integrand <- function(t) (2 * dnorm(t) * pnorm(-lambda * t))^p
-  val <- integrate(integrand, lower = -Inf, upper = Inf, rel.tol = rel.tol, subdivisions = 400)$value
+  val <- integrate(integrand,
+    lower = -Inf, upper = Inf, rel.tol = rel.tol,
+    subdivisions = 400
+  )$value
   sigma^(1 - p) * val
 }
 
@@ -39,7 +44,10 @@
   }
 
   if (is.null(power_integral_fn)) {
-    stop(".robust_objective_vec(): method '", method, "' requires power_integral_fn.", call. = FALSE)
+    stop(".robust_objective_vec(): method '", method, "' requires ",
+      "power_integral_fn.",
+      call. = FALSE
+    )
   }
   I <- power_integral_fn(1 + c)
 
@@ -47,12 +55,12 @@
     return(-(fc / c - I / (1 + c)))
   }
   if (method == "mdpd") {
-    return(-(((1 + c) / c) * fc - I))
+    -(((1 + c) / c) * fc - I)
   }
 }
 
 ## Generic robust-divergence objective, on the same "negative summed" scale
-## every likelihood in this package's like.fn()/fn() closures uses.
+## every likelihood in this package's like_fn()/fn() closures uses.
 .robust_objective <- function(method = c("mle", "mlqe", "psi", "mdpd"),
                               loglik, c = NULL, power_integral_fn = NULL) {
   method <- match.arg(method)
@@ -71,7 +79,9 @@
     return(NULL)
   }
 
-  G <- tryCatch(numDeriv::jacobian(per_obs_fn, par_hat), error = function(e) NULL)
+  G <- tryCatch(numDeriv::jacobian(per_obs_fn, par_hat),
+    error = function(e) NULL
+  )
   if (is.null(G) || !all(is.finite(G))) {
     return(NULL)
   }

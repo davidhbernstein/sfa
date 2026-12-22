@@ -60,7 +60,8 @@ test_that("a heavy penalty drives every weight onto the cheapest model", {
 sfma_data <- function(seed = 3, n = 400, u = c("exp", "hn")) {
   u <- match.arg(u)
   set.seed(seed)
-  x1 <- rnorm(n); x2 <- rnorm(n)
+  x1 <- rnorm(n)
+  x2 <- rnorm(n)
   ui <- if (u == "exp") rexp(n, 1) else abs(rnorm(n, 0, 1))
   data.frame(
     y = 1 + 0.5 * x1 + 0.5 * x2 + rnorm(n, 0, 0.4) - ui,
@@ -74,7 +75,8 @@ test_that("weights are a probability vector for every scheme", {
   ## NTN is included so that "sfma" has the unique most general candidate its
   ## criterion requires; the other schemes do not care either way.
   for (wt in c("sfma", "tic", "aic", "bic", "equal")) {
-    a <- sfma(y ~ x1 + x2, data = d, models = c("NHN", "NE", "NTN"),
+    a <- sfma(y ~ x1 + x2,
+      data = d, models = c("NHN", "NE", "NTN"),
       weights = wt, quiet = TRUE
     )
     expect_s3_class(a, "sfma")
@@ -92,7 +94,8 @@ test_that("weights are a probability vector for every scheme", {
 test_that("equal weighting really is equal", {
   skip_on_cran()
   d <- sfma_data()
-  a <- sfma(y ~ x1 + x2, data = d, models = c("NHN", "NE", "NR"),
+  a <- sfma(y ~ x1 + x2,
+    data = d, models = c("NHN", "NE", "NR"),
     weights = "equal", quiet = TRUE
   )
   expect_equal(unname(a$weights), rep(1 / 3, 3))
@@ -107,7 +110,8 @@ test_that("the true distribution earns the weight", {
   ## ones on trial.
   d_exp <- sfma_data(u = "exp")
   for (wt in c("tic", "aic")) {
-    a <- sfma(y ~ x1 + x2, data = d_exp, models = c("NHN", "NE", "NR"),
+    a <- sfma(y ~ x1 + x2,
+      data = d_exp, models = c("NHN", "NE", "NR"),
       weights = wt, quiet = TRUE
     )
     expect_identical(names(which.max(a$weights)), "NE")
@@ -121,7 +125,8 @@ test_that("the true distribution earns the weight", {
   ## that is genuinely wrong here.
   d_hn <- sfma_data(u = "hn")
   for (wt in c("tic", "aic")) {
-    a <- sfma(y ~ x1 + x2, data = d_hn, models = c("NHN", "NE", "NR"),
+    a <- sfma(y ~ x1 + x2,
+      data = d_hn, models = c("NHN", "NE", "NR"),
       weights = wt, quiet = TRUE
     )
     expect_gt(a$weights[["NHN"]], a$weights[["NE"]])
@@ -137,12 +142,15 @@ test_that("the sfma criterion is REFUSED when the candidates tie on k", {
   ## NE 0.934.
   d <- sfma_data(u = "exp")
   expect_error(
-    sfma(y ~ x1 + x2, data = d, models = c("NHN", "NE", "NR"),
-      weights = "sfma", quiet = TRUE),
+    sfma(y ~ x1 + x2,
+      data = d, models = c("NHN", "NE", "NR"),
+      weights = "sfma", quiet = TRUE
+    ),
     "tie at 5 parameters|degenerates"
   )
   ## With a genuinely more general candidate present it works.
-  a <- sfma(y ~ x1 + x2, data = d, models = c("NHN", "NE", "NTN"),
+  a <- sfma(y ~ x1 + x2,
+    data = d, models = c("NHN", "NE", "NTN"),
     weights = "sfma", quiet = TRUE
   )
   expect_identical(a$criterion$full_model, "NTN")
@@ -155,7 +163,8 @@ test_that("the SFMA criterion starves the over-fitted model", {
   ## the over-fitted candidate and should be squeezed out -- which is exactly
   ## what the penalty term is there to do.
   d <- sfma_data(u = "hn", n = 500)
-  a <- sfma(y ~ x1 + x2, data = d, models = c("NHN", "NE", "NTN"),
+  a <- sfma(y ~ x1 + x2,
+    data = d, models = c("NHN", "NE", "NTN"),
     weights = "sfma", quiet = TRUE
   )
   expect_false(is.null(a$criterion))
@@ -166,7 +175,8 @@ test_that("the SFMA criterion starves the over-fitted model", {
 test_that("it reports the disagreement that motivates averaging", {
   skip_on_cran()
   d <- sfma_data()
-  a <- sfma(y ~ x1 + x2, data = d, models = c("NHN", "NE", "NR"),
+  a <- sfma(y ~ x1 + x2,
+    data = d, models = c("NHN", "NE", "NR"),
     weights = "tic", quiet = TRUE
   )
   expect_equal(dim(a$u_by_model), c(nrow(d), 3L))
@@ -182,8 +192,10 @@ test_that("the refusals name the reason", {
   expect_error(sfma(y ~ x1 + x2, data = d, models = 1:3), "at least two")
   ## Two names that cannot both fit leaves nothing to average.
   expect_error(
-    suppressMessages(sfma(y ~ x1 + x2, data = d,
-      models = c("NOT_A_MODEL", "ALSO_NOT"), quiet = TRUE)),
+    suppressMessages(sfma(y ~ x1 + x2,
+      data = d,
+      models = c("NOT_A_MODEL", "ALSO_NOT"), quiet = TRUE
+    )),
     "fewer than two"
   )
 })

@@ -52,26 +52,37 @@ psfm_bootstrap <- function(psfm_object,
     .cl <- psfm_object$call
     .arg <- if (!is.null(.cl)) as.list(.cl)[["inefdec"]] else NULL
     inefdec <- if (is.null(.arg)) {
-      formals(psfm)$inefdec ## the fit did not name it, so it took psfm()'s default
+      ## the fit did not name it, so it took psfm()'s default
+      formals(psfm)$inefdec
     } else {
-      tryCatch(eval(.arg, envir = parent.frame()), error = function(e)
-        stop("psfm_bootstrap(): `inefdec` was not supplied, and the value used ",
+      tryCatch(eval(.arg, envir = parent.frame()), error = function(e) {
+        stop("psfm_bootstrap(): `inefdec` was not supplied, and the value ",
+          "used ",
           "for the original fit could not be recovered from psfm_object$call ",
           "(it reads `", paste(deparse(.arg), collapse = ""), "`, which no ",
           "longer evaluates here). Pass `inefdec` explicitly; it must match ",
-          "the fit, or the bootstrap will resample from a differently oriented ",
-          "frontier.", call. = FALSE))
+          paste0(
+            "the fit, or the bootstrap will resample from a ",
+            "differently oriented "
+          ),
+          "frontier.",
+          call. = FALSE
+        )
+      })
     }
     if (!isTRUE(inefdec) && !isFALSE(inefdec)) {
       stop("psfm_bootstrap(): recovered `inefdec` is not TRUE or FALSE. ",
-        "Pass it explicitly.", call. = FALSE)
+        "Pass it explicitly.",
+        call. = FALSE
+      )
     }
   }
 
   for (.nm in c("numCores", "BOOT", "individual")) {
     if (eval(call("missing", as.name(.nm)))) {
       stop("psfm_bootstrap(): `", .nm, "` has no default and was not supplied.",
-        call. = FALSE)
+        call. = FALSE
+      )
     }
   }
   if (!isTRUE(inefdec) && !isFALSE(inefdec)) {
@@ -79,31 +90,44 @@ psfm_bootstrap <- function(psfm_object,
   }
   if (!is.numeric(BOOT) || length(BOOT) != 1L || !is.finite(BOOT) ||
     BOOT < 2 || BOOT != round(BOOT)) {
-    stop("psfm_bootstrap(): `BOOT` must be a whole number of at least 2.", call. = FALSE)
+    stop("psfm_bootstrap(): `BOOT` must be a whole number of at least 2.",
+      call. = FALSE
+    )
   }
 
   ## Replication b of a run is seeded with b + seed_offset * seed_stride.
   seed_stride <- 100000L
   if (!is.numeric(seed_offset) || length(seed_offset) != 1L ||
     !is.finite(seed_offset) || seed_offset != round(seed_offset)) {
-    stop("psfm_bootstrap(): `seed_offset` must be a single whole number.", call. = FALSE)
+    stop("psfm_bootstrap(): `seed_offset` must be a single whole number.",
+      call. = FALSE
+    )
   }
   if (BOOT > seed_stride) {
     stop("psfm_bootstrap(): BOOT = ", BOOT, " exceeds ", seed_stride,
       ", the spacing that keeps runs with different `seed_offset` from ",
-      "sharing seeds.", call. = FALSE)
+      "sharing seeds.",
+      call. = FALSE
+    )
   }
   if (abs(seed_offset) * seed_stride + BOOT > .Machine$integer.max) {
     stop("psfm_bootstrap(): `seed_offset` must lie between ",
       -floor((.Machine$integer.max - BOOT) / seed_stride), " and ",
-      floor((.Machine$integer.max - BOOT) / seed_stride), ".", call. = FALSE)
+      floor((.Machine$integer.max - BOOT) / seed_stride), ".",
+      call. = FALSE
+    )
   }
 
   if (!requireNamespace("Formula", quietly = TRUE)) {
-    stop("Package 'Formula' is required to parse the multi-part model formula.", call. = FALSE)
+    stop("Package 'Formula' is required to parse the multi-part model ",
+      "formula.",
+      call. = FALSE
+    )
   }
   if (!requireNamespace("parallel", quietly = TRUE)) {
-    stop("Package 'parallel' is required to run the bootstrap in parallel.", call. = FALSE)
+    stop("Package 'parallel' is required to run the bootstrap in parallel.",
+      call. = FALSE
+    )
   }
 
   model_name <- psfm_object$model_name
@@ -111,9 +135,19 @@ psfm_bootstrap <- function(psfm_object,
   ## since 1.3.0; a fit without the field predates it and was simulated.
   ## NULL for every other model, which then never sees the argument.
   integration_use <- if (model_name %in% c("TRE", "TRE_Z")) {
-    if (identical(psfm_object$integration, "quadrature")) "quadrature" else "simulate"
+    if (identical(
+      psfm_object$integration,
+      "quadrature"
+    )) {
+      "quadrature"
+    } else {
+      "simulate"
+    }
   }
-  supported_models <- c("GTRE_Z", "TRE_Z", "GTRE", "GTRE_FML", "TRE", "TFE", "TFE_WMLE", "FD")
+  supported_models <- c(
+    "GTRE_Z", "TRE_Z", "GTRE", "GTRE_FML", "TRE", "TFE",
+    "TFE_WMLE", "FD"
+  )
   if (!(model_name %in% supported_models)) {
     stop("psfm_bootstrap() does not support model_name = '", model_name, "'. ",
       "Supported: ", paste(supported_models, collapse = ", "), ". ",
@@ -123,19 +157,38 @@ psfm_bootstrap <- function(psfm_object,
     )
   }
 
+  ## TRE and TRE_Z with `vhet` carry a Zv block in place of sig_v, which the
+  ## refits below don't read (#184).
+  if (model_name %in% c("TRE", "TRE_Z") && !is.null(psfm_object$vhet)) {
+    stop("psfm_bootstrap() does not support model_name = '", model_name,
+      "' with `vhet`: ",
+      paste0(
+        "sigma_v is a function of the vhet variables there, a ",
+        "parameter layout the bootstrap "
+      ),
+      "does not refit. For standard errors that need no Hessian, refit with ",
+      "keep_objective = TRUE and use vcov(type = \"sandwich\").",
+      call. = FALSE
+    )
+  }
+
   data <- psfm_object$data
   out <- psfm_object$out
   n_par <- nrow(out)
 
   if (!(individual %in% names(data))) {
-    stop("Column '", individual, "' (the `individual` argument) was not found in psfm_object$data.", call. = FALSE)
+    stop("Column '", individual, "' (the `individual` argument) was not ",
+      "found in psfm_object$data.",
+      call. = FALSE
+    )
   }
 
   ## ---- 1. Panel bookkeeping (shared across every family) --------------------
   ids <- data[[individual]]
   uniq_ids <- unique(ids)
   n_id <- length(uniq_ids)
-  timez <- as.integer(table(factor(ids, levels = uniq_ids))) ## preserves uniq_ids order
+  ## preserves uniq_ids order
+  timez <- as.integer(table(factor(ids, levels = uniq_ids)))
   n_obs <- nrow(data)
 
   form <- Formula::as.Formula(.plain_response(psfm_object$formula))
@@ -149,9 +202,13 @@ psfm_bootstrap <- function(psfm_object,
   if (H_available) {
     n_h <- length(psfm_object$H)
     if (n_h != n_id) {
-      stop("length(psfm_object$H) (", n_h, ") does not match the number of unique ",
+      stop("length(psfm_object$H) (", n_h, ") does not match the number of ",
+        "unique ",
         "individuals implied by the `individual` column (", n_id, "). ",
-        "Check that `individual` is correct and that $H is one value per individual.",
+        paste0(
+          "Check that `individual` is correct and that $H is one value ",
+          "per individual."
+        ),
         call. = FALSE
       )
     }
@@ -161,7 +218,14 @@ psfm_bootstrap <- function(psfm_object,
 
   ## Per-observation efficiency score field name differs by family: the
   ## randeff family (GTRE_Z/TRE_Z/GTRE/TRE) returns it as $U.
-  U_field <- if (model_name %in% c("TFE", "TFE_WMLE", "FD")) "exp_u_hat" else "U"
+  U_field <- if (model_name %in% c(
+    "TFE", "TFE_WMLE",
+    "FD"
+  )) {
+    "exp_u_hat"
+  } else {
+    "U"
+  }
 
   ## Whether to run the psoptim (particle-swarm) stage during each bootstrap
   ## refit.
@@ -176,22 +240,40 @@ psfm_bootstrap <- function(psfm_object,
   ## its call. psfm(model_name = "GTRE") now defaults to "fiml", so a
   ## simulated-ML GTRE fit refitted without this came back in GTRE_FML's layout.
   .fit_arg <- function(nm) {
-    a <- if (!is.null(psfm_object$call)) as.list(psfm_object$call)[[nm]] else NULL
-    if (is.null(a)) return(NULL)
-    tryCatch(eval(a, envir = .caller), error = function(e)
-      stop("psfm_bootstrap(): the fit's `", nm, "` (", paste(deparse(a), collapse = ""),
-        ") no longer evaluates here, so the refits cannot match the fit.", call. = FALSE))
+    a <-
+      if (!is.null(psfm_object$call)) as.list(psfm_object$call)[[nm]] else NULL
+    if (is.null(a)) {
+      return(NULL)
+    }
+    tryCatch(eval(a, envir = .caller), error = function(e) {
+      stop("psfm_bootstrap(): the fit's `", nm, "` (", paste(deparse(a),
+        collapse = ""
+      ),
+      ") no longer evaluates here, so the refits cannot match the fit.",
+      call. = FALSE
+      )
+    })
   }
   refit_extra <- list()
-  for (nm in c("halton_num", "gamma", "tfe_lambda_max", "sim_type", "antithetics",
-               "sim_burn", "sim_scrambling", "sim_prime", "Method", "time", "vhet")) {
+  for (nm in c(
+    "halton_num", "gamma", "tfe_lambda_max", "sim_type", "antithetics",
+    "sim_burn", "sim_scrambling", "sim_prime", "Method", "time", "vhet"
+  )) {
     v <- .fit_arg(nm)
     if (!is.null(v)) refit_extra[[nm]] <- v
   }
   if (identical(model_name, "GTRE")) refit_extra$estimator <- "sml"
   lam_cap <- if (identical(model_name, "TFE")) {
-    if (is.null(refit_extra$tfe_lambda_max)) formals(psfm)$tfe_lambda_max else refit_extra$tfe_lambda_max
-  } else Inf
+    if (is.null(refit_extra$tfe_lambda_max)) {
+      formals(
+        psfm
+      )$tfe_lambda_max
+    } else {
+      refit_extra$tfe_lambda_max
+    }
+  } else {
+    Inf
+  }
   lam_sig <- model_name %in% c("GTRE", "TRE", "TFE", "TFE_WMLE")
   gamma_row <- identical(rownames(out)[1], "gamma")
 
@@ -216,7 +298,8 @@ psfm_bootstrap <- function(psfm_object,
   ## The reference for the models with no single total scale in $out (TRE_Z
   ## and GTRE_Z, whose sigma_u varies with z, and FD with `vhet`).
   y_scale <- suppressWarnings(tryCatch(stats::sd(as.numeric(data[[y_name]])),
-    error = function(e) NA_real_))
+    error = function(e) NA_real_
+  ))
   if (!is.finite(y_scale) || y_scale <= 0) y_scale <- 1
 
   ## A refit on a degenerate boundary, or NULL. Where $out holds (lambda,
@@ -225,13 +308,17 @@ psfm_bootstrap <- function(psfm_object,
   degenerate_reason <- function(p) {
     rl <- degenerate_scale_ratio
     if (lam_sig) {
-      l <- p[1]; s <- p[2]
+      l <- p[1]
+      s <- p[2]
       lam <- if (gamma_row) sqrt(l / (1 - l)) else l
-      su <- lam * s / sqrt(1 + lam^2); sv <- su / lam
+      su <- lam * s / sqrt(1 + lam^2)
+      sv <- su / lam
       if (!is.finite(su) || !is.finite(sv) || su < rl * s || sv < rl * s) {
         return(paste0("sigma_u or sigma_v below ", rl, " of sigma"))
       }
-      if (lam >= lam_cap * (1 - 1e-6)) return(paste0("lambda at its cap of ", lam_cap))
+      if (lam >= lam_cap * (1 - 1e-6)) {
+        return(paste0("lambda at its cap of ", lam_cap))
+      }
       return(NULL)
     }
     if (identical(model_name, "GTRE_FML")) {
@@ -243,7 +330,14 @@ psfm_bootstrap <- function(psfm_object,
     } else if (identical(model_name, "FD")) {
       ## sig_u2 and sig_v2 are variances.
       sc <- sqrt(pmax(p[scale_row], 0))
-      ref <- if (length(scale_row) == 2L) sqrt(sum(pmax(p[scale_row], 0))) else y_scale
+      ref <- if (length(scale_row) == 2L) {
+        sqrt(sum(pmax(
+          p[scale_row],
+          0
+        )))
+      } else {
+        y_scale
+      }
       lab <- if (length(scale_row) == 2L) "the total scale" else "sd(y)"
     } else {
       sc <- p[scale_row]
@@ -251,7 +345,10 @@ psfm_bootstrap <- function(psfm_object,
       lab <- "sd(y)"
     }
     if (!is.finite(ref) || any(!is.finite(sc)) || any(sc < rl * ref)) {
-      return(paste0(paste(names(p)[scale_row], collapse = "/"), " below ", rl, " of ", lab))
+      return(paste0(
+        paste(names(p)[scale_row], collapse = "/"), " below ", rl,
+        " of ", lab
+      ))
     }
     NULL
   }
@@ -275,14 +372,22 @@ psfm_bootstrap <- function(psfm_object,
         h_type <- if (model_name == "GTRE_Z") "parametric" else "none"
       }
       if (h_type == "parametric" && n_rhs < 3) {
-        stop("h_type = 'parametric' requires a 3-part formula (y ~ x | z | h), ",
+        stop("h_type = 'parametric' requires a 3-part formula (y ~ x | z | ",
+          "h), ",
           "but the model formula only has ", n_rhs, " RHS part(s).",
           call. = FALSE
         )
       }
 
       data_z <- model.matrix(form, data = data, rhs = 2)
-      data_h <- if (n_rhs >= 3) model.matrix(form, data = data, rhs = 3) else NULL
+      data_h <- if (n_rhs >= 3) {
+        model.matrix(form,
+          data = data,
+          rhs = 3
+        )
+      } else {
+        NULL
+      }
 
       Kx <- ncol(data_x)
       Kz <- ncol(data_z)
@@ -292,8 +397,10 @@ psfm_bootstrap <- function(psfm_object,
       if (h_type == "scalar") expected_n_par <- expected_n_par + 1L
 
       if (n_par != expected_n_par) {
-        stop("Row count of psfm_object$out (", n_par, ") does not match the expected layout ",
-          "(2 + Kx + Kz", if (h_type != "none") " + Kh" else "", " = ", expected_n_par, "). ",
+        stop("Row count of psfm_object$out (", n_par, ") does not match the ",
+          "expected layout ",
+          "(2 + Kx + Kz", if (h_type != "none") " + Kh" else "", " = ",
+          expected_n_par, "). ",
           "Check that `h_type` matches how this model was actually specified.",
           call. = FALSE
         )
@@ -322,13 +429,17 @@ psfm_bootstrap <- function(psfm_object,
       Kx <- ncol(data_x)
       expected_n_par <- Kx + 4L
       if (n_par != expected_n_par) {
-        stop("Row count of psfm_object$out (", n_par, ") does not match the expected ",
+        stop("Row count of psfm_object$out (", n_par, ") does not match the ",
+          "expected ",
           "layout for model_name = 'GTRE_FML' (", expected_n_par, "). ",
-          "This usually means psfm_object was not actually fit with this model_name.",
+          paste0(
+            "This usually means psfm_object was not actually fit with ",
+            "this model_name."
+          ),
           call. = FALSE
         )
       }
-      x_rows   <- seq_len(Kx)
+      x_rows <- seq_len(Kx)
       sigr_hat <- out[Kx + 1L, 1]
       sigv_hat <- out[Kx + 2L, 1]
       sig_h_hat <- out[Kx + 3L, 1]
@@ -337,16 +448,22 @@ psfm_bootstrap <- function(psfm_object,
 
       ## Identical warning to the GTRE arm, and it matters more here: this is
       ## the estimator psfm(model_name = "GTRE") reaches by default.
-      if (isTRUE(.panel_scale_at_bound(sig_h_hat, sqrt(sig_u_hat^2 + sigv_hat^2))) ||
-        isTRUE(.panel_scale_at_bound(sigr_hat, sqrt(sig_u_hat^2 + sigv_hat^2)))) {
+      if (isTRUE(.panel_scale_at_bound(
+        sig_h_hat,
+        sqrt(sig_u_hat^2 + sigv_hat^2)
+      )) ||
+        isTRUE(.panel_scale_at_bound(
+          sigr_hat,
+          sqrt(sig_u_hat^2 + sigv_hat^2)
+        ))) {
         .warn_boot_boundary(sig_h_hat, sigr_hat)
       }
 
       beta_x_hat <- out[x_rows, 1]
-      data_z     <- matrix(1, nrow = n_obs, ncol = 1)
+      data_z <- matrix(1, nrow = n_obs, ncol = 1)
       beta_z_hat <- 2 * log(sig_u_hat)
       beta_h_hat <- 2 * log(sig_h_hat)
-      data_h     <- NULL
+      data_h <- NULL
     } else {
       ## Bare GTRE/TRE: homoskedastic u (and h, for GTRE), no z pipe at all.
       h_type <- if (model_name == "GTRE") "scalar" else "none"
@@ -373,9 +490,13 @@ psfm_bootstrap <- function(psfm_object,
         expected_n_par <- 3 + Kx
       }
       if (n_par != expected_n_par) {
-        stop("Row count of psfm_object$out (", n_par, ") does not match the expected ",
+        stop("Row count of psfm_object$out (", n_par, ") does not match the ",
+          "expected ",
           "layout for model_name = '", model_name, "' (", expected_n_par, "). ",
-          "This usually means psfm_object was not actually fit with this model_name.",
+          paste0(
+            "This usually means psfm_object was not actually fit with ",
+            "this model_name."
+          ),
           call. = FALSE
         )
       }
@@ -407,7 +528,10 @@ psfm_bootstrap <- function(psfm_object,
           ## One scale per firm, the mean over its rows of sqrt(exp(z'delta)),
           ## as GTRE_Z's likelihood has it (not the firm's first row).
           sh_row <- sqrt(exp(as.vector(data_h %*% beta_h_hat)))
-          sigma_h_i <- as.vector(tapply(sh_row, factor(ids, levels = uniq_ids), mean))
+          sigma_h_i <- as.vector(tapply(
+            sh_row, factor(ids, levels = uniq_ids),
+            mean
+          ))
           h_i <- abs(rnorm(n_id, 0, sigma_h_i))
           rep(h_i, times = timez)
         }
@@ -422,15 +546,18 @@ psfm_bootstrap <- function(psfm_object,
   } else if (model_name %in% c("TFE", "TFE_WMLE")) {
     ## ---- 2b.
     if (is.null(psfm_object$r_hat_m)) {
-      stop("psfm_object$r_hat_m not found; it is required to bootstrap a TFE fit ",
+      stop("psfm_object$r_hat_m not found; it is required to bootstrap a TFE ",
+        "fit ",
         "(the individual fixed effects are held fixed at their original ",
         "point estimates, not redrawn; see this function's header comment).",
         call. = FALSE
       )
     }
-    r_hat_m_orig <- psfm_object$r_hat_m ## one value per individual, uniq_ids order
+    ## one value per individual, uniq_ids order
+    r_hat_m_orig <- psfm_object$r_hat_m
     if (length(r_hat_m_orig) != n_id) {
-      stop("length(psfm_object$r_hat_m) (", length(r_hat_m_orig), ") does not match ",
+      stop("length(psfm_object$r_hat_m) (", length(r_hat_m_orig), ") does ",
+        "not match ",
         "the number of unique individuals (", n_id, ").",
         call. = FALSE
       )
@@ -447,7 +574,8 @@ psfm_bootstrap <- function(psfm_object,
     x_rows <- 3:(2 + Kx)
     expected_n_par <- 2 + Kx
     if (n_par != expected_n_par) {
-      stop("Row count of psfm_object$out (", n_par, ") does not match the expected ",
+      stop("Row count of psfm_object$out (", n_par, ") does not match the ",
+        "expected ",
         "TFE layout (2 + Kx = ", expected_n_par, ").",
         call. = FALSE
       )
@@ -455,7 +583,7 @@ psfm_bootstrap <- function(psfm_object,
     beta_x_hat <- out[x_rows, 1]
 
     if (gamma_used) {
-      ## gamma = sigma_u^2 / sigma^2 (see start.tfe()'s start_v[1] assignment
+      ## gamma = sigma_u^2 / sigma^2 (see .start_tfe()'s start_v[1] assignment
       ## in starting.values.R) -- invert to sigma_u.
       sig_u_hat <- sqrt(lambda_hat) * sigma_hat
       sig_v_hat <- sigma_hat * sqrt(1 - lambda_hat)
@@ -491,28 +619,39 @@ psfm_bootstrap <- function(psfm_object,
     Kz <- ncol(data_z)
     ## With `vhet` the sig_v2 row is a block of log-variance coefficients.
     vhet_f <- refit_extra$vhet
-    data_zv <- if (is.null(vhet_f)) NULL else
+    data_zv <- if (is.null(vhet_f)) {
+      NULL
+    } else {
       .het_design(vhet_f, data, "vhet", caller = "psfm_bootstrap")
+    }
     Kv <- if (is.null(data_zv)) 1L else ncol(data_zv)
 
     expected_n_par <- 2 + Kv + Kx + Kz
     if (n_par != expected_n_par) {
-      stop("Row count of psfm_object$out (", n_par, ") does not match the expected ",
+      stop("Row count of psfm_object$out (", n_par, ") does not match the ",
+        "expected ",
         "FD layout (2 + ", if (is.null(data_zv)) "1" else "Kv", " + Kx + Kz = ",
         expected_n_par, ").",
-        if (is.null(data_zv) && any(startsWith(rownames(out), "Zv."))) paste0(
-          " The fit has `vhet` rows, but its `vhet` could not be read from ",
-          "psfm_object$call."),
+        if (is.null(data_zv) && any(startsWith(rownames(out), "Zv."))) {
+          paste0(
+            " The fit has `vhet` rows, but its `vhet` could not be read from ",
+            "psfm_object$call."
+          )
+        },
         call. = FALSE
       )
     }
 
     sig_u2_hat <- out[1, 1]
-    sig_v_it <- if (is.null(data_zv)) rep(sqrt(out[2, 1]), n_obs) else
+    sig_v_it <- if (is.null(data_zv)) {
+      rep(sqrt(out[2, 1]), n_obs)
+    } else {
       sqrt(exp(as.vector(data_zv %*% out[1L + seq_len(Kv), 1])))
+    }
     mu_hat <- out[2 + Kv, 1]
     x_rows <- (3 + Kv):(2 + Kv + Kx)
-    z_rows <- (3 + Kv + Kx):(2 + Kv + Kx + Kz)
+    ## Empty when the fit has no inefficiency determinants (#202).
+    z_rows <- 2 + Kv + Kx + seq_len(Kz)
     beta_x_hat <- out[x_rows, 1]
     delta_hat <- out[z_rows, 1]
     if (is.null(data_zv)) scale_row <- c(1, 2) else scale_row <- 1
@@ -521,7 +660,10 @@ psfm_bootstrap <- function(psfm_object,
 
     simulate_dgp <- function(b) {
       v <- rnorm(n_obs, 0, sig_v_it)
-      u_i <- truncnorm::rtruncnorm(n_id, a = 0, mean = mu_hat, sd = sqrt(sig_u2_hat))
+      u_i <- truncnorm::rtruncnorm(n_id,
+        a = 0, mean = mu_hat,
+        sd = sqrt(sig_u2_hat)
+      )
       u <- rep(u_i, times = timez) * h_it
 
       if (inefdec == FALSE) {
@@ -553,21 +695,24 @@ psfm_bootstrap <- function(psfm_object,
     data_b[[y_name]] <- simulate_dgp(b)
 
     MOD <- tryCatch(
-      do.call(sfa::psfm, c(list(
-        formula       = form,
-        model_name    = model_name,
-        data          = data_b,
-        maxit.psoptim = maxit.psoptim,
-        maxit.bobyqa  = maxit.bobyqa,
-        maxit.optim   = maxit.optim,
-        individual    = individual,
-        inefdec       = inefdec,
-        PSopt         = PSopt_use,
-        optHessian    = FALSE,
-        rand.gtre     = rand.gtre,
-        rand.psoptim  = rand.psoptim,
-        start_val     = out[, 1]
-      ), refit_extra, if (!is.null(integration_use)) list(integration = integration_use))),
+      do.call(sfa::psfm, c(
+        list(
+          formula       = form,
+          model_name    = model_name,
+          data          = data_b,
+          maxit.psoptim = maxit.psoptim,
+          maxit.bobyqa  = maxit.bobyqa,
+          maxit.optim   = maxit.optim,
+          individual    = individual,
+          inefdec       = inefdec,
+          PSopt         = PSopt_use,
+          optHessian    = FALSE,
+          rand.gtre     = rand.gtre,
+          rand.psoptim  = rand.psoptim,
+          start_val     = out[, 1]
+        ), refit_extra,
+        if (!is.null(integration_use)) list(integration = integration_use)
+      )),
       error = function(e) e
     )
 
@@ -613,15 +758,18 @@ psfm_bootstrap <- function(psfm_object,
     obj_val <- -(if (!is.null(MOD$opt$value)) MOD$opt$value else MOD$opt$fval)
 
     list(
-      sim      = b,
-      ok       = TRUE,
-      eff      = MOD_U,
-      eff_h    = if (H_available) MOD$H else NULL,
-      par_row  = c(MOD$out[, 1], obj_val, as.numeric(MOD$total_time, units = "hours"))
+      sim = b,
+      ok = TRUE,
+      eff = MOD_U,
+      eff_h = if (H_available) MOD$H else NULL,
+      par_row = c(MOD$out[, 1], obj_val, as.numeric(MOD$total_time,
+        units = "hours"
+      ))
     )
   }
 
-  ## ---- 5. Run in parallel ----------------------------------------------------
+  ## ---- 5. Run in parallel
+  ## ----------------------------------------------------
   cl <- parallel::makeCluster(numCores)
   on.exit(parallel::stopCluster(cl), add = TRUE)
 
@@ -633,17 +781,22 @@ psfm_bootstrap <- function(psfm_object,
     cl,
     varlist = c(
       "data", "form", "model_name", "out", "simulate_dgp",
-      "H_available", "U_field", "scale_row", "degenerate_scale_ratio", "y_scale", "PSopt_use",
+      "H_available", "U_field", "scale_row", "degenerate_scale_ratio",
+      "y_scale", "PSopt_use",
       "timez", "uniq_ids", "ids", "n_id", "n_obs", "n_h",
       "y_name", "individual", "maxit.psoptim", "seed_offset", "seed_stride",
       "maxit.bobyqa", "maxit.optim", "inefdec", "rand.gtre", "rand.psoptim",
-      "integration_use", "refit_extra", "degenerate_reason", "lam_sig", "gamma_row",
+      "integration_use", "refit_extra", "degenerate_reason", "lam_sig",
+      "gamma_row",
       "lam_cap"
     ),
     envir = environment()
   )
   for (p in pkgs) {
-    parallel::clusterCall(cl, function(pkg) library(pkg, character.only = TRUE), p)
+    parallel::clusterCall(
+      cl, function(pkg) library(pkg, character.only = TRUE),
+      p
+    )
   }
 
   if (requireNamespace("pbapply", quietly = TRUE)) {
@@ -674,7 +827,8 @@ psfm_bootstrap <- function(psfm_object,
   failed_idx <- which(failures)
   if (length(failed_idx) > 0) {
     failed_msgs <- vapply(results[failed_idx], function(r) r$msg, character(1))
-    warning(length(failed_idx), " of ", BOOT, " bootstrap replications failed to ",
+    warning(length(failed_idx), " of ", BOOT, " bootstrap replications ",
+      "failed to ",
       "re-estimate and were set to NA.\n",
       paste0("  [b=", failed_idx, "]: ", failed_msgs, collapse = "\n"),
       call. = FALSE
@@ -682,7 +836,9 @@ psfm_bootstrap <- function(psfm_object,
   }
 
   ## ---- 7. Bootstrap SEs / t-values for each parameter in $out ---------------
-  boot_se <- apply(boot_par[, seq_len(n_par), drop = FALSE], 2, sd, na.rm = TRUE)
+  boot_se <- apply(boot_par[, seq_len(n_par), drop = FALSE], 2, sd,
+    na.rm = TRUE
+  )
   boot_tval <- out[, 1] / boot_se
   names(boot_se) <- names(boot_tval) <- rownames(out)
 

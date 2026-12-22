@@ -6,8 +6,10 @@
 ## across platforms (the lesson from #54, #57 and #59).
 
 mk_opt <- function(fn, par, hess) {
-  list(par = par, value = fn(par), convergence = 0L, message = NULL,
-       hessian = hess)
+  list(
+    par = par, value = fn(par), convergence = 0L, message = NULL,
+    hessian = hess
+  )
 }
 
 test_that("a point at the minimum is left alone", {
@@ -64,7 +66,10 @@ test_that("a polish that cannot improve leaves the fit unchanged", {
   expect_identical(r$opt$par, c(1, 2))
 })
 
-test_that("a coordinate against its bound is differenced forward, not across the cliff", {
+test_that(paste0(
+  "a coordinate against its bound is differenced forward, ",
+  "not across the cliff"
+), {
   ## The real case: NHN_Z returns sigma_v = 1.5e-6 against a bound, and the
   ## likelihood's domain guard returns a huge penalty below it. numDeriv's
   ## two-sided stencil takes an ABSOLUTE 1e-4 step that close to zero, so it
@@ -104,8 +109,10 @@ test_that("an indefinite Hessian gives a NEGATIVE decrement, not a gain", {
 })
 
 test_that("an interior sfm() fit carries $stationarity and is not polished", {
-  d <- data_gen_cs(300, 1, sig_u = 1, sig_v = 0.3, cons = 0.5, beta1 = 0.5,
-    beta2 = 0.5, a = 5, mu = 0.5)
+  d <- data_gen_cs(300, 1,
+    sig_u = 1, sig_v = 0.3, cons = 0.5, beta1 = 0.5,
+    beta2 = 0.5, a = 5, mu = 0.5
+  )
   f <- suppressWarnings(sfm(y_pcs ~ x1 + x2, data = d, model_name = "NHN"))
   expect_type(f$stationarity, "list")
   expect_false(f$stationarity$polished)

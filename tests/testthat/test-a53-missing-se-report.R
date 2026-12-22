@@ -47,30 +47,41 @@ test_that("the message does not decide between the two readings", {
 
 test_that("only two-tier fits are pointed to tt_boundary_report()", {
   h <- mk_h(c(10, -1))
-  tt <- sfa:::.se_missing_report(c(1, NaN), c("a", "b"), h,
-    "ttsfm(model_name = \"TTHN\"): ")
+  tt <- sfa:::.se_missing_report(
+    c(1, NaN), c("a", "b"), h,
+    "ttsfm(model_name = \"TTHN\"): "
+  )
   expect_match(tt$message, "tt_boundary_report()", fixed = TRUE)
-  for (lab in c("zsfm(model_name = \"ZISF\"): ",
-                "lcsfm(model_name = \"LCM\"): ", "")) {
+  for (lab in c(
+    "zsfm(model_name = \"ZISF\"): ",
+    "lcsfm(model_name = \"LCM\"): ", ""
+  )) {
     r <- sfa:::.se_missing_report(c(1, NaN), c("a", "b"), h, lab)
     expect_false(grepl("tt_boundary_report", r$message, fixed = TRUE))
     expect_match(r$message, "sfa_diagnostics()", fixed = TRUE)
   }
 })
 
-test_that("an unreadable Hessian is reported as unavailable, not as indefinite", {
+test_that(paste0(
+  "an unreadable Hessian is reported as unavailable, not as ",
+  "indefinite"
+), {
   r <- sfa:::.se_missing_report(c(1, NA_real_), c("a", "b"), NULL)
   expect_true(is.na(r$indefinite))
   expect_true(is.na(r$min_eigenvalue))
   expect_match(r$message, "could not be read", fixed = TRUE)
   expect_false(grepl("not positive definite", r$message, fixed = TRUE))
-  r2 <- sfa:::.se_missing_report(c(1, NA_real_), c("a", "b"),
+  r2 <- sfa:::.se_missing_report(
+    c(1, NA_real_), c("a", "b"),
     matrix(c(1, NA, NA, 1), 2, 2)
   )
   expect_true(is.na(r2$indefinite))
 })
 
-test_that("a positive definite but near-singular Hessian gets its own wording", {
+test_that(paste0(
+  "a positive definite but near-singular Hessian gets its ",
+  "own wording"
+), {
   r <- sfa:::.se_missing_report(c(1, NaN), c("a", "b"), mk_h(c(1e12, 1e-14)))
   expect_false(r$indefinite)
   expect_match(r$message, "close enough to singular", fixed = TRUE)
@@ -82,13 +93,18 @@ test_that("unnamed standard errors fall back to positional labels", {
   expect_equal(r$parameters, "[2]")
 })
 
-test_that("print() reports the flag, because a warning does not survive saveRDS", {
+test_that(paste0(
+  "print() reports the flag, because a warning does not ",
+  "survive saveRDS"
+), {
   x <- structure(
     list(
       out = matrix(1, 1, 1), formula = y ~ x, total_time = 1,
       opt = list(value = 1), model_name = "TTHN",
-      se_unresolved = list(parameters = c("sigma_v", "sigma_w"), n_missing = 2L,
-                           n_par = 6L, indefinite = TRUE)
+      se_unresolved = list(
+        parameters = c("sigma_v", "sigma_w"), n_missing = 2L,
+        n_par = 6L, indefinite = TRUE
+      )
     ),
     class = "sfareg"
   )
@@ -102,13 +118,16 @@ test_that("print() reports the flag, because a warning does not survive saveRDS"
 
 test_that("a TTHN fit with an indefinite Hessian warns and carries the flag", {
   skip_on_cran()
-  skip_if_not(nzchar(Sys.getenv("SFA_TEST_SLOW")),
+  skip_if_not(
+    nzchar(Sys.getenv("SFA_TEST_SLOW")),
     "one TTHN fit is ~400s; set SFA_TEST_SLOW to run"
   )
   ## Seed 3002 of A53's design: the fit's own Hessian has one negative
   ## eigenvalue (-0.00312) and two of six standard errors come back NaN.
-  d <- data_gen_cs(N = 300, rand = 3002, sig_u = .5, sig_v = .2, cons = 5,
-                   beta1 = 1.5, beta2 = 2, a = 5, mu = .1)
+  d <- data_gen_cs(
+    N = 300, rand = 3002, sig_u = .5, sig_v = .2, cons = 5,
+    beta1 = 1.5, beta2 = 2, a = 5, mu = .1
+  )
   expect_warning(
     f <- ttsfm(y_tthn ~ x1 + x2, model_name = "TTHN", data = d),
     "no standard error could be computed"
@@ -117,6 +136,7 @@ test_that("a TTHN fit with an indefinite Hessian warns and carries the flag", {
   expect_true(f$se_unresolved$indefinite)
   expect_equal(f$se_unresolved$n_missing, sum(!is.finite(f$out[, "st_err"])))
   expect_match(paste(capture.output(print(f)), collapse = " "),
-    "no standard error could be computed", fixed = TRUE
+    "no standard error could be computed",
+    fixed = TRUE
   )
 })

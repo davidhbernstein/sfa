@@ -35,7 +35,7 @@
 }
 
 ## Bai and Ng (2002) IC_p2 for the number of factors.
-.kss_select_L <- function(R, G_full, L_max) {
+.kss_select_l <- function(R, G_full, L_max) {
   n <- nrow(R)
   Tn <- ncol(R)
   nt <- n * Tn
@@ -130,7 +130,14 @@
   } else {
     smooth_auto_off <- FALSE
   }
-  kappa <- if (identical(kss_smooth, "gcv")) NA_real_ else as.numeric(kss_smooth)
+  kappa <- if (identical(
+    kss_smooth,
+    "gcv"
+  )) {
+    NA_real_
+  } else {
+    as.numeric(kss_smooth)
+  }
   L <- if (identical(kss_L, "auto")) NA_integer_ else as.integer(kss_L)
   alpha <- matrix(0, n, Tn)
   ssr_old <- Inf
@@ -148,7 +155,7 @@
     G_full <- ev$vectors[, seq_len(L_hard), drop = FALSE]
 
     ## Score the criterion on the RAW residuals.
-    if (identical(kss_L, "auto")) L <- .kss_select_L(R, G_full, L_auto_cap)
+    if (identical(kss_L, "auto")) L <- .kss_select_l(R, G_full, L_auto_cap)
     L <- max(1L, min(as.integer(L), L_hard))
     G <- G_full[, seq_len(L), drop = FALSE]
 
@@ -179,11 +186,13 @@
       "Inspect $kss$eigenvalues, and set kss_L explicitly if a larger ",
       "dimension is warranted; a longer panel is the real remedy.",
       if (smooth_auto_off) {
-        paste0(" Without smoothing (kss_smooth = \"auto\" does not smooth below ",
+        paste0(
+          " Without smoothing (kss_smooth = \"auto\" does not smooth below ",
           .KSS_SMOOTH_MIN_T, " periods) the criterion often reaches the cap ",
           "on a short panel. Too many factors leave the slope unbiased but ",
           "make the scores noisier; kss_smooth = \"gcv\" tends to choose ",
-          "fewer, at the risk of biasing the slope.")
+          "fewer, at the risk of biasing the slope."
+        )
       },
       call. = FALSE
     )
@@ -208,8 +217,9 @@
   ## X_i' M_G y_i, so the regressors that identify beta are the ones left after
   ## projecting off the estimated basis -- and, since the loadings are
   ## estimated too, off the loadings in the cross-section: Bai (2009,
-  ## Econometrica 77, Theorem 3), Z_i = M_G X_i - (1/n) sum_k a_ik M_G X_k. Using
-  ## X'X here understated the standard errors whenever x moves with the effects.
+  ## Econometrica 77, Theorem 3), Z_i = M_G X_i - (1/n) sum_k a_ik M_G X_k.
+  ## Using X'X here understated the standard errors whenever x moves with the
+  ## effects.
   PG <- G %*% t(G)
   tq <- tryCatch(qr(theta), error = function(e) NULL)
   Zflat <- Xflat
@@ -225,10 +235,12 @@
   ## Everything above works on the (firm x period) matrix; `ord` maps it back
   ## to the order the rows arrived in.
   ord <- cbind(as.integer(idf), as.integer(tf))
-  list(beta = b, se = se, df = df, sigma2 = s2,
-       alpha_it = alpha[ord],
-       residuals = matrix(resid, n, Tn)[ord],
-       basis = G, loadings = theta, L = L, kappa = kappa,
-       smooth_auto_off = smooth_auto_off,
-       eigenvalues = ev$values, iterations = it, converged = converged)
+  list(
+    beta = b, se = se, df = df, sigma2 = s2,
+    alpha_it = alpha[ord],
+    residuals = matrix(resid, n, Tn)[ord],
+    basis = G, loadings = theta, L = L, kappa = kappa,
+    smooth_auto_off = smooth_auto_off,
+    eigenvalues = ev$values, iterations = it, converged = converged
+  )
 }

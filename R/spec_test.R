@@ -22,21 +22,29 @@
 ## never compared to anything is a guess.
 .spec_jacobian <- function(m2, m3, m4, g1u, g2u, g2v) {
   R <- (abs(m3)^(2 / 3) / m2) * g1u^(-2 / 3)
-  dR_dm2 <- -R / m2
-  dR_dm3 <- (2 / 3) * R / m3
-  dG_dR <- 2 * g2v * (1 - R) - 2 * g2u * R
+  d_r_dm2 <- -R / m2
+  d_r_dm3 <- (2 / 3) * R / m3
+  d_g_d_r <- 2 * g2v * (1 - R) - 2 * g2u * R
   c(
-    m2 = -2 * m4 / m2^3 + dG_dR * dR_dm2,
-    m3 = dG_dR * dR_dm3,
+    m2 = -2 * m4 / m2^3 + d_g_d_r * d_r_dm2,
+    m3 = d_g_d_r * d_r_dm3,
     m4 = 1 / m2^2
   )
 }
 
 ## Asymptotic covariance of the central moments (m2, m3, m4).
 .spec_moment_vcov <- function(m) {
-  m2 <- m[2]; m3 <- m[3]; m4 <- m[4]; m5 <- m[5]
-  m6 <- m[6]; m7 <- m[7]; m8 <- m[8]
-  S <- matrix(0, 3, 3, dimnames = list(c("m2", "m3", "m4"), c("m2", "m3", "m4")))
+  m2 <- m[2]
+  m3 <- m[3]
+  m4 <- m[4]
+  m5 <- m[5]
+  m6 <- m[6]
+  m7 <- m[7]
+  m8 <- m[8]
+  S <- matrix(0, 3, 3, dimnames = list(c("m2", "m3", "m4"), c(
+    "m2", "m3",
+    "m4"
+  )))
   S[1, 1] <- m4 - m2^2
   S[2, 2] <- m6 - m3^2 - 6 * m2 * m4 + 9 * m2^3
   S[3, 3] <- m8 - m4^2 - 8 * m3 * m5 + 16 * m2 * m3^2
@@ -81,8 +89,10 @@
 
 spec_test <- function(object,
                       noise = c("normal", "logistic", "laplace", "uniform"),
-                      inefficiency = c("halfnormal", "exponential",
-                                       "genexponential"),
+                      inefficiency = c(
+                        "halfnormal", "exponential",
+                        "genexponential"
+                      ),
                       null = c("bootstrap", "asymptotic"),
                       B = 999, level = 0.05, seed = NULL) {
   noise <- match.arg(noise)
@@ -128,7 +138,9 @@ spec_test <- function(object,
 
   ec <- e - mean(e)
   m <- vapply(1:8, function(k) mean(ec^k), numeric(1))
-  m2 <- m[2]; m3 <- m[3]; m4 <- m[4]
+  m2 <- m[2]
+  m3 <- m[3]
+  m4 <- m[4]
   g1u <- .SPEC_INEFF[[inefficiency]][["g1"]]
   g2u <- .SPEC_INEFF[[inefficiency]][["g2"]]
   g2v <- .SPEC_NOISE[[noise]]
@@ -143,8 +155,8 @@ spec_test <- function(object,
 
   J <- .spec_jacobian(m2, m3, m4, g1u, g2u, g2v)
   S <- .spec_moment_vcov(m)
-  vG <- as.numeric(t(J) %*% S %*% J) / n
-  stat <- if (is.finite(vG) && vG > 0) gg$Gamma / sqrt(vG) else NA_real_
+  v_g <- as.numeric(t(J) %*% S %*% J) / n
+  stat <- if (is.finite(v_g) && v_g > 0) gg$Gamma / sqrt(v_g) else NA_real_
 
   boot <- NULL
   if (identical(null, "asymptotic") || isTRUE(type2)) {
@@ -179,7 +191,10 @@ spec_test <- function(object,
     }
     ## Two-sided and EQUAL-TAILED, on the studentised statistic.
     nb <- length(boot)
-    p <- min(1, 2 * min(1 + sum(boot >= stat), 1 + sum(boot <= stat)) / (nb + 1))
+    p <- min(1, 2 * min(
+      1 + sum(boot >= stat),
+      1 + sum(boot <= stat)
+    ) / (nb + 1))
   }
 
   out <- list(
@@ -190,8 +205,11 @@ spec_test <- function(object,
       "pair: ", noise, " noise / ", inefficiency, " inefficiency"
     ),
     data.name = nm,
-    alternative = "the assumed pair of distributions is not consistent with the residuals",
-    Gamma = gg$Gamma, se = sqrt(vG),
+    alternative = paste0(
+      "the assumed pair of distributions is not ",
+      "consistent with the residuals"
+    ),
+    Gamma = gg$Gamma, se = sqrt(v_g),
     R = gg$R, skewness = g1, excess_kurtosis = gg$g2,
     noise = noise, inefficiency = inefficiency,
     g1u = g1u, g2u = g2u, g2v = g2v,
@@ -211,7 +229,8 @@ spec_test_all <- function(object, level = 0.05) {
   rows <- list()
   for (v in names(.SPEC_NOISE)) {
     for (u in names(.SPEC_INEFF)) {
-      tt <- tryCatch(spec_test(object, noise = v, inefficiency = u,
+      tt <- tryCatch(spec_test(object,
+        noise = v, inefficiency = u,
         level = level
       ), error = function(e) NULL)
       if (is.null(tt)) next
@@ -236,12 +255,16 @@ print.sfa_spec_test <- function(x, ...) {
   cat("data:  ", x$data.name, "\n", sep = "")
   cat(sprintf("z = %.4f, p-value = %.4g\n", x$statistic, x$p.value))
   cat("alternative hypothesis: ", x$alternative, "\n\n", sep = "")
-  cat(sprintf("  sample skewness            : %+.4f  (this u allows |g1| <= %.4f)\n",
+  cat(sprintf(
+    "  sample skewness            : %+.4f  (this u allows |g1| <= %.4f)\n",
     x$skewness, x$g1u
   ))
   cat(sprintf("  sample excess kurtosis     : %+.4f\n", x$excess_kurtosis))
   cat(sprintf("  implied variance share R   : %.4f\n", x$R))
-  cat(sprintf("  Gamma (0 if pair is right) : %+.5f  (se %.5f)\n", x$Gamma, x$se))
+  cat(sprintf(
+    "  Gamma (0 if pair is right) : %+.5f  (se %.5f)\n", x$Gamma,
+    x$se
+  ))
   cat(sprintf("  observations               : %d\n\n", x$nobs))
   if (isTRUE(x$type2_failure)) {
     cat("  TYPE II FAILURE: the residuals are more skewed than a ",
@@ -271,7 +294,10 @@ print.sfa_spec_grid <- function(x, ...) {
   d$R <- round(d$R, 3)
   print(d, row.names = FALSE)
   cat("\nThese are not sequential tests, so one does not depend on another.\n")
-  cat("But choosing the largest p-value from twelve is a selection: treat the\n")
+  cat(paste0(
+    "But choosing the largest p-value from twelve is a selection: ",
+    "treat the\n"
+  ))
   cat("ranking as comparative evidence, not as a significance level.\n")
   if (any(d$type2)) {
     cat("\nRows with type2 = TRUE are refuted by the skewness alone.\n")

@@ -8,16 +8,27 @@
   fn <- fn[length(fn)]
   m <- object$model_name
   switch(fn,
-    sfm = if (m %in% c("NLN", "NW") && !identical(object$integration, "quadrature")) {
+    sfm = if (m %in% c("NLN", "NW") && !identical(
+      object$integration,
+      "quadrature"
+    )) {
       "sim_seed"
     },
     psfm = if (m %in% c("GTRE", "GTRE_Z") ||
-      (m %in% c("TRE", "TRE_Z") && !identical(object$integration, "quadrature"))) {
+      (m %in% c("TRE", "TRE_Z") && !identical(
+        object$integration,
+        "quadrature"
+      ))) {
       "rand.gtre"
     },
     ## Greene's model simulates; Kumbhakar, Tsionas and Sipilainen's ("KTS")
     ## integrates by quadrature, so its `seed` changes nothing.
-    selsfm = if (identical(m, "SEL")) "seed",
+    selsfm = if (identical(m, "SEL") && !identical(
+      object$integration,
+      "closed"
+    )) {
+      "seed"
+    },
     NULL
   )
 }
@@ -40,8 +51,14 @@ simulation_se <- function(object, K = 10, seeds = NULL, quiet = FALSE,
       if (is.null(object$model_name)) "unknown" else object$model_name,
       "\" is not estimated by simulation, so it has no simulation variance. ",
       "This diagnostic applies to sfm(\"NLN\"/\"NW\") with ",
-      "integration = \"simulate\", psfm(\"GTRE\"/\"GTRE_Z\"), psfm(\"TRE\"/\"TRE_Z\") ",
-      "with integration = \"simulate\", and selsfm(model_name = \"greene\").",
+      paste0(
+        "integration = \"simulate\", psfm(\"GTRE\"/\"GTRE_Z\"), ",
+        "psfm(\"TRE\"/\"TRE_Z\") "
+      ),
+      paste0(
+        "with integration = \"simulate\", and selsfm(model_name = ",
+        "\"greene\") with its default integration = \"simulate\"."
+      ),
       call. = FALSE
     )
   }
@@ -69,7 +86,10 @@ simulation_se <- function(object, K = 10, seeds = NULL, quiet = FALSE,
     if (identical(arg, "sim_seed")) cl$integration <- "simulate"
     ## Likewise psfm("TRE"/"TRE_Z"), whose default became quadrature in 1.3.0:
     ## a refit from the stored call would otherwise drop the draws entirely.
-    if (identical(arg, "rand.gtre") && object$model_name %in% c("TRE", "TRE_Z")) {
+    if (identical(arg, "rand.gtre") && object$model_name %in% c(
+      "TRE",
+      "TRE_Z"
+    )) {
       cl$integration <- "simulate"
     }
     fit <- tryCatch(suppressWarnings(eval(cl, envir = .rf$env)),
@@ -96,7 +116,12 @@ simulation_se <- function(object, K = 10, seeds = NULL, quiet = FALSE,
 
   sim <- apply(M, 2L, stats::sd)
   samp <- object$std.errors
-  if (is.null(samp) || length(samp) != length(base)) samp <- rep(NA_real_, length(base))
+  if (is.null(samp) || length(samp) != length(base)) {
+    samp <- rep(
+      NA_real_,
+      length(base)
+    )
+  }
 
   out <- data.frame(
     parameter = nm,
@@ -113,6 +138,12 @@ simulation_se <- function(object, K = 10, seeds = NULL, quiet = FALSE,
   ## Each refit maximizes a different simulated likelihood, so these values
   ## measure simulation noise; they do not rank the refits.
   attr(out, "loglik") <- ll
-  attr(out, "loglik_sd") <- if (sum(is.finite(ll)) >= 2L) stats::sd(ll, na.rm = TRUE) else NA_real_
+  attr(out, "loglik_sd") <- if (sum(is.finite(ll)) >= 2L) {
+    stats::sd(ll,
+      na.rm = TRUE
+    )
+  } else {
+    NA_real_
+  }
   out
 }

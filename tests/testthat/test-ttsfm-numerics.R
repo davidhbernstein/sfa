@@ -37,10 +37,14 @@ test_that("the sigma_v start is on the scale the likelihood reads it on", {
   ## `base code/ttsfm/2TierR.Rnw`, which parameterises sigma_v DIRECTLY -- so
   ## the optimiser used to start at exp(0.2) = 1.22.
   skip_on_cran()
-  d <- data_gen_cs(N = 120, rand = 3, sig_u = 1, sig_v = 0.3, cons = 1,
-    beta1 = 0.5, beta2 = 0.5, a = 1, mu = 0.5)
-  f <- suppressWarnings(ttsfm(y_ttne ~ x1 + x2, model_name = "TTNE", data = d,
-    optHessian = FALSE, PSopt = FALSE, maxit.bobyqa = 2))
+  d <- data_gen_cs(
+    N = 120, rand = 3, sig_u = 1, sig_v = 0.3, cons = 1,
+    beta1 = 0.5, beta2 = 0.5, a = 1, mu = 0.5
+  )
+  f <- suppressWarnings(ttsfm(y_ttne ~ x1 + x2,
+    model_name = "TTNE", data = d,
+    optHessian = FALSE, PSopt = FALSE, maxit.bobyqa = 2
+  ))
   ## start_v is returned as handed to stage 1; slot n_x + 1 is sigma_v's.
   expect_equal(exp(f$start_v[4]), 0.2, tolerance = 1e-8)
   expect_lt(f$start_v[4], 0)
@@ -62,7 +66,8 @@ test_that("stage 3 is allowed to escape a spike at the point it started from", {
   ## evidence about the START, not about the search.
   set.seed(3)
   n <- 400
-  x1 <- stats::rnorm(n); x2 <- stats::rnorm(n)
+  x1 <- stats::rnorm(n)
+  x2 <- stats::rnorm(n)
   d <- data.frame(y = 1 + 0.5 * x1 + 0.5 * x2 + stats::rnorm(n, 0, 0.4) -
     stats::rexp(n, 1), x1 = x1, x2 = x2)
   f <- suppressWarnings(sfm(y ~ x1 + x2, model_name = "NR", data = d))
@@ -80,9 +85,12 @@ test_that("a non-zero convergence code with an IMPROVED value is kept", {
   ## objective. ttsfm() used to stop() on any non-zero code, which threw away
   ## the whole fit in exactly that case.
   p0 <- c(1, 1)
-  fn <- function(p) { v <- sum(p^2); if (v < 1.5) v + 40 else v }
-  res <- suppressWarnings(opt.optim(
-    fn = fn, start_v = p0, lower.optim = c(-5, -5), upper.optim = c(5, 5),
+  fn <- function(p) {
+    v <- sum(p^2)
+    if (v < 1.5) v + 40 else v
+  }
+  res <- suppressWarnings(.opt_optim(
+    fn = fn, start_v = p0, lower_optim = c(-5, -5), upper_optim = c(5, 5),
     maxit.optim = 100, opt.TF = TRUE, method = "L-BFGS-B",
     optHessian = TRUE, trace = 0, verbose = FALSE
   ))
@@ -97,12 +105,16 @@ test_that("ttsfm reports the three scales on their natural scale, named", {
   ## three was on the scale its label implied. Reading that table without
   ## exponentiating is how one TTHN diagnosis went wrong.
   skip_on_cran()
-  d <- data_gen_cs(N = 800, rand = 5, sig_u = 1, sig_v = 0.3, cons = 0.5,
-    beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0, sig_w = 0.5)
+  d <- data_gen_cs(
+    N = 800, rand = 5, sig_u = 1, sig_v = 0.3, cons = 0.5,
+    beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0, sig_w = 0.5
+  )
   f <- ttsfm(y_ttne ~ x1 + x2, data = d, model_name = "TTNE")
 
-  expect_identical(rownames(f$out),
-    c("(Intercept)", "x1", "x2", "sigma_v", "sigma_u", "sigma_w"))
+  expect_identical(
+    rownames(f$out),
+    c("(Intercept)", "x1", "x2", "sigma_v", "sigma_u", "sigma_w")
+  )
   s <- f$out[c("sigma_v", "sigma_u", "sigma_w"), "par"]
   expect_true(all(s > 0))
   ## on the natural scale these sit near the truth; on the log scale they
@@ -118,7 +130,10 @@ test_that("ttsfm reports the three scales on their natural scale, named", {
   expect_equal(unname(s[["sigma_w"]]), 0.5, tolerance = 0.40)
   ## standard errors carry the delta-method factor, so they are positive and
   ## finite on the same scale
-  expect_true(all(is.finite(f$out[c("sigma_v", "sigma_u", "sigma_w"), "st_err"])))
+  expect_true(all(is.finite(f$out[
+    c("sigma_v", "sigma_u", "sigma_w"),
+    "st_err"
+  ])))
   expect_true(all(f$out[c("sigma_v", "sigma_u", "sigma_w"), "st_err"] > 0))
 })
 
@@ -128,14 +143,19 @@ test_that("determinants stay coefficients and carry Zu./Zw. prefixes", {
   ## distinguishable when they share a covariate name -- which is the case the
   ## old labelling could not express at all.
   skip_on_cran()
-  d <- data_gen_cs(N = 600, rand = 11, sig_u = 1, sig_v = 0.3, cons = 0.5,
-    beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0, sig_w = 0.5)
+  d <- data_gen_cs(
+    N = 600, rand = 11, sig_u = 1, sig_v = 0.3, cons = 0.5,
+    beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0, sig_w = 0.5
+  )
   d$zz <- rnorm(nrow(d))
   g <- suppressWarnings(
     ttsfm(y_ttne ~ x1 + x2 | zz | zz, data = d, model_name = "TTNE")
   )
   nm <- rownames(g$out)
-  expect_true(all(c("Zu.(Intercept)", "Zu.zz", "Zw.(Intercept)", "Zw.zz") %in% nm))
+  expect_true(all(c(
+    "Zu.(Intercept)", "Zu.zz", "Zw.(Intercept)",
+    "Zw.zz"
+  ) %in% nm))
   expect_false(any(duplicated(nm)))
   ## sigma_v is still a single homoskedastic scale and is still exponentiated
   expect_gt(g$out[["sigma_v", "par"]], 0)
@@ -149,8 +169,10 @@ test_that("tt_boundary_report compares likelihoods and calls it nothing more", {
   ## diagnostic, but it must not be dressed up as a likelihood-ratio test --
   ## the null is on the boundary and no reference distribution is established.
   skip_on_cran()
-  d <- data_gen_cs(N = 1200, rand = 5, sig_u = 1, sig_v = 0.3, cons = 0.5,
-    beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0, sig_w = 0.5)
+  d <- data_gen_cs(
+    N = 1200, rand = 5, sig_u = 1, sig_v = 0.3, cons = 0.5,
+    beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0, sig_w = 0.5
+  )
   f <- ttsfm(y_ttne ~ x1 + x2, data = d, model_name = "TTNE")
   r <- tt_boundary_report(f, data = d, sigma_v_starts = c(0.05, 0.8))
 
@@ -161,8 +183,14 @@ test_that("tt_boundary_report compares likelihoods and calls it nothing more", {
   ## a number presented as one, or a chi-square reference -- not for the
   ## words appearing at all.
   txt <- utils::capture.output(print(r))
-  expect_false(any(grepl("p.?value\\s*[:=]\\s*[0-9.]|chi|LR test|likelihood.ratio test",
-    txt, ignore.case = TRUE)))
+  expect_false(any(grepl(
+    paste0(
+      "p.?value\\s*[:=]\\s*[0-9.]|chi|LR ",
+      "test|likelihood.ratio test"
+    ),
+    txt,
+    ignore.case = TRUE
+  )))
   expect_null(r$p.value)
   expect_null(r$statistic)
   expect_output(print(r), "not a test")

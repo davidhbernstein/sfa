@@ -3,14 +3,18 @@
 .ks_data <- function(n, seed, rho = 0.9, delta = 0, dgp = c("NHN", "NE")) {
   dgp <- match.arg(dgp)
   set.seed(seed)
-  x1 <- rnorm(n); x2 <- rnorm(n)
+  x1 <- rnorm(n)
+  x2 <- rnorm(n)
   z <- rho * x1 + sqrt(1 - rho^2) * rnorm(n)
   us <- if (dgp == "NHN") abs(rnorm(n, 0, 1)) else rexp(n, rate = 1)
   y <- 0.5 + 0.5 * x1 + 0.5 * x2 + rnorm(n, 0, 0.5) - exp(z * delta) * us
   data.frame(y, x1, x2, z)
 }
 
-test_that("the two tests agree when z is independent of x, and differ when it is not", {
+test_that(paste0(
+  "the two tests agree when z is independent of x, and ",
+  "differ when it is not"
+), {
   skip_on_cran()
   ## G = E[z grad_psi b] is zero when z is independent of x, and that is
   ## exactly when Kim and Schmidt say the naive test is valid.
@@ -70,18 +74,24 @@ test_that("unsupported and degenerate cases are refused, not answered", {
   f <- sfm(y ~ x1 + x2, model_name = "NHN", data = d, keep_objective = TRUE)
   expect_error(uhet_test(f, ~1, data = d), "at least one non-constant")
   expect_error(uhet_test(f, ~z, data = d[1:100, ]), "rows")
-  expect_error(uhet_test(structure(list(), class = "lm"), ~z, data = d), "sfareg")
+  expect_error(
+    uhet_test(structure(list(), class = "lm"), ~z, data = d),
+    "sfareg"
+  )
 })
 
 test_that("a wrong-skew fit is refused: there is no inefficiency to explain", {
   skip_on_cran()
   set.seed(15)
   n <- 400
-  x1 <- rnorm(n); x2 <- rnorm(n); z <- rnorm(n)
+  x1 <- rnorm(n)
+  x2 <- rnorm(n)
+  z <- rnorm(n)
   ## cost data read as production -> sigma_u collapses to the boundary
   y <- 0.5 + 0.5 * x1 + 0.5 * x2 + rnorm(n, 0, 0.5) + abs(rnorm(n, 0, 1))
   d <- data.frame(y, x1, x2, z)
-  f <- suppressWarnings(sfm(y ~ x1 + x2, model_name = "NHN", data = d,
+  f <- suppressWarnings(sfm(y ~ x1 + x2,
+    model_name = "NHN", data = d,
     keep_objective = TRUE
   ))
   skip_if_not(isTRUE(f$wrong_skew) || isTRUE(f$sigma_u_at_bound))
@@ -96,7 +106,8 @@ test_that("the first-step score matches an analytic half-normal score", {
   d <- .ks_data(800, 21, rho = 0.5)
   f <- sfm(y ~ x1 + x2, model_name = "NHN", data = d, keep_objective = TRUE)
   psi <- f$out[, "par"]
-  lam <- psi[["lambda"]]; sg <- psi[["sigma"]]
+  lam <- psi[["lambda"]]
+  sg <- psi[["sigma"]]
   X <- model.matrix(y ~ x1 + x2, d)
   eps <- as.numeric(d$y - X %*% psi[colnames(X)])
   zz <- -eps * lam / sg
@@ -113,11 +124,20 @@ test_that("the first-step score matches an analytic half-normal score", {
   expect_lt(max(abs(colMeans(Sn))), 1e-5)
 })
 
-test_that("uhet_test() refuses a heteroskedastic fit and reads scales by name", {
+test_that(paste0(
+  "uhet_test() refuses a heteroskedastic fit and reads ",
+  "scales by name"
+), {
   d <- .rpe_data()
-  fv <- sfm(yp ~ x, data = d, model_name = "NHN", vhet = ~w, keep_objective = TRUE)
+  fv <- sfm(yp ~ x,
+    data = d, model_name = "NHN", vhet = ~w,
+    keep_objective = TRUE
+  )
   expect_error(uhet_test(fv, ~z, data = d), "homoskedastic")
-  fu <- sfm(yp ~ x, data = d, model_name = "NHN", uhet = ~w, keep_objective = TRUE)
+  fu <- sfm(yp ~ x,
+    data = d, model_name = "NHN", uhet = ~w,
+    keep_objective = TRUE
+  )
   expect_error(uhet_test(fu, ~z, data = d), "homoskedastic")
   ## A regressor named sigma is a slope, not the scale.
   d$sigma <- d$w
@@ -130,11 +150,15 @@ test_that("uhet_test() refuses weighted, robust and moment-estimator fits", {
   d <- .rpdt_cs(500, 5)
   ## Constant weights without rescaling leave every estimate unchanged, and
   ## used to change the corrected statistic.
-  fw <- sfm(y ~ x1, model_name = "NHN", data = d, keep_objective = TRUE,
-    weights = rep(2, nrow(d)), wscale = FALSE)
+  fw <- sfm(y ~ x1,
+    model_name = "NHN", data = d, keep_objective = TRUE,
+    weights = rep(2, nrow(d)), wscale = FALSE
+  )
   expect_error(uhet_test(fw, ~z), "weights")
-  fr <- sfm(y ~ x1, model_name = "NHN", data = d, keep_objective = TRUE,
-    robust = "mdpd")
+  fr <- sfm(y ~ x1,
+    model_name = "NHN", data = d, keep_objective = TRUE,
+    robust = "mdpd"
+  )
   expect_error(uhet_test(fr, ~z), "robust divergence")
   fc <- sfm(y ~ x1, model_name = "NHN", data = d, estimator = "cols")
   expect_error(uhet_test(fc, ~z), "estimator = \"cols\"")
@@ -143,7 +167,10 @@ test_that("uhet_test() refuses weighted, robust and moment-estimator fits", {
   expect_true(all(is.finite(uhet_test(f, ~z)$statistic)))
 })
 
-test_that("uhet_test() reads z on the rows the fit used when it dropped an NA row", {
+test_that(paste0(
+  "uhet_test() reads z on the rows the fit used when it ",
+  "dropped an NA row"
+), {
   set.seed(5)
   n <- 300
   d <- data.frame(x = rnorm(n), z = rnorm(n))
@@ -159,4 +186,20 @@ test_that("uhet_test() reads z on the rows the fit used when it dropped an NA ro
   ## A z vector the length of the data is subset the same way.
   r3 <- uhet_test(f, d$z, data = d)
   expect_equal(unname(r3$statistic), unname(r2$statistic), tolerance = 1e-8)
+})
+
+test_that(paste0(
+  "a z orthogonal to the frontier design gets no first-step ",
+  "correction (#180)"
+), {
+  skip_on_cran()
+  ## G is built from the part of d b / d psi explained by the design, so when z
+  ## is exactly orthogonal to that design the slope's correction is zero.
+  d <- .ks_data(600, 3, rho = 0)
+  W <- cbind(1, d$x1, d$x2)
+  d$z <- as.numeric(qr.resid(qr(W), d$z))
+  f <- sfm(y ~ x1 + x2, model_name = "NHN", data = d, keep_objective = TRUE)
+  t <- uhet_test(f, ~z, data = d)
+  expect_equal(attr(t, "se_corrected"), attr(t, "se_naive"), tolerance = 1e-8)
+  expect_equal(t$statistic[1], t$statistic[2], tolerance = 1e-8)
 })

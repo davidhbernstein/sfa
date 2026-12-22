@@ -10,7 +10,6 @@
 
 mk_fit <- function(se, flag = NULL) {
   nm <- c("sigma_v", "(Intercept)", "x1")
-  p <- length(nm)
   ## A well-conditioned Hessian, so the default path definitely inverts and
   ## the mask is the only thing that can produce an NA.
   H <- diag(c(4, 2, 8))
@@ -29,7 +28,10 @@ mk_fit <- function(se, flag = NULL) {
   f
 }
 
-test_that("a boundary-corner fit gets NAs from vcov(), not the inverted Hessian", {
+test_that(paste0(
+  "a boundary-corner fit gets NAs from vcov(), not the ",
+  "inverted Hessian"
+), {
   for (flag in c("sigma_v_at_bound", "ntn_sigma_v_at_bound")) {
     f <- mk_fit(rep(NA_real_, 3), flag)
     ## The Hessian on this object inverts cleanly, which is the whole point:
@@ -88,8 +90,10 @@ test_that("on a real sigma_v-corner fit, vcov() and $out agree", {
   ## report -- so this asserts the agreement, never that the corner is reached.
   for (mn in c("NHN_Z", "NE_Z")) {
     for (s in c(2, 7, 42)) {
-      d <- as.data.frame(data_gen_cs(N = 200, rand = s, sig_u = 1, sig_v = 0.3,
-        cons = 0.5, beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5))
+      d <- as.data.frame(data_gen_cs(
+        N = 200, rand = s, sig_u = 1, sig_v = 0.3,
+        cons = 0.5, beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5
+      ))
       f <- suppressWarnings(
         sfm(y_pcs_z ~ x1 + x2 | z, model_name = mn, data = d)
       )

@@ -5,7 +5,9 @@
 ## and standard deviation sigma_star, truncated below at zero.
 efficiency_ci <- function(object, level = 0.95, type = c("both", "u", "te")) {
   if (!inherits(object, "sfareg")) {
-    stop("`object` must be an \"sfareg\" fit, as returned by sfm().", call. = FALSE)
+    stop("`object` must be an \"sfareg\" fit, as returned by sfm().",
+      call. = FALSE
+    )
   }
   type <- match.arg(type)
 
