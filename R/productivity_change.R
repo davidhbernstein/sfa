@@ -119,16 +119,16 @@ productivity_change <- function(object, inputs = NULL, trend = NULL,
   }
   lv <- inputs[vapply(inputs, function(v) in_log(f1[[3L]], v), logical(1))]
   if (logged && length(lv)) {
+    fix <- if (np) {
+      paste0(
+        "for an npsfm() fit, log it in the data and use the logged column in ",
+        "the formula."
+      )
+    } else {
+      "pass logged = FALSE."
+    }
     stop("Input '", lv[1L], "' enters the frontier inside log(), so its ",
-      "column holds levels: ",
-      if (np) {
-        paste0(
-          "for an npsfm() fit, log it in the data and use the logged column ",
-          "in the formula."
-        )
-      } else {
-        "pass logged = FALSE."
-      },
+      "column holds levels: ", fix,
       call. = FALSE
     )
   }
@@ -167,8 +167,8 @@ productivity_change <- function(object, inputs = NULL, trend = NULL,
   }
 
   lx <- function(v, r) if (logged) dat[[v]][r] else log(dat[[v]][r])
-  dx <- vapply(inputs, function(v) lx(v, cur) - lx(v, prv),
-    numeric(length(cur))
+  dx <- vapply(
+    inputs, function(v) lx(v, cur) - lx(v, prv), numeric(length(cur))
   )
   dx <- matrix(dx, ncol = length(inputs))
 
@@ -226,8 +226,9 @@ productivity_change <- function(object, inputs = NULL, trend = NULL,
         (fr(up) - fr(dn)) / (2 * h)
       }, numeric(length(r)))
     }
-    el <- (matrix(grad(cur), ncol = length(inputs)) +
-      matrix(grad(prv), ncol = length(inputs))) / 2
+    g_cur <- matrix(grad(cur), ncol = length(inputs))
+    g_prv <- matrix(grad(prv), ncol = length(inputs))
+    el <- (g_cur + g_prv) / 2
   }
   if (anyNA(tc) || anyNA(el)) {
     stop("The frontier could not be evaluated at the shifted inputs or ",
