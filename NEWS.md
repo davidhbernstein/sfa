@@ -879,6 +879,8 @@ wrong result came without an error or a warning.
   - `?psfm`: `"FD"`'s `u_hat` is E[u_it | e_i]; which models use
     `halton_num`; and `rand.gtre` changes the simulated likelihood, so it is
     not a multistart.
+  - `?psfm`: `"SSCRE"`'s `u_hat` and `exp_u_hat` are net of the part of each
+    firm effect the Mundlak means explain.
   - `vignette("intro_to_psfm")` computes its numbers from the fit, and points
     to `vcov(fit, type = "clustered")` for clustered errors.
   - `optHessian = FALSE` also skips the final `optim()` stage.
