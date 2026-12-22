@@ -163,6 +163,14 @@ wrong result came without an error or a warning.
   `sigma_v = 0` boundary. The rule is kept wherever a 48-node check agrees
   with it, so ordinary fits are unchanged or move by less than 1e-6.
 
+* **Efficiency and inefficiency scores are accurate far in the left tail.**
+  `efficiency()`/`exp_u_hat` and `u_hat` lost precision when a residual lay
+  far above the frontier relative to `sigma*` (z = mu*/sigma* below -40), as
+  for a new observation when `sigma_v` is near zero: the efficiency score was
+  off by up to 3%, and `u_hat` could come back as 0 or as 6e18. Below
+  z = -40 both now use the Mills-ratio series. Scores above that point are
+  unchanged.
+
 ### Panel efficiency scores
 
 * **Some panel scores disagreed with their own model.** The GTRE family and
