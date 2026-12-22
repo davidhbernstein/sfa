@@ -1,5 +1,5 @@
-## #189 step 2: selsfm(udist = "tnormal"), Lai's (2015) truncated-normal
-## inefficiency in closed form.
+## Issue 189, step 2: selsfm() with udist = "tnormal", Lai's (2015)
+## truncated-normal inefficiency in closed form.
 
 seltn_data <- function(n = 400, seed = 1, rho = 0.6, su = 0.8, sv = 0.4,
                        mu = 0.5, S = 1) {
