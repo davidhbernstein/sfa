@@ -26,7 +26,9 @@ test_that("every psfm() model_name fits and returns a well-formed sfareg", {
     expect_s3_class(fit, "sfareg")
     expect_identical(fit$model_name, s[[1]])
     expect_true(all(is.finite(fit$coefficients)), info = s[[1]])
-    expect_equal(unname(fit$coefficients), unname(fit$out[, "par"]), info = s[[1]])
+    expect_equal(unname(fit$coefficients), unname(fit$out[, "par"]),
+      info = s[[1]]
+    )
   }
 })
 
@@ -35,8 +37,14 @@ test_that("psfm() accepts a plain data.frame as well as a pdata.frame", {
   skip_if_not_installed("plm")
   d <- panel_small()
   pd <- plm::pdata.frame(d, index = c("name", "year"))
-  a <- psfm(y_ssfe ~ x1 + x2, model_name = "PL80", data = d, individual = "name")
-  b <- psfm(y_ssfe ~ x1 + x2, model_name = "PL80", data = pd, individual = "name")
+  a <- psfm(y_ssfe ~ x1 + x2,
+    model_name = "PL80", data = d,
+    individual = "name"
+  )
+  b <- psfm(y_ssfe ~ x1 + x2,
+    model_name = "PL80", data = pd,
+    individual = "name"
+  )
   expect_equal(unname(a$coefficients), unname(b$coefficients), tolerance = 1e-6)
 })
 
@@ -45,11 +53,17 @@ test_that("PL80 and BC92 recover their true parameters", {
   ## y_ssfe uses time-invariant inefficiency (sig_u = 1), which is exactly
   ## PL80's assumption; y_bc92 adds eta = 0.1 decay.
   d <- panel_small(t = 8, N = 150)
-  p <- psfm(y_ssfe ~ x1 + x2, model_name = "PL80", data = d, individual = "name")
+  p <- psfm(y_ssfe ~ x1 + x2,
+    model_name = "PL80", data = d,
+    individual = "name"
+  )
   expect_equal(unname(p$coefficients["x1"]), 0.5, tolerance = 0.05)
   expect_equal(unname(p$coefficients["x2"]), 0.5, tolerance = 0.05)
 
-  b <- psfm(y_bc92 ~ x1 + x2, model_name = "BC92", data = d, individual = "name")
+  b <- psfm(y_bc92 ~ x1 + x2,
+    model_name = "BC92", data = d,
+    individual = "name"
+  )
   expect_equal(unname(b$coefficients["x1"]), 0.5, tolerance = 0.05)
   ## The decay parameter is reported as "time" (frontier's naming); the
   ## generator uses eta = 0.1.
@@ -61,10 +75,18 @@ test_that("PL80 is the eta = 0 special case of BC92", {
   ## Both share one likelihood, differing only in B_it. On a time-invariant
   ## DGP, BC92's eta should be near zero and its fit close to PL80's.
   d <- panel_small(t = 8, N = 120)
-  p <- psfm(y_ssfe ~ x1 + x2, model_name = "PL80", data = d, individual = "name")
-  b <- psfm(y_ssfe ~ x1 + x2, model_name = "BC92", data = d, individual = "name")
+  p <- psfm(y_ssfe ~ x1 + x2,
+    model_name = "PL80", data = d,
+    individual = "name"
+  )
+  b <- psfm(y_ssfe ~ x1 + x2,
+    model_name = "BC92", data = d,
+    individual = "name"
+  )
   expect_lt(abs(unname(b$coefficients["time"])), 0.05)
-  expect_equal(unname(b$coefficients["x1"]), unname(p$coefficients["x1"]), tolerance = 0.02)
+  expect_equal(unname(b$coefficients["x1"]), unname(p$coefficients["x1"]),
+    tolerance = 0.02
+  )
   ## BC92 nests PL80, so it cannot fit worse.
   expect_gte(as.numeric(logLik(b)), as.numeric(logLik(p)) - 1e-4)
 })
@@ -72,7 +94,10 @@ test_that("PL80 is the eta = 0 special case of BC92", {
 test_that("K1990 and K1990modified nest PL80's constant path", {
   skip_on_cran()
   d <- panel_small(t = 8, N = 100)
-  p <- psfm(y_ssfe ~ x1 + x2, model_name = "PL80", data = d, individual = "name")
+  p <- psfm(y_ssfe ~ x1 + x2,
+    model_name = "PL80", data = d,
+    individual = "name"
+  )
   for (mn in c("K1990", "K1990modified")) {
     k <- psfm(y_ssfe ~ x1 + x2, model_name = mn, data = d, individual = "name")
     expect_true(all(is.finite(k$coefficients)), info = mn)
@@ -82,19 +107,29 @@ test_that("K1990 and K1990modified nest PL80's constant path", {
 
 test_that("SSFE is deterministic and reports no log-likelihood", {
   d <- panel_small()
-  fit <- psfm(y_ssfe ~ x1 + x2, model_name = "SSFE", data = d, individual = "name")
+  fit <- psfm(y_ssfe ~ x1 + x2,
+    model_name = "SSFE", data = d,
+    individual = "name"
+  )
   expect_null(fit$opt)
-  ## Not an MLE, so logLik()/AIC()/BIC() must decline rather than invent a value.
+  ## Not an MLE, so logLik()/AIC()/BIC() must decline rather than invent a
+  ## value.
   expect_warning(ll <- logLik(fit))
   expect_true(is.na(ll))
   expect_length(fit$alpha_hat, length(unique(d$name)))
   expect_true(all(fit$exp_u_hat > 0 & fit$exp_u_hat <= 1))
   ## Deterministic: refitting gives bit-identical numbers.
-  again <- psfm(y_ssfe ~ x1 + x2, model_name = "SSFE", data = d, individual = "name")
+  again <- psfm(y_ssfe ~ x1 + x2,
+    model_name = "SSFE", data = d,
+    individual = "name"
+  )
   expect_identical(fit$coefficients, again$coefficients)
 })
 
-test_that("psfm() reports collinear between-individual designs rather than failing opaquely", {
+test_that(paste0(
+  "psfm() reports collinear between-individual designs ",
+  "rather than failing opaquely"
+), {
   skip_on_cran()
   ## Time dummies are estimable in the pooled design but collapse onto the
   ## intercept once averaged within each individual, which is what breaks the
@@ -115,7 +150,10 @@ test_that("psfm() reports collinear between-individual designs rather than faili
 
 test_that("psfm() rejects an unknown model_name", {
   d <- panel_small()
-  expect_error(psfm(y_tre ~ x1 + x2, model_name = "NOPE", data = d, individual = "name"))
+  expect_error(psfm(y_tre ~ x1 + x2,
+    model_name = "NOPE", data = d,
+    individual = "name"
+  ))
 })
 
 test_that("pipe-count validation rejects a formula the model cannot use", {
@@ -155,7 +193,10 @@ test_that("the THT / tHN pair is not confused by case folding", {
 })
 
 test_that("an exact match beats a partial one", {
-  ch <- c("TRE_Z", "GTRE_Z", "TRE", "GTRE", "GTRE_FML", "GTRE_SEQ1", "GTRE_SEQ2")
+  ch <- c(
+    "TRE_Z", "GTRE_Z", "TRE", "GTRE", "GTRE_FML", "GTRE_SEQ1",
+    "GTRE_SEQ2"
+  )
   ## "GTRE" prefixes four other names; it must resolve to itself
   expect_equal(sfa:::.match_model_name("gtre", ch), "GTRE")
   ## partial matching survives, where the partial is unambiguous ...
@@ -181,7 +222,10 @@ test_that("GTRE defaults to fiml and warns about the change", {
   skip_on_cran()
   pd <- panel_small(t = 6, N = 40)
   expect_warning(
-    f <- psfm(y_gtre ~ x1 + x2, model_name = "GTRE", data = pd, individual = "name"),
+    f <- psfm(y_gtre ~ x1 + x2,
+      model_name = "GTRE", data = pd,
+      individual = "name"
+    ),
     "defaults to estimator = \"fiml\""
   )
   expect_equal(f$model_name, "GTRE_FML")
@@ -236,7 +280,10 @@ test_that("an unbalanced panel falls back from fiml, but only when implicit", {
 
   ## implicit default: warn and fall back rather than making GTRE unusable
   w <- capture_warnings(
-    f <- psfm(y_gtre ~ x1 + x2, model_name = "GTRE", data = ub, individual = "name")
+    f <- psfm(y_gtre ~ x1 + x2,
+      model_name = "GTRE", data = ub,
+      individual = "name"
+    )
   )
   expect_true(any(grepl("unbalanced", w)))
   expect_equal(f$model_name, "GTRE")
@@ -259,10 +306,18 @@ test_that("TRE_Z and FD read an omitted variance segment as `| 1` (A71)", {
     list("FD", y_fd ~ x_fd, y_fd ~ x_fd | 1)
   )
   for (s in specs) {
-    bare <- suppressWarnings(psfm(s[[2]], model_name = s[[1]], data = d, individual = "name"))
-    piped <- suppressWarnings(psfm(s[[3]], model_name = s[[1]], data = d, individual = "name"))
+    bare <- suppressWarnings(psfm(s[[2]],
+      model_name = s[[1]], data = d,
+      individual = "name"
+    ))
+    piped <- suppressWarnings(psfm(s[[3]],
+      model_name = s[[1]], data = d,
+      individual = "name"
+    ))
     expect_identical(bare$out, piped$out, info = s[[1]])
-    expect_identical(as.numeric(logLik(bare)), as.numeric(logLik(piped)), info = s[[1]])
+    expect_identical(as.numeric(logLik(bare)), as.numeric(logLik(piped)),
+      info = s[[1]]
+    )
   }
 })
 
@@ -271,7 +326,11 @@ test_that("psfm(\"FD\") warns when no scaling variable varies within a firm", {
   msg <- "no scaling variable varies within"
   for (fm in list(y ~ x, y ~ x | 1, y ~ x | zi)) {
     w <- character(0)
-    withCallingHandlers(psfm(fm, data = d, model_name = "FD", individual = "id", time = "t"),
+    withCallingHandlers(
+      psfm(fm,
+        data = d, model_name = "FD", individual = "id",
+        time = "t"
+      ),
       warning = function(c) {
         w <<- c(w, conditionMessage(c))
         invokeRestart("muffleWarning")
@@ -280,7 +339,11 @@ test_that("psfm(\"FD\") warns when no scaling variable varies within a firm", {
     expect_true(any(grepl(msg, w)), info = deparse(fm))
   }
   w <- character(0)
-  withCallingHandlers(psfm(y ~ x | z, data = d, model_name = "FD", individual = "id", time = "t"),
+  withCallingHandlers(
+    psfm(y ~ x | z,
+      data = d, model_name = "FD",
+      individual = "id", time = "t"
+    ),
     warning = function(c) {
       w <<- c(w, conditionMessage(c))
       invokeRestart("muffleWarning")
@@ -295,14 +358,23 @@ test_that("K1990 gives the same fit for calendar years as for 1..T (B6)", {
   d$year <- as.numeric(as.character(d$year))
   d$cal <- d$year + 2000
   for (m in c("K1990", "BC92", "K1990modified")) {
-    a <- psfm(y_bc92 ~ x1 + x2, model_name = m, data = d, individual = "name", time = "year")
-    b <- psfm(y_bc92 ~ x1 + x2, model_name = m, data = d, individual = "name", time = "cal")
+    a <- psfm(y_bc92 ~ x1 + x2,
+      model_name = m, data = d, individual = "name",
+      time = "year"
+    )
+    b <- psfm(y_bc92 ~ x1 + x2,
+      model_name = m, data = d, individual = "name",
+      time = "cal"
+    )
     expect_equal(b$out, a$out, tolerance = 1e-6, info = m)
     expect_equal(b$exp_u_hat, a$exp_u_hat, tolerance = 1e-6, info = m)
   }
 })
 
-test_that("GTRE's balance check counts a row with a missing period as dropped", {
+test_that(paste0(
+  "GTRE's balance check counts a row with a missing period ",
+  "as dropped"
+), {
   P <- .dp_panel()
   df <- P$df
   df$year[7] <- NA

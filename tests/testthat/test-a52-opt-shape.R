@@ -42,7 +42,10 @@ test_that(".as_optim() gives optim()'s names to nlminb and bobyqa results", {
   expect_null(.as_optim(NULL))
 })
 
-test_that("sfm()'s nlminb models fit, and report the likelihood at their estimate", {
+test_that(paste0(
+  "sfm()'s nlminb models fit, and report the likelihood at ",
+  "their estimate"
+), {
   skip_on_cran()
   d <- cs_a52()
   for (m in c("NHN", "NE", "NTN", "NU")) {

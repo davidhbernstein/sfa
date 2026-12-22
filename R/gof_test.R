@@ -31,9 +31,11 @@ gof_test <- function(object, data = NULL, test = c("ks", "chisq"),
   ## Variance determinants make the composed error differ by observation, and
   ## the CDF below is the homoskedastic one: refuse rather than fail somewhere
   ## inside it on a missing "lambda".
-  if (!is.null(object$het) || !is.null(object$z_spec) || !is.null(object$v_spec) ||
+  if (!is.null(object$het) || !is.null(object$z_spec) ||
+    !is.null(object$v_spec) ||
     !is.null(object$mu_spec) || !is.null(object$s_spec)) {
-    stop("gof_test(): implemented for homoskedastic fits only. This fit models ",
+    stop("gof_test(): implemented for homoskedastic fits only. This fit ",
+      "models ",
       "its variances or the mean of u with determinants (uhet, vhet, muhet, ",
       "scaling or a _Z model), so its composed error has a different ",
       "distribution for every observation.",
@@ -59,7 +61,9 @@ gof_test <- function(object, data = NULL, test = c("ks", "chisq"),
   eps <- .sfa_eps_hat(object, data)
   n <- length(eps)
   if (length(cells) != 1L || !is.finite(cells) || cells < 3 || cells > n / 5) {
-    stop("gof_test(): `cells` must be a single number in [3, n/5].", call. = FALSE)
+    stop("gof_test(): `cells` must be a single number in [3, n/5].",
+      call. = FALSE
+    )
   }
 
   pit <- pcomposed_model(eps, mn, par, inefdec = inefdec)
@@ -75,12 +79,16 @@ gof_test <- function(object, data = NULL, test = c("ks", "chisq"),
     if ("chisq" %in% test) {
       df <- cells - 1L - m
       if (df < 1L) {
-        stop("gof_test(): ", cells, " cells leaves ", df, " degrees of freedom ",
+        stop("gof_test(): ", cells, " cells leaves ", df, " degrees of ",
+          "freedom ",
           "after ", m, " estimated parameters. Use more cells.",
           call. = FALSE
         )
       }
-      p[["chisq"]] <- stats::pchisq(stat[["chisq"]], df = df, lower.tail = FALSE)
+      p[["chisq"]] <- stats::pchisq(stat[["chisq"]],
+        df = df,
+        lower.tail = FALSE
+      )
     }
     if ("ks" %in% test) {
       ## Deliberately NOT the Kolmogorov distribution.
@@ -92,7 +100,10 @@ gof_test <- function(object, data = NULL, test = c("ks", "chisq"),
     }
     out <- data.frame(
       test = names(stat), statistic = unname(stat),
-      null = ifelse(names(stat) == "chisq", paste0("chi2(", cells - 1L - m, ")"), "none"),
+      null = ifelse(names(stat) == "chisq", paste0(
+        "chi2(", cells - 1L - m,
+        ")"
+      ), "none"),
       p.value = unname(p), B = NA_integer_, stringsAsFactors = FALSE
     )
     attr(out, "note") <- paste0(
@@ -143,7 +154,8 @@ gof_test <- function(object, data = NULL, test = c("ks", "chisq"),
   }
   ok <- colSums(!is.na(boot))
   ## The +1s make the p-value the standard bootstrap one, which can never be
-  ## exactly zero -- a p-value of 0 from B draws is a statement B cannot support.
+  ## exactly zero -- a p-value of 0 from B draws is a statement B cannot
+  ## support.
   p <- vapply(seq_along(stat), function(j) {
     bj <- boot[, j][!is.na(boot[, j])]
     if (!length(bj)) NA_real_ else (1 + sum(bj >= stat[j])) / (1 + length(bj))

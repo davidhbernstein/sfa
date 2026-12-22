@@ -1,5 +1,7 @@
-## Kumbhakar, Tsionas and Sipilainen (2009), J Prod Anal 31:151-161: technology choice
-## and technical efficiency estimated jointly, the choice depending on u itself (delta).
+## Kumbhakar, Tsionas and Sipilainen (2009), J Prod Anal 31:151-161: technology
+## choice
+## and technical efficiency estimated jointly, the choice depending on u itself
+## (delta).
 ## See notes/code_history/selsfm_kts.md.
 
 ## Half-normal-weighted integral over u >= 0, mapped to [0,1] by the half-
@@ -9,7 +11,8 @@
   list(z = stats::qnorm((1 + gl$nodes) / 2), w = gl$weights)
 }
 
-## The joint density of (y_i, I_i), the paper's equation (14): a phi_i-weighted mixture
+## The joint density of (y_i, I_i), the paper's equation (14): a phi_i-weighted
+## mixture
 ## of the two regimes' inner integrals J(sigma_u1) and J(sigma_u0).
 .kts_loglik <- function(theta, y, X0, X1, Z, I, nd, S = 1) {
   k <- ncol(X0)
@@ -52,7 +55,8 @@
   ## The frontier residual uses the regime's OWN coefficients and scale.
   mu <- ifelse(I == 1, as.numeric(X1 %*% b1), as.numeric(X0 %*% b0))
   sv <- ifelse(I == 1, sv1, sv0)
-  ## NOT ifelse(): it returns the shape of its test, collapsing these n x q matrices to
+  ## NOT ifelse(): it returns the shape of its test, collapsing these n x q
+  ## matrices to
   ## their first column and removing the u-dependence of the choice probability.
   sel_rows <- function(FF) {
     m <- FF$hi
@@ -150,7 +154,8 @@
     Z <- Z[ok, , drop = FALSE]
   }
   if (!all(I %in% c(0, 1))) {
-    stop("selsfm(model_name = \"kts\"): the technology indicator must be binary.",
+    stop("selsfm(model_name = \"kts\"): the technology indicator must be ",
+      "binary.",
       call. = FALSE
     )
   }
@@ -158,9 +163,11 @@
   ## uses them. Here both regimes enter the likelihood, so a missing outcome is
   ## a dropped observation and the user should know which model they asked for.
   if (min(sum(I), sum(1 - I)) < ncol(X) + 2L) {
-    stop("selsfm(model_name = \"kts\"): each technology needs more observations ",
+    stop("selsfm(model_name = \"kts\"): each technology needs more ",
+      "observations ",
       "than it has frontier parameters; got ", sum(1 - I), " and ", sum(I),
-      " for ", ncol(X), " coefficients. This model fits a separate frontier to ",
+      " for ", ncol(X), " coefficients. This model fits a separate frontier ",
+      "to ",
       "each regime, unlike Greene's, which fits one.",
       call. = FALSE
     )
@@ -204,7 +211,9 @@
   start_v[!is.finite(start_v)] <- 0
 
   like.fn <- function(th, per_obs = FALSE) {
-    ll <- tryCatch(.kts_loglik(th, y, X, X, Z, I, nd, S), error = function(e) NULL)
+    ll <- tryCatch(.kts_loglik(th, y, X, X, Z, I, nd, S),
+      error = function(e) NULL
+    )
     if (is.null(ll) || any(!is.finite(ll))) {
       return(if (isTRUE(per_obs)) rep(-1e12 / length(y), length(y)) else 1e12)
     }
@@ -277,8 +286,11 @@
   results$inefdec <- isTRUE(inefdec)
   ## The four scales are estimated as logs and reported as sigmas.
   results$par_scale <- replace(rep(1, length(par)), iss, par[iss])
-  ## E[exp(-u) | y, I] for efficiency(type = "bc"); `efficiency` is exp(-jlms) (A102).
-  results$exp_u_hat <- .kts_jlms(th, y, X, X, Z, I, nd, S, g = function(u) exp(-u))
+  ## E[exp(-u) | y, I] for efficiency(type = "bc"); `efficiency` is exp(-jlms)
+  ## (A102).
+  results$exp_u_hat <- .kts_jlms(th, y, X, X, Z, I, nd, S,
+    g = function(u) exp(-u)
+  )
   ## Rows of `data` complete in both equations, which the fit used.
   results$used_rows <- which(ok)
   .sfa_keep_data(results, data_supplied)

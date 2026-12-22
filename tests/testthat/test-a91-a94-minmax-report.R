@@ -9,7 +9,9 @@ test_that(".log_exp_phi() is exact where the old tilt form cancelled (A92)", {
   e <- c(-1.423087, -0.835742)
   sv <- 3.844434e-07
   cc <- 1 / 0.1757172
-  expect_equal(.log_exp_phi(e, sv, cc), cc * e + cc^2 * sv^2 / 2, tolerance = 1e-14)
+  expect_equal(.log_exp_phi(e, sv, cc), cc * e + cc^2 * sv^2 / 2,
+    tolerance = 1e-14
+  )
   ## Continuous across the switch: both branches agree on either side of it.
   sv2 <- 0.3
   cc2 <- 2
@@ -39,11 +41,24 @@ test_that("sfm('NGE') log-likelihood is exact near sigma_v -> 0 (A92)", {
   p <- c(4e-7, 0.18, 0.5, 0.5, 0.5)
   e <- d$y - cbind(1, x1, x2) %*% p[3:5]
   ref <- sum(vapply(as.numeric(e), function(ei) {
-    g <- function(u) dnorm(ei + u, 0, p[1]) * 2 * lam * exp(-lam * u) * (-expm1(-lam * u))
+    g <- function(u) {
+      dnorm(
+        ei + u, 0,
+        p[1]
+      ) * 2 * lam * exp(-lam * u) * (-expm1(-lam * u))
+    }
     at <- max(0, -ei)
-    br <- sort(unique(c(0, if (at > 0) c(max(0, at - 50 * p[1]), at, at + 50 * p[1]), 50 * p[1], Inf)))
+    br <- sort(unique(c(0, if (at > 0) {
+      c(
+        max(0, at - 50 * p[1]), at,
+        at + 50 * p[1]
+      )
+    }, 50 * p[1], Inf)))
     log(sum(vapply(seq_len(length(br) - 1L), function(k) {
-      integrate(g, br[k], br[k + 1L], rel.tol = 1e-12, subdivisions = 5000L)$value
+      integrate(g, br[k], br[k + 1L],
+        rel.tol = 1e-12,
+        subdivisions = 5000L
+      )$value
     }, 0)))
   }, 0))
   expect_equal(-f$objective(p), ref, tolerance = 1e-8)
@@ -52,10 +67,16 @@ test_that("sfm('NGE') log-likelihood is exact near sigma_v -> 0 (A92)", {
 test_that("cw_test() refuses NU, whose moments cannot identify it (A93)", {
   set.seed(1)
   e <- rnorm(300, 0, 0.3) - runif(300, 0, 1)
-  expect_error(cw_test(e, model_name = "NU"), "uniform inefficiency is symmetric")
+  expect_error(cw_test(e, model_name = "NU"), paste0(
+    "uniform inefficiency ",
+    "is symmetric"
+  ))
 })
 
-test_that("cw_test('NHN') stops cleanly past the half-normal skewness limit (A94)", {
+test_that(paste0(
+  "cw_test('NHN') stops cleanly past the half-normal ",
+  "skewness limit (A94)"
+), {
   set.seed(2)
   e <- rnorm(400, 0, 0.05) - rlnorm(400, 0, 1) # skewness well past 0.995
   ec <- e - mean(e)
@@ -67,7 +88,10 @@ test_that("cw_test('NHN') stops cleanly past the half-normal skewness limit (A94
   expect_true(is.finite(o$statistic) && o$p.value > 0 && o$p.value <= 1)
 })
 
-test_that("sfm('NW') starts include near-noise-free points and k is capped (A91)", {
+test_that(paste0(
+  "sfm('NW') starts include near-noise-free points and k is ",
+  "capped (A91)"
+), {
   e <- rnorm(200, 0, 0.3) - rweibull(200, 3, 0.7)
   cands <- .nw_start_candidates(e, 0, c(0.5, 0.5))
   sd_e <- sqrt(mean((e - mean(e))^2))

@@ -46,7 +46,10 @@ nsml_cases <- list(
   list("NLN", 0.05, 0.1, 0)
 )
 
-test_that("the density matches adaptive integration to near machine precision", {
+test_that(paste0(
+  "the density matches adaptive integration to near machine ",
+  "precision"
+), {
   es <- c(-3, -1.5, -0.6, -0.2, 0, 0.1, 0.5, 1.5)
   for (cs in nsml_cases) {
     q <- sfa:::.log_d_nsml(es, cs[[2]], cs[[1]], cs[[3]], cs[[4]])
@@ -62,13 +65,23 @@ test_that("the density matches adaptive integration to near machine precision", 
 test_that("the density integrates to one over the residual", {
   ## A check that uses no reference integral of the same kind.
   for (cs in nsml_cases[c(1, 2, 5)]) {
-    f <- function(e) exp(sfa:::.log_d_nsml(e, cs[[2]], cs[[1]], cs[[3]], cs[[4]]))
+    f <- function(e) {
+      exp(sfa:::.log_d_nsml(
+        e, cs[[2]], cs[[1]], cs[[3]],
+        cs[[4]]
+      ))
+    }
     tot <- integrate(f, -Inf, Inf, rel.tol = 1e-10, subdivisions = 1000L)$value
-    expect_equal(tot, 1, tolerance = 1e-8, label = paste(unlist(cs), collapse = " "))
+    expect_equal(tot, 1, tolerance = 1e-8, label = paste(unlist(cs),
+      collapse = " "
+    ))
   }
 })
 
-test_that("the efficiency predictor is the posterior mean over the same nodes", {
+test_that(paste0(
+  "the efficiency predictor is the posterior mean over the ",
+  "same nodes"
+), {
   sv <- 0.3
   su <- 0.3
   k <- 1.5

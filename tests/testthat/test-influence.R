@@ -52,8 +52,12 @@ test_that("scale = TRUE is exactly the factor n", {
   expect_false(b$scaled)
 })
 
-test_that("the case-influence quadratic form is invariant to reparameterisation", {
-  ## An algebraic property of d = n * s\'Vs, tested as one: under theta -> A theta
+test_that(paste0(
+  "the case-influence quadratic form is invariant to ",
+  "reparameterisation"
+), {
+  ## An algebraic property of d = n * s\'Vs, tested as one: under theta -> A
+  ## theta
   ## the scores become s A^{-1} and V becomes A V A\', so the quadratic form is
   ## unchanged while ||IF|| is not. Checked on synthetic matrices so it is exact
   ## arithmetic rather than a statement about one optimiser run.
@@ -83,7 +87,8 @@ test_that("rescaling a regressor leaves d essentially alone", {
   ## moves the finite-difference error by a few percent. Exact invariance is
   ## asserted above, where it is exact. The tolerance is 0.25, not 0.1:
   ## measured on 2026-09-14 the gap is 7% on macOS and 17% on the GitHub Actions
-  ## Linux and Windows runners, because the rescaled fit's slope is 0.005 and its
+  ## Linux and Windows runners, because the rescaled fit's slope is 0.005 and
+  ## its
   ## scores are differenced with a much coarser relative step. The correlation
   ## check below carries the substantive claim.
   d <- inf_data()
@@ -104,7 +109,10 @@ test_that("rescaling a regressor leaves d essentially alone", {
   expect_gt(cor(a$d, b$d), 0.99)
 })
 
-test_that("the raw sup-norm is not comparable across models, and the standardised one is", {
+test_that(paste0(
+  "the raw sup-norm is not comparable across models, and the ",
+  "standardised one is"
+), {
   skip_on_cran()
   ## The substantive claim of Stead, Wheat and Greene: a Student's t noise term
   ## has bounded influence where the normal does not, so contamination moves it

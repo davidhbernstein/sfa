@@ -2,21 +2,36 @@
 ## come from .sml_draws(), shared with sfm(); these tests pin the panel wrapper
 ## and the arguments psfm() passes through to it.
 
-test_that(".gtre_halton_draws() returns one finite R x 2 block per firm for every sim_type", {
+test_that(paste0(
+  ".gtre_halton_draws() returns one finite R x 2 block per ",
+  "firm for every sim_type"
+), {
   for (st in c("halton", "sobol", "torus", "uniform")) {
     dl <- .gtre_halton_draws(N = 7, R = 20, rand.gtre = 3, sim_type = st)
     expect_length(dl, 7)
-    expect_true(all(vapply(dl, function(m) identical(dim(m), c(20L, 2L)), logical(1))), info = st)
+    expect_true(all(vapply(
+      dl, function(m) identical(dim(m), c(20L, 2L)),
+      logical(1)
+    )), info = st)
     expect_true(all(is.finite(unlist(dl))), info = st)
   }
 })
 
-test_that(".gtre_halton_draws() is reproducible, leaves the RNG alone, and sim_type matters", {
+test_that(paste0(
+  ".gtre_halton_draws() is reproducible, leaves the RNG ",
+  "alone, and sim_type matters"
+), {
   set.seed(5)
   before <- .Random.seed
-  a <- .gtre_halton_draws(N = 5, R = 30, rand.gtre = 11, sim_type = "sobol", scrambling = 0L)
+  a <- .gtre_halton_draws(
+    N = 5, R = 30, rand.gtre = 11, sim_type = "sobol",
+    scrambling = 0L
+  )
   expect_identical(.Random.seed, before)
-  b <- .gtre_halton_draws(N = 5, R = 30, rand.gtre = 11, sim_type = "sobol", scrambling = 0L)
+  b <- .gtre_halton_draws(
+    N = 5, R = 30, rand.gtre = 11, sim_type = "sobol",
+    scrambling = 0L
+  )
   expect_identical(a, b)
   h <- .gtre_halton_draws(N = 5, R = 30, rand.gtre = 11)
   expect_false(isTRUE(all.equal(a, h)))

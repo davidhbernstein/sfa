@@ -55,7 +55,12 @@
   if (q < 0) {
     out <- .equi_log_orthant_neg(-M / sqrt(r), sqrt(-q / r), (r + Tn * q) / r)
     bad <- is.na(out)
-    if (any(bad)) out[bad] <- .equi_log_orthant_pmvnorm(M[bad, , drop = FALSE], r, q)
+    if (any(bad)) {
+      out[bad] <- .equi_log_orthant_pmvnorm(
+        M[bad, , drop = FALSE],
+        r, q
+      )
+    }
     return(out)
   }
   sr <- sqrt(r)
@@ -117,7 +122,8 @@
 .log_pnorm_c <- function(z) {
   out <- complex(length(z))
   neg <- Re(z) < 0
-  out[neg] <- log(0.5) - z[neg]^2 / 2 + log(.faddeeva_uhp(-1i * z[neg] / sqrt(2)))
+  out[neg] <- log(0.5) - z[neg]^2 / 2 + log(.faddeeva_uhp(-1i * z[neg] /
+    sqrt(2)))
   zp <- -z[!neg]
   l <- log(0.5) - zp^2 / 2 + log(.faddeeva_uhp(-1i * zp / sqrt(2)))
   big <- Re(l) > 0
@@ -170,7 +176,10 @@
     a <- j <= KK
     x <- j * hh[a]
     lc <- -(x + 1i * kk[a])^2 / 2 +
-      rowSums(matrix(.log_pnorm_c(as.vector(B[a, , drop = FALSE] - 1i * g * x)), sum(a)))
+      rowSums(matrix(
+        .log_pnorm_c(as.vector(B[a, , drop = FALSE] - 1i * g * x)),
+        sum(a)
+      ))
     Lr[a, j + 1L] <- Re(lc)
     Li[a, j + 1L] <- Im(lc)
   }
@@ -221,7 +230,10 @@
     sh[, t] <- sh[, t] + r # mu + Q e_t
     BC[, t] <- exp(MU[, t] + v / 2 + .equi_log_orthant(sh, r, q) - lP)
     Mc <- MU[, -t, drop = FALSE] - (q / v) * MU[, t]
-    LF[, t] <- dnorm(0, MU[, t], sqrt(v), log = TRUE) + .equi_log_orthant(Mc, r, qc) - lP
+    LF[, t] <- dnorm(0, MU[, t], sqrt(v), log = TRUE) + .equi_log_orthant(
+      Mc, r,
+      qc
+    ) - lP
   }
   FP <- exp(LF) # F_s / Pr
   Ew <- MU - (r * FP + q * rowSums(FP))
@@ -307,7 +319,8 @@
   gid <- match(id_chr, indiv)
   t_i <- as.numeric(table(gid))
   if (length(unique(t_i)) != 1L) {
-    stop("psfm(model_name = \"PL80_MVTN\") requires a balanced panel: Sigma is ",
+    stop("psfm(model_name = \"PL80_MVTN\") requires a balanced panel: Sigma ",
+      "is ",
       "a single T x T matrix shared by every firm. Found T ranging from ",
       min(t_i), " to ", max(t_i), ". Use model_name = \"PL80\" for the ",
       "time-invariant model, which handles unbalanced panels.",
@@ -316,7 +329,8 @@
   }
   BigT <- t_i[1]
   if (BigT < 2L) {
-    stop("psfm(model_name = \"PL80_MVTN\") needs at least two periods per firm; ",
+    stop("psfm(model_name = \"PL80_MVTN\") needs at least two periods per ",
+      "firm; ",
       "with T = 1 there is no cross-period dependence for Sigma to describe.",
       call. = FALSE
     )
@@ -342,7 +356,11 @@
   }
   Yall <- as.numeric(as.data.frame(data)[, y_var])
   Y_list <- split(Yall, gid)
-  X_list <- lapply(split(seq_along(gid), gid), function(ix) Xall[ix, , drop = FALSE])
+  X_list <- lapply(split(seq_along(gid), gid), function(ix) {
+    Xall[ix, ,
+      drop = FALSE
+    ]
+  })
 
   ## Start values: pooled OLS for beta, and the usual moment split of the
   ## residual variance between the two components.
@@ -352,7 +370,8 @@
   r <- as.numeric(ols$residuals)
   s2 <- stats::var(r)
   uy <- .unit_of(sqrt(s2))
-  start_v <- if (isTRUE(is.numeric(start_val)) && length(start_val) == length(b0) + 3L) {
+  start_v <- if (isTRUE(is.numeric(start_val)) && length(start_val) ==
+    length(b0) + 3L) {
     as.numeric(start_val)
   } else {
     c(rep(sqrt(max(0.5 * s2, 1e-3 * min(uy, 1)^2)), 2), 0.3, b0)
@@ -360,7 +379,10 @@
 
   Start.Time <- start.time()
   np <- length(start_v)
-  lower <- c(rep(1e-3 * min(uy, 1), 2), -1 / (BigT - 1) + 0.02, rep(-Inf, np - 3))
+  lower <- c(rep(1e-3 * min(uy, 1), 2), -1 / (BigT - 1) + 0.02, rep(
+    -Inf,
+    np - 3
+  ))
   upper <- c(Inf, Inf, 0.95, rep(Inf, np - 3))
 
   ## Three stages, not one.
@@ -379,7 +401,10 @@
   polished <- tryCatch(
     {
       bo <- minqa::bobyqa(o0$par / units, function(z) .nll(z * units),
-        lower = lower / units, upper = pmin(upper, .Machine$double.xmax^0.25) / units,
+        lower = lower / units, upper = pmin(
+          upper,
+          .Machine$double.xmax^0.25
+        ) / units,
         control = list(maxfun = 5000, iprint = if (isTRUE(verbose)) 1 else 0)
       )
       if (is.finite(bo$fval) && bo$fval <= o0$value) bo$par * units else o0$par
@@ -402,7 +427,10 @@
   total_time <- start.time() - Start.Time
 
   par_names <- c("sigv", "sigu", "rho", xn)
-  out <- matrix(NA_real_, 3, np, dimnames = list(c("par", "st_err", "t-val"), par_names))
+  out <- matrix(NA_real_, 3, np, dimnames = list(
+    c("par", "st_err", "t-val"),
+    par_names
+  ))
   out[1, ] <- opt$par
   se <- rep(NA_real_, np)
   if (isTRUE(optHessian) && !is.null(opt$hessian)) {

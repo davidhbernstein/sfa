@@ -49,7 +49,10 @@
   if (identical(sim_device, "cuda") && !isTRUE(torch::cuda_is_available())) {
     stop("sim_device = \"cuda\" but torch finds no CUDA device.", call. = FALSE)
   }
-  if (identical(sim_device, "mps") && !isTRUE(torch::backends_mps_is_available())) {
+  if (identical(
+    sim_device,
+    "mps"
+  ) && !isTRUE(torch::backends_mps_is_available())) {
     stop("sim_device = \"mps\" but torch finds no Apple GPU (MPS) device.",
       call. = FALSE
     )
@@ -72,7 +75,14 @@
   }
   list(
     device = sim_device, dtype_name = sim_dtype,
-    dtype = if (identical(sim_dtype, "float64")) torch::torch_float64() else torch::torch_float32()
+    dtype = if (identical(
+      sim_dtype,
+      "float64"
+    )) {
+      torch::torch_float64()
+    } else {
+      torch::torch_float32()
+    }
   )
 }
 
@@ -89,7 +99,10 @@
     X = tt(unname(as.matrix(Xall))),
     H1 = tt(unname(H1)),
     H2 = if (is.null(H2)) NULL else tt(unname(H2)),
-    gid = torch::torch_tensor(as.integer(gid), dtype = torch::torch_long(), device = dev),
+    gid = torch::torch_tensor(as.integer(gid),
+      dtype = torch::torch_long(),
+      device = dev
+    ),
     N = as.integer(N),
     R = ncol(H1),
     chunks = .sim_torch_chunks(length(yv), ncol(H1)),
@@ -98,7 +111,10 @@
 }
 
 ## Row blocks of at most `cells` observation-by-draw cells.
-.sim_torch_chunks <- function(n, R, cells = getOption("sfa.torch_chunk_cells", 1e6)) {
+.sim_torch_chunks <- function(n, R, cells = getOption(
+                                "sfa.torch_chunk_cells",
+                                1e6
+                              )) {
   rows <- max(1L, as.integer(floor(cells / R)))
   starts <- seq.int(1L, n, by = rows)
   lapply(starts, function(s) c(s, min(n, s + rows - 1L)))
@@ -121,8 +137,14 @@
 ## .gtre_sim_logdens(): E is the n x R matrix of composed errors (u - v
 ## orientation already applied). Returns an N-vector of doubles in R.
 .gtre_sim_logdens_torch <- function(E, lambda, sigma, prep) {
-  lt <- .torch_log_terms(E, lambda, sigma, identical(prep$setup$dtype_name, "float32"))
-  lp <- torch::torch_zeros(prep$N, prep$R, dtype = prep$setup$dtype, device = prep$setup$device)
+  lt <- .torch_log_terms(E, lambda, sigma, identical(
+    prep$setup$dtype_name,
+    "float32"
+  ))
+  lp <- torch::torch_zeros(prep$N, prep$R,
+    dtype = prep$setup$dtype,
+    device = prep$setup$device
+  )
   lp <- lp$index_add(1L, prep$gid, lt)
   torch::torch_logsumexp(lp, dim = 2L) - log(prep$R)
 }
@@ -130,8 +152,14 @@
 ## log of (2/sigma) phi(E/sigma) Phi(-lambda E/sigma), elementwise.
 .torch_log_terms <- function(E, lambda, sigma, single) {
   C <- .SFA_CONSTANTS
-  z1 <- torch::torch_clamp(E / sigma, min = C$CLIP_Z1_LOWER, max = C$CLIP_Z1_UPPER)
-  z2 <- torch::torch_clamp(-E * (lambda / sigma), min = C$CLIP_Z2_LOWER, max = C$CLIP_Z2_UPPER)
+  z1 <- torch::torch_clamp(E / sigma,
+    min = C$CLIP_Z1_LOWER,
+    max = C$CLIP_Z1_UPPER
+  )
+  z2 <- torch::torch_clamp(-E * (lambda / sigma),
+    min = C$CLIP_Z2_LOWER,
+    max = C$CLIP_Z2_UPPER
+  )
   ## Every expression puts the TENSOR first.
   lc <- if (inherits(sigma, "torch_tensor")) {
     torch::torch_log(sigma$reciprocal() * 2) - 0.5 * log(2 * pi)
@@ -145,7 +173,10 @@
 ## orientation and mixture as fn_1_loop() in psfm(): x = (lambda, sigma,
 ## sigma_r[, sigma_h], beta). Returns per-firm log-likelihoods (doubles).
 .gtre_sim_ll_torch <- function(x, prep, model_name, inefdec_n, n_x_vars) {
-  ll <- torch::with_no_grad(.gtre_sim_ll_core(x, prep, model_name, inefdec_n, n_x_vars))
+  ll <- torch::with_no_grad(.gtre_sim_ll_core(
+    x, prep, model_name, inefdec_n,
+    n_x_vars
+  ))
   as.numeric(ll$cpu()$to(dtype = torch::torch_float64()))
 }
 
@@ -186,13 +217,18 @@
     } else {
       ## TRE: alpha follows the orientation (A108), so the composed error is
       ## inefdec_n * (y - X b) - sigma_r * draw.
-      lp1 <- lp1$index_add(1L, g, .torch_log_terms(b - prep$H1[s:e, ] * x[3], lam, sig, single))
+      lp1 <- lp1$index_add(1L, g, .torch_log_terms(
+        b - prep$H1[s:e, ] * x[3],
+        lam, sig, single
+      ))
     }
   }
   l1 <- torch::torch_logsumexp(lp1, dim = 2L) - log(prep$R)
   ll <- if (gtre) {
     l2 <- torch::torch_logsumexp(lp2, dim = 2L) - log(prep$R)
-    torch::torch_logsumexp(torch::torch_stack(list(l1, l2), dim = 2L), dim = 2L) - log(2)
+    torch::torch_logsumexp(torch::torch_stack(list(l1, l2), dim = 2L),
+      dim = 2L
+    ) - log(2)
   } else {
     l1
   }
@@ -207,7 +243,12 @@
       device = prep$setup$device, requires_grad = TRUE
     )
   }
-  negll <- function(xt) -(.gtre_sim_ll_core(xt, prep, model_name, inefdec_n, n_x_vars)$sum())
+  negll <- function(xt) {
+    -(.gtre_sim_ll_core(
+      xt, prep, model_name, inefdec_n,
+      n_x_vars
+    )$sum())
+  }
   gr <- function(x) {
     xt <- leaf(x)
     g <- as.numeric(torch::autograd_grad(negll(xt), xt)[[1]]$cpu())
@@ -219,7 +260,9 @@
     g <- torch::autograd_grad(negll(xt), xt, create_graph = TRUE)[[1]]
     H <- matrix(NA_real_, p, p)
     for (i in seq_len(p)) {
-      H[i, ] <- as.numeric(torch::autograd_grad(g[i], xt, retain_graph = TRUE)[[1]]$cpu())
+      H[i, ] <- as.numeric(torch::autograd_grad(g[i], xt,
+        retain_graph = TRUE
+      )[[1]]$cpu())
     }
     if (!all(is.finite(H))) {
       return(matrix(NA_real_, p, p))

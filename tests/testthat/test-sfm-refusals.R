@@ -43,11 +43,19 @@ test_that("sfm() refuses weights it cannot use", {
     "`weights` cannot all be zero",
     fixed = TRUE
   )
-  expect_error(sfm(y ~ x, "NHN", data = d, weights = rep(1, n), estimator = "cols"),
+  expect_error(
+    sfm(y ~ x, "NHN",
+      data = d, weights = rep(1, n),
+      estimator = "cols"
+    ),
     "`weights` are not implemented for estimator = \"cols\"",
     fixed = TRUE
   )
-  expect_error(sfm(y ~ x, "NHN", data = d, weights = rep(1, n), robust = "mdpd"),
+  expect_error(
+    sfm(y ~ x, "NHN",
+      data = d, weights = rep(1, n),
+      robust = "mdpd"
+    ),
     "`weights` cannot be combined with a robust divergence",
     fixed = TRUE
   )

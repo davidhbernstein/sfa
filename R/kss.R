@@ -130,7 +130,14 @@
   } else {
     smooth_auto_off <- FALSE
   }
-  kappa <- if (identical(kss_smooth, "gcv")) NA_real_ else as.numeric(kss_smooth)
+  kappa <- if (identical(
+    kss_smooth,
+    "gcv"
+  )) {
+    NA_real_
+  } else {
+    as.numeric(kss_smooth)
+  }
   L <- if (identical(kss_L, "auto")) NA_integer_ else as.integer(kss_L)
   alpha <- matrix(0, n, Tn)
   ssr_old <- Inf
@@ -210,7 +217,8 @@
   ## X_i' M_G y_i, so the regressors that identify beta are the ones left after
   ## projecting off the estimated basis -- and, since the loadings are
   ## estimated too, off the loadings in the cross-section: Bai (2009,
-  ## Econometrica 77, Theorem 3), Z_i = M_G X_i - (1/n) sum_k a_ik M_G X_k. Using
+  ## Econometrica 77, Theorem 3), Z_i = M_G X_i - (1/n) sum_k a_ik M_G X_k.
+  ## Using
   ## X'X here understated the standard errors whenever x moves with the effects.
   PG <- G %*% t(G)
   tq <- tryCatch(qr(theta), error = function(e) NULL)

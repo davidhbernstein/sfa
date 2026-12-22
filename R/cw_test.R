@@ -1,6 +1,7 @@
 ## Chen and Wang (2012), Econometric Reviews 31(6):625-653.
 
-## Theoretical moments, E[cos(tau eps_c)] and E[sin(tau eps_c)] of the centred composed
+## Theoretical moments, E[cos(tau eps_c)] and E[sin(tau eps_c)] of the centred
+## composed
 ## error (Chen and Wang eqs 35, 39), over the composed CDF's own u-quadrature.
 .cw_theory <- function(model_name, par, taus, kmax = 3L, n_nodes = 256L) {
   sp <- .composed_u_spec(model_name, par)
@@ -16,11 +17,15 @@
   u <- nd$u
   w <- nd$w
 
-  mu <- vapply(0:kmax, function(k) sum(w * u^k), numeric(1)) ## E[u^k], k = 0..kmax
+  ## E[u^k], k = 0..kmax
+  mu <- vapply(0:kmax, function(k) sum(w * u^k), numeric(1))
   mu1 <- mu[2]
   ## Central moments of u, then of eps_c = v - (u - mu1).
   uc <- vapply(0:kmax, function(s) {
-    sum(vapply(0:s, function(l) (-1)^l * choose(s, l) * mu[s - l + 1] * mu1^l, numeric(1)))
+    sum(vapply(
+      0:s, function(l) (-1)^l * choose(s, l) * mu[s - l + 1] * mu1^l,
+      numeric(1)
+    ))
   }, numeric(1))
   ## E[v^m] for v ~ N(0, sv^2): 0 for odd m, sv^m (m-1)!! for even m.
   nv <- function(m) {
@@ -33,7 +38,10 @@
     sv^m * prod(seq.int(1L, m - 1L, by = 2L))
   }
   eps_m <- vapply(2:kmax, function(k) {
-    sum(vapply(0:k, function(s) (-1)^s * choose(k, s) * nv(k - s) * uc[s + 1], numeric(1)))
+    sum(vapply(
+      0:k, function(s) (-1)^s * choose(k, s) * nv(k - s) * uc[s + 1],
+      numeric(1)
+    ))
   }, numeric(1))
 
   Ecv <- exp(-sv^2 * taus^2 / 2) ## E[cos(tau v)]
@@ -127,7 +135,9 @@ cw_test <- function(x, model_name = NULL, tau = 1,
     if (!.sfa_inefdec(x)) e <- -e
   } else {
     if (!is.numeric(x)) {
-      stop("`x` must be an \"sfareg\" fit or a numeric residual vector.", call. = FALSE)
+      stop("`x` must be an \"sfareg\" fit or a numeric residual vector.",
+        call. = FALSE
+      )
     }
     if (is.null(model_name)) {
       stop("cw_test(): `model_name` is required when `x` is a residual vector.",
@@ -145,7 +155,8 @@ cw_test <- function(x, model_name = NULL, tau = 1,
   q <- length(tau)
 
   m_hat <- c(mean(ec^2), mean(ec^3))
-  ## m3 >= 0 is the wrong skew for a production frontier (Olson, Schmidt and Waldman
+  ## m3 >= 0 is the wrong skew for a production frontier (Olson, Schmidt and
+  ## Waldman
   ## 1980): the moment equations then have no admissible solution.
   if (!is.finite(m_hat[2]) || m_hat[2] >= 0) {
     stop("cw_test(): the third central moment of the residuals is ",
@@ -195,7 +206,11 @@ cw_test <- function(x, model_name = NULL, tau = 1,
   ## psi_1 and psi_2 at the estimate.
   psi1 <- cbind(ec^2 - TT$moments[1], ec^3 - TT$moments[2])
   Mth <- if (type == "cosine") TT$Ecos else TT$Esin
-  psi2 <- outer(ec, tau, function(a, b) if (type == "cosine") cos(a * b) else sin(a * b))
+  psi2 <- outer(ec, tau, function(
+    a,
+    b) {
+    if (type == "cosine") cos(a * b) else sin(a * b)
+  })
   psi2 <- sweep(psi2, 2, Mth, "-")
   Mbar <- colMeans(psi2)
 
@@ -211,7 +226,10 @@ cw_test <- function(x, model_name = NULL, tau = 1,
   ## theoretical term, which enters psi with a minus.
   ## In log theta, so no finite-difference step can make a scale negative (A94).
   lth <- log(th)
-  K1 <- -sweep(numDeriv::jacobian(function(l) th_fun(exp(l))$moments, lth), 2, th, "/")
+  K1 <- -sweep(
+    numDeriv::jacobian(function(l) th_fun(exp(l))$moments, lth), 2,
+    th, "/"
+  )
   K2 <- -sweep(numDeriv::jacobian(function(l) {
     z <- th_fun(exp(l))
     if (type == "cosine") z$Ecos else z$Esin
@@ -237,7 +255,10 @@ cw_test <- function(x, model_name = NULL, tau = 1,
 
   sigmas <- c(sigma_v = unname(th[1]), sigma_u = unname(th[2]))
   out <- list(
-    statistic = D, df = q, p.value = stats::pchisq(D, df = q, lower.tail = FALSE),
+    statistic = D, df = q, p.value = stats::pchisq(D,
+      df = q,
+      lower.tail = FALSE
+    ),
     type = type, tau = tau, model_name = model_name,
     estimate = sigmas, moment_fit = fitm, nobs = n, Mbar = Mbar
   )
@@ -253,9 +274,11 @@ print.cw_test <- function(x, ...) {
     "   n = ", x$nobs, "\n",
     sep = ""
   )
-  cat("  moment estimates: sigma_v = ", format(x$estimate[["sigma_v"]], digits = 4),
-    ", sigma_u = ", format(x$estimate[["sigma_u"]], digits = 4), "\n",
-    sep = ""
+  cat("  moment estimates: sigma_v = ", format(x$estimate[["sigma_v"]],
+    digits = 4
+  ),
+  ", sigma_u = ", format(x$estimate[["sigma_u"]], digits = 4), "\n",
+  sep = ""
   )
   cat("  D = ", format(x$statistic, digits = 5), " on ", x$df,
     " df,  p = ", format.pval(x$p.value, digits = 4), "\n",

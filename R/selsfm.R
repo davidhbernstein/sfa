@@ -45,7 +45,8 @@ selsfm <- function(selection,
   .reject_offset(selection, "selsfm")
   .reject_offset(frontier, "selsfm")
   if (length(selection) != 3L || length(frontier) != 3L) {
-    stop("selsfm(): both `selection` and `frontier` must have a left-hand side.",
+    stop("selsfm(): both `selection` and `frontier` must have a left-hand ",
+      "side.",
       call. = FALSE
     )
   }
@@ -58,7 +59,9 @@ selsfm <- function(selection,
   for (nm in c("maxit.bobyqa", "maxit.psoptim", "maxit.optim")) {
     v <- get(nm)
     if (length(v) != 1L || !is.numeric(v) || !is.finite(v) || v < 1) {
-      stop("selsfm(): `", nm, "` must be a single positive number.", call. = FALSE)
+      stop("selsfm(): `", nm, "` must be a single positive number.",
+        call. = FALSE
+      )
     }
   }
 
@@ -67,7 +70,8 @@ selsfm <- function(selection,
   ## something quietly ignored.
   for (nm in c("selection", "frontier")) {
     if (any(grepl("|", deparse(get(nm)), fixed = TRUE))) {
-      stop("selsfm(): `", nm, "` must not contain a `|` segment. The selection ",
+      stop("selsfm(): `", nm, "` must not contain a `|` segment. The ",
+        "selection ",
         "and frontier equations are supplied as separate arguments.",
         call. = FALSE
       )
@@ -77,7 +81,8 @@ selsfm <- function(selection,
   ## Greene's branch builds its own starting values; a numeric start_val used
   ## to be accepted and silently ignored.
   if (identical(model_name, "greene") && is.numeric(start_val)) {
-    stop("selsfm(model_name = \"greene\"): starting values cannot be supplied; ",
+    stop("selsfm(model_name = \"greene\"): starting values cannot be ",
+      "supplied; ",
       "`start_val` takes only TRUE or FALSE here (TRUE names $start_v). A ",
       "numeric `start_val` is used by model_name = \"kts\".",
       call. = FALSE
@@ -89,14 +94,17 @@ selsfm <- function(selection,
   ## inside this one. See R/selsfm_kts.R.
   if (identical(integration, "closed")) {
     if (identical(model_name, "kts")) {
-      stop("selsfm(): integration = \"closed\" is for model_name = \"greene\"; ",
+      stop("selsfm(): integration = \"closed\" is for model_name = ",
+        "\"greene\"; ",
         "\"kts\" already integrates by quadrature.",
         call. = FALSE
       )
     }
     if (any(sim_given)) {
-      stop("selsfm(integration = \"closed\"): the likelihood uses no draws, so `",
-        paste(names(sim_given)[sim_given], collapse = "`, `"), "` does nothing here.",
+      stop("selsfm(integration = \"closed\"): the likelihood uses no draws, ",
+        "so `",
+        paste(names(sim_given)[sim_given], collapse = "`, `"), "` does ",
+        "nothing here.",
         call. = FALSE
       )
     }
@@ -198,7 +206,9 @@ selsfm <- function(selection,
       Nsim_floor
     } else {
       if (length(Nsim) != 1L || !is.numeric(Nsim) || !is.finite(Nsim)) {
-        stop("selsfm(): `Nsim` must be \"auto\" or a single number.", call. = FALSE)
+        stop("selsfm(): `Nsim` must be \"auto\" or a single number.",
+          call. = FALSE
+        )
       }
       max(as.integer(Nsim), 10L)
     }
@@ -455,7 +465,8 @@ selsfm <- function(selection,
     .log_pbvn(mu / ss, (c0 + c1 * mu) / q, c1 * ss / q)
 }
 
-## log P(X <= h, Y <= k) for a standard bivariate normal with scalar correlation r.
+## log P(X <= h, Y <= k) for a standard bivariate normal with scalar correlation
+## r.
 .log_pbvn <- function(h, k, r) {
   p <- .genz_bvnu(-h, -k, r)
   out <- suppressWarnings(log(p))
@@ -481,7 +492,8 @@ selsfm <- function(selection,
   } else {
     w <- c(
       .01761400713915212, .04060142980038694, .06267204833410906,
-      .08327674157670475, .1019301198172404, .1181945319615184, .1316886384491766,
+      .08327674157670475, .1019301198172404, .1181945319615184,
+      .1316886384491766,
       .1420961093183821, .1491729864726037, .1527533871307259
     )
     x <- c(
@@ -517,11 +529,14 @@ selsfm <- function(selection,
   d <- (12 - hk) / 16
   asr <- -(bs / as + hk) / 2
   bvn <- ifelse(asr > -100,
-    a * exp(asr) * (1 - c * (bs - as) * (1 - d * bs / 5) / 3 + c * d * as * as / 5), 0
+    a * exp(asr) * (1 - c * (bs - as) * (1 - d * bs / 5) / 3 + c * d * as * as /
+      5), 0
   )
   b <- sqrt(bs)
-  bvn <- bvn - ifelse(-hk < 100, exp(-hk / 2) * sqrt(2 * pi) * stats::pnorm(-b / a) * b *
-    (1 - c * bs * (1 - d * bs / 5) / 3), 0)
+  bvn <- bvn - ifelse(-hk < 100,
+    exp(-hk / 2) * sqrt(2 * pi) * stats::pnorm(-b / a) * b *
+      (1 - c * bs * (1 - d * bs / 5) / 3), 0
+  )
   a <- a / 2
   for (i in seq_along(x)) {
     for (is in c(-1, 1)) {
@@ -529,7 +544,8 @@ selsfm <- function(selection,
       rs <- sqrt(1 - xs)
       asr <- -(bs / xs + hk) / 2
       bvn <- bvn + ifelse(asr > -100, a * w[i] * exp(asr) *
-        (exp(-hk * (1 - rs) / (2 * (1 + rs))) / rs - (1 + c * xs * (1 + d * xs))), 0)
+        (exp(-hk * (1 - rs) / (2 * (1 + rs))) / rs - (1 + c * xs * (1 + d *
+          xs))), 0)
     }
   }
   bvn <- -bvn / (2 * pi)
@@ -550,7 +566,9 @@ selsfm <- function(selection,
   for (j in seq_len(length(br) - 1L)) {
     L <- br[j + 1L] - br[j]
     X <- outer(m, br[j] + L * gl$nodes, "-")
-    lw <- cbind(lw, stats::dnorm(X, log = TRUE) + stats::pnorm((M - r * X) / s, log.p = TRUE) +
+    lw <- cbind(lw, stats::dnorm(X, log = TRUE) + stats::pnorm((M - r * X) / s,
+      log.p = TRUE
+    ) +
       matrix(log(L * gl$weights), length(m), n, byrow = TRUE))
   }
   mx <- apply(lw, 1L, max)

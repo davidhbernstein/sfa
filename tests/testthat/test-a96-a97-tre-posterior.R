@@ -19,7 +19,11 @@
     exp(-mu + ss^2 / 2 + pnorm(mu / ss - ss, log.p = TRUE) -
       pnorm(mu / ss, log.p = TRUE))
   }
-  jl <- function(mu, ss) mu + ss * exp(dnorm(mu / ss, log = TRUE) - pnorm(mu / ss, log.p = TRUE))
+  jl <- function(mu, ss) {
+    mu + ss * exp(dnorm(mu / ss,
+      log = TRUE
+    ) - pnorm(mu / ss, log.p = TRUE))
+  }
   den <- integrate(k, -Inf, Inf, rel.tol = 1e-12)$value
   ss <- su * sv / s
   U <- u <- numeric(length(e))
@@ -93,7 +97,9 @@ test_that("psfm('TRE') scores its own residual at its own parameters", {
   ## accurate to ~1e-9 -- that is the arithmetic, not a wiring difference.
   expect_equal(as.numeric(f$U), te$U, tolerance = 1e-7)
   expect_equal(as.numeric(f$u_hat), te$u, tolerance = 1e-7)
-  expect_equal(as.numeric(efficiency(f, type = "jlms")), exp(-te$u), tolerance = 1e-7)
+  expect_equal(as.numeric(efficiency(f, type = "jlms")), exp(-te$u),
+    tolerance = 1e-7
+  )
 })
 
 test_that("GTRE_Z's predictor uses the likelihood's firm-mean sigma_h (A101)", {
@@ -112,7 +118,10 @@ test_that("GTRE_Z's predictor uses the likelihood's firm-mean sigma_h (A101)", {
     list(
       start_v = start_v, start_feval = f0,
       bob1 = list(
-        par = start_v, value = f0, counts = c(`function` = 1L, gradient = NA_integer_),
+        par = start_v, value = f0, counts = c(
+          `function` = 1L,
+          gradient = NA_integer_
+        ),
         convergence = 0L, message = "stub: scored at start_val"
       )
     )

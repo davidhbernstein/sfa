@@ -13,11 +13,17 @@ test_that(".check_optim_method() accepts only methods that honour bounds", {
   ## Shape errors are separate from the value error, and must not pass silently.
   expect_error(.check_optim_method(NULL), "single character string")
   expect_error(.check_optim_method(NA_character_), "single character string")
-  expect_error(.check_optim_method(c("L-BFGS-B", "BFGS")), "single character string")
+  expect_error(.check_optim_method(c("L-BFGS-B", "BFGS")), paste0(
+    "single ",
+    "character string"
+  ))
   expect_error(.check_optim_method(1L), "single character string")
 })
 
-test_that("opt.optim() refuses a method that cannot use the bounds it is given", {
+test_that(paste0(
+  "opt.optim() refuses a method that cannot use the bounds ",
+  "it is given"
+), {
   ## The invariant lives here: this function always hands optim() bounds.
   fn <- function(p, ...) sum((p - 1)^2)
   expect_error(
@@ -47,19 +53,35 @@ test_that("every entry point rejects the bad Method before fitting anything", {
   )
   ## The error must arrive from the argument check, not from deep inside a fit,
   ## so these calls are cheap by construction.
-  expect_error(sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d, Method = "BFGS"),
+  expect_error(
+    sfm(y_pcs ~ x1 + x2,
+      model_name = "NHN", data = d,
+      Method = "BFGS"
+    ),
     "cannot be used",
     fixed = TRUE
   )
-  expect_error(zsfm(y_zisf ~ x1 + x2, model_name = "ZISF", data = d, Method = "BFGS"),
+  expect_error(
+    zsfm(y_zisf ~ x1 + x2,
+      model_name = "ZISF", data = d,
+      Method = "BFGS"
+    ),
     "cannot be used",
     fixed = TRUE
   )
-  expect_error(lcsfm(y_lcm ~ x1 + x2, model_name = "LCM", data = d, Method = "BFGS"),
+  expect_error(
+    lcsfm(y_lcm ~ x1 + x2,
+      model_name = "LCM", data = d,
+      Method = "BFGS"
+    ),
     "cannot be used",
     fixed = TRUE
   )
-  expect_error(ttsfm(y_tthn ~ x1 + x2, model_name = "TTHN", data = d, Method = "BFGS"),
+  expect_error(
+    ttsfm(y_tthn ~ x1 + x2,
+      model_name = "TTHN", data = d,
+      Method = "BFGS"
+    ),
     "cannot be used",
     fixed = TRUE
   )

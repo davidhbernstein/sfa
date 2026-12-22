@@ -78,7 +78,10 @@ opg_fits <- local({
   ))
 })
 
-test_that("keep_objective = TRUE gives every supported entry point a score matrix", {
+test_that(paste0(
+  "keep_objective = TRUE gives every supported entry point a ",
+  "score matrix"
+), {
   for (nm in names(opg_fits)) {
     f <- opg_fits[[nm]]
     G <- estfun.sfareg(f)

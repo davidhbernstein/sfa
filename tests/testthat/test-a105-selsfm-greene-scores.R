@@ -29,8 +29,12 @@ test_that("the greene posterior moments are exact, including near |rho| = 1", {
   for (rho in unique(g$rho)) {
     for (S in c(1, -1)) {
       G <- g[g$rho == rho & g$S == S, ]
-      got <- .selsfm_greene_posterior(G$r0, G$a, 0.8, 0.4, rho, S) # vectorised, per-row a_i
-      ref <- t(mapply(.greene_by_integrate, G$r0, G$a, MoreArgs = list(su = 0.8, sv = 0.4, rho = rho, S = S)))
+      # vectorised, per-row a_i
+      got <- .selsfm_greene_posterior(G$r0, G$a, 0.8, 0.4, rho, S)
+      ref <- t(mapply(.greene_by_integrate, G$r0, G$a, MoreArgs = list(
+        su = 0.8,
+        sv = 0.4, rho = rho, S = S
+      )))
       expect_equal(unname(got$u), unname(ref[, "u"]), tolerance = 1e-8)
       expect_equal(unname(got$bc), unname(ref[, "bc"]), tolerance = 1e-8)
     }
@@ -62,7 +66,10 @@ test_that("selsfm('greene') stores those moments at its own parameters", {
   ds <- d[d$I == 1, ]
   r0 <- ds$y - p[["(Intercept)"]] - p[["x1"]] * ds$x1
   a_i <- as.numeric(cbind(1, ds$z1) %*% f$alpha)
-  post <- .selsfm_greene_posterior(r0, a_i, abs(p[["sigma_u"]]), abs(p[["sigma_v"]]), p[["rho"]], f$S)
+  post <- .selsfm_greene_posterior(
+    r0, a_i, abs(p[["sigma_u"]]),
+    abs(p[["sigma_v"]]), p[["rho"]], f$S
+  )
   expect_equal(f$jlms, post$u, tolerance = 1e-10)
   expect_equal(f$exp_u_hat, post$bc, tolerance = 1e-10)
   expect_equal(f$efficiency, exp(-f$jlms))

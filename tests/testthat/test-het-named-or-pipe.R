@@ -39,13 +39,22 @@ test_that("with no named argument the formula is returned UNCHANGED", {
 test_that("every pipe form still fits", {
   skip_on_cran()
   d <- cs()
-  expect_s3_class(ttsfm(y_ttne ~ x1 + x2 | z | zp, data = d, model_name = "TTNE"), "sfareg")
-  expect_s3_class(ttsfm(y_ttne ~ x1 + x2 | z, data = d, model_name = "TTNE"), "sfareg")
+  expect_s3_class(ttsfm(y_ttne ~ x1 + x2 | z | zp,
+    data = d,
+    model_name = "TTNE"
+  ), "sfareg")
+  expect_s3_class(
+    ttsfm(y_ttne ~ x1 + x2 | z, data = d, model_name = "TTNE"),
+    "sfareg"
+  )
   expect_s3_class(suppressWarnings(
     zsfm(y_zisf_z ~ x1 + x2 | z, data = d, model_name = "ZISF_Z")
   ), "sfareg")
   ## and a model with NO determinant block is unaffected either way
-  expect_s3_class(ttsfm(y_ttne ~ x1 + x2, data = d, model_name = "TTNE"), "sfareg")
+  expect_s3_class(
+    ttsfm(y_ttne ~ x1 + x2, data = d, model_name = "TTNE"),
+    "sfareg"
+  )
 })
 
 ## ---- the named form is the same model --------------------------------------
@@ -56,7 +65,12 @@ test_that("named and pipe give bit-identical fits", {
   pairs <- list(
     list(
       "TTNE uhet+whet",
-      function() ttsfm(y_ttne ~ x1 + x2 | z | zp, data = d, model_name = "TTNE"),
+      function() {
+        ttsfm(y_ttne ~ x1 + x2 | z | zp,
+          data = d,
+          model_name = "TTNE"
+        )
+      },
       function() {
         ttsfm(y_ttne ~ x1 + x2,
           data = d, model_name = "TTNE",
@@ -67,11 +81,21 @@ test_that("named and pipe give bit-identical fits", {
     list(
       "TTNE uhet only",
       function() ttsfm(y_ttne ~ x1 + x2 | z, data = d, model_name = "TTNE"),
-      function() ttsfm(y_ttne ~ x1 + x2, data = d, model_name = "TTNE", uhet = ~z)
+      function() {
+        ttsfm(y_ttne ~ x1 + x2,
+          data = d, model_name = "TTNE",
+          uhet = ~z
+        )
+      }
     ),
     list(
       "TTHN uhet+whet",
-      function() ttsfm(y_tthn ~ x1 + x2 | z | zp, data = d, model_name = "TTHN"),
+      function() {
+        ttsfm(y_tthn ~ x1 + x2 | z | zp,
+          data = d,
+          model_name = "TTHN"
+        )
+      },
       function() {
         ttsfm(y_tthn ~ x1 + x2,
           data = d, model_name = "TTHN",
@@ -82,7 +106,12 @@ test_that("named and pipe give bit-identical fits", {
     list(
       "ZISF_Z ghet",
       function() zsfm(y_zisf_z ~ x1 + x2 | z, data = d, model_name = "ZISF_Z"),
-      function() zsfm(y_zisf_z ~ x1 + x2, data = d, model_name = "ZISF_Z", ghet = ~z)
+      function() {
+        zsfm(y_zisf_z ~ x1 + x2,
+          data = d, model_name = "ZISF_Z",
+          ghet = ~z
+        )
+      }
     )
   )
   for (p in pairs) {
@@ -166,7 +195,10 @@ test_that("the entry points expose the arguments the slot map says they do", {
 
 ## ---- the stored formula, and the stored call --------------------------------
 
-test_that("$formula carries the determinants and $call records what was typed", {
+test_that(paste0(
+  "$formula carries the determinants and $call records what ",
+  "was typed"
+), {
   skip_on_cran()
   d <- cs()
   f <- ttsfm(y_ttne ~ x1 + x2, data = d, model_name = "TTNE", uhet = ~z)
@@ -207,15 +239,24 @@ test_that("psfm and lcsfm named routes also give bit-identical fits", {
     individual = "name", halton_num = 25,
     uhet = ~z_gtre
   ))
-  expect_equal(a$out[, "par"], b$out[, "par"], tolerance = 0, info = "psfm TRE_Z uhet")
+  expect_equal(a$out[, "par"], b$out[, "par"],
+    tolerance = 0,
+    info = "psfm TRE_Z uhet"
+  )
   expect_identical(deparse(a$formula), deparse(b$formula))
 
   dc <- cs()
-  p <- suppressWarnings(lcsfm(y_pcs ~ x1 + x2 | z, data = dc, model_name = "LCM_Z"))
+  p <- suppressWarnings(lcsfm(y_pcs ~ x1 + x2 | z,
+    data = dc,
+    model_name = "LCM_Z"
+  ))
   q <- suppressWarnings(lcsfm(y_pcs ~ x1 + x2,
     data = dc, model_name = "LCM_Z",
     classhet = ~z
   ))
-  expect_equal(p$out[, "par"], q$out[, "par"], tolerance = 0, info = "lcsfm LCM_Z classhet")
+  expect_equal(p$out[, "par"], q$out[, "par"], tolerance = 0, info = paste0(
+    "lcsfm ",
+    "LCM_Z classhet"
+  ))
   expect_identical(deparse(p$formula), deparse(q$formula))
 })

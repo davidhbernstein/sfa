@@ -1,5 +1,7 @@
-## Adapters between the tuning/weight functions and an "sfareg" NHN fit (gap L17): the
-## only code that touches the fitted-object layout. See notes/code_history/robust_accessors.md.
+## Adapters between the tuning/weight functions and an "sfareg" NHN fit (gap
+## L17): the
+## only code that touches the fitted-object layout. See
+## notes/code_history/robust_accessors.md.
 
 ## The package depends on R >= 4.0.0, where base has no `%||%`.
 `%||%` <- function(a, b) if (is.null(a)) b else a
@@ -13,7 +15,10 @@
   hv <- intersect(.NHN_SV, names(cf))
   hu <- intersect(.NHN_SU, names(cf))
   if (length(hv) && length(hu)) {
-    return(c(sigma_v = as.numeric(cf[[hv[1]]]), sigma_u = as.numeric(cf[[hu[1]]])))
+    return(c(
+      sigma_v = as.numeric(cf[[hv[1]]]),
+      sigma_u = as.numeric(cf[[hu[1]]])
+    ))
   }
   if (all(c("lambda", "sigma") %in% names(cf))) {
     lam <- as.numeric(cf[["lambda"]])
@@ -58,7 +63,11 @@
   }
   env <- environment(object$formula) %||% parent.frame()
   dat <- object[["data", exact = TRUE]]
-  if (is.null(dat)) dat <- tryCatch(eval(cl$data, envir = env), error = function(e) NULL)
+  if (is.null(dat)) {
+    dat <- tryCatch(eval(cl$data, envir = env),
+      error = function(e) NULL
+    )
+  }
   if (is.null(dat)) {
     dat <- tryCatch(eval(cl$data, envir = parent.frame()),
       error = function(e) NULL
@@ -131,7 +140,8 @@
     sv <- if (is.null(s)) NA_real_ else unname(s[["sigma_v"]])
     su <- if (is.null(s)) NA_real_ else unname(s[["sigma_u"]])
     e <- tryCatch(.robust_residuals(fit), error = function(e) NULL)
-    ok <- is.finite(sv) && is.finite(su) && sv > 1e-8 && su > 1e-8 && !is.null(e)
+    ok <- is.finite(sv) && is.finite(su) && sv > 1e-8 && su > 1e-8 &&
+      !is.null(e)
     list(
       ok = ok, fit = fit,
       sigma_v = sv, sigma_u = su, residuals = e,

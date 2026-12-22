@@ -9,7 +9,10 @@
 ## holds the spike. test-ttsfm-numerics.R pins that. Hence the credibility
 ## gate, and hence the two tests below that demand opposite answers from it.
 
-test_that(".sfa_point_credible rejects a collapse and accepts an interior point", {
+test_that(paste0(
+  ".sfa_point_credible rejects a collapse and accepts an ",
+  "interior point"
+), {
   ## Contributions must VARY: a constant per-observation vector is itself one
   ## of the degeneracies the gate rejects, so a flat fixture would test the
   ## wrong branch.

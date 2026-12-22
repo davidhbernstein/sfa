@@ -11,7 +11,10 @@ eff_data <- function(seed = 2, n = 400, intercept = 6) {
   x2 <- rnorm(n)
   ## A large intercept keeps the fitted frontier well away from zero, so the
   ## level-scale branch is exercised where it is actually defined.
-  y <- intercept + 0.5 * x1 + 0.5 * x2 + rnorm(n, 0, 0.3) - abs(rnorm(n, 0, 0.8))
+  y <- intercept + 0.5 * x1 + 0.5 * x2 + rnorm(n, 0, 0.3) - abs(rnorm(
+    n, 0,
+    0.8
+  ))
   data.frame(y = y, x1 = x1, x2 = x2)
 }
 
@@ -98,6 +101,9 @@ test_that("efficiency() refuses a newdata that is not the estimation sample", {
 
 test_that("efficiency() refuses a short newdata on a panel fit", {
   d <- .rp2_panel()
-  f <- suppressWarnings(psfm(y ~ x, data = d, model_name = "TRE", individual = "id", time = "t"))
+  f <- suppressWarnings(psfm(y ~ x,
+    data = d, model_name = "TRE",
+    individual = "id", time = "t"
+  ))
   expect_error(efficiency(f, newdata = d[1:10, ]), "estimation sample only")
 })

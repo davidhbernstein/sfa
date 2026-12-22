@@ -22,7 +22,9 @@ test_that(".log_mean_exp2 averages on the density scale", {
   ## Vectorised, and never below the log-scale average (AM-GM).
   x <- log(c(1, 5, 20, 1e-8))
   y <- log(c(3, 5, 0.5, 1e8))
-  expect_equal(.log_mean_exp2(x, y), log((exp(x) + exp(y)) / 2), tolerance = 1e-10)
+  expect_equal(.log_mean_exp2(x, y), log((exp(x) + exp(y)) / 2),
+    tolerance = 1e-10
+  )
   expect_true(all(.log_mean_exp2(x, y) >= 0.5 * (x + y) - 1e-12))
   ## Far apart in the exponent: the naive exp() of either half alone would
   ## overflow or underflow, which is why this goes through log-sum-exp.
@@ -33,7 +35,10 @@ test_that(".log_mean_exp2 averages on the density scale", {
   expect_equal(.log_mean_exp2(-Inf, -Inf), -Inf)
 })
 
-test_that("GTRE's two likelihood paths agree, and neither uses the geometric mean", {
+test_that(paste0(
+  "GTRE's two likelihood paths agree, and neither uses the ",
+  "geometric mean"
+), {
   skip_on_cran()
   d <- as.data.frame(data_gen_p(
     t = 5, N = 40, rand = 9, sig_u = 1, sig_v = 0.3,

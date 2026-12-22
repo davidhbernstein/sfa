@@ -106,7 +106,8 @@
 ## to an intercept is not a marginal effect. Discrete determinants get a
 ## discrete change, not a derivative (`discrete`; see ?marginal_effects).
 marginal_effects <- function(object, average = FALSE, component = c("u", "h"),
-                             discrete = "auto", se = c("none", "delta"), level = 0.95) {
+                             discrete = "auto", se = c("none", "delta"),
+                             level = 0.95) {
   if (!inherits(object, "sfareg")) {
     stop("`object` must be an \"sfareg\" fit, as returned by sfm() or psfm().",
       call. = FALSE
@@ -114,7 +115,10 @@ marginal_effects <- function(object, average = FALSE, component = c("u", "h"),
   }
   se <- match.arg(se)
   if (identical(se, "delta")) {
-    return(.sfa_me_delta(object, average, match.arg(component), discrete, level))
+    return(.sfa_me_delta(
+      object, average, match.arg(component), discrete,
+      level
+    ))
   }
   ## "h" selects the PERSISTENT block of psfm("GTRE_Z"); every other model has
   ## only the one.
@@ -122,7 +126,10 @@ marginal_effects <- function(object, average = FALSE, component = c("u", "h"),
   if (identical(component, "h")) {
     if (is.null(object$z_spec_h)) {
       stop(
-        "component = \"h\" is only available for a psfm(model_name = \"GTRE_Z\") ",
+        paste0(
+          "component = \"h\" is only available for a psfm(model_name = ",
+          "\"GTRE_Z\") "
+        ),
         "fit with a third formula segment, y ~ x | z | zp, which is what ",
         "parameterizes the persistent sigma_h. This fit is model_name \"",
         if (is.null(object$model_name)) "unknown" else object$model_name,
@@ -213,7 +220,10 @@ marginal_effects <- function(object, average = FALSE, component = c("u", "h"),
     )
   }
   ## delta for each reported covariate, 0 where the scale design lacks it.
-  d <- .sfa_me_delta_by_name(list(delta = stats::setNames(delta, colnames(Z))), nm)
+  d <- .sfa_me_delta_by_name(
+    list(delta = stats::setNames(delta, colnames(Z))),
+    nm
+  )
 
   if (scaling) {
     ## a = mu/sigma_u is CONSTANT in z here.
@@ -250,7 +260,10 @@ marginal_effects <- function(object, average = FALSE, component = c("u", "h"),
   if (length(disc$cols)) {
     ## A homoskedastic mu has no design to set; it is the fitted constant.
     ms <- if (identical(zs$family, "truncnormal")) object[["mu_spec"]] else NULL
-    mu_fixed <- if (identical(zs$family, "truncnormal") && (is.null(ms) || is.null(ms[["Z"]]))) {
+    mu_fixed <- if (identical(
+      zs$family,
+      "truncnormal"
+    ) && (is.null(ms) || is.null(ms[["Z"]]))) {
       .sfa_me_mu(object, length(sigma_u))
     } else {
       NA_real_
@@ -289,7 +302,10 @@ marginal_effects <- function(object, average = FALSE, component = c("u", "h"),
   attr(out, "link") <- zs$link
   attr(out, "family") <- zs$family
   attr(out, "component") <- component
-  attr(out, "effect_type") <- stats::setNames(rep(type, 2L), colnames(cbind(me_e, me_v)))
+  attr(out, "effect_type") <- stats::setNames(
+    rep(type, 2L),
+    colnames(cbind(me_e, me_v))
+  )
 
   if (isTRUE(average)) {
     return(avg)
@@ -313,7 +329,12 @@ marginal_effects <- function(object, average = FALSE, component = c("u", "h"),
   designs <- if (scaling) {
     list(ss[["Z"]])
   } else {
-    list(zs[["Z"]], if (identical(zs$family, "truncnormal")) object[["mu_spec"]][["Z"]])
+    list(zs[["Z"]], if (identical(
+      zs$family,
+      "truncnormal"
+    )) {
+      object[["mu_spec"]][["Z"]]
+    })
   }
   designs <- Filter(Negate(is.null), designs)
   values <- list()
@@ -330,7 +351,9 @@ marginal_effects <- function(object, average = FALSE, component = c("u", "h"),
   if (length(bad)) {
     stop("`discrete` names ", paste(dQuote(bad, FALSE), collapse = ", "),
       ", which ", if (length(bad) == 1L) "is" else "are", " not among this ",
-      "fit's non-constant determinants: ", paste(dQuote(nm, FALSE), collapse = ", "), ".",
+      "fit's non-constant determinants: ", paste(dQuote(nm, FALSE),
+        collapse = ", "
+      ), ".",
       call. = FALSE
     )
   }
@@ -361,8 +384,12 @@ marginal_effects <- function(object, average = FALSE, component = c("u", "h"),
   eff <- names(attr(base, "average"))
   map <- .sfa_me_param_map(object, component)
   if (is.null(map)) {
-    stop("marginal_effects(se = \"delta\"): the variance-block parameters of this ",
-      "fit could not be matched to its coefficients, so no standard error can be ",
+    stop("marginal_effects(se = \"delta\"): the variance-block parameters of ",
+      "this ",
+      paste0(
+        "fit could not be matched to its coefficients, so no standard ",
+        "error can be "
+      ),
       "formed. Use se = \"none\".",
       call. = FALSE
     )
@@ -376,8 +403,13 @@ marginal_effects <- function(object, average = FALSE, component = c("u", "h"),
     invokeRestart("muffleWarning")
   })
   cf <- stats::coef(object)
-  ## A vcov() warning about other coefficients is no bar; a diagonal fallback is.
-  if (!is.null(why) && !is.null(V) && !grepl("diagonal", why, fixed = TRUE)) why <- NULL
+  ## A vcov() warning about other coefficients is no bar; a diagonal fallback
+  ## is.
+  if (!is.null(why) && !is.null(V) && !grepl("diagonal", why,
+    fixed = TRUE
+  )) {
+    why <- NULL
+  }
   if (is.null(why) && (is.null(V) || !identical(dim(V), rep(length(cf), 2L)))) {
     why <- "vcov() does not match the fit's coefficients."
   }
@@ -387,14 +419,19 @@ marginal_effects <- function(object, average = FALSE, component = c("u", "h"),
   }
   if (!is.null(why)) {
     stop("marginal_effects(se = \"delta\"): no standard errors for this fit. ",
-      "The delta method needs vcov() for the variance-block parameters, and here: ",
+      paste0(
+        "The delta method needs vcov() for the variance-block ",
+        "parameters, and here: "
+      ),
       why,
       call. = FALSE
     )
   }
   f <- function(theta) {
     o <- .sfa_me_set_params(object, map, theta)
-    as.numeric(as.matrix(marginal_effects(o, FALSE, component, discrete)[, eff, drop = FALSE]))
+    as.numeric(as.matrix(marginal_effects(o, FALSE, component, discrete)[, eff,
+      drop = FALSE
+    ]))
   }
   J <- numDeriv::jacobian(f, unname(cf[map$idx]))
   n <- nrow(base)
@@ -424,7 +461,8 @@ marginal_effects <- function(object, average = FALSE, component = c("u", "h"),
 }
 
 ## Positions in coef(object) of every parameter marginal_effects() reads, found
-## by exact value (and name suffix on a tie). NULL when any is missing or ambiguous.
+## by exact value (and name suffix on a tie). NULL when any is missing or
+## ambiguous.
 .sfa_me_param_map <- function(object, component) {
   cf <- stats::coef(object)
   if (is.null(names(cf))) {
@@ -443,7 +481,12 @@ marginal_effects <- function(object, average = FALSE, component = c("u", "h"),
     if (is.null(lab)) lab <- colnames(slots[[sl]][["Z"]])
     for (j in seq_along(d)) {
       hit <- setdiff(which(cf == d[[j]]), idx)
-      if (length(hit) > 1L && !is.null(lab)) hit <- hit[endsWith(names(cf)[hit], lab[j])]
+      if (length(hit) > 1L && !is.null(lab)) {
+        hit <- hit[endsWith(
+          names(cf)[hit],
+          lab[j]
+        )]
+      }
       if (length(hit) != 1L) {
         return(NULL)
       }
@@ -451,7 +494,10 @@ marginal_effects <- function(object, average = FALSE, component = c("u", "h"),
       where[[length(where) + 1L]] <- list(slot = sl, j = j)
     }
   }
-  if (identical(zs$family, "truncnormal") && (is.null(ms) || is.null(ms[["Z"]]))) {
+  if (identical(
+    zs$family,
+    "truncnormal"
+  ) && (is.null(ms) || is.null(ms[["Z"]]))) {
     o <- object[["out"]]
     if (is.null(o) || !("mu" %in% rownames(o))) {
       return(NULL)

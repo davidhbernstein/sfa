@@ -30,7 +30,10 @@ test_that("a weight of 2 is the same as including the row twice", {
   w <- c(rep(2, 100), rep(1, n - 100))
 
   a <- sfm(y ~ x1 + x2, model_name = "NHN", data = dup)
-  b <- sfm(y ~ x1 + x2, model_name = "NHN", data = d, weights = w, wscale = FALSE)
+  b <- sfm(y ~ x1 + x2,
+    model_name = "NHN", data = d, weights = w,
+    wscale = FALSE
+  )
   expect_equal(unname(a$out[, "par"]), unname(b$out[, "par"]), tolerance = 1e-3)
 })
 
@@ -52,15 +55,23 @@ test_that("the same holds on the heteroskedastic path", {
     model_name = "NHN", data = d, uhet = ~z,
     weights = w, wscale = FALSE
   )
-  expect_equal(unname(c1$out[, "par"]), unname(c2$out[, "par"]), tolerance = 1e-3)
+  expect_equal(unname(c1$out[, "par"]), unname(c2$out[, "par"]),
+    tolerance = 1e-3
+  )
 })
 
 test_that("wscale rescales the objective without moving the estimates", {
   skip_on_cran()
   d <- wt_data()
   w <- runif(nrow(d), 0.5, 2)
-  a <- sfm(y ~ x1 + x2, model_name = "NHN", data = d, weights = w, wscale = TRUE)
-  b <- sfm(y ~ x1 + x2, model_name = "NHN", data = d, weights = w, wscale = FALSE)
+  a <- sfm(y ~ x1 + x2,
+    model_name = "NHN", data = d, weights = w,
+    wscale = TRUE
+  )
+  b <- sfm(y ~ x1 + x2,
+    model_name = "NHN", data = d, weights = w,
+    wscale = FALSE
+  )
   ## A common factor on the log-likelihood cannot move the argmax.
   expect_equal(unname(a$out[, "par"]), unname(b$out[, "par"]), tolerance = 1e-4)
   ## But it does move the log-likelihood itself, which is the point of it.
@@ -75,7 +86,10 @@ test_that("bad weights are refused rather than recycled", {
     "has length 5 but 300 observations"
   )
   expect_error(
-    sfm(y ~ x1 + x2, model_name = "NHN", data = d, weights = c(-1, rep(1, n - 1))),
+    sfm(y ~ x1 + x2, model_name = "NHN", data = d, weights = c(-1, rep(
+      1,
+      n - 1
+    ))),
     "must be non-negative"
   )
   expect_error(
@@ -83,7 +97,10 @@ test_that("bad weights are refused rather than recycled", {
     "cannot all be zero"
   )
   expect_error(
-    sfm(y ~ x1 + x2, model_name = "NHN", data = d, weights = c(NA, rep(1, n - 1))),
+    sfm(y ~ x1 + x2, model_name = "NHN", data = d, weights = c(NA, rep(
+      1,
+      n - 1
+    ))),
     "must all be finite"
   )
   ## The robust divergences reweight observations themselves; a second set of
@@ -97,7 +114,10 @@ test_that("bad weights are refused rather than recycled", {
   )
 })
 
-test_that("vcov(type = 'bhhh') on a frequency-weighted sfm() fit matches the replicated rows", {
+test_that(paste0(
+  "vcov(type = 'bhhh') on a frequency-weighted sfm() fit ",
+  "matches the replicated rows"
+), {
   skip_on_cran()
   set.seed(11)
   n <- 200

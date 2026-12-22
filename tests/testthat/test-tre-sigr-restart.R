@@ -16,7 +16,10 @@
   ))
 }
 
-test_that("the default TRE_Z fit is not left at sigma_r = 0 below a reachable maximum (A113)", {
+test_that(paste0(
+  "the default TRE_Z fit is not left at sigma_r = 0 below a ",
+  "reachable maximum (A113)"
+), {
   skip_on_cran()
   d <- .a113_data()
   f <- suppressWarnings(psfm(y_tre_z ~ x1 + x2 | z_gtre,

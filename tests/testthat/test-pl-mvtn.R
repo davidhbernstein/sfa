@@ -27,20 +27,32 @@ test_that(".pl_mvtn_parts rejects inadmissible parameters", {
   p <- sfa:::.pl_mvtn_parts(1, 0.5, 0.3, 4)
   expect_type(p, "list")
   ## closed-form pieces must agree with brute force
-  expect_equal(p$logdet_Sig, as.numeric(determinant(p$Sigma, logarithm = TRUE)$modulus),
-    tolerance = 1e-10
+  expect_equal(p$logdet_Sig, as.numeric(determinant(p$Sigma,
+    logarithm = TRUE
+  )$modulus),
+  tolerance = 1e-10
   )
   Qinv <- solve(p$Sigma) + diag(1 / 0.3^2, 4)
   expect_equal(p$Q, solve(Qinv), tolerance = 1e-8)
-  expect_equal(p$logdet_Q, as.numeric(determinant(p$Q, logarithm = TRUE)$modulus),
-    tolerance = 1e-8
+  expect_equal(p$logdet_Q, as.numeric(determinant(p$Q,
+    logarithm = TRUE
+  )$modulus),
+  tolerance = 1e-8
   )
 })
 
-test_that("the likelihood returns the penalty rather than erroring on bad input", {
+test_that(paste0(
+  "the likelihood returns the penalty rather than erroring ",
+  "on bad input"
+), {
   d <- mvtn_data(20, 4)
   Y <- split(d$y_pl_mvtn, d$name)
-  X <- lapply(split(seq_len(nrow(d)), d$name), function(i) as.matrix(d[i, c("x1", "x2")]))
+  X <- lapply(split(seq_len(nrow(d)), d$name), function(i) {
+    as.matrix(d[
+      i,
+      c("x1", "x2")
+    ])
+  })
   bad <- c(-1, 1, 0.5, 0.5, 0.5) # sigma_v < 0
   ## The penalty is MAX_VALUE^0.1, NOT MAX_VALUE. This is the one likelihood
   ## handed straight to optim() with no derivative-free stage in front of it,
@@ -50,7 +62,8 @@ test_that("the likelihood returns the penalty rather than erroring on bad input"
   expect_equal(sfa:::.pl_mvtn_nll(bad, Y, X, 4), sfa:::.PL_MVTN_PEN())
   expect_lt(sfa:::.PL_MVTN_PEN(), sfa:::.SFA_CONSTANTS$MAX_VALUE)
   ## Differencing it must stay finite, which is the whole point.
-  expect_true(is.finite((sfa:::.PL_MVTN_PEN() - 239) / .Machine$double.eps^(1 / 3)))
+  expect_true(is.finite((sfa:::.PL_MVTN_PEN() - 239) / .Machine$double.eps^(1 /
+    3)))
   ok <- sfa:::.pl_mvtn_nll(c(0.3, 1, 0.5, 0.5, 0.5), Y, X, 4)
   expect_true(is.finite(ok))
 
@@ -113,7 +126,10 @@ test_that("psfm() fits it and reports the right parameters", {
   expect_true(all(f$u_hat >= 0, na.rm = TRUE))
 })
 
-test_that("an unbalanced panel and T = 1 are refused with actionable messages", {
+test_that(paste0(
+  "an unbalanced panel and T = 1 are refused with actionable ",
+  "messages"
+), {
   skip_on_cran()
   d <- mvtn_data(40, 4)
   expect_error(
@@ -134,15 +150,27 @@ test_that("an unbalanced panel and T = 1 are refused with actionable messages", 
   )
 })
 
-test_that("PL80_MVTN takes transformed and factor regressors from the design matrix (B13)", {
+test_that(paste0(
+  "PL80_MVTN takes transformed and factor regressors from ",
+  "the design matrix (B13)"
+), {
   d <- .rpc_b()
   d$ex1 <- exp(d$x1)
-  a <- psfm(y_pl_mvtn ~ x1 + x2, model_name = "PL80_MVTN", data = d, individual = "name")
-  b <- psfm(y_pl_mvtn ~ log(ex1) + x2, model_name = "PL80_MVTN", data = d, individual = "name")
+  a <- psfm(y_pl_mvtn ~ x1 + x2,
+    model_name = "PL80_MVTN", data = d,
+    individual = "name"
+  )
+  b <- psfm(y_pl_mvtn ~ log(ex1) + x2,
+    model_name = "PL80_MVTN", data = d,
+    individual = "name"
+  )
   expect_equal(unname(b$out), unname(a$out), tolerance = 1e-8)
   expect_identical(rownames(b$out)[5], "log(ex1)")
   d$g <- factor(rep(c("a", "b", "c"), length.out = nrow(d)))
-  f <- psfm(y_pl_mvtn ~ x1 + x2 + g, model_name = "PL80_MVTN", data = d, individual = "name")
+  f <- psfm(y_pl_mvtn ~ x1 + x2 + g,
+    model_name = "PL80_MVTN", data = d,
+    individual = "name"
+  )
   expect_true(all(c("gb", "gc") %in% rownames(f$out)))
   expect_true(is.finite(as.numeric(logLik(f))))
 })

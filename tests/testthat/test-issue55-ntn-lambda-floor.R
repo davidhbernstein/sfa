@@ -72,7 +72,10 @@ test_that("NTN cannot beat OLS at the lambda floor (#55)", {
     d <- gen(cs$seed)
     fo <- stats::as.formula(paste(cs$col, "~ x1 + x2"))
     ll_ols <- as.numeric(stats::logLik(stats::lm(fo, data = d)))
-    f <- suppressWarnings(sfm(fo, data = d, model_name = "NTN", keep_objective = TRUE))
+    f <- suppressWarnings(sfm(fo,
+      data = d, model_name = "NTN",
+      keep_objective = TRUE
+    ))
     ols <- stats::lm(fo, data = d)
     sig <- stats::sd(stats::resid(ols))
     for (lam in c(1e-5, 1e-6, 1e-7)) {
@@ -136,7 +139,9 @@ test_that("NTN with mu > 0 at the floor still takes the direct path (#55)", {
         (1 / (2 * sig^2)) * (-eps - mu)^2 +
         stats::pnorm(((mu / lam) - eps * lam) / sig, log.p = TRUE) -
         stats::pnorm((mu / sig) * sqrt(1 + lam^(-2)), log.p = TRUE))
-      expect_equal(-f$objective(c(lam, sig, mu, beta)), direct, tolerance = 1e-12)
+      expect_equal(-f$objective(c(lam, sig, mu, beta)), direct,
+        tolerance = 1e-12
+      )
     }
   }
 })
@@ -193,7 +198,10 @@ test_that("the mu = 0 reference is a real NHN fit, not just a start (#55)", {
   d <- gen(1018875)
   fo <- y_pcs_ge ~ x1 + x2
   nhn <- suppressWarnings(sfm(fo, data = d, model_name = "NHN"))
-  f <- suppressWarnings(sfm(fo, data = d, model_name = "NTN", keep_objective = TRUE))
+  f <- suppressWarnings(sfm(fo,
+    data = d, model_name = "NTN",
+    keep_objective = TRUE
+  ))
   p_nhn <- nhn$out[, "par"]
   lifted <- c(p_nhn[["lambda"]], p_nhn[["sigma"]], 0, unname(p_nhn[3:5]))
   expect_equal(-f$objective(lifted), as.numeric(stats::logLik(nhn)),

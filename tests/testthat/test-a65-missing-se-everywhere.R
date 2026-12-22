@@ -40,7 +40,10 @@ test_that("zsfm('ZISF') names the standard errors it could not compute", {
   bad <- names(se)[!is.finite(se)]
   skip_if_not(
     length(bad) > 0L,
-    "every standard error is finite on this platform, so there is nothing to report"
+    paste0(
+      "every standard error is finite on this platform, so there is ",
+      "nothing to report"
+    )
   )
 
   r <- f$se_unresolved
@@ -50,7 +53,9 @@ test_that("zsfm('ZISF') names the standard errors it could not compute", {
   expect_identical(r$n_missing, length(bad))
   expect_identical(r$n_par, length(se))
   ## The warning fired, and it is the one this change adds.
-  expect_true(any(grepl("no standard error could be computed", w, fixed = TRUE)))
+  expect_true(any(grepl("no standard error could be computed", w,
+    fixed = TRUE
+  )))
   expect_match(r$message, "zsfm(model_name = \"ZISF\")", fixed = TRUE)
   ## The two readings are not distinguished, and the message says so.
   expect_match(r$message, "either a point that is not a maximum or a boundary")
@@ -95,7 +100,10 @@ test_that("psfm('GTRE_FML') names the standard errors it could not compute", {
   bad <- names(se)[!is.finite(se)]
   skip_if_not(
     length(bad) > 0L,
-    "every standard error is finite on this platform, so there is nothing to report"
+    paste0(
+      "every standard error is finite on this platform, so there is ",
+      "nothing to report"
+    )
   )
 
   r <- f$se_unresolved
@@ -103,7 +111,9 @@ test_that("psfm('GTRE_FML') names the standard errors it could not compute", {
   expect_setequal(r$parameters, bad)
   expect_identical(r$n_missing, length(bad))
   expect_identical(r$n_par, length(se))
-  expect_true(any(grepl("no standard error could be computed", w, fixed = TRUE)))
+  expect_true(any(grepl("no standard error could be computed", w,
+    fixed = TRUE
+  )))
   expect_match(r$message, "psfm(model_name = \"GTRE_FML\")", fixed = TRUE)
   expect_identical(isTRUE(r$indefinite), isTRUE(r$min_eigenvalue < 0))
   out <- paste(capture.output(print(f)), collapse = " ")

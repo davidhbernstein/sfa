@@ -31,7 +31,10 @@ test_that("each copula density integrates to 1 and is 1 at independence", {
   }
 })
 
-test_that("the composed density reduces to normal/half-normal at independence", {
+test_that(paste0(
+  "the composed density reduces to normal/half-normal at ",
+  "independence"
+), {
   ## With c = 1 the quadrature must reproduce the closed form the rest of the
   ## package uses. This checks the composition and the change of variable
   ## u = t/(1-t) together.
@@ -93,9 +96,15 @@ test_that("the frontier slopes are recovered even where rho is not", {
 test_that("copsfm rejects malformed calls", {
   d <- cop_gen(2, 300, 0.3)
   expect_error(copsfm(~ x1 + x2, data = d), "two-sided formula")
-  expect_error(copsfm(y ~ x1 | x2, data = d), "must not contain a `\\|` segment")
+  expect_error(copsfm(y ~ x1 | x2, data = d), paste0(
+    "must not contain a ",
+    "`\\|` segment"
+  ))
   expect_error(copsfm(y ~ x1 + x2, data = as.matrix(d)), "must be a data.frame")
-  expect_error(copsfm(y ~ x1 + x2, data = d, inefdec = NA), "must be TRUE or FALSE")
+  expect_error(copsfm(y ~ x1 + x2, data = d, inefdec = NA), paste0(
+    "must be ",
+    "TRUE or FALSE"
+  ))
   expect_error(copsfm(y ~ x1 + x2, data = d, n_nodes = 4), ">= 16")
   ## "clayton" used to belong here, as a family deliberately not implemented.
   ## It is implemented now, so the guard moves to one that still is not: the
@@ -216,7 +225,10 @@ test_that("every advertised family actually fits", {
   }
 })
 
-test_that("families that do not recover their parameter warn, and the others do not", {
+test_that(paste0(
+  "families that do not recover their parameter warn, and ",
+  "the others do not"
+), {
   skip_on_cran()
   d <- cop_gen(seed = 5, n = 150, rho = 0.3)
   fit <- function(fam) copsfm(y ~ x1 + x2, data = d, copula = fam, n_nodes = 32)
@@ -232,7 +244,9 @@ test_that("families that do not recover their parameter warn, and the others do 
       },
       warning = function(x) conditionMessage(x)
     )
-    expect_false(isTRUE(grepl("did not recover|has not been measured", w)), info = fam)
+    expect_false(isTRUE(grepl("did not recover|has not been measured", w)),
+      info = fam
+    )
   }
 
   ## Measured to collapse: the warning names the measured rate, so the user is
@@ -315,7 +329,11 @@ test_that("the generalized logistic has the moments the paper claims", {
     sfa:::.cop_u_ld(U, du, "exponential")
   w1 <- sfa:::.cop_v_p(vv, dv, av, "glogistic")
   w2 <- sfa:::.cop_u_p(U, du, "exponential")
-  lg <- lg + matrix(sfa:::.cop_logc_rot(as.numeric(w1), as.numeric(w2), th, "fgm"),
+  lg <- lg + matrix(
+    sfa:::.cop_logc_rot(
+      as.numeric(w1), as.numeric(w2), th,
+      "fgm"
+    ),
     nrow = length(e)
   )
   exp(sfa:::.log_row_sum_exp(sweep(lg, 2, log(wt) + log(jac), "+")))
@@ -328,7 +346,12 @@ test_that("the composed density IS Bonanno and Domma's Theorems 1 and 2", {
   ## the package computes it by quadrature. Neither derives from the other.
   ## gsl::hyperg_2F1 needs |x| < 1 and here the argument is -k1, which is
   ## unbounded, so Pfaff's transformation moves it into (0, 1).
-  F21 <- function(a, b, cc, s) (1 - s)^(-b) * gsl::hyperg_2F1(cc - a, b, cc, s / (s - 1))
+  F21 <- function(a, b, cc, s) {
+    (1 - s)^(-b) * gsl::hyperg_2F1(
+      cc - a, b, cc,
+      s / (s - 1)
+    )
+  }
   k1f <- function(e, av, dv) exp(-(e + dv * (digamma(av) - digamma(1))) / dv)
 
   bd_prod <- function(e, av, dv, du, th) { # Theorem 1, eps = v - u
@@ -345,7 +368,10 @@ test_that("the composed density IS Bonanno and Domma's Theorems 1 and 2", {
     r <- dv / du
     T <- function(p, m) {
       A <- av * (1 + m)
-      av * k^(-A) / (du * (A + p * r)) * F21(A + 1, A + p * r, A + p * r + 1, -1 / k)
+      av * k^(-A) / (du * (A + p * r)) * F21(
+        A + 1, A + p * r, A + p * r + 1,
+        -1 / k
+      )
     }
     (1 - th) * T(1, 0) + 2 * th * T(2, 0) + 2 * th * T(1, 1) - 4 * th * T(2, 1)
   }
@@ -403,7 +429,12 @@ test_that("a cost frontier is not fitted with the density mirrored", {
 test_that("copsfm reports the parameters each (copula, udist, vdist) implies", {
   skip_on_cran()
   d <- cop_gen(4, 400, 0.3)
-  nm <- function(...) rownames(copsfm(y ~ x1 + x2, data = d, n_nodes = 32, ...)$out)
+  nm <- function(...) {
+    rownames(copsfm(y ~ x1 + x2,
+      data = d, n_nodes = 32,
+      ...
+    )$out)
+  }
   base <- c("(Intercept)", "x1", "x2", "sigma_u")
   ## "independent" estimates no dependence parameter at all, rather than
   ## carrying an unidentified one pinned at its independence value.
@@ -466,7 +497,10 @@ test_that("the frontier slopes survive an exponential u and a skewed v", {
   expect_equal(unname(f$out["sigma_u", "par"]), 0.9, tolerance = 0.25)
 })
 
-test_that("the marginals compose correctly in the combinations the paper omits", {
+test_that(paste0(
+  "the marginals compose correctly in the combinations the ",
+  "paper omits"
+), {
   ## The Theorem 1/2 check above covers exponential u with generalized-logistic
   ## v, which is the pair Bonanno and Domma derive. The quadrature admits four
   ## pairs, and the other two are checked here against something independent --
@@ -551,7 +585,10 @@ test_that("a parameter on its bound does not cost the standard errors", {
   }
 })
 
-test_that("a missing standard error is reported, not a crash on an undefined name (A72)", {
+test_that(paste0(
+  "a missing standard error is reported, not a crash on an ",
+  "undefined name (A72)"
+), {
   skip_on_cran()
   ## The report's label named a `model_name` that copsfm() never defines, so a
   ## fit with any missing standard error died at the warning. Forcing the
@@ -568,13 +605,19 @@ test_that("a missing standard error is reported, not a crash on an undefined nam
     fixed = TRUE
   )
   expect_s3_class(f, "sfareg")
-  expect_identical(f$se_unresolved$message, "copsfm(copula = \"fgm\"): forced report")
+  expect_identical(f$se_unresolved$message, paste0(
+    "copsfm(copula = ",
+    "\"fgm\"): forced report"
+  ))
 })
 
 ## Laplace noise, gap M3.
 rlap <- function(n, b) b * (rexp(n) - rexp(n))
 
-test_that("the Laplace marginal is the Laplace's own density, CDF and quantile", {
+test_that(paste0(
+  "the Laplace marginal is the Laplace's own density, CDF ",
+  "and quantile"
+), {
   b <- 0.3
   expect_equal(integrate(
     function(v) exp(sfa:::.cop_v_ld(v, b, 1, "laplace")),
@@ -588,7 +631,10 @@ test_that("the Laplace marginal is the Laplace's own density, CDF and quantile",
   }, 0)
   expect_equal(sfa:::.cop_v_p(q, b, 1, "laplace"), want, tolerance = 1e-10)
   p <- c(0.01, 0.3, 0.5, 0.8, 0.99)
-  expect_equal(sfa:::.cop_v_p(sfa:::.sd_qv(p, b, 1, "laplace"), b, 1, "laplace"), p)
+  expect_equal(sfa:::.cop_v_p(
+    sfa:::.sd_qv(p, b, 1, "laplace"), b, 1,
+    "laplace"
+  ), p)
   m <- sfa:::.sd_v_moments(b, 1, "laplace")
   expect_equal(c(m$var, m$m3), c(2 * b^2, 0))
 })
@@ -613,8 +659,11 @@ test_that("the Laplace composed density is exact, kink and all (M3)", {
   e <- as.numeric(d$y - 1 - 0.5 * d$x)
 
   ## Exponential u has a closed form.
-  ll <- obj(copula = "independent", udist = "exponential")(c(1, 0.5, log(su), log(b)),
-    per_obs = TRUE)
+  ll <- obj(copula = "independent", udist = "exponential")(c(
+    1, 0.5, log(su),
+    log(b)
+  ),
+  per_obs = TRUE)
   want <- log(ifelse(e >= 0, exp(-e / b) / (2 * (b + su)),
     exp(e / su) / (2 * (b + su)) + (exp(e / su) - exp(e / b)) / (2 * (su - b))
   ))
@@ -631,7 +680,10 @@ test_that("the Laplace composed density is exact, kink and all (M3)", {
     cp <- cfg[[2]]
     g <- function(u, ei) {
       v <- ei + u
-      lg <- sfa:::.cop_v_ld(v, b, 1, "laplace") + sfa:::.cop_u_ld(u, su, "hnormal")
+      lg <- sfa:::.cop_v_ld(v, b, 1, "laplace") + sfa:::.cop_u_ld(
+        u, su,
+        "hnormal"
+      )
       if (!is.null(cp)) {
         w1 <- pmin(pmax(sfa:::.cop_v_p(v, b, 1, "laplace"), 1e-12), 1 - 1e-12)
         w2 <- pmin(pmax(sfa:::.cop_u_p(u, su, "hnormal"), 1e-12), 1 - 1e-12)
@@ -659,7 +711,10 @@ test_that("the Laplace composed density is exact, kink and all (M3)", {
   }
 })
 
-test_that("copsfm recovers a Laplace-noise frontier, and prefers it to normal noise", {
+test_that(paste0(
+  "copsfm recovers a Laplace-noise frontier, and prefers it ",
+  "to normal noise"
+), {
   skip_on_cran()
   set.seed(11)
   n <- 1000
@@ -687,7 +742,10 @@ test_that("copsfm recovers a Laplace-noise frontier, and prefers it to normal no
 
   ## A cost frontier is fitted with the noise reflected, not the density.
   dc <- transform(d, y = 1 + 0.5 * x + rlap(n, 0.3) + abs(rnorm(n, 0, 0.6)))
-  fc <- copsfm(y ~ x, dc, copula = "independent", vdist = "laplace", inefdec = FALSE)
+  fc <- copsfm(y ~ x, dc,
+    copula = "independent", vdist = "laplace",
+    inefdec = FALSE
+  )
   expect_equal(unname(fc$out["x", "par"]), 0.5, tolerance = 0.05)
   expect_equal(unname(fc$out["sigma_u", "par"]), 0.6, tolerance = 0.25)
 })
@@ -707,7 +765,10 @@ test_that("the marginal CDFs keep relative accuracy in both tails (A74)", {
   w <- c(0.1, 0.5, 0.9)
   for (fam in c("gaussian", "gumbel", "joe180", "clayton90")) {
     expect_equal(
-      .cop_logc_rot(w, rev(w), 2 * (fam != "gaussian") + 0.5 * (fam == "gaussian"), fam),
+      .cop_logc_rot(
+        w, rev(w),
+        2 * (fam != "gaussian") + 0.5 * (fam == "gaussian"), fam
+      ),
       .cop_logc_rot(
         w, rev(w), 2 * (fam != "gaussian") + 0.5 * (fam == "gaussian"), fam,
         1 - w, 1 - rev(w)
@@ -724,10 +785,18 @@ test_that("the u-quadrature matches a tight reference in the tails (A74)", {
   ## pieces 0.05 wide, so no spike can fall between its nodes unseen. This
   ## asserts the accuracy of the quadrature, not where any fit lands.
   ref <- function(e, S, ud, vd, cop, cp, av) {
-    f <- function(t) exp(.cop_node_ld(exp(t), e, S, 0.6, 0.3, av, ud, vd, cop, cp) + t - off)
+    f <- function(t) {
+      exp(.cop_node_ld(
+        exp(t), e, S, 0.6, 0.3, av, ud, vd, cop,
+        cp
+      ) + t - off)
+    }
     cuts <- seq(-40, log(12), by = 0.05)
     if (e < 0) cuts <- sort(c(cuts, log(-e)))
-    off <- max(.cop_node_ld(exp(cuts), e, S, 0.6, 0.3, av, ud, vd, cop, cp) + cuts)
+    off <- max(.cop_node_ld(
+      exp(cuts), e, S, 0.6, 0.3, av, ud, vd, cop,
+      cp
+    ) + cuts)
     tot <- 0
     for (j in seq_len(length(cuts) - 1L)) {
       tot <- tot + integrate(f, cuts[j], cuts[j + 1L],
@@ -752,7 +821,10 @@ test_that("the u-quadrature matches a tight reference in the tails (A74)", {
       cl[[1]], cl[[2]], 0.6, 0.3, cl[[7]], cl[[3]], cl[[4]],
       cl[[5]], cl[[6]]
     )
-    want <- do.call(ref, list(cl[[1]], cl[[2]], cl[[3]], cl[[4]], cl[[5]], cl[[6]], cl[[7]]))
+    want <- do.call(ref, list(
+      cl[[1]], cl[[2]], cl[[3]], cl[[4]], cl[[5]],
+      cl[[6]], cl[[7]]
+    ))
     expect_lt(abs(got - want), 1e-7, label = paste(unlist(cl), collapse = " "))
   }
 })

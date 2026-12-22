@@ -280,7 +280,10 @@ test_that("psfm_bootstrap accepts a fit from the default estimator", {
 })
 
 
-test_that("psfm_bootstrap recovers inefdec from the fit rather than demanding it", {
+test_that(paste0(
+  "psfm_bootstrap recovers inefdec from the fit rather than ",
+  "demanding it"
+), {
   skip_on_cran()
   ## Omitting `inefdec` used to fail inside parallel::clusterExport(): the
   ## promise was forced during serialization, so the error arrived from
@@ -333,22 +336,36 @@ test_that("print() and summary() say when a scale is on the boundary", {
     ),
     class = "sfareg"
   )
-  expect_output(sfa:::.sfa_report_boundary(fake), "sigh is on the zero boundary")
-  expect_output(sfa:::.sfa_report_boundary(fake), "sigr has absorbed its variance")
+  expect_output(sfa:::.sfa_report_boundary(fake), paste0(
+    "sigh is on the ",
+    "zero boundary"
+  ))
+  expect_output(sfa:::.sfa_report_boundary(fake), paste0(
+    "sigr has absorbed ",
+    "its variance"
+  ))
   expect_output(sfa:::.sfa_report_boundary(fake), "absorbed its mean")
 
   ## The other direction names the other scale, not the same one twice.
   fake$sigh_at_bound <- FALSE
   fake$sigr_at_bound <- TRUE
-  expect_output(sfa:::.sfa_report_boundary(fake), "sigr is on the zero boundary")
-  expect_output(sfa:::.sfa_report_boundary(fake), "sigh has absorbed its variance")
+  expect_output(sfa:::.sfa_report_boundary(fake), paste0(
+    "sigr is on the ",
+    "zero boundary"
+  ))
+  expect_output(sfa:::.sfa_report_boundary(fake), paste0(
+    "sigh has absorbed ",
+    "its variance"
+  ))
 
   ## An interior fit says nothing at all.
   fake$sigr_at_bound <- FALSE
   expect_silent(sfa:::.sfa_report_boundary(fake))
 
   ## The cross-sectional analogue, and it cites the test that gives a p-value.
-  cs <- structure(list(sigma_u_at_bound = TRUE, wrong_skew = TRUE), class = "sfareg")
+  cs <- structure(list(sigma_u_at_bound = TRUE, wrong_skew = TRUE),
+    class = "sfareg"
+  )
   expect_output(sfa:::.sfa_report_boundary(cs), "wrong skew")
   expect_output(sfa:::.sfa_report_boundary(cs), "Waldman 1982")
   expect_output(sfa:::.sfa_report_boundary(cs), "skewness_test")
@@ -356,7 +373,10 @@ test_that("print() and summary() say when a scale is on the boundary", {
   ## tHN reports the same condition under its own field name and for a
   ## different reason, so it must be covered AND must not cite wrong skewness.
   th <- structure(list(thn_sigma_u_at_bound = TRUE), class = "sfareg")
-  expect_output(sfa:::.sfa_report_boundary(th), "sigma_u is on the zero boundary")
+  expect_output(sfa:::.sfa_report_boundary(th), paste0(
+    "sigma_u is on the ",
+    "zero boundary"
+  ))
   expect_output(sfa:::.sfa_report_boundary(th), "Heavy-")
   expect_failure(expect_output(sfa:::.sfa_report_boundary(th), "Waldman"))
 

@@ -23,8 +23,10 @@
   )
 }
 
-## D'Agostino (1970), as in Schmidt and Lin (1984): transforms sqrt(b1) to normality and
-## holds its size below n = 100, where Coelli's is conservative -- hence the default.
+## D'Agostino (1970), as in Schmidt and Lin (1984): transforms sqrt(b1) to
+## normality and
+## holds its size below n = 100, where Coelli's is conservative -- hence the
+## default.
 .skew_agostino <- function(e) {
   M <- .skew_moments(e)
   n <- M$n
@@ -129,7 +131,10 @@
 ## skewness_test(object, test, alternative)
 skewness_test <- function(object,
                           test = c("agostino", "coelli", "robust"),
-                          alternative = c("auto", "less", "greater", "two.sided")) {
+                          alternative = c(
+                            "auto", "less", "greater",
+                            "two.sided"
+                          )) {
   test <- match.arg(test)
   alternative <- match.arg(alternative)
 
@@ -213,7 +218,9 @@ skewness_test <- function(object,
     robust = "Bai and Ng (2005) robust third-moment test"
   )
   if (!is.null(design_note)) {
-    warning("skewness_test(test = \"robust\"): ", design_note, ".", call. = FALSE)
+    warning("skewness_test(test = \"robust\"): ", design_note, ".",
+      call. = FALSE
+    )
   }
   structure(
     list(
@@ -224,7 +231,10 @@ skewness_test <- function(object,
         less = if (!cost_fit) {
           "residuals are negatively skewed, as a production frontier implies"
         } else {
-          "sign-flipped residuals are negatively skewed, as a cost frontier implies"
+          paste0(
+            "sign-flipped residuals are negatively skewed, as a cost ",
+            "frontier implies"
+          )
         },
         greater = "residuals are positively skewed",
         two.sided = "residuals are skewed in either direction"

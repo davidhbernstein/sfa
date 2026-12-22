@@ -11,7 +11,10 @@
 
 test_that(".cw_theory() matches a direct simulation", {
   taus <- c(1, 1.5, 2)
-  tt <- .cw_theory("NHN", c(lambda = 1, sigma = sqrt(2)), taus = taus, kmax = 3L)
+  tt <- .cw_theory("NHN", c(lambda = 1, sigma = sqrt(2)),
+    taus = taus,
+    kmax = 3L
+  )
   set.seed(7)
   R <- 6e5
   u <- abs(rnorm(R, 0, 1))
@@ -99,7 +102,9 @@ test_that("the centering correction is not optional", {
   ## UNcorrected: no xi transformation at all
   Zbad <- psi2 - psi1 %*% t(K2 %*% solve(K1))
   Dbad <- length(ec) * mean(psi2)^2 / (crossprod(Zbad) / length(ec))[1, 1]
-  expect_false(isTRUE(all.equal(as.numeric(Dbad), z$statistic, tolerance = 1e-6)))
+  expect_false(isTRUE(all.equal(as.numeric(Dbad), z$statistic,
+    tolerance = 1e-6
+  )))
 })
 
 test_that("wrong skew is refused rather than answered", {
@@ -136,7 +141,8 @@ test_that("the Gauss-Legendre cache returns identical rules", {
   b <- .gauss_legendre_01(64L)
   expect_identical(a, b)
   expect_equal(sum(a$weights), 1, tolerance = 1e-12)
-  expect_equal(sum(a$weights * a$nodes), 0.5, tolerance = 1e-12) # mean of U(0,1)
+  # mean of U(0,1)
+  expect_equal(sum(a$weights * a$nodes), 0.5, tolerance = 1e-12)
   expect_false(identical(.gauss_legendre_01(32L)$nodes, a$nodes))
 })
 
@@ -146,7 +152,9 @@ test_that("cw_test() accepts a correctly skewed cost frontier", {
   r <- cw_test(fc, data = d)
   expect_true(is.finite(r$statistic))
   e <- -as.numeric(d$yc - cbind(1, d$x) %*% coef(fc)[c("(Intercept)", "x")])
-  expect_equal(r$statistic, cw_test(e, model_name = "NHN")$statistic, tolerance = 1e-8)
+  expect_equal(r$statistic, cw_test(e, model_name = "NHN")$statistic,
+    tolerance = 1e-8
+  )
 })
 
 test_that("cw_test() refuses a fit with variance determinants", {
@@ -155,7 +163,10 @@ test_that("cw_test() refuses a fit with variance determinants", {
   n <- 1000
   x1 <- stats::rnorm(n)
   z <- stats::rnorm(n)
-  y <- 1 + 0.5 * x1 + stats::rnorm(n, 0, 0.5) - abs(stats::rnorm(n, 0, exp(0.8 * z)))
+  y <- 1 + 0.5 * x1 + stats::rnorm(n, 0, 0.5) - abs(stats::rnorm(
+    n, 0,
+    exp(0.8 * z)
+  ))
   d <- data.frame(y, x1, z)
   f <- suppressWarnings(sfm(y ~ x1, model_name = "NHN", data = d, uhet = ~z))
   expect_error(cw_test(f), "homoskedastic fits only")

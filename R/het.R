@@ -6,7 +6,10 @@
   if (is.null(f)) {
     return(matrix(1, nrow = n, ncol = 1L, dimnames = list(NULL, "(Intercept)")))
   }
-  tt <- tryCatch(stats::delete.response(stats::terms(stats::as.formula(f), data = data)),
+  tt <- tryCatch(
+    stats::delete.response(stats::terms(stats::as.formula(f),
+      data = data
+    )),
     error = function(e) {
       stop(caller, "(): `", label, "` could not be interpreted as a formula: ",
         conditionMessage(e),
@@ -67,7 +70,14 @@
     if (m3 < 0) (m3 / k)^(1 / 3) else NA_real_
   }
   if (!is.finite(s_u) || s_u <= 0) s_u <- 0.5 * sd_e
-  v_share <- if (identical(family, "exponential")) s_u^2 else (1 - 2 / pi) * s_u^2
+  v_share <- if (identical(
+    family,
+    "exponential"
+  )) {
+    s_u^2
+  } else {
+    (1 - 2 / pi) * s_u^2
+  }
   s_v <- sqrt(max(m2 - v_share, 0.1 * m2))
   e_u <- if (identical(family, "exponential")) s_u else s_u * sqrt(2 / pi)
   list(sigma_u = s_u, sigma_v = s_v, E_u = e_u)
@@ -251,7 +261,9 @@
 
   st_err <- rep(NA_real_, length(opt$par))
   if (isTRUE(optHessian) && !is.null(opt$hessian)) {
-    vc <- tryCatch(suppressWarnings(.solve_hessian(opt$hessian)), error = function(e) NULL)
+    vc <- tryCatch(suppressWarnings(.solve_hessian(opt$hessian)),
+      error = function(e) NULL
+    )
     if (!is.null(vc)) st_err <- suppressWarnings(.sfa_se_from_var(diag(vc)))
   }
 

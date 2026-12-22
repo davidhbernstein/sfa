@@ -25,12 +25,18 @@ test_that("BC92 exposes eta, which is the row called time", {
     t = 5, N = 40, rand = 1, sig_u = 0.5, sig_v = 0.3,
     sig_r = 0.2, sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5
   )
-  b <- psfm(y_bc92 ~ x1 + x2, model_name = "BC92", data = d, individual = "name")
+  b <- psfm(y_bc92 ~ x1 + x2,
+    model_name = "BC92", data = d,
+    individual = "name"
+  )
   expect_identical(b$eta, b$out["time", ])
   expect_identical(b$eta[["par"]], coef(b)[["time"]])
   expect_output(print(b), "decay parameter eta")
   expect_output(summary(b), "decay parameter eta")
-  p <- psfm(y_bc92 ~ x1 + x2, model_name = "PL80", data = d, individual = "name")
+  p <- psfm(y_bc92 ~ x1 + x2,
+    model_name = "PL80", data = d,
+    individual = "name"
+  )
   expect_null(p$eta)
   expect_false(any(grepl("decay parameter", capture.output(print(p)))))
 })

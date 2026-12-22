@@ -18,10 +18,16 @@
   ))
 }
 
-test_that("on an identity-scale fit the new types match the sandwich package exactly", {
+test_that(paste0(
+  "on an identity-scale fit the new types match the sandwich ",
+  "package exactly"
+), {
   skip_on_cran()
   skip_if_not_installed("sandwich")
-  f <- suppressWarnings(sfm(y_pcs ~ x1 + x2, data = .vt_cs(), keep_objective = TRUE))
+  f <- suppressWarnings(sfm(y_pcs ~ x1 + x2,
+    data = .vt_cs(),
+    keep_objective = TRUE
+  ))
   g <- rep_len(seq_len(10L), nobs(f))
 
   ## sfm() reports what it estimates, so package and sandwich must agree to
@@ -40,7 +46,10 @@ test_that("on an identity-scale fit the new types match the sandwich package exa
   )
 })
 
-test_that("on a fit whose scales differ, sandwich is delta-mapped to the reported scale", {
+test_that(paste0(
+  "on a fit whose scales differ, sandwich is delta-mapped to ",
+  "the reported scale"
+), {
   skip_on_cran()
   skip_if_not_installed("sandwich")
   f <- suppressWarnings(ttsfm(y_ttne ~ x1 + x2,
@@ -54,17 +63,24 @@ test_that("on a fit whose scales differ, sandwich is delta-mapped to the reporte
   Hi <- solve(f$opt$hessian)
   hand <- diag(J) %*% (Hi %*% crossprod(G) %*% Hi) %*% diag(J)
 
-  expect_equal(unname(vcov(f, type = "sandwich")), unname(hand), tolerance = 1e-8)
+  expect_equal(unname(vcov(f, type = "sandwich")), unname(hand),
+    tolerance = 1e-8
+  )
 
   ## Teeth: the mixed-scale product the old bread() produced is a DIFFERENT
   ## matrix, so this fails loudly if the mapping is ever dropped.
-  mixed <- (vcov(f) * nobs(f)) %*% (crossprod(G) / nobs(f)) %*% (vcov(f) * nobs(f)) / nobs(f)
-  expect_false(isTRUE(all.equal(unname(vcov(f, type = "sandwich")), unname(mixed),
+  mixed <- (vcov(f) * nobs(f)) %*% (crossprod(G) / nobs(f)) %*% (vcov(f) *
+    nobs(f)) / nobs(f)
+  expect_false(isTRUE(all.equal(unname(vcov(f, type = "sandwich")),
+    unname(mixed),
     tolerance = 1e-6
   )))
 })
 
-test_that("ivsfm('IVLIML') reports 6 parameters from 11 estimated, on every type", {
+test_that(paste0(
+  "ivsfm('IVLIML') reports 6 parameters from 11 estimated, ",
+  "on every type"
+), {
   skip_on_cran()
   skip_if_not_installed("sandwich")
   ## Same fixture the endogeneity tests use, so the fit is one the suite
@@ -104,11 +120,21 @@ test_that("ivsfm('IVLIML') reports 6 parameters from 11 estimated, on every type
 test_that("every type returns a symmetric p x p matrix named as coef()", {
   skip_on_cran()
   skip_if_not_installed("sandwich")
-  f <- suppressWarnings(sfm(y_pcs ~ x1 + x2, data = .vt_cs(), keep_objective = TRUE))
+  f <- suppressWarnings(sfm(y_pcs ~ x1 + x2,
+    data = .vt_cs(),
+    keep_objective = TRUE
+  ))
   p <- length(coef(f))
   g <- rep_len(seq_len(8L), nobs(f))
   for (ty in c("hessian", "bhhh", "sandwich", "clustered")) {
-    V <- if (identical(ty, "clustered")) vcov(f, type = ty, cluster = g) else vcov(f, type = ty)
+    V <- if (identical(ty, "clustered")) {
+      vcov(f,
+        type = ty,
+        cluster = g
+      )
+    } else {
+      vcov(f, type = ty)
+    }
     expect_equal(dim(V), c(p, p), info = ty)
     expect_equal(rownames(V), names(coef(f)), info = ty)
     expect_equal(colnames(V), names(coef(f)), info = ty)
@@ -120,10 +146,19 @@ test_that("every type returns a symmetric p x p matrix named as coef()", {
 test_that("clustered refuses the mistakes that are easy to make", {
   skip_on_cran()
   skip_if_not_installed("sandwich")
-  f <- suppressWarnings(sfm(y_pcs ~ x1 + x2, data = .vt_cs(), keep_objective = TRUE))
+  f <- suppressWarnings(sfm(y_pcs ~ x1 + x2,
+    data = .vt_cs(),
+    keep_objective = TRUE
+  ))
   expect_error(vcov(f, type = "clustered"), "`cluster` is required")
-  expect_error(vcov(f, type = "clustered", cluster = seq_len(7L)), "but the score matrix has")
-  expect_error(vcov(f, type = "clustered", cluster = rep(1L, nobs(f))), "single group")
+  expect_error(vcov(f, type = "clustered", cluster = seq_len(7L)), paste0(
+    "but the ",
+    "score matrix has"
+  ))
+  expect_error(
+    vcov(f, type = "clustered", cluster = rep(1L, nobs(f))),
+    "single group"
+  )
 })
 
 test_that("a panel fit clusters over FIRMS, and says so when handed N*T", {
@@ -155,7 +190,9 @@ test_that("vcov() on a robust fit is the sandwich its reported SEs come from", {
   for (r in c("mlqe", "psi", "mdpd")) {
     f <- sfm(yp ~ x, data = d, model_name = "NHN", robust = r)
     V <- vcov(f)
-    expect_identical(dimnames(V), list(names(coef(f)), names(coef(f))), info = r)
+    expect_identical(dimnames(V), list(names(coef(f)), names(coef(f))),
+      info = r
+    )
     expect_equal(sqrt(diag(V)), f$out[, "st_err"], tolerance = 1e-10, info = r)
     expect_equal(unname(confint(f)[, 2] - coef(f)),
       unname(stats::qnorm(0.975) * f$out[, "st_err"]),
@@ -165,5 +202,8 @@ test_that("vcov() on a robust fit is the sandwich its reported SEs come from", {
   ## A robust fit saved without the sandwich falls back, with a warning.
   f$vcov_robust <- NULL
   expect_warning(V <- vcov(f), "no sandwich covariance")
-  expect_equal(sqrt(diag(V)), f$std.errors, tolerance = 1e-10, ignore_attr = TRUE)
+  expect_equal(sqrt(diag(V)), f$std.errors,
+    tolerance = 1e-10,
+    ignore_attr = TRUE
+  )
 })

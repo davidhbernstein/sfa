@@ -29,7 +29,10 @@ mk_fit <- function(se, flag = NULL) {
   f
 }
 
-test_that("a boundary-corner fit gets NAs from vcov(), not the inverted Hessian", {
+test_that(paste0(
+  "a boundary-corner fit gets NAs from vcov(), not the ",
+  "inverted Hessian"
+), {
   for (flag in c("sigma_v_at_bound", "ntn_sigma_v_at_bound")) {
     f <- mk_fit(rep(NA_real_, 3), flag)
     ## The Hessian on this object inverts cleanly, which is the whole point:

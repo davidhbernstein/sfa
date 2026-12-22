@@ -21,7 +21,10 @@
   )
 }
 
-test_that("zsfm(): efficiency() reports the posterior over both regimes (A88)", {
+test_that(paste0(
+  "zsfm(): efficiency() reports the posterior over both ",
+  "regimes (A88)"
+), {
   skip_on_cran()
   d <- data_gen_cs(
     N = 200, rand = 23, sig_u = 1, sig_v = .3, cons = .5,
@@ -41,16 +44,27 @@ test_that("zsfm(): efficiency() reports the posterior over both regimes (A88)", 
 
   ## Against the integral, at the observations with the most and least
   ## posterior mass on full efficiency, where the two readings differ most.
-  idx <- unique(c(order(f$post.prob, decreasing = TRUE)[1:3], order(f$post.prob)[1:2]))
+  idx <- unique(c(
+    order(f$post.prob, decreasing = TRUE)[1:3],
+    order(f$post.prob)[1:2]
+  ))
   ref <- t(vapply(e[idx], .a88_post, numeric(4), p0 = p0, sv = sv, su = su))
   expect_equal(f$post.prob[idx], ref[, "p0"], tolerance = 1e-7)
-  expect_equal(f$jlms[idx], ref[, "u_cond"], tolerance = 1e-7) # unchanged meaning
+  # unchanged meaning
+  expect_equal(f$jlms[idx], ref[, "u_cond"], tolerance = 1e-7)
   expect_equal(efficiency(f)[idx], ref[, "bc"], tolerance = 1e-7)
-  expect_equal(efficiency(f, type = "jlms")[idx], exp(-ref[, "u"]), tolerance = 1e-7)
-  expect_equal(predict(f, type = "efficiency")[idx], ref[, "bc"], tolerance = 1e-7)
+  expect_equal(efficiency(f, type = "jlms")[idx], exp(-ref[, "u"]),
+    tolerance = 1e-7
+  )
+  expect_equal(predict(f, type = "efficiency")[idx], ref[, "bc"],
+    tolerance = 1e-7
+  )
 })
 
-test_that("zsfm(\"ZISF_Z\"): the two-regime slots follow the per-observation mixing probability", {
+test_that(paste0(
+  "zsfm(\"ZISF_Z\"): the two-regime slots follow the ",
+  "per-observation mixing probability"
+), {
   skip_on_cran()
   d <- data_gen_cs(
     N = 200, rand = 23, sig_u = 1, sig_v = .3, cons = .5,

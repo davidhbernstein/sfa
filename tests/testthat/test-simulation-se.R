@@ -7,7 +7,10 @@ ss_data <- function() {
   )
 }
 
-test_that("simulation noise is small for the slopes and larger for the scales", {
+test_that(paste0(
+  "simulation noise is small for the slopes and larger for ",
+  "the scales"
+), {
   skip_on_cran()
   d <- ss_data()
   f <- suppressWarnings(sfm(y_pcs_wb ~ x1 + x2,
@@ -71,9 +74,15 @@ test_that("it refuses fits that do no simulation", {
   expect_error(simulation_se(list()), "must be an \"sfareg\" fit")
 })
 
-test_that("a quadrature fit has no simulation variance; a pre-quadrature fit is refit by simulation", {
+test_that(paste0(
+  "a quadrature fit has no simulation variance; a ",
+  "pre-quadrature fit is refit by simulation"
+), {
   ## .sim_seed_arg() decides from the fit alone, so no refit is needed here.
-  fake <- structure(list(model_name = "NW", call = quote(sfm(y ~ x, model_name = "NW"))),
+  fake <- structure(
+    list(model_name = "NW", call = quote(sfm(y ~ x,
+      model_name = "NW"
+    ))),
     class = "sfareg"
   )
   fake$integration <- "quadrature"

@@ -83,7 +83,10 @@ lcsfm <- function(formula,
     z_z_vec <- DR1$z_z_vec
   }
 
-  Start_Cs <- start_cs(formula_x, data_orig, x_vars_vec, intercept, model_name, n_x_vars, start_val, n_z_vars, z_vars, n_class = n_class)
+  Start_Cs <- start_cs(formula_x, data_orig, x_vars_vec, intercept, model_name,
+    n_x_vars, start_val, n_z_vars, z_vars,
+    n_class = n_class
+  )
 
   lower_bob <- Start_Cs$lower_bob
   out <- Start_Cs$out
@@ -99,16 +102,23 @@ lcsfm <- function(formula,
     )
   }
 
-  DR2 <- data_proc2(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var, x_vars_vec, halton_num = NA, individual = NA, N, model_name, rand.gtre = NULL)
+  DR2 <- data_proc2(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var,
+    x_vars_vec,
+    halton_num = NA, individual = NA, N, model_name, rand.gtre = NULL
+  )
 
   data <- DR2$data
   Y <- DR2$Y
   data_i_vars <- DR2$data_i_vars
 
-  ## Latent class frontier (Greene 2005; Orea and Kumbhakar 2004; Caudill 2003): J
-  ## technologies, class unobserved, log L_i = log sum_j P(j | q_i) f_j(eps_ij). "LCM"
-  ## fixes the class probabilities, "LCM_Z" models them. See notes/code_history/lcsfm.md.
-  if (length(penalty_c) != 1L || !is.numeric(penalty_c) || !is.finite(penalty_c) ||
+  ## Latent class frontier (Greene 2005; Orea and Kumbhakar 2004; Caudill 2003):
+  ## J
+  ## technologies, class unobserved, log L_i = log sum_j P(j | q_i) f_j(eps_ij).
+  ## "LCM"
+  ## fixes the class probabilities, "LCM_Z" models them. See
+  ## notes/code_history/lcsfm.md.
+  if (length(penalty_c) != 1L || !is.numeric(penalty_c) ||
+    !is.finite(penalty_c) ||
     penalty_c < 0) {
     stop("lcsfm(): `penalty_c` must be a single finite number >= 0.",
       call. = FALSE
@@ -262,7 +272,8 @@ lcsfm <- function(formula,
     ## component-probability-weighted mixtures of the closed forms.
     sigv_cn <- pmax(abs(start_v[seq_len(J)]), .SFA_CONSTANTS$MIN_POSITIVE)
     sigu_cn <- max(abs(start_v[J + 1L]), .SFA_CONSTANTS$MIN_POSITIVE)
-    eps_cn <- as.numeric(inefdec_n * (Y - Xm %*% start_v[(J + 2L):(J + 1L + n_b)]))
+    eps_cn <- as.numeric(inefdec_n * (Y - Xm %*% start_v[(J + 2L):(J + 1L +
+      n_b)]))
     jlms_class <- bc_class <- matrix(0, nrow = length(Y), ncol = J)
     for (j in seq_len(J)) {
       ss <- sigv_cn[j]^2 + sigu_cn^2
@@ -359,8 +370,10 @@ lcsfm <- function(formula,
       eta - .log_row_sum_exp(eta)
     }
 
-    ## Chen et al. (2001)'s penalty c log(J^J prod p_j), for L3's modified LR test: keeps
-    ## every class probability off 0 and 1, and is exactly 0 at equal probabilities. "LCM" only.
+    ## Chen et al. (2001)'s penalty c log(J^J prod p_j), for L3's modified LR
+    ## test: keeps
+    ## every class probability off 0 and 1, and is exactly 0 at equal
+    ## probabilities. "LCM" only.
     .lcm_penalty <- function(x) {
       if (!isTRUE(penalty_c > 0)) {
         return(0)
@@ -389,7 +402,8 @@ lcsfm <- function(formula,
         maxit.bobyqa = maxit.bobyqa, bob.TF = TRUE, verbose = verbose
       )
       sv <- Opt.Bobyqa$start_v
-      ## lower.start() needs the block structure back; the optimizer stages return
+      ## lower.start() needs the block structure back; the optimizer stages
+      ## return
       ## a bare numeric and drop attributes, so re-attach it at each call.
       attr(sv, "lcm_pos") <- .lcm_pos
       Lower.Start <- lower.start(sv, model_name, differ = 1)
@@ -404,7 +418,8 @@ lcsfm <- function(formula,
       Opt.Optim <- opt.optim(
         fn = like.fn, start_v = sv, lower.optim = Lower.Start$lower1,
         upper.optim = Lower.Start$upper1_open, maxit.optim = maxit.optim,
-        opt.TF = optHessian, method = Method, optHessian = TRUE, verbose = verbose
+        opt.TF = optHessian, method = Method, optHessian = TRUE,
+        verbose = verbose
       )
       opt <- .polish_fit(like.fn, Opt.Optim$opt, lower_bob, optHessian)
       list(
@@ -493,8 +508,10 @@ lcsfm <- function(formula,
     }
     if (!is.null(.sm)) warning(.sm$message, call. = FALSE)
 
-    ## Posterior class probabilities P(j | i), which weight the class-conditional JLMS
-    ## scores: the firm's frontier is uncertain, so no single modal-class score is reported.
+    ## Posterior class probabilities P(j | i), which weight the
+    ## class-conditional JLMS
+    ## scores: the firm's frontier is uncertain, so no single modal-class score
+    ## is reported.
     lf <- .lcm_logf(opt$par)
     lpi <- .lcm_logpi(opt$par)
     log_f <- .log_row_sum_exp(lpi + lf)

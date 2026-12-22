@@ -45,14 +45,20 @@ b3_identity <- function(model_name, inefdec = TRUE) {
   )
 }
 
-test_that("newdata = the estimation data reproduces the stored scores (closed forms)", {
+test_that(paste0(
+  "newdata = the estimation data reproduces the stored ",
+  "scores (closed forms)"
+), {
   for (m in c("NHN", "NE", "NTN", "NR", "NHN_Z", "NE_Z")) {
     b3_identity(m, inefdec = TRUE)
     b3_identity(m, inefdec = FALSE)
   }
 })
 
-test_that("newdata = the estimation data reproduces the stored scores (other models)", {
+test_that(paste0(
+  "newdata = the estimation data reproduces the stored ",
+  "scores (other models)"
+), {
   skip_on_cran()
   for (m in c("NU", "NGE", "TSL", "NG", "NNAK", "THT", "tHN", "NLN", "NW")) {
     b3_identity(m, inefdec = TRUE)
@@ -100,7 +106,9 @@ test_that("a missing value gives NA in that row and leaves the others alone", {
   nd$Y[4] <- NA
   p <- predict(fit, newdata = nd, type = "efficiency")
   expect_true(is.na(p[2]) && is.na(p[4]))
-  expect_equal(p[-c(2, 4)], as.numeric(fit$exp_u_hat)[c(1, 3, 5, 6)], tolerance = 1e-10)
+  expect_equal(p[-c(2, 4)], as.numeric(fit$exp_u_hat)[c(1, 3, 5, 6)],
+    tolerance = 1e-10
+  )
 })
 
 test_that("newdata without the response is refused, naming the column", {
@@ -118,7 +126,10 @@ test_that("a Z model without its determinant in newdata is refused", {
   d <- b3_data()
   fit <- b3_fit("NHN_Z", d)
   expect_error(
-    predict(fit, newdata = d[1:5, c("x1", "x2", "f", "Y")], type = "efficiency"),
+    predict(fit,
+      newdata = d[1:5, c("x1", "x2", "f", "Y")],
+      type = "efficiency"
+    ),
     "no column \"z1\""
   )
 })
@@ -131,7 +142,10 @@ test_that("fits with no newdata predictor are refused with the reason", {
     data = d, model_name = "NHN",
     estimator = "cols", trace = 0
   ))
-  expect_error(predict(cols, newdata = d, type = "efficiency"), "estimator = \"mle\" only")
+  expect_error(predict(cols, newdata = d, type = "efficiency"), paste0(
+    "estimator ",
+    "= \"mle\" only"
+  ))
 
   ## The entry point is read from the call, so a relabelled copy stands in for
   ## a panel fit without the cost of one.
@@ -149,7 +163,10 @@ test_that("fits with no newdata predictor are refused with the reason", {
   sim <- fit
   sim$model_name <- "NLN"
   sim$integration <- "simulate"
-  expect_error(predict(sim, newdata = d, type = "efficiency"), "integration = \"simulate\"")
+  expect_error(
+    predict(sim, newdata = d, type = "efficiency"),
+    "integration = \"simulate\""
+  )
 
   ## Without newdata nothing changed: the stored scores, as before.
   expect_identical(predict(fit, type = "efficiency"), as.numeric(fit$exp_u_hat))
@@ -179,7 +196,10 @@ b3p_fit <- function(model_name, d, inefdec = TRUE, time = "year") {
   ))
 }
 
-test_that("panel fits: newdata = the estimation data reproduces the stored scores", {
+test_that(paste0(
+  "panel fits: newdata = the estimation data reproduces the ",
+  "stored scores"
+), {
   d <- b3p_data()
   for (m in c("PL80", "BC92", "K1990", "K1990modified")) {
     for (ie in c(TRUE, FALSE)) {
@@ -218,7 +238,9 @@ test_that("panel fits: a firm's score uses only its rows in newdata", {
   den <- sum(B^2) * su^2 + sv^2
   s2 <- sv^2 * su^2 / den
   mu <- -s2 * sum(B * e) / sv^2
-  expect_equal(p, sfa:::.te_battese_coelli(B * mu, B * sqrt(s2)), tolerance = 1e-12)
+  expect_equal(p, sfa:::.te_battese_coelli(B * mu, B * sqrt(s2)),
+    tolerance = 1e-12
+  )
 
   ## A missing response drops that row from its firm and returns NA there.
   nd2 <- d[d$name == 1, ]
@@ -272,7 +294,10 @@ test_that("panel fits: firms or periods that cannot be placed are refused", {
 
   ## A decay model fitted on row order has no period to match newdata to.
   fr <- b3p_fit("BC92", d, time = NULL)
-  expect_error(predict(fr, newdata = fr$data, type = "efficiency"), "time = NULL")
+  expect_error(predict(fr, newdata = fr$data, type = "efficiency"), paste0(
+    "time = ",
+    "NULL"
+  ))
 
   ## PL80 needs no period.
   f0 <- b3p_fit("PL80", d, time = NULL)

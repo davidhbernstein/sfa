@@ -45,7 +45,10 @@ for (m in names(.a48_fits)) {
     expect_null(e$fit$ols_residuals)
   })
 
-  test_that(paste(m, "refuses a same-shaped decoy instead of answering from it"), {
+  test_that(paste(m, paste0(
+    "refuses a same-shaped decoy instead of ",
+    "answering from it"
+  )), {
     skip_on_cran()
     e <- .a48_fit_in(m)
     decoy <- .a48_data(999)

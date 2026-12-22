@@ -15,7 +15,9 @@
   num <- den <- 0
   for (j in seq_along(w)) {
     k <- function(u) dnorm(e + u, 0, sv[j]) * 2 * dnorm(u, 0, su[j])
-    num <- num + w[j] * integrate(function(u) g(u) * k(u), 0, Inf, rel.tol = 1e-12)$value
+    num <- num + w[j] * integrate(function(u) g(u) * k(u), 0, Inf,
+      rel.tol = 1e-12
+    )$value
     den <- den + w[j] * integrate(k, 0, Inf, rel.tol = 1e-12)$value
   }
   num / den
@@ -55,7 +57,9 @@ test_that("LCM stores E[exp(-u) | e] over the class mixture", {
     for (j in 1:2) {
       k <- function(u) dnorm(e[j] + u, 0, sv[j]) * 2 * dnorm(u, 0, su[j])
       wj <- if (j == 1) w1 else 1 - w1
-      num <- num + wj * integrate(function(u) exp(-u) * k(u), 0, Inf, rel.tol = 1e-12)$value
+      num <- num + wj * integrate(function(u) exp(-u) * k(u), 0, Inf,
+        rel.tol = 1e-12
+      )$value
       den <- den + wj * integrate(k, 0, Inf, rel.tol = 1e-12)$value
     }
     expect_equal(te[i], num / den, tolerance = 1e-8)

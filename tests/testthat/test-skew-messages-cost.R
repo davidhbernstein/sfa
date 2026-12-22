@@ -32,7 +32,10 @@ test_that("skewness_test() on a cost fit changes the wording, not the test", {
   n <- 200
   x <- rnorm(n)
   d <- data.frame(c = 1 + x + rnorm(n, sd = .3) + abs(rnorm(n, sd = .4)), x = x)
-  f <- suppressWarnings(sfm(c ~ x, data = d, model_name = "NHN", inefdec = FALSE))
+  f <- suppressWarnings(sfm(c ~ x,
+    data = d, model_name = "NHN",
+    inefdec = FALSE
+  ))
   st <- skewness_test(f)
   ## The stored residuals are already sign-flipped, so the fit and the bare
   ## vector must give the same one-sided test.

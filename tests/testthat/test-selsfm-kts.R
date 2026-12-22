@@ -197,7 +197,10 @@ test_that("a KTS fit keeps its data and the rows it used", {
 
 test_that("selsfm(kts) checks the length of start_val", {
   set.seed(1)
-  d <- data.frame(y = rnorm(60), x1 = rnorm(60), s = rep(0:1, 30), z = rnorm(60))
+  d <- data.frame(
+    y = rnorm(60), x1 = rnorm(60), s = rep(0:1, 30),
+    z = rnorm(60)
+  )
   ## 4 frontier coefficients, 4 log scales, 2 choice coefficients, delta.
   expect_error(selsfm(s ~ z, y ~ x1,
     data = d, model_name = "kts",

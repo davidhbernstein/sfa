@@ -80,5 +80,8 @@ test_that("a fit carrying no orientation still errors instead of guessing", {
   f$call$inefdec <- as.name("no_such_variable_anywhere")
   expect_true(is.na(.is_cost_fit(f)))
   expect_error(.sfa_inefdec(f), "cannot tell whether")
-  expect_error(efficiency(f, logDepVar = FALSE, newdata = d), "cannot tell whether")
+  expect_error(efficiency(f, logDepVar = FALSE, newdata = d), paste0(
+    "cannot ",
+    "tell whether"
+  ))
 })

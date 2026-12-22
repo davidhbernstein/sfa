@@ -51,7 +51,9 @@ test_that("an NG shapehet fit stores its shape design and honours start_val", {
   k <- rnorm(n)
   z <- rnorm(n)
   d <- data.frame(x, k, z,
-    y = 1 + 0.5 * x + 0.5 * k + rnorm(n, 0, 0.2) - rgamma(n, 2 * exp(0.4 * z), scale = 0.3)
+    y = 1 + 0.5 * x + 0.5 * k + rnorm(n, 0, 0.2) - rgamma(n, 2 * exp(0.4 * z),
+      scale = 0.3
+    )
   )
   f <- suppressWarnings(sfm(y ~ x + k, d, model_name = "NG", shapehet = ~z))
   p <- coef(f)

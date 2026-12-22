@@ -41,7 +41,10 @@
   m6 <- m[6]
   m7 <- m[7]
   m8 <- m[8]
-  S <- matrix(0, 3, 3, dimnames = list(c("m2", "m3", "m4"), c("m2", "m3", "m4")))
+  S <- matrix(0, 3, 3, dimnames = list(c("m2", "m3", "m4"), c(
+    "m2", "m3",
+    "m4"
+  )))
   S[1, 1] <- m4 - m2^2
   S[2, 2] <- m6 - m3^2 - 6 * m2 * m4 + 9 * m2^3
   S[3, 3] <- m8 - m4^2 - 8 * m3 * m5 + 16 * m2 * m3^2
@@ -188,7 +191,10 @@ spec_test <- function(object,
     }
     ## Two-sided and EQUAL-TAILED, on the studentised statistic.
     nb <- length(boot)
-    p <- min(1, 2 * min(1 + sum(boot >= stat), 1 + sum(boot <= stat)) / (nb + 1))
+    p <- min(1, 2 * min(
+      1 + sum(boot >= stat),
+      1 + sum(boot <= stat)
+    ) / (nb + 1))
   }
 
   out <- list(
@@ -199,7 +205,10 @@ spec_test <- function(object,
       "pair: ", noise, " noise / ", inefficiency, " inefficiency"
     ),
     data.name = nm,
-    alternative = "the assumed pair of distributions is not consistent with the residuals",
+    alternative = paste0(
+      "the assumed pair of distributions is not ",
+      "consistent with the residuals"
+    ),
     Gamma = gg$Gamma, se = sqrt(vG),
     R = gg$R, skewness = g1, excess_kurtosis = gg$g2,
     noise = noise, inefficiency = inefficiency,
@@ -252,7 +261,10 @@ print.sfa_spec_test <- function(x, ...) {
   ))
   cat(sprintf("  sample excess kurtosis     : %+.4f\n", x$excess_kurtosis))
   cat(sprintf("  implied variance share R   : %.4f\n", x$R))
-  cat(sprintf("  Gamma (0 if pair is right) : %+.5f  (se %.5f)\n", x$Gamma, x$se))
+  cat(sprintf(
+    "  Gamma (0 if pair is right) : %+.5f  (se %.5f)\n", x$Gamma,
+    x$se
+  ))
   cat(sprintf("  observations               : %d\n\n", x$nobs))
   if (isTRUE(x$type2_failure)) {
     cat("  TYPE II FAILURE: the residuals are more skewed than a ",
@@ -282,7 +294,10 @@ print.sfa_spec_grid <- function(x, ...) {
   d$R <- round(d$R, 3)
   print(d, row.names = FALSE)
   cat("\nThese are not sequential tests, so one does not depend on another.\n")
-  cat("But choosing the largest p-value from twelve is a selection: treat the\n")
+  cat(paste0(
+    "But choosing the largest p-value from twelve is a selection: ",
+    "treat the\n"
+  ))
   cat("ranking as comparative evidence, not as a significance level.\n")
   if (any(d$type2)) {
     cat("\nRows with type2 = TRUE are refuted by the skewness alone.\n")

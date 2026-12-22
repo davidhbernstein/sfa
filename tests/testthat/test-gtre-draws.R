@@ -3,7 +3,10 @@
 test_that("each firm gets its own block of draws", {
   D <- sfa:::.gtre_halton_draws(N = 5, R = 8, rand.gtre = 7L)
   expect_length(D, 5L)
-  expect_true(all(vapply(D, function(m) identical(dim(m), c(8L, 2L)), logical(1))))
+  expect_true(all(vapply(
+    D, function(m) identical(dim(m), c(8L, 2L)),
+    logical(1)
+  )))
   ## The whole point: distinct blocks. Before this they were all the same
   ## object, which is what made the vectorized likelihood's shortcut valid.
   for (i in 2:5) expect_false(isTRUE(all.equal(D[[1]], D[[i]])))

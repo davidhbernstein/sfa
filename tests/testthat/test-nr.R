@@ -21,18 +21,29 @@
     ))
 }
 
-test_that("the NR density is the normal-Rayleigh convolution, not the half-normal one", {
+test_that(paste0(
+  "the NR density is the normal-Rayleigh convolution, not ",
+  "the half-normal one"
+), {
   sv <- 0.4
   su <- 1.1
   ## u ~ Rayleigh(scale th), eps = v - u, integrated numerically.
   conv_ray <- function(e, th) {
-    stats::integrate(function(u) stats::dnorm((e + u) / sv) / sv * (u / th^2) * exp(-u^2 / (2 * th^2)),
+    stats::integrate(
+      function(u) {
+        stats::dnorm((e + u) / sv) / sv * (u / th^2) *
+          exp(-u^2 / (2 * th^2))
+      },
       0, Inf,
       rel.tol = 1e-12
     )$value
   }
   conv_hn <- function(e) {
-    stats::integrate(function(u) stats::dnorm((e + u) / sv) / sv * sqrt(2 / pi) / su * exp(-u^2 / (2 * su^2)),
+    stats::integrate(
+      function(u) {
+        stats::dnorm((e + u) / sv) / sv * sqrt(2 /
+          pi) / su * exp(-u^2 / (2 * su^2))
+      },
       0, Inf,
       rel.tol = 1e-12
     )$value
@@ -44,7 +55,9 @@ test_that("the NR density is the normal-Rayleigh convolution, not the half-norma
   ## The scale convention: sigma_u is the SECOND RAW MOMENT of u, so the
   ## Rayleigh scale is sigma_u/sqrt(2). This is the assertion that fixes the
   ## meaning of sigma_u for the whole model.
-  expect_equal(coded, vapply(es, conv_ray, 0, th = su / sqrt(2)), tolerance = 1e-6)
+  expect_equal(coded, vapply(es, conv_ray, 0, th = su / sqrt(2)),
+    tolerance = 1e-6
+  )
   ## and it is emphatically NOT the half-normal convolution
   expect_gt(max(abs(coded / vapply(es, conv_hn, 0) - 1)), 0.5)
 })
@@ -82,7 +95,10 @@ test_that("NR and NHN are different families, so neither can call the other", {
 
 ## --- the DGP column ----------------------------------------------------
 
-test_that("data_gen_cs() gains a Rayleigh column on the documented convention", {
+test_that(paste0(
+  "data_gen_cs() gains a Rayleigh column on the documented ",
+  "convention"
+), {
   skip_on_cran()
   d <- data_gen_cs(
     N = 2e5, rand = 1, sig_u = 1, sig_v = 0.3, cons = 0.5,
@@ -120,7 +136,10 @@ test_that(".nr_start inverts the Rayleigh moment equations", {
   n <- 2e5
   sv <- 0.3
   su <- 1
-  e <- stats::rnorm(n, 0, sv) - (su / sqrt(2)) * sqrt(stats::rnorm(n)^2 + stats::rnorm(n)^2)
+  e <- stats::rnorm(
+    n, 0,
+    sv
+  ) - (su / sqrt(2)) * sqrt(stats::rnorm(n)^2 + stats::rnorm(n)^2)
   st <- sfa:::.nr_start(e - mean(e), 0, c(0.5, 0.5))
   expect_equal(st[1], sv, tolerance = 0.05) ## sigma_v
   expect_equal(st[2], su, tolerance = 0.05) ## sigma_u
@@ -160,7 +179,12 @@ test_that("start_cs() hands NR the moment start, not the flat 0.1", {
 
 test_that("NR recovers its own DGP and beats the truth's likelihood", {
   skip_on_cran()
-  ll <- function(p, y, X) sum(.nr_logden(as.numeric(y - X %*% p[-(1:2)]), p[1], p[2]))
+  ll <- function(p, y, X) {
+    sum(.nr_logden(
+      as.numeric(y - X %*% p[-(1:2)]), p[1],
+      p[2]
+    ))
+  }
   tru <- c(0.3, 1, 0.5, 0.5, 0.5)
   beat <- 0L
   for (r in 1:5) {
@@ -201,7 +225,10 @@ test_that(".log_nr_g() matches the integral representation in both tails", {
     log(integrate(f, z, Inf, rel.tol = 1e-12)$value) - z^2 / 2
   }
   for (z in c(-6, -1, 0, 1, 2.99, 3, 5, 8, 12, 25)) {
-    expect_equal(.log_nr_g(z), exact(z), tolerance = 1e-10, info = paste("z =", z))
+    expect_equal(.log_nr_g(z), exact(z), tolerance = 1e-10, info = paste(
+      "z =",
+      z
+    ))
   }
   expect_true(is.na(.log_nr_g(NA_real_)))
 })
@@ -214,7 +241,10 @@ test_that("NR log-density is exact as sigma_v approaches zero", {
   n <- 60
   x <- rnorm(n)
   y <- 1 + 0.5 * x + rnorm(n, 0, 0.4) - rexp(n, 1)
-  f <- suppressWarnings(sfm(y ~ x, model_name = "NR", data = data.frame(y, x), keep_objective = TRUE))
+  f <- suppressWarnings(sfm(y ~ x,
+    model_name = "NR", data = data.frame(y, x),
+    keep_objective = TRUE
+  ))
   for (sv in c(1e-3, 1e-7, 1e-9)) {
     p <- f$opt$par
     p[1] <- sv
@@ -223,11 +253,16 @@ test_that("NR log-density is exact as sigma_v approaches zero", {
     eps <- y - p[3] - p[4] * x
     z <- (eps * su / sv) / sigma
     exact <- log(sv) - 2 * log(sigma) - eps^2 / sigma^2 + log(2) + .log_nr_g(z)
-    expect_equal(as.numeric(f$objective(p, per_obs = TRUE)), exact, tolerance = 1e-10, info = paste("sigma_v =", sv))
+    expect_equal(as.numeric(f$objective(p, per_obs = TRUE)), exact,
+      tolerance = 1e-10, info = paste("sigma_v =", sv)
+    )
   }
 })
 
-test_that("NR does not adopt the sigma_v = 0 corner below an interior maximum", {
+test_that(paste0(
+  "NR does not adopt the sigma_v = 0 corner below an ",
+  "interior maximum"
+), {
   d <- rp_a_data(7)
   f <- sfm(y ~ x, data = d, model_name = "NR")
   ## Corner -199.33; interior -197.04 from c(0.114, 1.01, 1.394, 0.611).

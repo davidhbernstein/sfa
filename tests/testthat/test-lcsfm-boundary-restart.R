@@ -25,12 +25,19 @@
   )
 }
 
-test_that("the default LCM_Z fit is not left below a reachable maximum (A111)", {
+test_that(paste0(
+  "the default LCM_Z fit is not left below a reachable ",
+  "maximum (A111)"
+), {
   skip_on_cran()
   d <- .a111_data()
   f <- suppressWarnings(lcsfm(y ~ x1 + x2 | z, "LCM_Z", d, n_class = 2))
-  ## Truth, in lcsfm()'s layout: (sigv, sigu, b) per class, then the logit block.
+  ## Truth, in lcsfm()'s layout: (sigv, sigu, b) per class, then the logit
+  ## block.
   sv <- c(0.2, 0.5, 1.0, 0.5, 0.5, 0.2, 1.0, 3.0, 1.0, 0.2, 0.5, 1.2)
-  g <- suppressWarnings(lcsfm(y ~ x1 + x2 | z, "LCM_Z", d, n_class = 2, start_val = sv))
+  g <- suppressWarnings(lcsfm(y ~ x1 + x2 | z, "LCM_Z", d,
+    n_class = 2,
+    start_val = sv
+  ))
   expect_gte(as.numeric(logLik(f)), as.numeric(logLik(g)) - 1e-3)
 })

@@ -23,7 +23,10 @@ test_that("opt.nlminb(): an objective that fails keeps the start", {
   ## nlminb() stops on a non-finite value; the stage must cost the stage, not
   ## the fit.
   fbad <- function(p) if (identical(p, c(0, 0))) 3 else NA_real_
-  r <- suppressWarnings(opt.nlminb(fbad, c(0, 0), lower.nlminb = -Inf, nlminb.TF = TRUE))
+  r <- suppressWarnings(opt.nlminb(fbad, c(0, 0),
+    lower.nlminb = -Inf,
+    nlminb.TF = TRUE
+  ))
   expect_identical(r$start_v, c(0, 0))
   expect_identical(r$start_feval, 3)
 })
@@ -46,7 +49,10 @@ test_that("opt.bobyqa(): off is a no-op; on never returns a worse point", {
   expect_lte(on$start_feval, fq(c(0, 0)))
 })
 
-test_that("opt.bobyqa(): a start outside the bounds is moved just inside (A35)", {
+test_that(paste0(
+  "opt.bobyqa(): a start outside the bounds is moved just ",
+  "inside (A35)"
+), {
   ## bobyqa() itself stops on such a start. Only the offending coordinate
   ## moves, and only by a relative 1e-6.
   r <- opt.bobyqa(fq, c(-1e-9, 0),
@@ -58,7 +64,10 @@ test_that("opt.bobyqa(): a start outside the bounds is moved just inside (A35)",
   expect_equal(r$start_v, c(1, -2), tolerance = 1e-5)
 })
 
-test_that("opt.psoptim(): off is a no-op; a seeded run is reproducible and leaves the caller's stream", {
+test_that(paste0(
+  "opt.psoptim(): off is a no-op; a seeded run is ",
+  "reproducible and leaves the caller's stream"
+), {
   off <- opt.psoptim(fq, c(0, 0),
     lower.psoptim = c(-5, -5), upper.psoptim = c(5, 5),
     maxit.psoptim = 20, psopt.TF = FALSE, verbose = FALSE, rand.psoptim = 1
@@ -101,7 +110,10 @@ test_that(".rng_snapshot()/.rng_restore() round-trip, including 'no stream'", {
   expect_false(exists(".Random.seed", envir = globalenv(), inherits = FALSE))
 })
 
-test_that(".safe_symmetrize() averages with the transpose and drops only spurious dimnames", {
+test_that(paste0(
+  ".safe_symmetrize() averages with the transpose and drops ",
+  "only spurious dimnames"
+), {
   M <- matrix(c(2, 1, 3, 4), 2)
   S <- .safe_symmetrize(M)
   expect_identical(S, (M + t(M)) / 2)

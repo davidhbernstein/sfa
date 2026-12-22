@@ -1,10 +1,14 @@
 ## Starting values for the normal-exponential frontier.
 
-## h(lambda) = plim(mu1-)/sigma_u >= 1, the exact asymptotic bias factor of the mu1-
-## start, formed in logs: its exp overflows below lambda ~ 0.03 as its Phi underflows.
+## h(lambda) = plim(mu1-)/sigma_u >= 1, the exact asymptotic bias factor of the
+## mu1-
+## start, formed in logs: its exp overflows below lambda ~ 0.03 as its Phi
+## underflows.
 .ne_bias_factor <- function(lambda) {
   lambda <- pmax(lambda, 1e-8)
-  Psi <- exp(1 / (2 * lambda^2) - 1 + stats::pnorm(lambda - 1 / lambda, log.p = TRUE))
+  Psi <- exp(1 / (2 * lambda^2) - 1 + stats::pnorm(lambda - 1 / lambda,
+    log.p = TRUE
+  ))
   (Psi + stats::dnorm(lambda) / lambda) / (stats::pnorm(-lambda) + Psi)
 }
 
@@ -12,10 +16,13 @@
 ## `adaptive` rule and by the theory tables; not needed by `bc`.
 .ne_avar_mu1 <- function(lambda) {
   lambda <- pmax(lambda, 1e-8)
-  Psi <- exp(1 / (2 * lambda^2) - 1 + stats::pnorm(lambda - 1 / lambda, log.p = TRUE))
+  Psi <- exp(1 / (2 * lambda^2) - 1 + stats::pnorm(lambda - 1 / lambda,
+    log.p = TRUE
+  ))
   p <- stats::pnorm(-lambda) + Psi
   A <- Psi + stats::dnorm(lambda) / lambda
-  M2 <- 2 * Psi + (1 + lambda^-2) * stats::pnorm(-lambda) + stats::dnorm(lambda) / lambda
+  M2 <- 2 * Psi + (1 + lambda^-2) * stats::pnorm(-lambda) +
+    stats::dnorm(lambda) / lambda
   Vm <- M2 - A^2 / p
   ## g: first-order effect of the OLS intercept shift on mu1-.  Omitting it
   ## overstates the variance by ~25% at lambda = 0.5.
@@ -28,7 +35,8 @@
   (26 + 9 * s + s^3) / 6
 }
 
-## lambda*(N), where the mu1- and mu3 starts have equal first-order MSE. Memoised on N:
+## lambda*(N), where the mu1- and mu3 starts have equal first-order MSE.
+## Memoised on N:
 ## a Monte Carlo asks for the same few sample sizes thousands of times.
 .ne_lambda_star_cache <- new.env(parent = emptyenv())
 
@@ -46,7 +54,10 @@
 
 .ne_lambda_star_one <- function(N, interval) {
   vapply(N, function(n) {
-    ff <- function(l) (.ne_bias_factor(l) - 1)^2 + (.ne_avar_mu1(l) - .ne_avar_mu3(l)) / n
+    ff <- function(l) {
+      (.ne_bias_factor(l) - 1)^2 + (.ne_avar_mu1(l) -
+        .ne_avar_mu3(l)) / n
+    }
     if (!is.finite(ff(interval[1])) || !is.finite(ff(interval[2])) ||
       ff(interval[1]) * ff(interval[2]) > 0) {
       return(NA_real_)
@@ -56,7 +67,10 @@
 }
 
 ## All four sigma_u starts from a vector of OLS residuals.
-.ne_moment_start <- function(epsilon_hat, rule = c("bc", "min", "mu1", "mu3", "adaptive"),
+.ne_moment_start <- function(epsilon_hat, rule = c(
+                               "bc", "min", "mu1", "mu3",
+                               "adaptive"
+                             ),
                              shrink = TRUE) {
   rule <- match.arg(rule)
   e <- as.numeric(epsilon_hat)
@@ -91,7 +105,14 @@
   ## lambda-hat comes from the mu3 start because that one is consistent.
   ## Under wrong skew there is no usable lambda-hat; treat it as high-noise,
   ## which is the regime that produced the wrong skew in the first place.
-  lam_hat <- if (wrong_skew) NA_real_ else su_3 / sqrt(max(m2 - su_3^2, eps_floor))
+  lam_hat <- if (wrong_skew) {
+    NA_real_
+  } else {
+    su_3 / sqrt(max(
+      m2 - su_3^2,
+      eps_floor
+    ))
+  }
 
   ## bc: divide out the exact asymptotic bias, shrunk by the share of MSE it
   ## explains.  With no lambda-hat, fall back to mu1- uncorrected rather than
@@ -112,7 +133,14 @@
 
   ## adaptive: pick the start with the smaller predicted MSE at lambda-hat.
   ls <- .ne_lambda_star(n)
-  su_ad <- if (is.na(lam_hat) || is.na(ls)) su_1 else if (lam_hat > ls) su_1 else su_3
+  su_ad <- if (is.na(lam_hat) || is.na(ls)) {
+    su_1
+  } else if (lam_hat >
+    ls) {
+    su_1
+  } else {
+    su_3
+  }
 
   cand <- c(mu1 = su_1, mu3 = su_3, min = su_min, bc = su_bc, adaptive = su_ad)
   su <- unname(cand[rule])
@@ -129,7 +157,10 @@
 }
 
 ## Drop-in replacement for the `model_name == "NE"` branch of start_cs().
-.ne_start <- function(epsilon_hat, beta_0_st, beta_hat, rule = "bc", shrink = TRUE) {
+.ne_start <- function(
+  epsilon_hat, beta_0_st, beta_hat, rule = "bc",
+  shrink = TRUE
+) {
   ms <- .ne_moment_start(epsilon_hat, rule = rule, shrink = shrink)
   if (is.na(beta_0_st)) {
     unname(c(ms$sigma_v, ms$sigma_u, beta_hat))

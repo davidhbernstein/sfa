@@ -3,7 +3,10 @@
   set.seed(3)
   x1 <- rnorm(n)
   x2 <- runif(n)
-  data.frame(y = 1 + 0.5 * x1 + 0.5 * x2 + rnorm(n, sd = 0.3) - abs(rnorm(n)), x1, x2)
+  data.frame(
+    y = 1 + 0.5 * x1 + 0.5 * x2 + rnorm(n, sd = 0.3) - abs(rnorm(n)),
+    x1, x2
+  )
 }
 
 .rp2_panel <- function(N = 40, T = 5) {
@@ -14,7 +17,9 @@
   z <- rnorm(N * T)
   zi <- rep(rnorm(N), each = T)
   data.frame(id, t, x, z, zi,
-    y = 1 + 0.5 * x + rnorm(N * T, sd = 0.2) - abs(rnorm(N * T, sd = 0.4)) * exp(0.3 * z)
+    y = 1 + 0.5 * x + rnorm(N * T, sd = 0.2) - abs(rnorm(N * T,
+      sd = 0.4
+    )) * exp(0.3 * z)
   )
 }
 
@@ -57,7 +62,10 @@ rp_a_data <- function(seed) {
   z <- rnorm(n)
   u <- abs(rnorm(n, 0, 0.6))
   v <- rnorm(n, 0, 0.3)
-  data.frame(x = x, w = w, z = z, yp = 1 + 0.5 * x + v - u, yc = 1 + 0.5 * x + v + u)
+  data.frame(
+    x = x, w = w, z = z, yp = 1 + 0.5 * x + v - u,
+    yc = 1 + 0.5 * x + v + u
+  )
 }
 
 rp_m_data <- function(seed, n = 200) {
@@ -100,6 +108,7 @@ rp_m_data <- function(seed, n = 200) {
 .rpe_a_units <- function() {
   as.data.frame(data_gen_p(
     t = 5, N = 60, rand = 3, sig_u = .5, sig_v = .2,
-    sig_r = .3, sig_h = .3, cons = 1, beta1 = .5, beta2 = .3, mu = .2, rho_mvtn = .5
+    sig_r = .3, sig_h = .3, cons = 1, beta1 = .5, beta2 = .3, mu = .2,
+    rho_mvtn = .5
   ))
 }

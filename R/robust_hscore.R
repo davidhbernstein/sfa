@@ -1,5 +1,7 @@
-## Hyvarinen-score evaluation for the robust divergence estimators (gap L17), expanded
-## so the density appears only to the powers c and 2c: an extreme residual cannot make
+## Hyvarinen-score evaluation for the robust divergence estimators (gap L17),
+## expanded
+## so the density appears only to the powers c and 2c: an extreme residual
+## cannot make
 ## a tuning candidate unevaluable. See notes/code_history/robust_hscore.md.
 
 ## Signed log-sum-exp: given log|x_j| and sign(x_j), return log|sum x_j| and its
@@ -21,7 +23,8 @@
   z <- e / sigma
   f <- .dens_nhn(e, sigma_v, sigma_u)
   A <- z * pnorm(-lambda * z) + lambda * dnorm(lambda * z)
-  B <- (1 - z^2) * pnorm(-lambda * z) - lambda * z * (2 + lambda^2) * dnorm(lambda * z)
+  B <- (1 - z^2) * pnorm(-lambda * z) - lambda * z * (2 + lambda^2) *
+    dnorm(lambda * z)
   fp <- -(2 / sigma^2) * dnorm(z) * A
   fpp <- -(2 / sigma^3) * dnorm(z) * B
   if (c <= 1e-10) {
@@ -29,7 +32,8 @@
     lpp <- fpp / f - lp^2
     return(mean(2 * lpp + lp^2))
   }
-  mean(2 * (c - 1) * f^(c - 2) * fp^2 + 2 * f^(c - 1) * fpp + f^(2 * c - 2) * fp^2)
+  mean(2 * (c - 1) * f^(c - 2) * fp^2 + 2 * f^(c - 1) * fpp + f^(2 * c - 2) *
+    fp^2)
 }
 
 ## Log-space evaluation. Same criterion, evaluable everywhere.

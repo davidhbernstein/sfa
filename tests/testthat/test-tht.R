@@ -21,7 +21,10 @@ skew_t_logpdf <- function(e, sig_u, sig_v, a) {
   om <- sqrt(sig_v^2 + sig_u^2)
   z <- e / om
   log(2) - log(om) + stats::dt(z, df = a, log = TRUE) +
-    stats::pt(-z * (sig_u / sig_v) * sqrt((a + 1) / (z^2 + a)), df = a + 1, log.p = TRUE)
+    stats::pt(-z * (sig_u / sig_v) * sqrt((a + 1) / (z^2 + a)),
+      df = a + 1,
+      log.p = TRUE
+    )
 }
 
 test_that("THT log-density matches Tancredi (2002) eq (4) via sn::dst", {
@@ -56,7 +59,9 @@ test_that("THT density integrates to one and is NOT scale-1", {
   ## the scale has been dropped again.
   wrong <- function(e) {
     2 * stats::dt(e, df = a) *
-      stats::pt(-(e / om) * (su / sv) * sqrt((a + 1) / ((e / om)^2 + a)), df = a + 1)
+      stats::pt(-(e / om) * (su / sv) * sqrt((a + 1) / ((e / om)^2 + a)),
+        df = a + 1
+      )
   }
   expect_equal(stats::integrate(wrong, -Inf, Inf)$value, 1, tolerance = 1e-6)
   expect_gt(max(abs(log(f(c(-2, 0, 2))) - log(wrong(c(-2, 0, 2))))), 0.5)
@@ -139,7 +144,11 @@ test_that("the THT efficiency quadrature reproduces integrate()", {
   expect_equal(sum(gl$weights), 1, tolerance = 1e-12)
   expect_true(all(gl$nodes > 0 & gl$nodes < 1))
   ## exact on polynomials up to degree 2n-1
-  for (k in c(1, 7, 31)) expect_equal(sum(gl$weights * gl$nodes^k), 1 / (k + 1), tolerance = 1e-12)
+  for (k in c(1, 7, 31)) {
+    expect_equal(sum(gl$weights * gl$nodes^k), 1 / (k + 1),
+      tolerance = 1e-12
+    )
+  }
 
   P <- outer(stats::pt(cc, df = nu), gl$nodes, function(f, p) f + p * (1 - f))
   Zq <- pmax(mu + s * stats::qt(P, df = nu), 0)
@@ -150,7 +159,12 @@ test_that("the THT efficiency quadrature reproduces integrate()", {
 
   ref <- function(g) {
     vapply(seq_along(mu), function(i) {
-      stats::integrate(function(z) g(z) * stats::dt((z - mu[i]) / s[i], df = nu) / s[i],
+      stats::integrate(
+        function(z) {
+          g(z) * stats::dt((z - mu[i]) / s[i],
+            df = nu
+          ) / s[i]
+        },
         0, Inf,
         rel.tol = 1e-12, subdivisions = 2000
       )$value /

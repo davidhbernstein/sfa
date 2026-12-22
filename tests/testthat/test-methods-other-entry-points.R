@@ -50,7 +50,10 @@
   }
 }
 
-test_that("lcsfm(), esfm() and zsfm() answer every method in both orientations", {
+test_that(paste0(
+  "lcsfm(), esfm() and zsfm() answer every method in both ",
+  "orientations"
+), {
   skip_on_cran()
   d <- .oe_data()
   for (ine in c(TRUE, FALSE)) {
@@ -58,10 +61,16 @@ test_that("lcsfm(), esfm() and zsfm() answer every method in both orientations",
     lab <- if (ine) "production" else "cost"
     f <- suppressWarnings(lcsfm(as.formula(fy), "LCM", data = d, inefdec = ine))
     .oe_check(f, nrow(d), paste("LCM", lab), frontier = FALSE)
-    f <- suppressWarnings(lcsfm(as.formula(fy), "LCM_CN", data = d, inefdec = ine))
+    f <- suppressWarnings(lcsfm(as.formula(fy), "LCM_CN",
+      data = d,
+      inefdec = ine
+    ))
     .oe_check(f, nrow(d), paste("LCM_CN", lab))
     for (dist in c("halfnormal", "exponential")) {
-      f <- suppressWarnings(esfm(as.formula(fy), data = d, dist = dist, inefdec = ine))
+      f <- suppressWarnings(esfm(as.formula(fy),
+        data = d, dist = dist,
+        inefdec = ine
+      ))
       .oe_check(f, nrow(d), paste("esfm", dist, lab))
     }
     f <- suppressWarnings(zsfm(as.formula(fy), "ZISF", data = d, inefdec = ine))
@@ -74,7 +83,10 @@ test_that("lcsfm(), esfm() and zsfm() answer every method in both orientations",
   }
 })
 
-test_that("ivsfm(), ttsfm() and selsfm() answer every method in both orientations", {
+test_that(paste0(
+  "ivsfm(), ttsfm() and selsfm() answer every method in both ",
+  "orientations"
+), {
   skip_on_cran()
   d <- .oe_data()
   for (ine in c(TRUE, FALSE)) {

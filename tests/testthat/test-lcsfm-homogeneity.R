@@ -58,7 +58,10 @@ test_that("the penalty vanishes at equal class probabilities", {
   expect_lt(2 * log(2) + sum(log(c(0.01, 0.99))), 0)
 })
 
-test_that("penalty_c changes the objective but not the reported log-likelihood", {
+test_that(paste0(
+  "penalty_c changes the objective but not the reported ",
+  "log-likelihood"
+), {
   skip_on_cran()
   d <- lcm_one_class()
   f <- lcsfm(y ~ x1,
@@ -144,7 +147,10 @@ test_that("the bootstrap null still rejects on two-class data", {
   expect_gt(tt$statistic, max(tt$boot))
 })
 
-test_that("the statistic is computed against the one-class fit, not a refit lcsfm", {
+test_that(paste0(
+  "the statistic is computed against the one-class fit, not ",
+  "a refit lcsfm"
+), {
   skip_on_cran()
   ## One latent class IS the ordinary frontier, so the null model is
   ## sfm("NHN"). Checking the stored null log-likelihood against a direct fit
@@ -221,7 +227,10 @@ test_that("print reports the verdict and flags J > 2 as provisional", {
 ## a useful model in its own right -- heavier-tailed noise without letting the
 ## frontier or the inefficiency vary.
 
-cn_data <- function(seed = 5, n = 800, p = 0.2, sv1 = 0.3, sv2 = 1.2, su = 0.8) {
+cn_data <- function(
+  seed = 5, n = 800, p = 0.2, sv1 = 0.3, sv2 = 1.2,
+  su = 0.8
+) {
   set.seed(seed)
   x1 <- rnorm(n)
   cont <- rbinom(n, 1, p)
@@ -229,7 +238,10 @@ cn_data <- function(seed = 5, n = 800, p = 0.2, sv1 = 0.3, sv2 = 1.2, su = 0.8) 
   data.frame(y = 1 + 0.5 * x1 + v - abs(rnorm(n, 0, su)), x1 = x1)
 }
 
-test_that("the contaminated-normal composed density is a MIXTURE of NHN densities", {
+test_that(paste0(
+  "the contaminated-normal composed density is a MIXTURE of ",
+  "NHN densities"
+), {
   ## The identity the branch is built on. f_eps = int f_v(e + Su) f_u(u) du is
   ## linear in f_v, so a scale-mixture noise density passes straight through:
   ##   f_eps(e) = sum_j p_j f_NHN(e; sigma_vj, sigma_u)
@@ -290,12 +302,18 @@ test_that("chisq01 does NOT warn on LCM_CN, and carries its measured size", {
   expect_lt(tt$p.value, 0.01)
 })
 
-test_that("print.sfa_mlrt() does not call a rounding-level negative statistic an optimizer failure", {
+test_that(paste0(
+  "print.sfa_mlrt() does not call a rounding-level negative ",
+  "statistic an optimizer failure"
+), {
   skip_on_cran()
   set.seed(5)
   n <- 300
   x <- rnorm(n)
-  d <- data.frame(x = x, y = 1 + 0.5 * x + rnorm(n, 0, 0.3) - abs(rnorm(n, 0, 0.6)))
+  d <- data.frame(x = x, y = 1 + 0.5 * x + rnorm(n, 0, 0.3) - abs(rnorm(
+    n, 0,
+    0.6
+  )))
   f <- suppressWarnings(lcsfm(y ~ x, "LCM_CN", data = d))
   h <- suppressWarnings(lcsfm_homogeneity(f, null = "chisq01"))
   h$statistic[] <- -5.4e-10
@@ -308,18 +326,39 @@ test_that("lcsfm_homogeneity() names what it cannot test (#178)", {
   skip_on_cran()
   d <- lcm_one_class(n = 150)
   d$z1 <- rnorm(nrow(d))
-  f <- suppressWarnings(lcsfm(y ~ x1, model_name = "LCM", data = d, n_class = 2))
-  fz <- suppressWarnings(lcsfm(y ~ x1 | z1, model_name = "LCM_Z", data = d, n_class = 2))
-  expect_error(lcsfm_homogeneity(fz), "\"LCM_Z\" drives the class probabilities", fixed = TRUE)
-  expect_error(lcsfm_homogeneity(f, B = 5), "`B` must be a single number >= 19", fixed = TRUE)
+  f <- suppressWarnings(lcsfm(y ~ x1,
+    model_name = "LCM", data = d,
+    n_class = 2
+  ))
+  fz <- suppressWarnings(lcsfm(y ~ x1 | z1,
+    model_name = "LCM_Z", data = d,
+    n_class = 2
+  ))
+  expect_error(lcsfm_homogeneity(fz), paste0(
+    "\"LCM_Z\" drives the class ",
+    "probabilities"
+  ), fixed = TRUE)
+  expect_error(lcsfm_homogeneity(f, B = 5), paste0(
+    "`B` must be a single ",
+    "number >= 19"
+  ), fixed = TRUE)
   f1 <- f
   f1$n_class <- 1
-  expect_error(lcsfm_homogeneity(f1, null = "chisq01"), "no homogeneity to test against")
+  expect_error(
+    lcsfm_homogeneity(f1, null = "chisq01"),
+    "no homogeneity to test against"
+  )
   f2 <- f
   f2$call <- NULL
-  expect_error(lcsfm_homogeneity(f2, null = "chisq01"), "did not retain its call")
+  expect_error(lcsfm_homogeneity(f2, null = "chisq01"), paste0(
+    "did not ",
+    "retain its call"
+  ))
   f3 <- f
   f3$data <- NULL
   f3$call$data <- quote(.no_such_data_178)
-  expect_error(lcsfm_homogeneity(f3, null = "chisq01"), "could not be recovered from its call")
+  expect_error(lcsfm_homogeneity(f3, null = "chisq01"), paste0(
+    "could not ",
+    "be recovered from its call"
+  ))
 })

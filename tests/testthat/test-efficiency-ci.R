@@ -50,7 +50,10 @@ test_that("a wider level gives a wider interval, and level is validated", {
   expect_error(hs(0, 1, level = NA_real_), "strictly between 0 and 1")
 })
 
-test_that("efficiency_ci brackets the point predictor for every supported model", {
+test_that(paste0(
+  "efficiency_ci brackets the point predictor for every ",
+  "supported model"
+), {
   skip_on_cran()
   d <- cs_small(N = 200)
   fits <- list(
@@ -116,7 +119,10 @@ test_that("type selects the columns returned", {
   skip_on_cran()
   fit <- sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = cs_small(N = 150))
   expect_named(efficiency_ci(fit, type = "u"), c("u_lower", "u_hat", "u_upper"))
-  expect_named(efficiency_ci(fit, type = "te"), c("te_lower", "te_hat", "te_upper"))
+  expect_named(efficiency_ci(fit, type = "te"), c(
+    "te_lower", "te_hat",
+    "te_upper"
+  ))
 })
 
 test_that("models without a truncated-normal posterior are refused by name", {

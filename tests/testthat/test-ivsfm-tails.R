@@ -19,18 +19,26 @@
   data.frame(y = y, x1 = x1, x2 = x2, w1 = w1, w2 = w2)
 }
 
-test_that(".jlms_u() matches the log-space JLMS where the floored ratio broke", {
+test_that(paste0(
+  ".jlms_u() matches the log-space JLMS where the floored ",
+  "ratio broke"
+), {
   sst <- 0.4
   zz <- -8.3
   mus <- zz * sst
   expect_lt(mus + sst * dnorm(zz) / pmax(pnorm(zz), .Machine$double.eps), 0)
-  expect_equal(.jlms_u(mus, sst), mus + sst * exp(dnorm(zz, log = TRUE) - pnorm(zz, log.p = TRUE)),
-    tolerance = 1e-12
+  expect_equal(.jlms_u(mus, sst), mus + sst * exp(dnorm(zz,
+    log = TRUE
+  ) - pnorm(zz, log.p = TRUE)),
+  tolerance = 1e-12
   )
   expect_gt(.jlms_u(mus, sst), 0)
 })
 
-test_that("ivsfm() efficiencies stay in [0, 1] with a firm far above the frontier", {
+test_that(paste0(
+  "ivsfm() efficiencies stay in [0, 1] with a firm far above ",
+  "the frontier"
+), {
   skip_on_cran()
   d <- .iv_tail_data(11)
   for (mn in c("C2SLS", "IVCF", "IVLIML")) {
@@ -39,6 +47,7 @@ test_that("ivsfm() efficiencies stay in [0, 1] with a firm far above the frontie
       data = d, model_name = mn
     ))
     expect_true(all(as.numeric(f$jlms) >= 0), info = mn)
-    expect_true(all(as.numeric(f$efficiency) <= 1 & as.numeric(f$efficiency) > 0), info = mn)
+    expect_true(all(as.numeric(f$efficiency) <= 1 & as.numeric(f$efficiency) >
+      0), info = mn)
   }
 })

@@ -3,7 +3,10 @@
 ## and Windows runners for a small boundary panel. That firm now gets NA
 ## efficiencies and a warning, and the estimates are returned.
 
-test_that("GTRE_Z returns its fit with NA efficiencies for a firm whose posterior cannot be inverted", {
+test_that(paste0(
+  "GTRE_Z returns its fit with NA efficiencies for a firm ",
+  "whose posterior cannot be inverted"
+), {
   skip_on_cran()
   ns <- asNamespace("sfa")
   orig <- get(".safe_linear_combo", envir = ns)
@@ -11,7 +14,12 @@ test_that("GTRE_Z returns its fit with NA efficiencies for a firm whose posterio
   calls <- 0L
   failing <- function(...) {
     calls <<- calls + 1L
-    if (calls == 9L) stop("Unable to invert posterior system even after ridging.", call. = FALSE)
+    if (calls == 9L) {
+      stop("Unable to invert posterior system even after ",
+        "ridging.",
+        call. = FALSE
+      )
+    }
     orig(...)
   }
   assignInNamespace(".safe_linear_combo", failing, ns = "sfa")

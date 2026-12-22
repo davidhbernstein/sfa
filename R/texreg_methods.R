@@ -39,7 +39,8 @@ extract.sfareg <- function(model,
   keep <- if (isTRUE(include.scales)) {
     rep(TRUE, length(nm))
   } else {
-    ## A frontier regressor may be called "k" or "mu"; keep it whatever its name.
+    ## A frontier regressor may be called "k" or "mu"; keep it whatever its
+    ## name.
     k <- !.sfa_is_scale(nm)
     fx <- tryCatch(
       {
@@ -76,7 +77,9 @@ extract.sfareg <- function(model,
     gof.decimal <- c(gof.decimal, TRUE)
   }
   if (isTRUE(include.aic) && is.finite(ll)) {
-    a <- suppressWarnings(tryCatch(stats::AIC(model), error = function(e) NA_real_))
+    a <- suppressWarnings(tryCatch(stats::AIC(model),
+      error = function(e) NA_real_
+    ))
     if (is.finite(a)) {
       gof <- c(gof, a)
       gof.names <- c(gof.names, "AIC")
@@ -84,7 +87,9 @@ extract.sfareg <- function(model,
     }
   }
   if (isTRUE(include.bic) && is.finite(ll)) {
-    b <- suppressWarnings(tryCatch(stats::BIC(model), error = function(e) NA_real_))
+    b <- suppressWarnings(tryCatch(stats::BIC(model),
+      error = function(e) NA_real_
+    ))
     if (is.finite(b)) {
       gof <- c(gof, b)
       gof.names <- c(gof.names, "BIC")
@@ -92,7 +97,9 @@ extract.sfareg <- function(model,
     }
   }
   if (isTRUE(include.nobs)) {
-    n <- suppressWarnings(tryCatch(stats::nobs(model), error = function(e) NA_integer_))
+    n <- suppressWarnings(tryCatch(stats::nobs(model),
+      error = function(e) NA_integer_
+    ))
     if (!is.na(n)) {
       gof <- c(gof, n)
       gof.names <- c(gof.names, "Num. obs.")
@@ -108,6 +115,12 @@ extract.sfareg <- function(model,
     gof.names = gof.names,
     gof = gof,
     gof.decimal = gof.decimal,
-    model.name = if (!is.null(model$model_name)) as.character(model$model_name) else ""
+    model.name = if (!is.null(model$model_name)) {
+      as.character(
+        model$model_name
+      )
+    } else {
+      ""
+    }
   )
 }

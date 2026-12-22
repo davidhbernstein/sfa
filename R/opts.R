@@ -83,7 +83,9 @@
   if (any(is.finite(up) & par >= up - tol_up)) {
     return(FALSE)
   }
-  pc <- tryCatch(suppressWarnings(fn(par, per_obs = TRUE)), error = function(e) NULL)
+  pc <- tryCatch(suppressWarnings(fn(par, per_obs = TRUE)),
+    error = function(e) NULL
+  )
   if (!is.null(pc) && length(pc) > 1L && all(is.finite(pc))) {
     if (all(pc == 0)) {
       return(FALSE)
@@ -135,7 +137,14 @@ opt.nlminb <- function(fn, start_v, lower.nlminb, upper.nlminb = Inf,
       stats::nlminb(
         start = if (is.null(u)) start_v else start_v / u,
         objective = if (is.null(u)) fn else function(z) fn(z * u),
-        gradient = if (is.null(u) || is.null(gr)) gr else function(z) gr(z * u) * u,
+        gradient = if (is.null(u) || is.null(gr)) {
+          gr
+        } else {
+          function(z) {
+            gr(z *
+              u) * u
+          }
+        },
         lower = if (is.null(u)) lower.nlminb else lower.nlminb / u,
         upper = if (is.null(u)) upper.nlminb else upper.nlminb / u,
         control = list(
@@ -148,7 +157,8 @@ opt.nlminb <- function(fn, start_v, lower.nlminb, upper.nlminb = Inf,
     )
     if (!is.null(nlm1) && !is.null(u)) nlm1$par <- nlm1$par * u
     ## Only accept the new point if it actually improved the objective.
-    if (!is.null(nlm1) && is.finite(nlm1$objective) && isTRUE(start_feval > nlm1$objective)) {
+    if (!is.null(nlm1) && is.finite(nlm1$objective) && isTRUE(start_feval >
+      nlm1$objective)) {
       start_v <- nlm1$par
       start_feval <- nlm1$objective
     }
@@ -158,7 +168,10 @@ opt.nlminb <- function(fn, start_v, lower.nlminb, upper.nlminb = Inf,
   return(results)
 }
 
-opt.bobyqa <- function(fn, start_v, lower.bobyqa, upper.bobyqa = Inf, maxit.bobyqa, bob.TF, rhobeg = NA, rhoend = NA, verbose = verbose) {
+opt.bobyqa <- function(
+  fn, start_v, lower.bobyqa, upper.bobyqa = Inf,
+  maxit.bobyqa, bob.TF, rhobeg = NA, rhoend = NA, verbose = verbose
+) {
   u <- .units(fn, length(start_v))
   lower.bobyqa <- .unit_box(lower.bobyqa, start_v, u)
   upper.bobyqa <- .unit_box(upper.bobyqa, start_v, u)
@@ -228,7 +241,14 @@ opt.bobyqa <- function(fn, start_v, lower.bobyqa, upper.bobyqa = Inf, maxit.boby
   np <- length(par)
   if (!is.null(rp) && length(rp) == np && all(is.finite(rp)) &&
     is.matrix(rh) && all(dim(rh) == np) && all(is.finite(rh)) &&
-    all(abs(par - rp) <= .SFA_HESS_TIE_TOL * pmax(if (is.null(u)) 1 else pmin(u, 1), abs(rp)))) {
+    all(abs(par - rp) <= .SFA_HESS_TIE_TOL * pmax(if (is.null(u)) {
+      1
+    } else {
+      pmin(
+        u,
+        1
+      )
+    }, abs(rp)))) {
     return(rh)
   }
   h <- tryCatch(.hess_u(par, fn, control = control), error = function(e) NULL)
@@ -236,8 +256,11 @@ opt.bobyqa <- function(fn, start_v, lower.bobyqa, upper.bobyqa = Inf, maxit.boby
 }
 
 ## Stage 3 is a refinement pass over a point stages 1-2 already produced.
-opt.optim <- function(fn, start_v, lower.optim, upper.optim, maxit.optim, opt.TF, method, optHessian, trace, verbose = verbose,
-                      gr = NULL, hess_fn = NULL) {
+opt.optim <- function(
+  fn, start_v, lower.optim, upper.optim, maxit.optim,
+  opt.TF, method, optHessian, trace, verbose = verbose,
+  gr = NULL, hess_fn = NULL
+) {
   ## This function always hands optim() bounds, so the method must be one that
   ## honours them (gap A57).
   .check_optim_method(method)
@@ -279,9 +302,12 @@ opt.optim <- function(fn, start_v, lower.optim, upper.optim, maxit.optim, opt.TF
       opt$hessian <- tryCatch(hess_fn(opt$par), error = function(e) NULL)
     }
 
-    if (!is.null(u) && !is.null(opt) && isTRUE(optHessian) && is.null(hess_fn) &&
+    if (!is.null(u) && !is.null(opt) && isTRUE(optHessian) &&
+      is.null(hess_fn) &&
       is.numeric(opt$value) && is.finite(opt$value)) {
-      opt$hessian <- tryCatch(.hess_u(opt$par, fn, gr), error = function(e) NULL)
+      opt$hessian <- tryCatch(.hess_u(opt$par, fn, gr),
+        error = function(e) NULL
+      )
     }
 
     ## optim() threw, or stopped at a point the objective cannot evaluate.
@@ -296,7 +322,10 @@ opt.optim <- function(fn, start_v, lower.optim, upper.optim, maxit.optim, opt.TF
       (is.null(opt$hessian) || !all(is.finite(opt$hessian)))) {
       opt$hessian <- matrix(NA_real_, np, np)
       opt$convergence <- .SFA_OPTIM_SKIPPED
-      opt$message <- "final optim() stage returned a non-finite Hessian; standard errors are unavailable"
+      opt$message <- paste0(
+        "final optim() stage returned a non-finite ",
+        "Hessian; standard errors are unavailable"
+      )
     }
 
     ## Nothing usable came back: return an optim-shaped result at the stage-2
@@ -307,7 +336,10 @@ opt.optim <- function(fn, start_v, lower.optim, upper.optim, maxit.optim, opt.TF
         value = start_feval,
         counts = c(`function` = NA_integer_, gradient = NA_integer_),
         convergence = .SFA_OPTIM_SKIPPED,
-        message = "final optim() stage skipped: non-finite objective or optim() error; the stage-2 result is returned",
+        message = paste0(
+          "final optim() stage skipped: non-finite objective ",
+          "or optim() error; the stage-2 result is returned"
+        ),
         hessian = if (isTRUE(optHessian)) matrix(NA_real_, np, np) else NULL
       )
     }
@@ -316,9 +348,16 @@ opt.optim <- function(fn, start_v, lower.optim, upper.optim, maxit.optim, opt.TF
     ## not go through those, so say it once out loud as well.
     if (identical(opt$convergence, .SFA_OPTIM_SKIPPED)) {
       warning(
-        "The final optim() stage did not produce a usable result (", opt$message,
-        "). Estimates come from the preceding stage and standard errors are NA. ",
-        "Try optHessian = FALSE, vcov(type = \"bhhh\"), or different starting values.",
+        "The final optim() stage did not produce a usable result (",
+        opt$message,
+        paste0(
+          "). Estimates come from the preceding stage and standard ",
+          "errors are NA. "
+        ),
+        paste0(
+          "Try optHessian = FALSE, vcov(type = \"bhhh\"), or different ",
+          "starting values."
+        ),
         call. = FALSE
       )
     }
@@ -355,8 +394,12 @@ opt.optim <- function(fn, start_v, lower.optim, upper.optim, maxit.optim, opt.TF
   return(results)
 }
 
-opt.psoptim <- function(fn, start_v, lower.psoptim, upper.psoptim = NA, maxit.psoptim = maxit.psoptim,
-                        psopt.TF, rand.order = TRUE, verbose = verbose, rand.psoptim = rand.psoptim) {
+opt.psoptim <- function(
+  fn, start_v, lower.psoptim, upper.psoptim = NA,
+  maxit.psoptim = maxit.psoptim,
+  psopt.TF, rand.order = TRUE, verbose = verbose,
+  rand.psoptim = rand.psoptim
+) {
   start_feval <- fn(start_v)
   opt00 <- NULL
   u <- .units(fn, length(start_v))
@@ -405,7 +448,10 @@ opt.psoptim <- function(fn, start_v, lower.psoptim, upper.psoptim = NA, maxit.ps
 
 ## Multistart Newton with exact derivatives, the alternative to the bobyqa ->
 ## psoptim -> optim pipeline.
-.sfa_newton_multistart <- function(fn, gr, he, starts, lower, maxit, optHessian) {
+.sfa_newton_multistart <- function(
+  fn, gr, he, starts, lower, maxit,
+  optHessian
+) {
   runs <- lapply(starts, function(s0) {
     tryCatch(
       suppressWarnings(stats::nlminb(pmax(s0, lower), function(x) fn(x), gr, he,
@@ -415,12 +461,25 @@ opt.psoptim <- function(fn, start_v, lower.psoptim, upper.psoptim = NA, maxit.ps
     )
   })
   obj <- vapply(runs, function(r) {
-    if (is.null(r) || !is.numeric(r$objective) || !is.finite(r$objective)) NA_real_ else r$objective
+    if (is.null(r) || !is.numeric(r$objective) ||
+      !is.finite(r$objective)) {
+      NA_real_
+    } else {
+      r$objective
+    }
   }, numeric(1))
   tab <- data.frame(
     start = seq_along(starts), objective = obj,
-    convergence = vapply(runs, function(r) if (is.null(r)) NA_integer_ else as.integer(r$convergence), integer(1)),
-    iterations = vapply(runs, function(r) if (is.null(r)) NA_integer_ else as.integer(r$iterations), integer(1))
+    convergence = vapply(
+      runs,
+      function(r) if (is.null(r)) NA_integer_ else as.integer(r$convergence),
+      integer(1)
+    ),
+    iterations = vapply(
+      runs,
+      function(r) if (is.null(r)) NA_integer_ else as.integer(r$iterations),
+      integer(1)
+    )
   )
   if (all(is.na(obj))) {
     return(NULL)
@@ -436,7 +495,10 @@ opt.psoptim <- function(fn, start_v, lower.psoptim, upper.psoptim = NA, maxit.ps
   list(
     opt = list(
       par = r$par, value = r$objective,
-      counts = c(`function` = unname(r$evaluations[1]), gradient = unname(r$evaluations[2])),
+      counts = c(
+        `function` = unname(r$evaluations[1]),
+        gradient = unname(r$evaluations[2])
+      ),
       convergence = as.integer(r$convergence), message = r$message, hessian = h
     ),
     starts = tab, chosen = b, start_points = do.call(rbind, starts)
@@ -488,7 +550,9 @@ opt.psoptim <- function(fn, start_v, lower.psoptim, upper.psoptim = NA, maxit.ps
   if (is.null(units)) {
     return(stats::nlminb(start, fn, lower = lower, ...))
   }
-  o <- stats::nlminb(start / units, function(z) fn(z * units), lower = lower / units, ...)
+  o <- stats::nlminb(start / units, function(z) fn(z * units),
+    lower = lower / units, ...
+  )
   o$par <- o$par * units
   o
 }
@@ -514,5 +578,10 @@ opt.psoptim <- function(fn, start_v, lower.psoptim, upper.psoptim = NA, maxit.ps
     upper.optim = rep(Inf, length(opt$par)), maxit.optim = maxit.optim,
     opt.TF = TRUE, method = method, optHessian = TRUE, verbose = verbose
   )
-  if (!is.null(ob$opt) && is.finite(ob$opt$value) && ob$opt$value < opt$value) ob else NULL
+  if (!is.null(ob$opt) && is.finite(ob$opt$value) && ob$opt$value <
+    opt$value) {
+    ob
+  } else {
+    NULL
+  }
 }

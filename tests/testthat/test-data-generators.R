@@ -41,7 +41,10 @@ test_that("data_gen_p() is reproducible and returns the documented columns", {
   ) %in% names(a)))
 })
 
-test_that("data_gen_p()'s time-invariant draws really are constant within a firm", {
+test_that(paste0(
+  "data_gen_p()'s time-invariant draws really are constant ",
+  "within a firm"
+), {
   ## u_inv (and h) are drawn once per firm; SSFE and PL80 both assume it. A
   ## per-observation draw here would silently test the wrong model.
   d <- as.data.frame(data_gen_p(
@@ -94,7 +97,9 @@ test_that("data_gen_p matches its documented BC92 path and variance scales", {
   ## u_it = u_i exp(-eta (t - T)): falls over time for eta > 0.
   expect_equal(d$u_bc92, d$u_inv * exp(-0.1 * (yr - 10)), tolerance = 1e-12)
   ## z_gtre and zp_gtre drive VARIANCES.
-  expect_equal(mean(d$u_gtre^2 / exp(0.33 + 0.61 * d$z_gtre)), 1, tolerance = 0.03)
+  expect_equal(mean(d$u_gtre^2 / exp(0.33 + 0.61 * d$z_gtre)), 1,
+    tolerance = 0.03
+  )
   first <- !duplicated(d$name)
   expect_equal(mean(d$h_z[first]^2 / exp(0.25 + 0.21 * d$zp_gtre[first])), 1,
     tolerance = 0.06

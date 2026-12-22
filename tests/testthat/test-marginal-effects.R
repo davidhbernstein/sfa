@@ -43,27 +43,41 @@ test_that("marginal effects match a finite difference of the moments", {
 
 test_that("the reported moments are consistent with the reported sigma_u", {
   skip_on_cran()
-  fit <- sfm(y_pcs_z ~ x1 + x2 | z, data = cs_small(N = 200), model_name = "NHN_Z")
+  fit <- sfm(y_pcs_z ~ x1 + x2 | z,
+    data = cs_small(N = 200),
+    model_name = "NHN_Z"
+  )
   me <- marginal_effects(fit)
   expect_equal(me$E_u, me$sigma_u * sqrt(2 / pi), tolerance = 1e-12)
   expect_equal(me$Var_u, me$sigma_u^2 * (1 - 2 / pi), tolerance = 1e-12)
   ## Under the SD link the effect on the variance is exactly twice delta*Var.
-  expect_equal(me$dVar_u.dz / me$Var_u, rep(2 * fit$z_spec$delta[[2]], nrow(me)),
-    tolerance = 1e-12
+  expect_equal(me$dVar_u.dz / me$Var_u, rep(
+    2 * fit$z_spec$delta[[2]],
+    nrow(me)
+  ),
+  tolerance = 1e-12
   )
 })
 
 test_that("average = TRUE agrees with the column means", {
   skip_on_cran()
-  fit <- sfm(y_pcs_z ~ x1 + x2 | z, data = cs_small(N = 200), model_name = "NHN_Z")
+  fit <- sfm(y_pcs_z ~ x1 + x2 | z,
+    data = cs_small(N = 200),
+    model_name = "NHN_Z"
+  )
   me <- marginal_effects(fit)
   avg <- marginal_effects(fit, average = TRUE)
   expect_equal(avg, attr(me, "average"))
   expect_equal(unname(avg[["dE_u.dz"]]), mean(me$dE_u.dz), tolerance = 1e-12)
-  expect_equal(unname(avg[["dVar_u.dz"]]), mean(me$dVar_u.dz), tolerance = 1e-12)
+  expect_equal(unname(avg[["dVar_u.dz"]]), mean(me$dVar_u.dz),
+    tolerance = 1e-12
+  )
 })
 
-test_that("the variance link halves the effect on E[u] relative to the SD link", {
+test_that(paste0(
+  "the variance link halves the effect on E[u] relative to ",
+  "the SD link"
+), {
   ## Same delta, same z, only the convention differs. This is entry C1 of the
   ## gap list expressed as a test: sfm()'s _Z models are on the SD scale and
   ## psfm()'s on the variance scale, and the marginal effects differ by two.
@@ -91,9 +105,15 @@ test_that("the variance link halves the effect on E[u] relative to the SD link",
 
   ## Holding the moment fixed, the derivative factor is halved.
   expect_equal(sd_me$dE_u.dz / sd_me$E_u, rep(dl[["z"]], 5), tolerance = 1e-12)
-  expect_equal(var_me$dE_u.dz / var_me$E_u, rep(dl[["z"]] / 2, 5), tolerance = 1e-12)
-  expect_equal(sd_me$dVar_u.dz / sd_me$Var_u, rep(2 * dl[["z"]], 5), tolerance = 1e-12)
-  expect_equal(var_me$dVar_u.dz / var_me$Var_u, rep(dl[["z"]], 5), tolerance = 1e-12)
+  expect_equal(var_me$dE_u.dz / var_me$E_u, rep(dl[["z"]] / 2, 5),
+    tolerance = 1e-12
+  )
+  expect_equal(sd_me$dVar_u.dz / sd_me$Var_u, rep(2 * dl[["z"]], 5),
+    tolerance = 1e-12
+  )
+  expect_equal(var_me$dVar_u.dz / var_me$Var_u, rep(dl[["z"]], 5),
+    tolerance = 1e-12
+  )
 })
 
 test_that("intercept-only and homoskedastic fits are refused by name", {

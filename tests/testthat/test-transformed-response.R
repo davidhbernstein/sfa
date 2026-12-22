@@ -31,17 +31,29 @@ test_that("psfm() fits log(y) ~ x as the pre-transformed y ~ x", {
     psfm(l_ey ~ x1 + x2, model_name = "PL80", data = d, individual = "name")
   )
   expect_same_fit(
-    psfm(log(eyb) ~ x1 + x2, model_name = "BC92", data = d, individual = "name"),
+    psfm(log(eyb) ~ x1 + x2,
+      model_name = "BC92", data = d,
+      individual = "name"
+    ),
     psfm(l_eyb ~ x1 + x2, model_name = "BC92", data = d, individual = "name")
   )
   ## The TFE family reads the response by name inside its own starting values.
   expect_same_fit(
-    fit_tfe_quietly(psfm(log(eyt) ~ x1_w + x2_w, model_name = "TFE_WMLE", data = d, individual = "name")),
-    fit_tfe_quietly(psfm(l_eyt ~ x1_w + x2_w, model_name = "TFE_WMLE", data = d, individual = "name"))
+    fit_tfe_quietly(psfm(log(eyt) ~ x1_w + x2_w,
+      model_name = "TFE_WMLE",
+      data = d, individual = "name"
+    )),
+    fit_tfe_quietly(psfm(l_eyt ~ x1_w + x2_w,
+      model_name = "TFE_WMLE", data = d,
+      individual = "name"
+    ))
   )
 })
 
-test_that("psfm() on USUtilities: log() in the formula equals pre-logged columns", {
+test_that(paste0(
+  "psfm() on USUtilities: log() in the formula equals ",
+  "pre-logged columns"
+), {
   skip_on_cran()
   data(USUtilities, package = "sfa", envir = environment())
   U <- as.data.frame(USUtilities)
@@ -49,12 +61,18 @@ test_that("psfm() on USUtilities: log() in the formula equals pre-logged columns
   a <- psfm(log(q) ~ log(K) + log(L) + log(F),
     model_name = "PL80", data = U, individual = "firmID"
   )
-  b <- psfm(lq ~ lK + lL + lF, model_name = "PL80", data = U, individual = "firmID")
+  b <- psfm(lq ~ lK + lL + lF,
+    model_name = "PL80", data = U,
+    individual = "firmID"
+  )
   expect_same_fit(a, b)
   expect_lt(max(abs(a$coefficients)), 100)
 })
 
-test_that("sfm(), zsfm(), ttsfm() and lcsfm() fit a transformed response as transformed", {
+test_that(paste0(
+  "sfm(), zsfm(), ttsfm() and lcsfm() fit a transformed ",
+  "response as transformed"
+), {
   skip_on_cran()
   d <- cs_small()
   d$ey <- exp(d$y_pcs)
@@ -70,7 +88,10 @@ test_that("sfm(), zsfm(), ttsfm() and lcsfm() fit a transformed response as tran
     sfm(l_ey ~ x1 + x2, model_name = "NHN", data = d)
   )
   expect_same_fit(
-    suppressWarnings(sfm(log(ez) ~ x1 + x2 | z, model_name = "NHN_Z", data = d)),
+    suppressWarnings(sfm(log(ez) ~ x1 + x2 | z,
+      model_name = "NHN_Z",
+      data = d
+    )),
     suppressWarnings(sfm(l_ez ~ x1 + x2 | z, model_name = "NHN_Z", data = d))
   )
   expect_same_fit(
@@ -128,12 +149,18 @@ test_that("an I() response fits as the same column made by hand (B12)", {
       inefdec = FALSE
     ))
     expect_equal(a$out, b$out, tolerance = 1e-8, info = k[[1]])
-    expect_equal(suppressMessages(efficiency(a)), suppressMessages(efficiency(b)),
+    expect_equal(suppressMessages(efficiency(a)),
+      suppressMessages(efficiency(b)),
       tolerance = 1e-8, info = k[[1]]
     )
-    expect_equal(unname(residuals(a)), unname(residuals(b)), tolerance = 1e-8, info = k[[1]])
+    expect_equal(unname(residuals(a)), unname(residuals(b)),
+      tolerance = 1e-8,
+      info = k[[1]]
+    )
     ## The user's label is kept for display.
-    expect_identical(deparse(a$formula[[2]]), deparse(k[[2]][[2]]), info = k[[1]])
+    expect_identical(deparse(a$formula[[2]]), deparse(k[[2]][[2]]),
+      info = k[[1]]
+    )
   }
 })
 
@@ -141,7 +168,10 @@ test_that("log(y) ~ . does not put log(y) on its own right-hand side", {
   set.seed(1)
   n <- 200
   d <- data.frame(x = rnorm(n), w = rnorm(n))
-  d$y <- exp(1 + 0.5 * d$x + 0.2 * d$w + rnorm(n, 0, 0.2) - abs(rnorm(n, 0, 0.4)))
+  d$y <- exp(1 + 0.5 * d$x + 0.2 * d$w + rnorm(n, 0, 0.2) - abs(rnorm(
+    n, 0,
+    0.4
+  )))
   f <- sfm(log(y) ~ ., data = d, model_name = "NHN")
   g <- sfm(log(y) ~ x + w, data = d, model_name = "NHN")
   expect_equal(coef(f), coef(g))
@@ -154,6 +184,9 @@ test_that("log(y) ~ . does not put log(y) on its own right-hand side", {
   )
   expect_identical(sfa:::.expand_dot(y ~ x, d), y ~ x)
   ## Another entry point through data_proc().
-  z1 <- suppressWarnings(zsfm(log(y) ~ ., data = d[c("y", "x", "w")], model_name = "ZISF"))
+  z1 <- suppressWarnings(zsfm(log(y) ~ .,
+    data = d[c("y", "x", "w")],
+    model_name = "ZISF"
+  ))
   expect_false(any(grepl("log(y)", names(coef(z1)), fixed = TRUE)))
 })

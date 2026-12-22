@@ -53,23 +53,44 @@ ad_closure <- function(model, inefdec = TRUE) {
     sim_backend = "torch", sim_device = "cpu", keep_objective = TRUE,
     optHessian = FALSE, maxit.bobyqa = 5, inefdec = inefdec
   )
-  if (model == "GTRE") args$estimator <- "sml" else args$integration <- "simulate"
+  if (model == "GTRE") {
+    args$estimator <- "sml"
+  } else {
+    args$integration <-
+      "simulate"
+  }
   fit <- suppressWarnings(do.call(psfm, args))
   e <- environment(fit$objective)
   ad <- sfa:::.sim_torch_autograd(e$.tprep, model, e$inefdec_n, e$n_x_vars)
-  x <- if (model == "GTRE") c(2, 1, 0.3, 0.35, 0.4, 0.5, 0.5) else c(2, 1, 0.3, 0.4, 0.5, 0.5)
+  x <- if (model == "GTRE") {
+    c(2, 1, 0.3, 0.35, 0.4, 0.5, 0.5)
+  } else {
+    c(
+      2, 1, 0.3,
+      0.4, 0.5, 0.5
+    )
+  }
   list(fn = function(x) fit$objective(x), ad = ad, x = x)
 }
 
-test_that("autograd gradient and Hessian match Richardson differences, GTRE and TRE", {
+test_that(paste0(
+  "autograd gradient and Hessian match Richardson ",
+  "differences, GTRE and TRE"
+), {
   skip_if_no_torch()
   for (m in c("GTRE", "TRE")) {
     for (dec in c(TRUE, FALSE)) {
       cl <- ad_closure(m, dec)
       g <- cl$ad$gr(cl$x)
       H <- cl$ad$he(cl$x)
-      expect_equal(g, numDeriv::grad(cl$fn, cl$x), tolerance = 1e-6, info = paste(m, dec))
-      expect_equal(H, numDeriv::hessian(cl$fn, cl$x), tolerance = 1e-5, info = paste(m, dec))
+      expect_equal(g, numDeriv::grad(cl$fn, cl$x),
+        tolerance = 1e-6,
+        info = paste(m, dec)
+      )
+      expect_equal(H, numDeriv::hessian(cl$fn, cl$x),
+        tolerance = 1e-5,
+        info = paste(m, dec)
+      )
       expect_true(isSymmetric(H))
     }
   }
@@ -84,7 +105,10 @@ test_that("the plain torch path is unchanged by the autograd refactor", {
   expect_equal(t_vec, unname(r_vec), tolerance = 1e-12)
 })
 
-test_that("derivatives = 'autograd' reports the autograd Hessian at its own point", {
+test_that(paste0(
+  "derivatives = 'autograd' reports the autograd Hessian at ",
+  "its own point"
+), {
   skip_if_no_torch()
   d <- ad_data()
   fit <- suppressWarnings(psfm(y_gtre ~ x1 + x2, "GTRE", d,
@@ -102,7 +126,10 @@ test_that("derivatives = 'autograd' reports the autograd Hessian at its own poin
   }
 })
 
-test_that("optimizer = 'newton' keeps the best of its starts and reports them", {
+test_that(paste0(
+  "optimizer = 'newton' keeps the best of its starts and ",
+  "reports them"
+), {
   skip_if_no_torch()
   d <- ad_data()
   for (m in c("GTRE", "TRE")) {
@@ -120,7 +147,9 @@ test_that("optimizer = 'newton' keeps the best of its starts and reports them", 
     expect_equal(fit$opt$value, min(st$objective, na.rm = TRUE), info = m)
     expect_equal(st$objective[fit$newton$chosen], fit$opt$value, info = m)
     ## The reported value is the objective at the reported point.
-    expect_equal(fit$objective(unname(fit$opt$par)), fit$opt$value, tolerance = 1e-10, info = m)
+    expect_equal(fit$objective(unname(fit$opt$par)), fit$opt$value,
+      tolerance = 1e-10, info = m
+    )
     ## Scales respect their floor.
     k0 <- if (m == "GTRE") 4L else 3L
     expect_true(all(fit$opt$par[seq_len(k0)] >= 1e-7), info = m)

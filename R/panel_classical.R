@@ -3,7 +3,8 @@
 ## A period column as numbers. Numbers, strings of numbers and dates keep their
 ## values. An ordered factor, or a factor whose levels were set out of sorted
 ## order, is numbered by its levels. Any other label is numbered by a
-## digit-aware sort ("t2" before "t10"; "2001Q4" before "2002Q1"); labels with no
+## digit-aware sort ("t2" before "t10"; "2001Q4" before "2002Q1"); labels with
+## no
 ## digits at all ("Jan") are refused, since no sort recovers their order.
 .panel_time_numeric <- function(z) {
   if (inherits(z, c("Date", "POSIXt"))) {
@@ -65,7 +66,9 @@
   } else {
     .panel_time_numeric(data[[time]])
   }
-  list(X = X, y = y, id = id, t = tv, idx = split(seq_len(nrow(data)), id, drop = TRUE))
+  list(X = X, y = y, id = id, t = tv, idx = split(seq_len(nrow(data)), id,
+    drop = TRUE
+  ))
 }
 
 ## Cornwell, Schmidt and Sickles (1990): firm-specific quadratic in time.
@@ -389,19 +392,31 @@
       ), formula_0),
       error = function(e) NULL
     )
-    if (is.null(e0) || !isTRUE(all.equal(plm::ercomp(fit)$sigma2, e0$sigma2, tolerance = 1e-8))) {
+    if (is.null(e0) || !isTRUE(all.equal(plm::ercomp(fit)$sigma2, e0$sigma2,
+      tolerance = 1e-8
+    ))) {
       if (!cre) {
         stop("psfm(model_name = \"SSRE\") with `mundlak`: on this unbalanced ",
-          "panel the variance components could not be matched to Swamy-Arora's ",
+          paste0(
+            "panel the variance components could not be matched to ",
+            "Swamy-Arora's "
+          ),
           "for the model without the means (they match when every ",
           "time-varying regressor has its mean, as in mundlak = ~ .), so the ",
           "model is not fitted. Use model_name = \"SSCRE\", or mundlak = ~ .",
           call. = FALSE
         )
       }
-      stop("psfm(model_name = \"SSCRE\"): on this unbalanced panel the variance ",
-        "components could not be matched to Swamy-Arora's for the model without ",
-        "the Mundlak means, so SSCRE is not fitted. model_name = \"SSFE\" gives ",
+      stop("psfm(model_name = \"SSCRE\"): on this unbalanced panel the ",
+        "variance ",
+        paste0(
+          "components could not be matched to Swamy-Arora's for the ",
+          "model without "
+        ),
+        paste0(
+          "the Mundlak means, so SSCRE is not fitted. model_name = ",
+          "\"SSFE\" gives "
+        ),
         "the same slopes on time-varying regressors.",
         call. = FALSE
       )
@@ -436,7 +451,10 @@
 
 
 ## Message for a singular random-effects variance-component step in SSRE/SSCRE.
-.ss_re_singular_message <- function(err, formula_x, data, individual, model_name) {
+.ss_re_singular_message <- function(
+  err, formula_x, data, individual,
+  model_name
+) {
   head <- paste0(
     "psfm(model_name = \"", model_name, "\"): the random-effects ",
     "variance components cannot be estimated.\n"
@@ -449,13 +467,24 @@
       head,
       "  The between-firm design is rank deficient: ", chk$between_cols,
       " columns, rank ", chk$between_rank, ".\n",
-      "  Collinear between firms: ", paste(chk$between_drop, collapse = ", "), "\n",
-      "  ", model_name, " is a GLS estimator whose variance components come from ",
+      "  Collinear between firms: ", paste(chk$between_drop, collapse = ", "),
+      "\n",
+      "  ", model_name, " is a GLS estimator whose variance components come ",
+      "from ",
       "that between regression,\n",
-      "  so unlike the ML models this cannot be repaired at the starting values.\n",
-      "  Options: remove or merge those columns (for factor(year) in an unbalanced ",
+      paste0(
+        "  so unlike the ML models this cannot be repaired at the ",
+        "starting values.\n"
+      ),
+      paste0(
+        "  Options: remove or merge those columns (for factor(year) in ",
+        "an unbalanced "
+      ),
       "panel,\n",
-      "  broader period groups or a time trend), or use model_name = \"SSFE\", ",
+      paste0(
+        "  broader period groups or a time trend), or use model_name = ",
+        "\"SSFE\", "
+      ),
       "whose within\n",
       "  estimator does not use the between regression."
     ))

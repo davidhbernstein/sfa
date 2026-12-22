@@ -117,7 +117,12 @@ calibrate_c <- function(sigma_v, sigma_u,
   if (!is.finite(sigma_v) || sigma_v <= 0) stop("sigma_v must be positive.")
   if (!is.finite(sigma_u) || sigma_u <= 0) stop("sigma_u must be positive.")
   ms <- if (method == "all") c("mlqe", "psi", "mdpd") else method
-  res <- lapply(ms, function(m) .calibrate_one(m, sigma_v, sigma_u, target, k, range))
+  res <- lapply(ms, function(m) {
+    .calibrate_one(
+      m, sigma_v, sigma_u, target, k,
+      range
+    )
+  })
   out <- stats::setNames(vapply(res, as.numeric, numeric(1)), ms)
   attr(out, "roots") <- stats::setNames(lapply(res, attr, "roots"), ms)
   out
@@ -166,7 +171,8 @@ calibrate_c <- function(sigma_v, sigma_u,
   if (!length(cuts)) {
     ## No crossing anywhere in range: report the closest approach, and say so.
     if (!any(fin)) {
-      stop("calibrate_c(): the influence ratio could not be evaluated anywhere ",
+      stop("calibrate_c(): the influence ratio could not be evaluated ",
+        "anywhere ",
         "in [", range[1], ", ", range[2], "].",
         call. = FALSE
       )
@@ -174,7 +180,9 @@ calibrate_c <- function(sigma_v, sigma_u,
     best <- g[fin][which.min(abs(v[fin]))]
     warning("calibrate_c(): the influence ratio never reaches the target of ",
       target, " in [", range[1], ", ", range[2], "]; returning the closest ",
-      "approach (ratio ", format(v[fin][which.min(abs(v[fin]))] + target, digits = 4), ").",
+      "approach (ratio ", format(v[fin][which.min(abs(v[fin]))] + target,
+        digits = 4
+      ), ").",
       call. = FALSE
     )
     return(structure(best, roots = numeric(0)))

@@ -27,7 +27,10 @@ test_that("the NNAK start is taken from the data, not from constants", {
   expect_equal(sv[3], 0.5)
 })
 
-test_that("the NNAK start matches the half-normal moment fit and shifts the intercept", {
+test_that(paste0(
+  "the NNAK start matches the half-normal moment fit and ",
+  "shifts the intercept"
+), {
   skip_on_cran()
   d <- cs_small(N = 400)
   sc <- sfa:::start_cs(
@@ -55,7 +58,10 @@ test_that("the NNAK start matches the half-normal moment fit and shifts the inte
   expect_gt(sc$start_v[4], unname(coef(ols)[1]))
 })
 
-test_that("the moment start rescues a sample where the constant start collapsed", {
+test_that(paste0(
+  "the moment start rescues a sample where the constant ",
+  "start collapsed"
+), {
   skip_on_cran()
   ## rand = 701 is one of the two samples that drove sigma_u to ~0 under the
   ## old start. The truth is sigma_u = 1, m = 1, beta0 = 0.5.

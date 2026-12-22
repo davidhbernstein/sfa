@@ -31,7 +31,10 @@ test_that("every closed form agrees with integrating the same density", {
   }
 })
 
-test_that("the density and the quantile function describe the same distribution", {
+test_that(paste0(
+  "the density and the quantile function describe the same ",
+  "distribution"
+), {
   skip_on_cran()
   ## A shared parameter-extraction error would make the closed form and the
   ## integral agree with each other and both be wrong. Drawing through the
@@ -98,7 +101,10 @@ test_that("it reports what it did, and refuses what it cannot do", {
   expect_error(meanefficiency(h), "mean(efficiency(fit))", fixed = TRUE)
 })
 
-test_that("meanefficiency() reads NR's sigu as sqrt(2) times the Rayleigh scale", {
+test_that(paste0(
+  "meanefficiency() reads NR's sigu as sqrt(2) times the ",
+  "Rayleigh scale"
+), {
   f <- structure(
     list(
       model_name = "NR",
@@ -120,7 +126,10 @@ test_that("meanefficiency() reads NR's sigu as sqrt(2) times the Rayleigh scale"
   expect_equal(integrate(function(p) qf(p)^2, 0, 1)$value, 1, tolerance = 1e-6)
 })
 
-test_that("meanefficiency() averages NG shapes under shapehet and refuses NNAK", {
+test_that(paste0(
+  "meanefficiency() averages NG shapes under shapehet and ",
+  "refuses NNAK"
+), {
   set.seed(2)
   z <- rnorm(50)
   par <- c(sigv = 0.2, sigu = 0.4, mu = 1.5, "(Intercept)" = 1, shape.z = 0.3)
@@ -140,7 +149,9 @@ test_that("meanefficiency() averages NG shapes under shapehet and refuses NNAK",
         dgamma(u, m, scale = 0.4)
     }, 0, q, rel.tol = 1e-10)$value
   }, 0)) / 0.25
-  expect_equal(r$supra$mean_efficiency, c(want, r$mean_efficiency), tolerance = 1e-6)
+  expect_equal(r$supra$mean_efficiency, c(want, r$mean_efficiency),
+    tolerance = 1e-6
+  )
   f$model_name <- "NNAK"
   expect_error(meanefficiency(f), "shapehet")
   expect_error(composed_cdf(f, q = 0), "covariate-dependent")

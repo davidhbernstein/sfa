@@ -20,7 +20,10 @@ d_ref <- function(e, sv, su, nu) {
       stats::dt((ei + u) / sv, df = nu) / sv *
         sqrt(2 / pi) / su * exp(-(u / su)^2 / 2)
     }
-    brk <- sort(unique(pmax(0, c(0, -ei + sv * c(-40, -8, -2, 0, 2, 8, 40), su * c(.5, 1, 2, 4, 8)))))
+    brk <- sort(unique(pmax(0, c(
+      0, -ei + sv * c(-40, -8, -2, 0, 2, 8, 40),
+      su * c(.5, 1, 2, 4, 8)
+    ))))
     sum(vapply(seq_along(brk), function(k) {
       stats::integrate(f, brk[k], if (k == length(brk)) Inf else brk[k + 1],
         rel.tol = 1e-11, subdivisions = 2000
@@ -100,7 +103,10 @@ test_that("tHN converges to normal-half-normal as nu grows", {
   ee <- seq(-3.2, 0.35, length.out = 25) # central ~98% of v - u
   prev <- Inf
   for (nu in c(30, 200, 1e4, 1e6)) {
-    err <- max(abs(exp(sfa:::.log_d_thn(ee, sv, su, nu)) / d_nhn(ee, sv, su) - 1))
+    err <- max(abs(exp(sfa:::.log_d_thn(ee, sv, su, nu)) / d_nhn(
+      ee, sv,
+      su
+    ) - 1))
     expect_lt(err, prev) # monotone convergence
     prev <- err
   }
@@ -124,7 +130,10 @@ test_that("tHN efficiency converges to Battese-Coelli as nu grows", {
   expect_true(all(eff$u_hat >= 0))
 })
 
-test_that("data_gen_cs() provides a tHN column with independent t and half-normal", {
+test_that(paste0(
+  "data_gen_cs() provides a tHN column with independent t ",
+  "and half-normal"
+), {
   d <- data_gen_cs(
     N = 300, rand = 1, sig_u = 1, sig_v = 0.3, cons = 0.5,
     beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1
@@ -155,7 +164,10 @@ test_that("tHN parameter labels match the likelihood's x[] positions", {
     N = 150, rand = 5, sig_u = 1, sig_v = 0.3, cons = 0.5,
     beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1
   )
-  fit <- suppressWarnings(sfm(y_pcs_thn ~ x1 + x2, data = d, model_name = "tHN"))
+  fit <- suppressWarnings(sfm(y_pcs_thn ~ x1 + x2,
+    data = d,
+    model_name = "tHN"
+  ))
   ## $out is stored transposed (3 columns par/st_err/t-val), so the parameter
   ## names are its ROWNAMES.
   expect_identical(colnames(fit$out), c("par", "st_err", "t-val"))
@@ -169,7 +181,10 @@ test_that("tHN fit returns efficiency, diagnostics and working S3 methods", {
     N = 150, rand = 5, sig_u = 1, sig_v = 0.3, cons = 0.5,
     beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1
   )
-  fit <- suppressWarnings(sfm(y_pcs_thn ~ x1 + x2, data = d, model_name = "tHN"))
+  fit <- suppressWarnings(sfm(y_pcs_thn ~ x1 + x2,
+    data = d,
+    model_name = "tHN"
+  ))
   expect_s3_class(fit, "sfareg")
   ## the no-efficiency-predictor fallback must not have overwritten the object
   expect_false(is.null(fit$exp_u_hat))
@@ -190,7 +205,10 @@ test_that("tHN fit returns efficiency, diagnostics and working S3 methods", {
   expect_output(print(fit))
 })
 
-test_that(".gauss_legendre_01() is exact for polynomials and cheap at the node counts tHN asks for", {
+test_that(paste0(
+  ".gauss_legendre_01() is exact for polynomials and cheap ",
+  "at the node counts tHN asks for"
+), {
   skip_on_cran()
   gl <- sfa:::.gauss_legendre_01
   ## Golub-Welsch reference for a small rule.

@@ -13,10 +13,22 @@ zdat <- function(n = 200, seed = 1) {
 test_that("a _Z model with no determinant block says what is missing", {
   d <- zdat()
   cases <- list(
-    NHN_Z  = list(function() sfm(y ~ x, data = d, model_name = "NHN_Z"), "uhet", "\"NHN\""),
-    NE_Z   = list(function() sfm(y ~ x, data = d, model_name = "NE_Z"), "uhet", "\"NE\""),
-    ZISF_Z = list(function() zsfm(y ~ x, data = d, model_name = "ZISF_Z"), "ghet", "\"ZISF\""),
-    LCM_Z  = list(function() lcsfm(y ~ x, data = d, model_name = "LCM_Z"), "classhet", "\"LCM\"")
+    NHN_Z = list(
+      function() sfm(y ~ x, data = d, model_name = "NHN_Z"), "uhet",
+      "\"NHN\""
+    ),
+    NE_Z = list(
+      function() sfm(y ~ x, data = d, model_name = "NE_Z"), "uhet",
+      "\"NE\""
+    ),
+    ZISF_Z = list(
+      function() zsfm(y ~ x, data = d, model_name = "ZISF_Z"),
+      "ghet", "\"ZISF\""
+    ),
+    LCM_Z = list(
+      function() lcsfm(y ~ x, data = d, model_name = "LCM_Z"),
+      "classhet", "\"LCM\""
+    )
   )
   for (m in names(cases)) {
     cs <- cases[[m]]
@@ -42,7 +54,10 @@ test_that("the check is skipped once the block is given either way", {
   }
 })
 
-test_that("sfm(\"NHN_Z\"/\"NE_Z\", uhet = ) fits, on the same engine as the base model", {
+test_that(paste0(
+  "sfm(\"NHN_Z\"/\"NE_Z\", uhet = ) fits, on the same engine ",
+  "as the base model"
+), {
   ## With `uhet` the fit runs on the heteroskedastic engine, whose family is the
   ## same for NHN_Z and NHN, so the two calls are one computation.
   d <- zdat()

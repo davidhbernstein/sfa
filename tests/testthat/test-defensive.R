@@ -70,7 +70,10 @@ test_that("exported fitters reject malformed arguments with a named message", {
     f <- get(fn, envir = asNamespace("sfa"))
     expect_error(f("y ~ x", data = d), "`formula` must be a formula")
     expect_error(f(y_pcs ~ x1 + x2), "`data` must be supplied")
-    expect_error(f(y_pcs ~ x1 + x2, data = as.matrix(d)), "`data` must be a data.frame")
+    expect_error(f(y_pcs ~ x1 + x2, data = as.matrix(d)), paste0(
+      "`data` ",
+      "must be a data.frame"
+    ))
     expect_error(f(y_pcs ~ x1 + x2, data = d[0, ]), "at least 1 is required")
   }
   expect_error(
@@ -87,14 +90,22 @@ test_that("exported fitters reject malformed arguments with a named message", {
   )
 })
 
-test_that("every fitter refuses an orientation that is not TRUE or FALSE (A70)", {
+test_that(paste0(
+  "every fitter refuses an orientation that is not TRUE or ",
+  "FALSE (A70)"
+), {
   ## isTRUE() maps every non-TRUE value to FALSE, so before this check psfm()
   ## and esfm() fitted a COST frontier for inefdec = "yes" and recorded it on
   ## the fit as though it had been asked for.
   d <- cs_small(N = 60)
   p <- data.frame(id = rep(1:12, each = 5), x1 = d$x1, y = d$y_pcs)
   fits <- list(
-    sfm = function(v) sfm(y_pcs ~ x1 + x2, data = d, model_name = "NHN", inefdec = v),
+    sfm = function(v) {
+      sfm(y_pcs ~ x1 + x2,
+        data = d, model_name = "NHN",
+        inefdec = v
+      )
+    },
     zsfm = function(v) zsfm(y_pcs ~ x1 + x2, data = d, inefdec = v),
     lcsfm = function(v) lcsfm(y_pcs ~ x1 + x2, data = d, inefdec = v),
     ttsfm = function(v) ttsfm(y_pcs ~ x1 + x2, data = d, inefdec = v),
@@ -157,7 +168,10 @@ test_that("a singular Hessian costs only the standard errors, not the fit", {
   expect_true(is.numeric(fit$out[, "st_err"]))
 })
 
-test_that("a data column named offset is a regressor; offset() is still refused", {
+test_that(paste0(
+  "a data column named offset is a regressor; offset() is ",
+  "still refused"
+), {
   d <- .rpe_data()
   d$offset <- d$w
   f <- sfm(yp ~ x + offset, data = d, model_name = "NHN")

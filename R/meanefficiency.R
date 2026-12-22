@@ -24,7 +24,11 @@
         dist = "half-normal", par = c(sigma_u = su),
         pdf = function(u) 2 * stats::dnorm(u, 0, su),
         qf = function(pr) stats::qnorm((1 + pr) / 2, 0, su),
-        closed = function() exp(log(2) + su^2 / 2 + stats::pnorm(-su, log.p = TRUE))
+        closed = function() {
+          exp(log(2) + su^2 / 2 + stats::pnorm(-su,
+            log.p = TRUE
+          ))
+        }
       )
     },
     NE = ,
@@ -134,7 +138,12 @@
       ## u = sqrt(G) with G ~ Gamma(m, scale = Omega/m), so f(u) = 2u * g(u^2).
       list(
         dist = "Nakagami", par = c(m = mm, Omega = om),
-        pdf = function(u) 2 * u * stats::dgamma(u^2, shape = mm, scale = om / mm),
+        pdf = function(u) {
+          2 * u * stats::dgamma(u^2,
+            shape = mm,
+            scale = om / mm
+          )
+        },
         qf = function(pr) sqrt(stats::qgamma(pr, shape = mm, scale = om / mm)),
         closed = NULL
       ) # parabolic cylinder function; integrated instead
@@ -144,7 +153,10 @@
 }
 
 meanefficiency <- function(object,
-                           p = c(0.01, 0.05, 0.10, 0.25, 0.50, 0.75, 0.90, 0.95, 0.99),
+                           p = c(
+                             0.01, 0.05, 0.10, 0.25, 0.50, 0.75, 0.90, 0.95,
+                             0.99
+                           ),
                            use_closed_form = TRUE) {
   if (!inherits(object, "sfareg")) {
     stop("`object` must be an \"sfareg\" fit.", call. = FALSE)
@@ -153,7 +165,8 @@ meanefficiency <- function(object,
     stop("`p` must be numbers in (0, 1].", call. = FALSE)
   }
   ## Covariate-dependent u (the _Z models, uhet/muhet/scaling): the sample's u
-  ## is a mixture over observations, so average the per-observation closed forms.
+  ## is a mixture over observations, so average the per-observation closed
+  ## forms.
   obs <- .u_obs_spec(object)
   if (!is.null(obs)) {
     return(.meaneff_mixture(object, obs, p))
@@ -173,7 +186,9 @@ meanefficiency <- function(object,
   spec <- .u_spec(object)
   if (is.null(spec)) {
     ## Point to the sample average where the fit has firm-level scores.
-    te <- tryCatch(suppressMessages(efficiency(object)), error = function(e) NULL)
+    te <- tryCatch(suppressMessages(efficiency(object)),
+      error = function(e) NULL
+    )
     alt <- if (is.numeric(te) && any(is.finite(te))) {
       paste0(
         " For this fit, mean(efficiency(fit)) gives the sample average ",
@@ -181,7 +196,10 @@ meanefficiency <- function(object,
         if (!is.null(object$H)) {
           paste0(
             " Those are the transient scores; ",
-            "efficiency(fit, component = \"persistent\") gives the persistent ones."
+            paste0(
+              "efficiency(fit, component = \"persistent\") gives the ",
+              "persistent ones."
+            )
           )
         }
       )
@@ -191,7 +209,10 @@ meanefficiency <- function(object,
     stop("meanefficiency(): no distribution of u is implemented for ",
       "model_name \"",
       if (is.null(object$model_name)) "unknown" else object$model_name,
-      "\". Supported: NHN, NHN_Z, NE, NE_Z, NTN, NR, NG, NU, NGE, NLN, NW, NGB2, NNAK.",
+      paste0(
+        "\". Supported: NHN, NHN_Z, NE, NE_Z, NTN, NR, NG, NU, NGE, ",
+        "NLN, NW, NGB2, NNAK."
+      ),
       alt,
       call. = FALSE
     )
@@ -236,7 +257,10 @@ meanefficiency <- function(object,
     if (!is.finite(hi) || hi <= 0) {
       return(NA_real_)
     }
-    v <- sum_pieces(unique(c(0, spec$qf(pr * c(1e-6, 1e-3, 0.1, 0.5, 0.9)), hi)))
+    v <- sum_pieces(unique(c(
+      0, spec$qf(pr * c(1e-6, 1e-3, 0.1, 0.5, 0.9)),
+      hi
+    )))
     v / pr
   }, numeric(1))
 
@@ -268,12 +292,20 @@ meanefficiency <- function(object,
   eta <- function(b) pmin(pmax(as.numeric(as.matrix(b$Z) %*% b$delta), -cl), cl)
   su <- if (identical(zs$link, "var")) sqrt(exp(eta(zs))) else exp(eta(zs))
   h <- if (is.null(object$s_spec)) 1 else exp(eta(object$s_spec))
-  mu <- if (is.null(object$mu_spec)) 0 else as.numeric(as.matrix(object$mu_spec$Z) %*% object$mu_spec$delta)
+  mu <-
+    if (is.null(object$mu_spec)) {
+      0
+    } else {
+      as.numeric(as.matrix(
+        object$mu_spec$Z
+      ) %*% object$mu_spec$delta)
+    }
   n <- length(su)
   list(family = fam, su = su * h, mu = rep_len(mu * h, n))
 }
 
-## NG with `shapehet`: u_i ~ Gamma(shape mu_i, scale sigu), mu_i = mu exp(z_i'd),
+## NG with `shapehet`: u_i ~ Gamma(shape mu_i, scale sigu), mu_i = mu
+## exp(z_i'd),
 ## clipped as the likelihood clips it. E[exp(-u_i); u_i <= q] is
 ## (1 + sigu)^(-mu_i) times a gamma CDF at scale sigu / (1 + sigu).
 .meaneff_ng_shapehet <- function(object, p) {
@@ -284,7 +316,8 @@ meanefficiency <- function(object,
     as.matrix(object$shape_spec$Z) %*% object$shape_spec$delta
   ), -cl), cl))
   if (!is.finite(sc) || sc <= 0 || !all(is.finite(sh)) || any(sh <= 0)) {
-    stop("meanefficiency(): the fitted per-observation parameters of u are not ",
+    stop("meanefficiency(): the fitted per-observation parameters of u are ",
+      "not ",
       "all finite and positive, so its mean efficiency is undefined.",
       call. = FALSE
     )
@@ -327,7 +360,8 @@ meanefficiency <- function(object,
   s <- obs$su
   mu <- obs$mu
   if (!all(is.finite(s)) || any(s <= 0) || !all(is.finite(mu))) {
-    stop("meanefficiency(): the fitted per-observation parameters of u are not ",
+    stop("meanefficiency(): the fitted per-observation parameters of u are ",
+      "not ",
       "all finite and positive, so its mean efficiency is undefined.",
       call. = FALSE
     )
@@ -337,17 +371,30 @@ meanefficiency <- function(object,
   lgap <- function(la, lb) log(-expm1(pmin(la - lb, 0)))
   part <- function(q) {
     if (expo) {
-      return(if (is.infinite(q)) 1 / (1 + s) else -expm1(-q * (1 + s) / s) / (1 + s))
+      return(if (is.infinite(q)) {
+        1 / (1 + s)
+      } else {
+        -expm1(-q * (1 + s) / s) /
+          (1 + s)
+      })
     }
     lb <- stats::pnorm((mu - s^2) / s, log.p = TRUE)
-    la <- if (is.infinite(q)) -Inf else stats::pnorm(-(q - mu + s^2) / s, log.p = TRUE)
+    la <- if (is.infinite(q)) {
+      -Inf
+    } else {
+      stats::pnorm(-(q - mu + s^2) / s,
+        log.p = TRUE
+      )
+    }
     exp(-mu + s^2 / 2 + lb + lgap(la, lb) - stats::pnorm(mu / s, log.p = TRUE))
   }
   cdf <- function(q) {
     if (expo) {
       return(mean(-expm1(-q / s)))
     }
-    mean(-expm1(stats::pnorm(-(q - mu) / s, log.p = TRUE) - stats::pnorm(mu / s, log.p = TRUE)))
+    mean(-expm1(stats::pnorm(-(q - mu) / s, log.p = TRUE) - stats::pnorm(mu / s,
+      log.p = TRUE
+    )))
   }
   te <- mean(part(Inf))
   supra <- vapply(p, function(pr) {
@@ -364,7 +411,14 @@ meanefficiency <- function(object,
   list(
     model = object$model_name,
     distribution = paste0(
-      if (expo) "exponential" else if (any(mu != 0)) "truncated normal" else "half-normal",
+      if (expo) {
+        "exponential"
+      } else if (any(mu !=
+        0)) {
+        "truncated normal"
+      } else {
+        "half-normal"
+      },
       ", observation-specific parameters (sample mixture of ", length(s), ")"
     ),
     parameters = par,

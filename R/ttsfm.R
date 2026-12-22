@@ -51,8 +51,14 @@
 
 
 ## Keep whichever optimizer stage actually attained the lowest objective.
-.tt_best_stage <- function(fn, cands, model_name, verbose = FALSE, optHessian = TRUE) {
-  cands <- Filter(function(z) !is.null(z) && !is.null(z$par) && all(is.finite(z$par)), cands)
+.tt_best_stage <- function(
+  fn, cands, model_name, verbose = FALSE,
+  optHessian = TRUE
+) {
+  cands <- Filter(function(z) {
+    !is.null(z) && !is.null(z$par) &&
+      all(is.finite(z$par))
+  }, cands)
   if (!length(cands)) {
     return(NULL)
   }
@@ -67,13 +73,17 @@
   ## optim() is the stage the chain ends on and the one with an exact Hessian.
   ko <- match("optim", names(cands))
   if (!is.na(ko) && !is.na(vals[[ko]]) && k != ko &&
-    vals[[k]] >= vals[[ko]] - sqrt(.Machine$double.eps) * max(1, abs(vals[[ko]]))) {
+    vals[[k]] >= vals[[ko]] - sqrt(.Machine$double.eps) * max(
+      1,
+      abs(vals[[ko]])
+    )) {
     k <- ko
   }
   if (isTRUE(verbose)) {
     message(sprintf(
       "ttsfm() %s: stage objectives %s; keeping %s.", model_name,
-      paste(sprintf("%s = %.4f", names(cands), vals), collapse = ", "), names(cands)[k]
+      paste(sprintf("%s = %.4f", names(cands), vals), collapse = ", "),
+      names(cands)[k]
     ))
   }
   ## Stages 1 and 2 return their OWN shapes, not optim()'s.
@@ -105,7 +115,10 @@
     ## below is about optim(), which is not what is being reported here.
     convergence = 0L,
     message = sprintf(
-      "the stage-3 optim() result was not the best of the three stages; the %s result is reported",
+      paste0(
+        "the stage-3 optim() result was not the best of the three ",
+        "stages; the %s result is reported"
+      ),
       stage
     ),
     hessian = h
@@ -211,7 +224,14 @@ ttsfm <- function(formula,
   }
   ## Scale the variance-determinant predictor sits on.
   z_link <- match.arg(z_link)
-  .z_sigma <- if (identical(z_link, "sd")) function(eta) exp(eta) else function(eta) sqrt(exp(eta))
+  .z_sigma <- if (identical(
+    z_link,
+    "sd"
+  )) {
+    function(eta) exp(eta)
+  } else {
+    function(eta) sqrt(exp(eta))
+  }
 
   ## HETEROSKEDASTIC NOISE.
   if (!is.null(vhet)) {
@@ -320,7 +340,8 @@ ttsfm <- function(formula,
   ## sigv as exp(p[nr + 1]).
   sigma_v <- log(0.2 * uy)
 
-  DR2 <- data_proc2(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var, x_vars_vec,
+  DR2 <- data_proc2(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var,
+    x_vars_vec,
     halton_num = NA, individual = NA, N, model_name, rand.gtre = NULL,
     fancy_vars_zp = DR1$fancy_vars_zp, data_zp = DR1$data_zp
   )
@@ -368,7 +389,10 @@ ttsfm <- function(formula,
     .n_par <- n_x_vars + ncol(Zv) + length(z_vars) + length(zp_vars)
     if (length(start_val) != .n_par || any(!is.finite(start_val))) {
       stop("ttsfm(): `start_val` must be ", .n_par, " finite numbers in the ",
-        "optimizer's order (frontier, log sigma_v or the Zv. block, the sigma_u ",
+        paste0(
+          "optimizer's order (frontier, log sigma_v or the Zv. block, ",
+          "the sigma_u "
+        ),
         "block, the sigma_w block); it has length ", length(start_val), ".",
         call. = FALSE
       )
@@ -411,9 +435,15 @@ ttsfm <- function(formula,
     }
     if (!is.null(.sm)) warning(.sm$message, call. = FALSE)
 
-    results <- list(t(out), c(opt), End.Time, start_v, model_name, formula, out["par", ], out["st_err", ], out["t-val", ], metrics, call)
+    results <- list(
+      t(out), c(opt), End.Time, start_v, model_name, formula,
+      out["par", ], out["st_err", ], out["t-val", ], metrics, call
+    )
     class(results) <- "sfareg"
-    names(results) <- c("out", "opt", "total_time", "start_v", "model_name", "formula", "coefficients", "std.errors", "t.values", "metrics", "call")
+    names(results) <- c(
+      "out", "opt", "total_time", "start_v", "model_name",
+      "formula", "coefficients", "std.errors", "t.values", "metrics", "call"
+    )
     results$inefdec <- isTRUE(inefdec)
     results$z_link <- z_link
     ## Appended, not rebuilt: re-listing eleven values against eleven names to
@@ -495,7 +525,8 @@ ttsfm <- function(formula,
     Start.Time <- start.time()
 
     fn <- .with_units(fn, .tt_units)
-    Opt <- .tt_optimize(fn, start_v, formula, n_x_vars, n_z_vars, n_zp_vars, n_zv_vars,
+    Opt <- .tt_optimize(fn, start_v, formula, n_x_vars, n_z_vars, n_zp_vars,
+      n_zv_vars,
       maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
       maxit.psoptim = maxit.psoptim, PSopt = PSopt, maxit.optim = maxit.optim,
       optHessian = optHessian, Method = Method, verbose = verbose
@@ -519,7 +550,9 @@ ttsfm <- function(formula,
     out[3, ] <- t_val
 
     ## metrics
-    metrics.ne <- function(p, e = NULL, y = Y, xx = data_i_vars, zu = data_z_vars, zw = data_zp_vars, alphahat = NULL) {
+    metrics.ne <- function(p, e = NULL, y = Y, xx = data_i_vars,
+                           zu = data_z_vars, zw = data_zp_vars,
+                           alphahat = NULL) {
       if (is.null(e)) {
         nr <- ncol(xx) ## Calculate number of regressors in regression
         nzu <- ncol(zu) ## Calculate number of determinants for u component
@@ -570,12 +603,14 @@ ttsfm <- function(formula,
       Eemu.cond <- (lambda / (chi1 * (1 + lambda))) * (pnorm(b2) +
         exp(a1 - a2 - b1 * sig.v + 0.5 * sig.v^2) * pnorm(b1 - sig.v))
 
-      Eewmu.cond <- (exp((1 + sig.u) * (a1 + sig.v^2 / 2 / sig.u)) * pnorm(b1 - sig.v) +
+      Eewmu.cond <- (exp((1 + sig.u) * (a1 + sig.v^2 / 2 / sig.u)) * pnorm(b1 -
+        sig.v) +
         exp((1 - sig.w) * (a2 - sig.v^2 / 2 / sig.w)) *
           pnorm(b2 + sig.v)) / (exp(a1) * pnorm(b1) +
         exp(a2) * pnorm(b2))
 
-      Eeumw.cond <- (exp((1 - sig.u) * (a1 - sig.v^2 / 2 / sig.u)) * pnorm(b1 + sig.v) +
+      Eeumw.cond <- (exp((1 - sig.u) * (a1 - sig.v^2 / 2 / sig.u)) * pnorm(b1 +
+        sig.v) +
         exp((1 + sig.w) * (a2 + sig.v^2 / 2 / sig.w)) *
           pnorm(b2 - sig.v)) / (exp(a1) * pnorm(b1) +
         exp(a2) * pnorm(b2))
@@ -592,8 +627,10 @@ ttsfm <- function(formula,
       M10.ne <- 1 - Eeumw.cond
 
       return(list(
-        M1 = M1.ne, M2 = M2.ne, M5 = M5.ne, M6 = M6.ne, M7 = M7.ne, M10 = M10.ne, Eew.cond = Eew.cond, Eemw.cond = Eemw.cond,
-        Eeu.cond = Eeu.cond, Eemu.cond = Eemu.cond, Eewmu.cond = Eewmu.cond, Eeumw.cond = Eeumw.cond
+        M1 = M1.ne, M2 = M2.ne, M5 = M5.ne, M6 = M6.ne, M7 = M7.ne,
+        M10 = M10.ne, Eew.cond = Eew.cond, Eemw.cond = Eemw.cond,
+        Eeu.cond = Eeu.cond, Eemu.cond = Eemu.cond, Eewmu.cond = Eewmu.cond,
+        Eeumw.cond = Eeumw.cond
       ))
     }
 
@@ -612,7 +649,10 @@ ttsfm <- function(formula,
       nzv <- n_zv_vars ## width of the sigma_v block; 1 unless `vhet` was given
       sigv <- .tt_sigv(p[nr + seq_len(nzv)], clip = TRUE)
       sigu <- .z_sigma(pmin((data_z_vars %*% p[nr + nzv + seq_len(nzu)]), ec))
-      sigw <- .z_sigma(pmin((data_zp_vars %*% p[nr + nzv + nzu + seq_len(nzw)]), ec))
+      sigw <- .z_sigma(pmin(
+        (data_zp_vars %*% p[nr + nzv + nzu + seq_len(nzw)]),
+        ec
+      ))
 
       ## Numerical safety, same rationale as the analogous fix in the TTNE
       ## branch above: theta1/theta2/omega1/omega2 below divide by sigv.
@@ -630,8 +670,14 @@ ttsfm <- function(formula,
       lambda1 <- (theta2 / theta1) * sqrt(1 + theta1^2 + theta2^2)
       lambda2 <- (theta1 / theta2) * sqrt(1 + theta1^2 + theta2^2)
 
-      rho1 <- pmin(pmax(lambda1 / sqrt(1 + lambda1^2), -.TT_RHO_MAX), .TT_RHO_MAX)
-      rho2 <- pmin(pmax(-lambda2 / sqrt(1 + lambda2^2), -.TT_RHO_MAX), .TT_RHO_MAX)
+      rho1 <- pmin(
+        pmax(lambda1 / sqrt(1 + lambda1^2), -.TT_RHO_MAX),
+        .TT_RHO_MAX
+      )
+      rho2 <- pmin(
+        pmax(-lambda2 / sqrt(1 + lambda2^2), -.TT_RHO_MAX),
+        .TT_RHO_MAX
+      )
 
       x1 <- e / omega1
       x2 <- e / omega2
@@ -672,7 +718,8 @@ ttsfm <- function(formula,
     Start.Time <- start.time()
 
     fn <- .with_units(fn, .tt_units)
-    Opt <- .tt_optimize(fn, start_v, formula, n_x_vars, n_z_vars, n_zp_vars, n_zv_vars,
+    Opt <- .tt_optimize(fn, start_v, formula, n_x_vars, n_z_vars, n_zp_vars,
+      n_zv_vars,
       maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
       maxit.psoptim = maxit.psoptim, PSopt = PSopt, maxit.optim = maxit.optim,
       optHessian = optHessian, Method = Method, verbose = verbose
@@ -686,15 +733,34 @@ ttsfm <- function(formula,
     ## deliberately return an earlier stage when the later ones were switched
     ## off, and that is a request, not an accident.
     if (optHessian == TRUE) {
-      .bs <- .tt_best_stage(fn, list(bobyqa = Opt$bob1, psoptim = Opt$opt00, optim = opt),
-        model_name,
-        verbose = verbose, optHessian = optHessian
+      .bs <- .tt_best_stage(fn, list(
+        bobyqa = Opt$bob1, psoptim = Opt$opt00,
+        optim = opt
+      ),
+      model_name,
+      verbose = verbose, optHessian = optHessian
       )
       if (!is.null(.bs) && !identical(.bs$which, "optim")) {
         warning(sprintf(
-          "ttsfm() %s: the final optimizer stage did not attain the best objective: %s reached %.10g against optim()'s %s, so the %s result is returned instead. The TTHN log-likelihood has a nearly flat direction in sigma_v (see ?ttsfm), and a later stage can travel along it without improving.",
+          paste0(
+            "ttsfm() %s: the final optimizer stage did not attain the ",
+            paste0(
+              "best objective: %s reached %.10g against optim()'s %s, ",
+              paste0(
+                "so the %s result is returned instead. The TTHN ",
+                paste0(
+                  "log-likelihood has a nearly flat direction in ",
+                  paste0(
+                    "sigma_v (see ?ttsfm), and a later stage can ",
+                    "travel along it without improving."
+                  )
+                )
+              )
+            )
+          ),
           model_name, .bs$which, .bs$values[[.bs$which]],
-          if ("optim" %in% names(.bs$values) && is.finite(.bs$values[["optim"]])) {
+          if ("optim" %in% names(.bs$values) &&
+            is.finite(.bs$values[["optim"]])) {
             sprintf("%.10g", .bs$values[["optim"]])
           } else {
             "a non-finite value"
@@ -720,7 +786,8 @@ ttsfm <- function(formula,
 
     ## Information-deficiency metrics, generalized to a parameter-vector input
     ## the same way metrics.ne() above is.
-    metrics.hn <- function(p, e = NULL, y = Y, xx = data_i_vars, zu = data_z_vars, zw = data_zp_vars) {
+    metrics.hn <- function(p, e = NULL, y = Y, xx = data_i_vars,
+                           zu = data_z_vars, zw = data_zp_vars) {
       nr <- ncol(xx)
       nzu <- ncol(zu)
       nzw <- ncol(zw)
@@ -775,23 +842,43 @@ ttsfm <- function(formula,
 
       rho.uw <- -sig.w * sig.u / s1 / s2
 
-      Eew.cond <- 2 * (F1i - F2i)^(-1) * exp(0.5 * omega.w^2 + (omega.w / omega1) * ep.hat) *
-        (pnorm(-(ep.hat - sig.w^2) / omega2) - .biv2(-(ep.hat - sig.w^2) / omega2, -(omega.w + (ep.hat / omega1)), rho.uw))
+      Eew.cond <- 2 * (F1i - F2i)^(-1) * exp(0.5 * omega.w^2 + (omega.w /
+        omega1) * ep.hat) *
+        (pnorm(-(ep.hat - sig.w^2) / omega2) - .biv2(-(ep.hat - sig.w^2) /
+          omega2, -(omega.w + (ep.hat / omega1)), rho.uw))
 
-      Eemw.cond <- 2 * (F1i - F2i)^(-1) * exp(0.5 * omega.w^2 - (omega.w / omega1) * ep.hat) *
-        (pnorm(-(ep.hat + sig.w^2) / omega2) - .biv2(-(ep.hat + sig.w^2) / omega2, (omega.w - (ep.hat / omega1)), rho.uw))
+      Eemw.cond <- 2 * (F1i - F2i)^(-1) * exp(0.5 * omega.w^2 - (omega.w /
+        omega1) * ep.hat) *
+        (pnorm(-(ep.hat + sig.w^2) / omega2) - .biv2(-(ep.hat + sig.w^2) /
+          omega2, (omega.w - (ep.hat / omega1)), rho.uw))
 
-      Eeu.cond <- 2 * (F1i - F2i)^(-1) * exp(0.5 * omega.u^2 - (omega.u / omega2) * ep.hat) *
-        (pnorm((ep.hat + sig.u^2) / omega1) - .biv2((ep.hat + sig.u^2) / omega1, ((ep.hat / omega2) - omega.u), rho.uw))
+      Eeu.cond <- 2 * (F1i - F2i)^(-1) * exp(0.5 * omega.u^2 - (omega.u /
+        omega2) * ep.hat) *
+        (pnorm((ep.hat + sig.u^2) / omega1) - .biv2(
+          (ep.hat + sig.u^2) / omega1,
+          ((ep.hat / omega2) - omega.u), rho.uw
+        ))
 
-      Eemu.cond <- 2 * (F1i - F2i)^(-1) * exp(0.5 * omega.u^2 + (omega.u / omega2) * ep.hat) *
-        (pnorm((ep.hat - sig.u^2) / omega1) - .biv2((ep.hat - sig.u^2) / omega1, ((ep.hat / omega2) + omega.u), rho.uw))
+      Eemu.cond <- 2 * (F1i - F2i)^(-1) * exp(0.5 * omega.u^2 + (omega.u /
+        omega2) * ep.hat) *
+        (pnorm((ep.hat - sig.u^2) / omega1) - .biv2(
+          (ep.hat - sig.u^2) / omega1,
+          ((ep.hat / omega2) + omega.u), rho.uw
+        ))
 
-      Eewmu.cond <- exp(((sig.w^2 + sig.u^2) / s^2) * (ep.hat + 0.5 * sig.v^2)) *
-        (.biv2((ep.hat + sig.v^2) / omega1, 0, rho1) - .biv2((ep.hat + sig.v^2) / omega2, 0, rho2)) / Di
+      Eewmu.cond <- exp(((sig.w^2 + sig.u^2) / s^2) * (ep.hat + 0.5 * sig.v^
+        2)) *
+        (.biv2(
+          (ep.hat + sig.v^2) / omega1, 0,
+          rho1
+        ) - .biv2((ep.hat + sig.v^2) / omega2, 0, rho2)) / Di
 
-      Eeumw.cond <- exp(((sig.w^2 + sig.u^2) / s^2) * (0.5 * sig.v^2 - ep.hat)) *
-        (.biv2((ep.hat - sig.v^2) / omega1, 0, rho1) - .biv2((ep.hat - sig.v^2) / omega2, 0, rho2)) / Di
+      Eeumw.cond <- exp(((sig.w^2 + sig.u^2) / s^2) * (0.5 * sig.v^2 -
+        ep.hat)) *
+        (.biv2(
+          (ep.hat - sig.v^2) / omega1, 0,
+          rho1
+        ) - .biv2((ep.hat - sig.v^2) / omega2, 0, rho2)) / Di
 
       M1 <- 1 - Eemw.cond
       M2 <- Eeu.cond - 1
@@ -801,8 +888,10 @@ ttsfm <- function(formula,
       M10 <- 1 - Eeumw.cond
 
       list(
-        M1 = M1, M2 = M2, M5 = M5, M6 = M6, M7 = M7, M10 = M10, Eew.cond = Eew.cond, Eemw.cond = Eemw.cond,
-        Eeu.cond = Eeu.cond, Eemu.cond = Eemu.cond, Eewmu.cond = Eewmu.cond, Eeumw.cond = Eeumw.cond
+        M1 = M1, M2 = M2, M5 = M5, M6 = M6, M7 = M7, M10 = M10,
+        Eew.cond = Eew.cond, Eemw.cond = Eemw.cond,
+        Eeu.cond = Eeu.cond, Eemu.cond = Eemu.cond, Eewmu.cond = Eewmu.cond,
+        Eeumw.cond = Eeumw.cond
       )
     }
 
@@ -844,7 +933,8 @@ ttsfm <- function(formula,
     Start.Time <- start.time()
 
     fn <- .with_units(fn, .tt_units)
-    Opt <- .tt_optimize(fn, start_v, formula, n_x_vars, n_z_vars, n_zp_vars, n_zv_vars,
+    Opt <- .tt_optimize(fn, start_v, formula, n_x_vars, n_z_vars, n_zp_vars,
+      n_zv_vars,
       maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
       maxit.psoptim = maxit.psoptim, PSopt = PSopt, maxit.optim = maxit.optim,
       optHessian = optHessian, Method = Method, verbose = verbose
@@ -868,18 +958,30 @@ ttsfm <- function(formula,
         H_b <- opt$hessian[1:n_x_vars, 1:n_x_vars, drop = FALSE]
         df_res <- length(as.numeric(Y)) - n_x_vars
         s2 <- if (df_res > 0) as.numeric(opt$value) / df_res else NA_real_
-        st_err[1:n_x_vars] <- tryCatch(suppressWarnings(sqrt(diag(2 * s2 * solve(H_b)))),
+        st_err[1:n_x_vars] <- tryCatch(
+          suppressWarnings(sqrt(diag(2 * s2 *
+            solve(H_b)))),
           error = function(e) rep(NA_real_, n_x_vars)
         )
       }
     }
 
     if (any(is.finite(opt$par[nls_unident]))) {
-      warning("ttsfm(model_name = \"TTNLS\"): nonlinear least squares identifies the ",
-        "frontier slopes and the composite (intercept + sigma_w - sigma_u) only. ",
+      warning("ttsfm(model_name = \"TTNLS\"): nonlinear least squares ",
+        "identifies the ",
+        paste0(
+          "frontier slopes and the composite (intercept + sigma_w - ",
+          "sigma_u) only. "
+        ),
         "sigma_v, sigma_u and sigma_w are not separately identified by the ",
-        "sum-of-squares objective and are returned as NA; the reported intercept ",
-        "absorbs sigma_w - sigma_u. Use model_name = \"TTNE\" or \"TTHN\" if the ",
+        paste0(
+          "sum-of-squares objective and are returned as NA; the ",
+          "reported intercept "
+        ),
+        paste0(
+          "absorbs sigma_w - sigma_u. Use model_name = \"TTNE\" or ",
+          "\"TTHN\" if the "
+        ),
         "individual scales are needed.",
         call. = FALSE
       )
@@ -917,11 +1019,19 @@ ttsfm <- function(formula,
       )
     }
 
-    metric.nls.res <- tryCatch(metrics.nls(p = opt$par), error = function(e) NULL)
+    metric.nls.res <- tryCatch(metrics.nls(p = opt$par),
+      error = function(e) NULL
+    )
 
-    results <- list(t(out), c(opt), End.Time, start_v, model_name, formula, out["par", ], out["st_err", ], out["t-val", ], metric.nls.res, call)
+    results <- list(
+      t(out), c(opt), End.Time, start_v, model_name, formula,
+      out["par", ], out["st_err", ], out["t-val", ], metric.nls.res, call
+    )
     class(results) <- "sfareg"
-    names(results) <- c("out", "opt", "total_time", "start_v", "model_name", "formula", "coefficients", "std.errors", "t.values", "metrics", "call")
+    names(results) <- c(
+      "out", "opt", "total_time", "start_v", "model_name",
+      "formula", "coefficients", "std.errors", "t.values", "metrics", "call"
+    )
     results$inefdec <- isTRUE(inefdec)
     results$z_link <- z_link
     results$nobs <- length(as.numeric(Y))
@@ -929,15 +1039,20 @@ ttsfm <- function(formula,
     return(.sfa_keep_data(results, data_supplied))
   } else {
     stop(paste0(
-      "model_name '", model_name, "' is a recognized choice for ttsfm() but has no implementation branch. ",
+      "model_name '", model_name, "' is a recognized choice for ttsfm() but ",
+      "has no implementation branch. ",
       "Valid, implemented options are: 'TTNE', 'TTHN', 'TTNLS'."
     ), call. = FALSE)
   }
 }
 
 ## The three optimizer stages of every ttsfm() model. Each slot outside the
-## sigma_v block takes the window [min(those slots) - differ, start_v[j] + differ].
-.tt_optimize <- function(fn, start_v, formula, n_x_vars, n_z_vars, n_zp_vars, n_zv_vars, ...) {
+## sigma_v block takes the window [min(those slots) - differ, start_v[j] +
+## differ].
+.tt_optimize <- function(
+  fn, start_v, formula, n_x_vars, n_z_vars, n_zp_vars,
+  n_zv_vars, ...
+) {
   prep <- list(n_x_vars = n_x_vars, n_z_vars = n_z_vars, n_zp_vars = n_zp_vars)
   iv <- n_x_vars + seq_len(n_zv_vars)
   .sfa_staged_optimize(fn, start_v, lower = function(s, differ) {
@@ -945,7 +1060,9 @@ ttsfm <- function(formula,
     base <- .generate_sfa_bounds(formula, prep,
       inf_sub = if (is.null(differ)) -Inf else min(s[-iv]) - differ
     )[-c(1:2)]
-    append(base, if (is.null(differ)) rep(-Inf, n_zv_vars) else s[iv] - differ, after = n_x_vars)
+    append(base, if (is.null(differ)) rep(-Inf, n_zv_vars) else s[iv] - differ,
+      after = n_x_vars
+    )
   }, ...)
 }
 
@@ -954,13 +1071,32 @@ ttsfm <- function(formula,
 ## discontinuity having improved the objective.
 .tt_warn_convergence <- function(opt, optHessian, model_name, fn = NULL) {
   if (optHessian == TRUE && !is.null(opt$convergence) && opt$convergence != 0) {
-    ## Codes 51/52 vary by platform at one optimum (#190): skip a stationary one.
+    ## Codes 51/52 vary by platform at one optimum (#190): skip a stationary
+    ## one.
     if (opt$convergence %in% c(51L, 52L) && !is.null(fn) &&
       isTRUE(.tt_stationary(fn, opt$par, opt$hessian, opt$value))) {
       return(invisible(FALSE))
     }
     warning(sprintf(
-      "ttsfm() %s: the final optimizer stage returned a non-zero convergence code (optim() message: \"%s\"). L-BFGS-B reports this whenever its line search meets a discontinuity, usually having improved the objective, so the estimates below are reported rather than discarded. Check them, and consider a different formula, starting values or seed.",
+      paste0(
+        "ttsfm() %s: the final optimizer stage returned a non-zero ",
+        paste0(
+          "convergence code (optim() message: \"%s\"). L-BFGS-B ",
+          paste0(
+            "reports this whenever its line search meets a ",
+            paste0(
+              "discontinuity, usually having improved the objective, ",
+              paste0(
+                "so the estimates below are reported rather than ",
+                paste0(
+                  "discarded. Check them, and consider a different ",
+                  "formula, starting values or seed."
+                )
+              )
+            )
+          )
+        )
+      ),
       model_name, if (!is.null(opt$message)) opt$message else "unknown"
     ), call. = FALSE)
   }

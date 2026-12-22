@@ -87,8 +87,11 @@ test_that("GB2 nests the distributions the paper says it nests", {
     expect_equal(e4 / e6, 100, tolerance = 0.05, info = nm)
   }
   ## The half-Student t is EXACT, not a limit: tau = 1, psi = 2, nu = df.
-  expect_equal(ld(u, s, 4, 2, 1), log(2) + dt(u / s, df = 4, log = TRUE) - log(s),
-    tolerance = 1e-12
+  expect_equal(ld(u, s, 4, 2, 1), log(2) + dt(u / s,
+    df = 4,
+    log = TRUE
+  ) - log(s),
+  tolerance = 1e-12
   )
 
   ## The Lomax is EXACT too, and was missing from the table until gap M2.

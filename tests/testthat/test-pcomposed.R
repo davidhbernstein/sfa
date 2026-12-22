@@ -178,12 +178,18 @@ test_that("the refusals name what is wrong", {
 
 test_that("pcomposed() and pcomposed_model() return NA for NA quantiles", {
   expect_identical(is.na(pcomposed(c(NA, 0, NaN), 1, 1)), c(TRUE, FALSE, TRUE))
-  expect_true(is.na(pcomposed(NA_real_, 1, 1, method = "simulate", R = 1e4, seed = 1)))
+  expect_true(is.na(pcomposed(NA_real_, 1, 1,
+    method = "simulate", R = 1e4,
+    seed = 1
+  )))
   expect_identical(
     is.na(pcomposed_model(c(NA, 0, NaN), "NE", c(sigv = 1, sigu = 1))),
     c(TRUE, FALSE, TRUE)
   )
-  expect_true(is.na(pcomposed_model(NA_real_, "THT", c(sigu = 1, sigv = 1, a = 5))))
+  expect_true(is.na(pcomposed_model(NA_real_, "THT", c(
+    sigu = 1, sigv = 1,
+    a = 5
+  ))))
 })
 
 test_that("pcomposed() is accurate when sigma_v << sigma_u (large lambda)", {
@@ -205,7 +211,9 @@ test_that("pcomposed() is accurate when sigma_v << sigma_u (large lambda)", {
   for (lam in c(10, 30, 100)) {
     for (q in c(-8, -3, -1)) {
       ref <- ex(q, 1, 1 / lam)
-      expect_equal(pcomposed(q, 1, 1 / lam, log.p = TRUE), ref, tolerance = 1e-9)
+      expect_equal(pcomposed(q, 1, 1 / lam, log.p = TRUE), ref,
+        tolerance = 1e-9
+      )
       ## Cost is the mirror image.
       expect_equal(pcomposed(-q, 1, 1 / lam,
         inefdec = FALSE,
@@ -223,12 +231,17 @@ test_that("pcomposed() is accurate when sigma_v << sigma_u (large lambda)", {
         integrate(function(x) dcomposed(x, 1, sv), q + 1, Inf,
           rel.tol = 1e-12
         )$value
-      expect_equal(pcomposed(q, 1, sv, lower.tail = FALSE), ref, tolerance = 1e-8)
+      expect_equal(pcomposed(q, 1, sv, lower.tail = FALSE), ref,
+        tolerance = 1e-8
+      )
     }
   }
 })
 
-test_that("pcomposed_model() is accurate when the noise is much narrower than u", {
+test_that(paste0(
+  "pcomposed_model() is accurate when the noise is much ",
+  "narrower than u"
+), {
   ## Reference: E_u[Phi((q + u) / sv)] by integrate() split at the step u = -q.
   ref <- function(q, ldens, sv) {
     f <- function(u) exp(ldens(u) + pnorm((q + u) / sv, log.p = TRUE))

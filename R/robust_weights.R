@@ -5,7 +5,8 @@ density_weights <- function(object, sigma_v = NULL, sigma_u = NULL, c = NULL,
   if (is.numeric(object)) {
     e <- object
     if (is.null(sigma_v) || is.null(sigma_u) || is.null(c)) {
-      stop("When 'object' is a residual vector, sigma_v, sigma_u and c are required.",
+      stop("When 'object' is a residual vector, sigma_v, sigma_u and c are ",
+        "required.",
         call. = FALSE
       )
     }

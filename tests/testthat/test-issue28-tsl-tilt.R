@@ -53,7 +53,9 @@ test_that("the stable TSL tilts match the naive form at ordinary values", {
     A <- sig_v^2 / (2 * sig_u^2) + eps / sig_u
     B <- (1 + lam)^2 * sig_v^2 / (2 * sig_u^2) + eps * (1 + lam) / sig_u
     l1 <- log(2) + A + stats::pnorm(-sig_v / sig_u - eps / sig_v, log.p = TRUE)
-    l2 <- B + stats::pnorm(-sig_v * (1 + lam) / sig_u - eps / sig_v, log.p = TRUE)
+    l2 <- B + stats::pnorm(-sig_v * (1 + lam) / sig_u - eps / sig_v,
+      log.p = TRUE
+    )
     c(l1, l2)
   }
   stable <- function(eps, sig_v, sig_u, lam) {

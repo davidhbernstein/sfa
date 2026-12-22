@@ -58,7 +58,10 @@ test_that("both tests hold their nominal size on symmetric residuals", {
       pa[i] <- skewness_test(e, "agostino", alternative = "less")$p.value
       pc[i] <- skewness_test(e, "coelli", alternative = "less")$p.value
     }
-    expect_lt(abs(mean(pa < 0.05) - 0.05), 0.03, label = paste("agostino n =", nn))
+    expect_lt(abs(mean(pa < 0.05) - 0.05), 0.03, label = paste(
+      "agostino n =",
+      nn
+    ))
     ## Coelli is allowed to be conservative but not anti-conservative.
     expect_lt(mean(pc < 0.05), 0.09)
   }
@@ -103,7 +106,10 @@ test_that("it refuses what it cannot compute", {
   expect_error(skewness_test(rep(1, 50)), "zero variance")
 })
 
-test_that("test = \"robust\" equals the normal-theory test under normal noise", {
+test_that(paste0(
+  "test = \"robust\" equals the normal-theory test under ",
+  "normal noise"
+), {
   ## The influence-function variance estimates 6 m2^3 when the noise is normal,
   ## so on a large normal sample the two statistics are close.
   set.seed(11)
@@ -153,7 +159,10 @@ test_that("test = \"robust\" on a fit uses the fit's regressors", {
   expect_identical(r$wrong_skew, f$wrong_skew)
 })
 
-test_that("test = \"robust\" holds its size under heavy-tailed and heteroskedastic noise", {
+test_that(paste0(
+  "test = \"robust\" holds its size under heavy-tailed and ",
+  "heteroskedastic noise"
+), {
   skip_on_cran()
   ## The normal-theory tests over-reject here (about 0.25 under Laplace noise
   ## and 0.3 under heteroskedastic noise at n = 400, measured); the robust one

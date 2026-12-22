@@ -56,15 +56,21 @@
 
 lr_test <- function(fit0, fit1, boundary, level = 0.05) {
   if (inherits(fit0, "lm") && inherits(fit1, "sfareg")) {
-    stop("lr_test(): `fit0` is an OLS fit. To test for no inefficiency against ",
-      "OLS, use inefficiency_test(fit1), which takes the restricted model from ",
+    stop("lr_test(): `fit0` is an OLS fit. To test for no inefficiency ",
+      "against ",
+      paste0(
+        "OLS, use inefficiency_test(fit1), which takes the restricted ",
+        "model from "
+      ),
       "the OLS residuals the fit stores and handles the boundary for ",
       "\"NHN\" and \"NTN\".",
       call. = FALSE
     )
   }
   if (!inherits(fit0, "sfareg") || !inherits(fit1, "sfareg")) {
-    stop("lr_test(): `fit0` and `fit1` must both be \"sfareg\" fits.", call. = FALSE)
+    stop("lr_test(): `fit0` and `fit1` must both be \"sfareg\" fits.",
+      call. = FALSE
+    )
   }
   if (missing(boundary)) {
     stop("lr_test(): give `boundary`, the number of restrictions that put a ",
@@ -87,7 +93,10 @@ lr_test <- function(fit0, fit1, boundary, level = 0.05) {
     stop("lr_test(): the fits have ", nc0, " and ", nc1, " latent classes. ",
       "Dropping a class is not a regular restriction: the dropped class's ",
       "parameters are not identified under the null, so neither a chi-square ",
-      "nor a chi-bar-square gives the null distribution. Compare the fits with ",
+      paste0(
+        "nor a chi-bar-square gives the null distribution. Compare the ",
+        "fits with "
+      ),
       "BIC() instead.",
       call. = FALSE
     )
@@ -172,7 +181,10 @@ lr_test <- function(fit0, fit1, boundary, level = 0.05) {
   } else {
     p_bounds <- c(.chi_bar_half_p(LR, q - k), .chi_bar_half_p(LR, q - 1L))
     p <- p_bounds[2L]
-    crit <- c(.chi_bar_half_crit(level, q - k), .chi_bar_half_crit(level, q - 1L))
+    crit <- c(.chi_bar_half_crit(level, q - k), .chi_bar_half_crit(
+      level,
+      q - 1L
+    ))
     null <- paste0(
       "chi-bar-square, ", k, " of ", q,
       " restrictions on the boundary (Kodde and Palm bounds)"
@@ -199,7 +211,10 @@ lr_test <- function(fit0, fit1, boundary, level = 0.05) {
     parameter = c(df = q, boundary = k),
     p.value = p,
     method = method,
-    data.name = paste(deparse1(substitute(fit0)), "against", deparse1(substitute(fit1))),
+    data.name = paste(
+      deparse1(substitute(fit0)), "against",
+      deparse1(substitute(fit1))
+    ),
     null.distribution = null,
     p.value.bounds = p_bounds,
     critical = crit,

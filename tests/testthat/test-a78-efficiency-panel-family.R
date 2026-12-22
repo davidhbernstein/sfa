@@ -44,7 +44,10 @@ test_that("the earlier slots still win, so nothing already working moves", {
   )
 })
 
-test_that("a fit with no persistent component refuses instead of substituting", {
+test_that(paste0(
+  "a fit with no persistent component refuses instead of ",
+  "substituting"
+), {
   ## The whole point: falling back to the transient score here would be gap
   ## A9's component mix-up arriving through a different door.
   f <- fake_fit(U = c(0.8, 0.6), model_name = "TRE")
@@ -66,7 +69,9 @@ test_that("the refusal names a type the fit can actually answer", {
   f <- fake_fit(U = c(0.8, 0.6), H = 0.7)
   ## No message either: a call that is about to error should not also advise.
   expect_silent(try(efficiency(f, type = "jlms"), silent = TRUE))
-  e <- tryCatch(efficiency(f, type = "jlms"), error = function(z) conditionMessage(z))
+  e <- tryCatch(efficiency(f, type = "jlms"),
+    error = function(z) conditionMessage(z)
+  )
   expect_match(e, "can answer type = \"bc\"", fixed = TRUE)
   expect_false(grepl("use type = \"jlms\"", e, fixed = TRUE))
 
@@ -93,7 +98,10 @@ test_that("a per-firm score refuses the level scale rather than recycling", {
   )
 })
 
-test_that("the two-efficiency message fires only when the caller did not choose", {
+test_that(paste0(
+  "the two-efficiency message fires only when the caller did ",
+  "not choose"
+), {
   f <- fake_fit(U = c(0.8, 0.6), H = 0.7)
   expect_message(efficiency(f), "reports two efficiencies")
   expect_silent(efficiency(f, component = "transient"))
@@ -142,7 +150,11 @@ test_that("on a real GTRE fit, efficiency() and predict() finally agree", {
 })
 
 test_that("efficiency(component = \"persistent\") is never ignored", {
-  fk <- function(...) structure(list(model_name = "GTRE", ...), class = "sfareg")
+  fk <- function(...) {
+    structure(list(model_name = "GTRE", ...),
+      class = "sfareg"
+    )
+  }
   f <- fk(U = c(0.8, 0.6), H = 0.7, u_hat = c(0.2, 0.5))
   expect_equal(efficiency(f, component = "persistent"), 0.7)
   expect_error(

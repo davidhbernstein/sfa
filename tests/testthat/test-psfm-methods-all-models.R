@@ -48,7 +48,10 @@ test_that("each quick panel model answers every method in both orientations", {
   }
 })
 
-test_that("the moment-based GTRE estimators refuse an efficiency prediction by name", {
+test_that(paste0(
+  "the moment-based GTRE estimators refuse an efficiency ",
+  "prediction by name"
+), {
   skip_on_cran()
   d <- .pa_data()
   for (m in c("GTRE_SEQ1", "GTRE_SEQ2")) {

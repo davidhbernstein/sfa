@@ -152,7 +152,10 @@ test_that("a non-zero convergence code is surfaced rather than swallowed", {
   expect_match(out, "not a converged optimum")
 })
 
-test_that("a non-zero code with a clean gradient is called benign, not a failure", {
+test_that(paste0(
+  "a non-zero code with a clean gradient is called benign, ",
+  "not a failure"
+), {
   skip_on_cran()
   ## Measured behaviour, not a guess: L-BFGS-B routinely returns code 52 from
   ## the final polish stage because the staged minimizer already converged and
@@ -162,7 +165,12 @@ test_that("a non-zero code with a clean gradient is called benign, not a failure
     data = diag_data(150), keep_objective = TRUE
   ))
   d <- sfa_diagnostics(f)
-  if (identical(as.integer(d$convergence$code), 0L)) skip("this draw converged cleanly")
+  if (identical(as.integer(d$convergence$code), 0L)) {
+    skip(paste0(
+      "this draw ",
+      "converged cleanly"
+    ))
+  }
   expect_lt(d$gradient$max_rel, 1e-3)
   expect_true(d$hessian$pos_def)
   expect_true(isTRUE(d$convergence$benign_nonzero))
@@ -306,31 +314,49 @@ test_that("rescaling a regressor does not raise the relative gradient", {
     N = 300, rand = 7, sig_u = 0.5, sig_v = 0.2, cons = 5,
     beta1 = 1.5, beta2 = 2, a = 5, mu = 0.1
   )
-  f1 <- sfm(y_pcs_tn ~ x1 + x2, model_name = "NTN", data = d, keep_objective = TRUE)
+  f1 <- sfm(y_pcs_tn ~ x1 + x2,
+    model_name = "NTN", data = d,
+    keep_objective = TRUE
+  )
   d$x1 <- d$x1 * 1000
-  f2 <- sfm(y_pcs_tn ~ x1 + x2, model_name = "NTN", data = d, keep_objective = TRUE)
+  f2 <- sfm(y_pcs_tn ~ x1 + x2,
+    model_name = "NTN", data = d,
+    keep_objective = TRUE
+  )
   g1 <- sfa_diagnostics(f1)$gradient$max_rel
   g2 <- sfa_diagnostics(f2)
-  ## Was 0.00104 with the unit floor of 1, and a "large for a converged optimum" flag.
+  ## Was 0.00104 with the unit floor of 1, and a "large for a converged optimum"
+  ## flag.
   expect_lt(g2$gradient$max_rel, 1e-4)
   expect_false(any(grepl("relative gradient", g2$flags)))
   expect_lt(g1, 1e-4)
 })
 
-test_that("the condition number and flattest direction do not move with units", {
+test_that(paste0(
+  "the condition number and flattest direction do not move ",
+  "with units"
+), {
   skip_on_cran()
   d <- data_gen_cs(
     N = 500, rand = 1, sig_u = 0.5, sig_v = 0.2, cons = 5,
     beta1 = 1.5, beta2 = 2, a = 5, mu = 0.1
   )
-  a <- sfa_diagnostics(sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d))$hessian
+  a <- sfa_diagnostics(sfm(y_pcs ~ x1 + x2,
+    model_name = "NHN",
+    data = d
+  ))$hessian
   d$x1 <- d$x1 * 1000
-  b <- sfa_diagnostics(sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d))$hessian
-  ## The raw number reads about 2e9 here, beyond any flag; the unit-diagonal one is below 1e4.
+  b <- sfa_diagnostics(sfm(y_pcs ~ x1 + x2,
+    model_name = "NHN",
+    data = d
+  ))$hessian
+  ## The raw number reads about 2e9 here, beyond any flag; the unit-diagonal one
+  ## is below 1e4.
   expect_gt(b$condition_raw, 1e8)
   expect_equal(b$condition, a$condition, tolerance = 1e-3)
   expect_lt(b$condition, 1e4)
-  expect_equal(abs(b$flat_direction[names(a$flat_direction)]), abs(a$flat_direction),
+  expect_equal(abs(b$flat_direction[names(a$flat_direction)]),
+    abs(a$flat_direction),
     tolerance = 1e-3
   )
   expect_identical(b$pos_def, a$pos_def)
@@ -344,13 +370,18 @@ test_that("the unit-diagonal condition still sees a near-duplicate regressor", {
   )
   set.seed(9)
   d$x3 <- d$x1 + 1e-4 * rnorm(nrow(d))
-  g <- sfa_diagnostics(suppressWarnings(sfm(y_pcs ~ x1 + x2 + x3, model_name = "NHN", data = d)))
+  g <- sfa_diagnostics(suppressWarnings(sfm(y_pcs ~ x1 + x2 + x3,
+    model_name = "NHN", data = d
+  )))
   expect_gt(g$hessian$condition, 1e8)
   expect_true(any(grepl("condition number", g$flags)))
   expect_setequal(names(g$hessian$flat_direction)[1:2], c("x1", "x3"))
 })
 
-test_that("the condition flag fires at a 0.995-correlated regressor and not on an ordinary fit", {
+test_that(paste0(
+  "the condition flag fires at a 0.995-correlated regressor ",
+  "and not on an ordinary fit"
+), {
   skip_on_cran()
   d <- data_gen_cs(
     N = 500, rand = 1, sig_u = 0.5, sig_v = 0.2, cons = 5,
@@ -360,7 +391,9 @@ test_that("the condition flag fires at a 0.995-correlated regressor and not on a
   expect_false(any(grepl("condition number", a$flags)))
   set.seed(9)
   d$x3 <- d$x1 + 0.1 * sd(d$x1) * rnorm(nrow(d))
-  g <- sfa_diagnostics(suppressWarnings(sfm(y_pcs ~ x1 + x2 + x3, model_name = "NHN", data = d)))
+  g <- sfa_diagnostics(suppressWarnings(sfm(y_pcs ~ x1 + x2 + x3,
+    model_name = "NHN", data = d
+  )))
   expect_gt(g$hessian$condition, 1e4)
   expect_true(any(grepl("condition number", g$flags)))
 })

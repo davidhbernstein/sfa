@@ -6,7 +6,10 @@
 ## Colombi, Martini and Vittadini (2011, sec. 3.2) both recommend seeding the
 ## FIML search from the two-step moment estimates for exactly this reason.
 
-test_that(".gtre_two_step reproduces the inline algebra GTRE_SEQ2 used to carry", {
+test_that(paste0(
+  ".gtre_two_step reproduces the inline algebra GTRE_SEQ2 ",
+  "used to carry"
+), {
   ## The moment inversion was lifted out of psfm()'s GTRE_SEQ2 branch verbatim.
   ## This pins the refactor: same numbers, to machine precision.
   set.seed(4)
@@ -20,11 +23,12 @@ test_that(".gtre_two_step reproduces the inline algebra GTRE_SEQ2 used to carry"
   alp_2m <- mean(alp^2)
   alp_3m <- min(0, mean(alp^3))
   want <- list(
-    gamma_uv   = min(1, 1 / (eps_2m * (k * eps_3m)^(-2 / 3) + (2 / pi))),
+    gamma_uv = min(1, 1 / (eps_2m * (k * eps_3m)^(-2 / 3) + (2 / pi))),
     sigmaSq_uv = eps_2m + (2 / pi) * (k * eps_3m)^(2 / 3),
-    gamma_hr   = min(1, 1 / (alp_2m * (k * alp_3m)^(-2 / 3) + (2 / pi))),
+    gamma_hr = min(1, 1 / (alp_2m * (k * alp_3m)^(-2 / 3) + (2 / pi))),
     sigmaSq_hr = alp_2m + (2 / pi) * (k * alp_3m)^(2 / 3),
-    beta_0     = b0 + sqrt(2 / pi) * (k * eps_3m)^(1 / 3) + sqrt(2 / pi) * (k * alp_3m)^(1 / 3)
+    beta_0 = b0 + sqrt(2 / pi) * (k * eps_3m)^(1 / 3) + sqrt(2 / pi) * (k *
+      alp_3m)^(1 / 3)
   )
 
   got <- sfa:::.gtre_two_step(eps, alp, b0)
@@ -56,14 +60,20 @@ test_that("the two-step split recovers the variance components it was given", {
   expect_equal(sqrt(ts$sigmaSq_hr * (1 - ts$gamma_hr)), sr, tolerance = 0.15)
 })
 
-test_that("wrong-skew samples are truncated rather than producing complex values", {
+test_that(paste0(
+  "wrong-skew samples are truncated rather than producing ",
+  "complex values"
+), {
   ## m3 is truncated at 0 because a positively skewed sample carries no
   ## inefficiency signal, and (k*m3)^(1/3) with k < 0 would otherwise go
   ## complex. Feed it a deliberately wrong-skew sample.
   set.seed(5)
   z <- abs(stats::rnorm(500)) ## positive skew
   ts <- sfa:::.gtre_two_step(z, z, 0)
-  expect_true(all(vapply(ts, function(v) is.finite(v) && !is.complex(v), logical(1))))
+  expect_true(all(vapply(
+    ts, function(v) is.finite(v) && !is.complex(v),
+    logical(1)
+  )))
   expect_equal(ts$beta_0, 0) ## both shifts vanish
 })
 
@@ -123,7 +133,10 @@ gtre_interior_panel <- function(rand) {
   ))
 }
 
-test_that("GTRE_FML checks stationarity and polishes a point short of the maximum", {
+test_that(paste0(
+  "GTRE_FML checks stationarity and polishes a point short ",
+  "of the maximum"
+), {
   ## L-BFGS-B stopped 0.0046 short on USUtilities under Windows R 4.6.1, but
   ## not under macOS R 4.5.2, so the reported estimates depended on the machine.
   skip_on_cran()
@@ -174,7 +187,8 @@ test_that("GTRE by fiml fits with optHessian = FALSE", {
   for (ps in c(FALSE, TRUE)) {
     f <- suppressWarnings(psfm(y_gtre ~ x1 + x2,
       model_name = "GTRE", estimator = "fiml",
-      data = d, individual = "name", optHessian = FALSE, PSopt = ps, maxit.psoptim = 5
+      data = d, individual = "name", optHessian = FALSE, PSopt = ps,
+      maxit.psoptim = 5
     ))
     expect_true(all(is.finite(f$coefficients)))
     expect_true(all(is.na(f$std.errors)))
@@ -190,9 +204,15 @@ test_that("GTRE_FML respects a frontier without an intercept (B10)", {
     model_name = "GTRE", estimator = "fiml",
     data = d, individual = "name", keep_objective = TRUE
   ))
-  expect_identical(rownames(g$out), c("x1", "x2", "sigr", "sigv", "sigh", "sigu"))
+  expect_identical(rownames(g$out), c(
+    "x1", "x2", "sigr", "sigv", "sigh",
+    "sigu"
+  ))
   expect_equal(-g$objective(g$opt$par), as.numeric(logLik(g)))
-  expect_equal(unname(fitted(g)), unname(as.numeric(as.matrix(d[, c("x1", "x2")]) %*% g$out[1:2, 1])))
+  expect_equal(unname(fitted(g)), unname(as.numeric(as.matrix(d[, c(
+    "x1",
+    "x2"
+  )]) %*% g$out[1:2, 1])))
   ## The cost mirror still holds without the intercept.
   d$ny <- -d$y0
   gc <- suppressWarnings(psfm(ny ~ x1 + x2 - 1,

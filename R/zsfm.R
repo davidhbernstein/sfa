@@ -87,7 +87,10 @@ zsfm <- function(formula,
   }
 
 
-  Start_Cs <- start_cs(formula_x, data_orig, x_vars_vec, intercept, model_name, n_x_vars, start_val, n_z_vars, z_vars)
+  Start_Cs <- start_cs(
+    formula_x, data_orig, x_vars_vec, intercept, model_name,
+    n_x_vars, start_val, n_z_vars, z_vars
+  )
 
   beta_0 <- Start_Cs$beta_0
   beta_0_st <- Start_Cs$beta_0_st
@@ -110,7 +113,10 @@ zsfm <- function(formula,
   start_v_ntn <- Start_Cs$start_v_ntn
   start_v_t <- Start_Cs$start_v_t
 
-  DR2 <- data_proc2(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var, x_vars_vec, halton_num = NA, individual = NA, N, model_name, rand.gtre = NULL)
+  DR2 <- data_proc2(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var,
+    x_vars_vec,
+    halton_num = NA, individual = NA, N, model_name, rand.gtre = NULL
+  )
 
   data <- DR2$data
   Y <- DR2$Y
@@ -197,13 +203,16 @@ zsfm <- function(formula,
         sig <- sqrt(sigsq)
 
         f1 <- -0.5 * log(2 * pi * sigvsq) - (0.5 / sigvsq) * eps^2
-        f2 <- log(2 / sig) + dnorm(-eps / sig, log = TRUE) + pnorm(-eps * lambda / sig, log.p = TRUE)
+        f2 <- log(2 / sig) + dnorm(-eps / sig,
+          log = TRUE
+        ) + pnorm(-eps * lambda / sig, log.p = TRUE)
         ## Mixed on the LOG scale.
         like <- .log_add2(log(prob) + f1, log1p(-prob) + f2)
       }
 
       if (model_name == "ZISF_Z") {
-        gamma <- x[(nzv + 1L + n_x_vars) + seq_len(n_z_vars)] ## lets put gammas last
+        ## lets put gammas last
+        gamma <- x[(nzv + 1L + n_x_vars) + seq_len(n_z_vars)]
 
         ## plogis(), not exp(eta)/(1+exp(eta)): the explicit form overflows to
         ## Inf/Inf = NaN once eta passes ~710.
@@ -227,7 +236,9 @@ zsfm <- function(formula,
         sig <- sqrt(sigsq)
 
         f1 <- -0.5 * log(2 * pi * sigvsq) - (0.5 / sigvsq) * eps^2
-        f2 <- log(2 / sig) + dnorm(-eps / sig, log = TRUE) + pnorm(-eps * lambda / sig, log.p = TRUE)
+        f2 <- log(2 / sig) + dnorm(-eps / sig,
+          log = TRUE
+        ) + pnorm(-eps * lambda / sig, log.p = TRUE)
         like <- .log_add2(log(prob) + f1, log1p(-prob) + f2)
       }
 
@@ -239,7 +250,8 @@ zsfm <- function(formula,
       ## per observation, so anything still non-finite is floored here rather
       ## than dropped the way the summed branch drops it.
       if (isTRUE(per_obs)) {
-        like[!is.finite(like)] <- -.SFA_CONSTANTS$NONFINITE_PENALTY / length(like)
+        like[!is.finite(like)] <- -.SFA_CONSTANTS$NONFINITE_PENALTY /
+          length(like)
         return(like)
       }
 
@@ -253,7 +265,12 @@ zsfm <- function(formula,
 
     ## Multi-start over the mixing parameter, for the same reason NG has one.
     if (identical(model_name, "ZISF") && isFALSE(is.numeric(start_val))) {
-      .zi_cand <- lapply(c(0.1, 0.3, 0.7, 1.5), function(g) replace(start_v, 1L, g))
+      .zi_cand <- lapply(c(0.1, 0.3, 0.7, 1.5), function(g) {
+        replace(
+          start_v, 1L,
+          g
+        )
+      })
       .zi_cand <- c(list(start_v), .zi_cand)
       .zi_obj <- vapply(.zi_cand, function(z) {
         tryCatch(
@@ -276,7 +293,10 @@ zsfm <- function(formula,
         ))
         .zi_fits <- Filter(function(o) is.finite(o$value), .zi_fits)
         if (length(.zi_fits)) {
-          start_v <- .zi_fits[[which.min(vapply(.zi_fits, function(o) o$value, numeric(1)))]]$par
+          start_v <- .zi_fits[[which.min(vapply(
+            .zi_fits, function(o) o$value,
+            numeric(1)
+          ))]]$par
         }
       }
     }
@@ -311,12 +331,19 @@ zsfm <- function(formula,
         ))
         .zz_fits <- Filter(function(o) is.finite(o$value), .zz_fits)
         if (length(.zz_fits)) {
-          start_v <- .zz_fits[[which.min(vapply(.zz_fits, function(o) o$value, numeric(1)))]]$par
+          start_v <- .zz_fits[[which.min(vapply(
+            .zz_fits, function(o) o$value,
+            numeric(1)
+          ))]]$par
         }
       }
     }
 
-    Opt.Bobyqa <- opt.bobyqa(fn = like.fn, start_v = start_v, lower.bobyqa = lower_bob, maxit.bobyqa = maxit.bobyqa, bob.TF = TRUE, verbose = verbose)
+    Opt.Bobyqa <- opt.bobyqa(
+      fn = like.fn, start_v = start_v,
+      lower.bobyqa = lower_bob, maxit.bobyqa = maxit.bobyqa, bob.TF = TRUE,
+      verbose = verbose
+    )
     start_v <- Opt.Bobyqa$start_v
     start_feval <- Opt.Bobyqa$start_feval
     bob1 <- Opt.Bobyqa$bob1
@@ -339,8 +366,10 @@ zsfm <- function(formula,
     }
 
     Opt.Psoptim <- opt.psoptim(
-      fn = like.fn, start_v, lower.psoptim = Lower.Start$lower1, rand.psoptim = rand.psoptim,
-      upper.psoptim = Lower.Start$upper1, maxit.psoptim, psopt.TF = PSopt, rand.order = FALSE, verbose = verbose
+      fn = like.fn, start_v, lower.psoptim = Lower.Start$lower1,
+      rand.psoptim = rand.psoptim,
+      upper.psoptim = Lower.Start$upper1, maxit.psoptim, psopt.TF = PSopt,
+      rand.order = FALSE, verbose = verbose
     )
     start_v <- Opt.Psoptim$start_v
     start_feval <- Opt.Psoptim$start_feval
@@ -353,7 +382,8 @@ zsfm <- function(formula,
     }
     Opt.Optim <- opt.optim(
       fn = like.fn, start_v = start_v, lower.optim = Lower.Start$lower1,
-      upper.optim = Lower.Start$upper1_open, maxit.optim = maxit.optim, opt.TF = optHessian, method = Method, optHessian = TRUE, verbose = verbose
+      upper.optim = Lower.Start$upper1_open, maxit.optim = maxit.optim,
+      opt.TF = optHessian, method = Method, optHessian = TRUE, verbose = verbose
     )
     start_v <- Opt.Optim$start_v
     start_feval <- Opt.Optim$start_feval
@@ -362,7 +392,10 @@ zsfm <- function(formula,
     ## The panel89 "ZISF_Z" example stopped 169 log-likelihood units short on
     ## this box, with an uncentred z.
     if (optHessian == TRUE) {
-      .ob <- .polish_off_box(opt, Lower.Start, lower_bob, like.fn, maxit.optim, Method, verbose)
+      .ob <- .polish_off_box(
+        opt, Lower.Start, lower_bob, like.fn, maxit.optim,
+        Method, verbose
+      )
       if (!is.null(.ob)) {
         opt <- .ob$opt
         start_v <- .ob$start_v
@@ -427,7 +460,8 @@ zsfm <- function(formula,
 
       if (model_name == "ZISF_Z") {
         beta <- opt$par[(nzv + 1L) + seq_len(n_x_vars)]
-        gamma <- opt$par[(nzv + 1L + n_x_vars) + seq_len(n_z_vars)] ## lets put gammas last
+        ## lets put gammas last
+        gamma <- opt$par[(nzv + 1L + n_x_vars) + seq_len(n_z_vars)]
 
         if (logit) {
           prob <- plogis(data_z %*% gamma)
@@ -451,9 +485,12 @@ zsfm <- function(formula,
       sig <- sqrt(sigsq)
 
       ## Now the likelihood function, on the log scale as above so that the
-      ## posterior probability stays a ratio of quantities that cannot underflow.
+      ## posterior probability stays a ratio of quantities that cannot
+      ## underflow.
       f1 <- -0.5 * log(2 * pi * sigvsq) - (0.5 / sigvsq) * eps^2
-      f2 <- log(2 / sig) + dnorm(-eps / sig, log = TRUE) + pnorm(-eps * lambda / sig, log.p = TRUE)
+      f2 <- log(2 / sig) + dnorm(-eps / sig,
+        log = TRUE
+      ) + pnorm(-eps * lambda / sig, log.p = TRUE)
       l_eff <- log(prob) + f1 ## efficient-regime contribution
       l_ineff <- log1p(-prob) + f2 ## inefficient-regime contribution
       log_f <- .log_add2(l_eff, l_ineff)
@@ -467,7 +504,8 @@ zsfm <- function(formula,
       jlms <- .jlms_u(mustar, sigstar)
       ## Over BOTH regimes (gap A88)
       u_hat <- as.numeric((1 - post.prob) * jlms)
-      exp_u_hat <- as.numeric(post.prob + (1 - post.prob) * .te_battese_coelli(mustar, sigstar))
+      exp_u_hat <- as.numeric(post.prob + (1 - post.prob) *
+        .te_battese_coelli(mustar, sigstar))
     }
 
     if (model_name %in% c("ZISF", "ZISF_Z")) {
@@ -480,7 +518,8 @@ zsfm <- function(formula,
       )
       class(results) <- "sfareg"
       names(results) <- c(
-        "out", "opt", "total_time", "start_v", "model_name", "formula", "jlms", "post.prob",
+        "out", "opt", "total_time", "start_v", "model_name", "formula", "jlms",
+        "post.prob",
         "coefficients", "std.errors", "t.values", "call"
       )
       results$inefdec <- isTRUE(inefdec)
@@ -506,7 +545,8 @@ zsfm <- function(formula,
     return(.sfa_keep_data(results, data_supplied))
   } else {
     stop(paste0(
-      "model_name '", model_name, "' is a recognized choice for zsfm() but has no implementation branch. ",
+      "model_name '", model_name, "' is a recognized choice for zsfm() but ",
+      "has no implementation branch. ",
       "Valid choices are: \"ZISF\", \"ZISF_Z\"."
     ), call. = FALSE)
   }

@@ -11,7 +11,10 @@
 ## These tests assert the invariants the fix guarantees, not where an
 ## optimizer lands.
 
-test_that(".gtre_csn_te() reduces to the two-component posterior when the persistent components vanish", {
+test_that(paste0(
+  ".gtre_csn_te() reduces to the two-component posterior ",
+  "when the persistent components vanish"
+), {
   ## The arithmetic is pinned by a LIMIT, not by a fit. With sigma_h and
   ## sigma_r driven to zero the four-component model collapses to
   ## noise-plus-transient-inefficiency, where the closed form is exactly
@@ -68,7 +71,10 @@ test_that("all four scales enter the transient predictor", {
   expect_equal(length(base$U), N * t_i)
 })
 
-test_that("fiml and sml predict the same transient efficiency on the same data", {
+test_that(paste0(
+  "fiml and sml predict the same transient efficiency on the ",
+  "same data"
+), {
   skip_on_cran()
   d <- panel_small(t = 6, N = 40)
   f_sml <- suppressWarnings(psfm(y_gtre ~ x1 + x2,

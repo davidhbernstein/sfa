@@ -14,7 +14,10 @@ mund_panel <- function(seed = 1, N = 30, Tt = 5, rho = 1.5) {
   z <- rep(rnorm(N), each = Tt) # time-invariant environmental factor
   a <- rho * mu + rnorm(N, 0, 0.3)
   data.frame(
-    y = 1 + 0.5 * x + a[id] + rnorm(N * Tt, 0, 0.3) - abs(rnorm(N * Tt, 0, 0.6)),
+    y = 1 + 0.5 * x + a[id] + rnorm(N * Tt, 0, 0.3) - abs(rnorm(
+      N * Tt, 0,
+      0.6
+    )),
     x = x, z = z, id = id, t = rep(seq_len(Tt), N)
   )
 }
@@ -47,7 +50,10 @@ test_that("a variable already constant within firm gets NO mean column", {
   expect_false("mbar_z" %in% names(aug$data))
 })
 
-test_that("terms are inserted into the FRONTIER segment, never a variance one", {
+test_that(paste0(
+  "terms are inserted into the FRONTIER segment, never a ",
+  "variance one"
+), {
   ## psfm()'s later pipe segments parameterize variances. A group mean landing
   ## there would silently change the model rather than the design matrix.
   f1 <- sfa:::.add_to_frontier(y ~ x1 + x2, "mbar_x1")
@@ -77,8 +83,14 @@ test_that("`~ .` means every frontier regressor, and only those", {
 
 test_that("the refusals name the reason", {
   d <- mund_panel()
-  expect_error(sfa:::.apply_mundlak(y ~ x, d, d$id, mundlak = "x"), "must be a formula")
-  expect_error(sfa:::.apply_mundlak(y ~ x, d, d$id, mundlak = ~nope), "not in `data`")
+  expect_error(sfa:::.apply_mundlak(y ~ x, d, d$id, mundlak = "x"), paste0(
+    "must be a ",
+    "formula"
+  ))
+  expect_error(
+    sfa:::.apply_mundlak(y ~ x, d, d$id, mundlak = ~nope),
+    "not in `data`"
+  )
   ## Nothing varies within firm -> the means would all be collinear.
   expect_error(
     sfa:::.apply_mundlak(y ~ z, d, d$id, mundlak = ~z),
@@ -167,7 +179,10 @@ test_that("mundlak = ~ . averages the frontier's transformed columns (B4)", {
   expect_true(all(c("mbar_log.ex1.", "mbar_x2") %in% rownames(a$out)))
 })
 
-test_that("mundlak gives a factor regressor the means of its dummy columns (B4)", {
+test_that(paste0(
+  "mundlak gives a factor regressor the means of its dummy ",
+  "columns (B4)"
+), {
   d <- data.frame(
     id = rep(1:6, each = 4), g = factor(rep(c("a", "b", "c", "a"), 6)),
     x = rnorm(24)
@@ -222,16 +237,27 @@ test_that("mundlak leaves out a mean that is collinear with the frontier", {
   d$yr <- as.numeric(as.character(d$year))
 
   pd <- sfa:::.as_panel_data(d, "name", NULL)
-  m3 <- sfa:::.apply_mundlak(y_tre ~ x1 + x2 + x3, pd, as.character(pd$name), ~.)
+  m3 <- sfa:::.apply_mundlak(
+    y_tre ~ x1 + x2 + x3, pd, as.character(pd$name),
+    ~.
+  )
   expect_identical(m3$added, c("mbar_x1", "mbar_x2"))
-  m4 <- sfa:::.apply_mundlak(y_tre ~ x1 + x2 + x4, pd, as.character(pd$name), ~.)
+  m4 <- sfa:::.apply_mundlak(
+    y_tre ~ x1 + x2 + x4, pd, as.character(pd$name),
+    ~.
+  )
   expect_identical(m4$added, c("mbar_x1", "mbar_x2"))
   expect_false("mbar_x4" %in% names(m4$data))
   ## Period dummies on a balanced panel: every firm's mean is 1/T.
-  my <- sfa:::.apply_mundlak(y_tre ~ x1 + factor(yr), pd, as.character(pd$name), ~.)
+  my <- sfa:::.apply_mundlak(
+    y_tre ~ x1 + factor(yr), pd, as.character(pd$name),
+    ~.
+  )
   expect_identical(my$added, "mbar_x1")
   expect_message(
-    sfa:::.apply_mundlak(y_tre ~ x1 + x3, pd, as.character(pd$name), ~., verbose = TRUE),
+    sfa:::.apply_mundlak(y_tre ~ x1 + x3, pd, as.character(pd$name), ~.,
+      verbose = TRUE
+    ),
     "mbar_x3"
   )
   expect_error(
@@ -240,17 +266,26 @@ test_that("mundlak leaves out a mean that is collinear with the frontier", {
   )
 
   ## These used to stop with "non-conformable arguments".
-  f3 <- psfm(y_tre ~ x1 + x2 + x3, "SSRE", data = d, individual = "name", mundlak = ~.)
+  f3 <- psfm(y_tre ~ x1 + x2 + x3, "SSRE",
+    data = d, individual = "name",
+    mundlak = ~.
+  )
   expect_true(all(is.finite(f3$out[, 2])))
   fy <- psfm(y_tre ~ x1 + x2 + factor(yr), "SSRE",
     data = d, individual = "name",
     mundlak = ~.
   )
-  cre <- psfm(y_tre ~ x1 + x2 + factor(yr), "SSCRE", data = d, individual = "name")
+  cre <- psfm(y_tre ~ x1 + x2 + factor(yr), "SSCRE",
+    data = d,
+    individual = "name"
+  )
   expect_equal(unname(fy$out[, 1:2]), unname(cre$out[, 1:2]), tolerance = 1e-8)
 })
 
-test_that("psfm('TRE', mundlak) with a collinear mean reports usable standard errors", {
+test_that(paste0(
+  "psfm('TRE', mundlak) with a collinear mean reports usable ",
+  "standard errors"
+), {
   skip_on_cran()
   d <- .rpe_a_panel()
   set.seed(3)
@@ -266,11 +301,17 @@ test_that("psfm('TRE', mundlak) with a collinear mean reports usable standard er
   expect_true(all(f$out[c("mbar_x1", "mbar_x2"), 2] < 1))
 })
 
-test_that("psfm('SSRE', mundlak = ~ .) fits an unbalanced panel, as SSCRE does", {
+test_that(paste0(
+  "psfm('SSRE', mundlak = ~ .) fits an unbalanced panel, as ",
+  "SSCRE does"
+), {
   d <- .rpe_a_panel()
   set.seed(4)
   du <- d[-sample(nrow(d), 30), ]
-  re <- psfm(y_tre ~ x1 + x2, "SSRE", data = du, individual = "name", mundlak = ~.)
+  re <- psfm(y_tre ~ x1 + x2, "SSRE",
+    data = du, individual = "name",
+    mundlak = ~.
+  )
   cre <- psfm(y_tre ~ x1 + x2, "SSCRE", data = du, individual = "name")
   expect_equal(unname(re$out), unname(cre$out), tolerance = 1e-8)
   expect_equal(re$u_hat, cre$u_hat, tolerance = 1e-8)
@@ -285,7 +326,10 @@ test_that("psfm('SSRE', mundlak = ~ .) fits an unbalanced panel, as SSCRE does",
   ## A subset of the regressors does not reproduce the components: a clear
   ## refusal rather than plm's singular between regression.
   expect_error(
-    psfm(y_tre ~ x1 + x2, "SSRE", data = du, individual = "name", mundlak = ~x1),
+    psfm(y_tre ~ x1 + x2, "SSRE",
+      data = du, individual = "name",
+      mundlak = ~x1
+    ),
     "SSCRE"
   )
 })

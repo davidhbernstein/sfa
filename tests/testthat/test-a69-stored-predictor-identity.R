@@ -87,7 +87,10 @@ test_that("a stored predictor of the wrong length is refused by name", {
   expect_error(efficiency_ci(short_u), "cannot be matched")
 })
 
-test_that("a stored predictor of the right length and wrong contents is refused", {
+test_that(paste0(
+  "a stored predictor of the right length and wrong contents ",
+  "is refused"
+), {
   skip_on_cran()
   fit <- a69_fit()
   stored <- as.numeric(fit$exp_u_hat)

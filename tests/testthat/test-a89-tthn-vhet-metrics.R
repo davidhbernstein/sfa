@@ -9,7 +9,10 @@
 ## short fit is enough: it asserts consistency between the metrics and the
 ## likelihood's own parameters, not where the optimizer lands.
 
-test_that("TTHN with vhet: metrics are the posterior at the fit's own parameters (A89)", {
+test_that(paste0(
+  "TTHN with vhet: metrics are the posterior at the fit's ",
+  "own parameters (A89)"
+), {
   skip_on_cran()
   d <- data_gen_cs(
     N = 120, rand = 23, sig_u = 1, sig_v = .3, cons = .5,
@@ -24,7 +27,10 @@ test_that("TTHN with vhet: metrics are the posterior at the fit's own parameters
   sv <- exp(p[["Zv.(Intercept)"]] + p[["Zv.x1"]] * d$x1)
   su <- abs(p[["sigma_u"]])
   sw <- abs(p[["sigma_w"]])
-  skip_if(min(sv) < 0.02, "sigma_v on its boundary: the posterior is degenerate")
+  skip_if(min(sv) < 0.02, paste0(
+    "sigma_v on its boundary: the posterior is ",
+    "degenerate"
+  ))
   e <- as.numeric(residuals(f))
 
   ## e = v + w - u, w ~ |N(0, sw)|, u ~ |N(0, su)|. The density of v + w is a
@@ -43,6 +49,8 @@ test_that("TTHN with vhet: metrics are the posterior at the fit's own parameters
   }
   idx <- c(which.min(e), which.max(e), which.min(sv), which.max(sv))
   ref <- vapply(idx, post_u, numeric(1))
-  expect_equal(as.numeric(f$metrics$Eemu.cond[idx]), unname(ref), tolerance = 1e-6)
+  expect_equal(as.numeric(f$metrics$Eemu.cond[idx]), unname(ref),
+    tolerance = 1e-6
+  )
   expect_equal(as.numeric(f$metrics$M6), 1 - as.numeric(f$metrics$Eemu.cond))
 })

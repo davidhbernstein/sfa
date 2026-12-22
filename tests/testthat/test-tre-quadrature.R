@@ -11,7 +11,9 @@ tre_ref <- function(e, gid, lam, sig, sig_r) {
     lf <- function(d) {
       vapply(d, function(dd) {
         z1 <- (e[k] - sig_r * dd) / sig[k]
-        sum(log(2 / sig[k]) + dnorm(z1, log = TRUE) + pnorm(-lam[k] * z1, log.p = TRUE))
+        sum(log(2 / sig[k]) + dnorm(z1, log = TRUE) + pnorm(-lam[k] * z1,
+          log.p = TRUE
+        ))
       }, 1) + dnorm(d, log = TRUE)
     }
     m <- optimize(lf, c(-40, 40), maximum = TRUE, tol = 1e-12)
@@ -27,20 +29,28 @@ test_that(".tre_quad_loglik() is the TRE integral, scalar and per-row scales", {
   N <- 30
   Tt <- 6
   gid <- rep(seq_len(N), each = Tt)
-  e <- rnorm(N * Tt, sd = 0.4) - abs(rnorm(N * Tt)) + rep(rnorm(N, sd = 0.5), each = Tt)
+  e <- rnorm(N * Tt, sd = 0.4) - abs(rnorm(N * Tt)) + rep(rnorm(N, sd = 0.5),
+    each = Tt
+  )
   gh <- sfa:::.gauss_hermite_nodes(24L)
   expect_equal(sfa:::.tre_quad_loglik(e, gid, N, 2.5, 1.1, 0.5, gh),
     tre_ref(e, gid, 2.5, 1.1, 0.5),
     tolerance = 1e-10
   )
   su <- exp(rnorm(N * Tt, sd = 0.3))
-  expect_equal(sfa:::.tre_quad_loglik(e, gid, N, su / 0.4, sqrt(0.16 + su^2), 0.7, gh),
+  expect_equal(
+    sfa:::.tre_quad_loglik(
+      e, gid, N, su / 0.4, sqrt(0.16 + su^2),
+      0.7, gh
+    ),
     tre_ref(e, gid, su / 0.4, sqrt(0.16 + su^2), 0.7),
     tolerance = 1e-10
   )
   ## sigma_r = 0: the firm effect vanishes and the product is exact.
   nhn <- rowsum(
-    log(2 / 1.1) + dnorm(e / 1.1, log = TRUE) + pnorm(-2.5 * e / 1.1, log.p = TRUE),
+    log(2 / 1.1) + dnorm(e / 1.1, log = TRUE) + pnorm(-2.5 * e / 1.1,
+      log.p = TRUE
+    ),
     gid
   )[, 1]
   expect_equal(sfa:::.tre_quad_loglik(e, gid, N, 2.5, 1.1, 0, gh), unname(nhn),
@@ -67,7 +77,10 @@ pd_tre <- function(N = 40, t = 6, rand = 7) {
   plm::pdata.frame(as.data.frame(d), index = c("name", "year"))
 }
 
-test_that("psfm('TRE', quadrature) evaluates the exact likelihood, both orientations", {
+test_that(paste0(
+  "psfm('TRE', quadrature) evaluates the exact likelihood, ",
+  "both orientations"
+), {
   skip_on_cran()
   pd <- pd_tre()
   for (prod in c(TRUE, FALSE)) {
@@ -82,9 +95,14 @@ test_that("psfm('TRE', quadrature) evaluates the exact likelihood, both orientat
     x <- f$opt$par
     e <- (if (prod) 1 else -1) * (as.numeric(p$y_tre) -
       as.numeric(cbind(1, p$x1, p$x2) %*% x[4:6]))
-    gid <- as.integer(factor(as.character(p$name), levels = unique(as.character(p$name))))
-    expect_equal(f$objective(x, per_obs = TRUE), tre_ref(e, gid, x[1], x[2], x[3]),
-      tolerance = 1e-10, info = paste("prod =", prod)
+    gid <- as.integer(factor(as.character(p$name),
+      levels = unique(as.character(p$name))
+    ))
+    expect_equal(f$objective(x, per_obs = TRUE), tre_ref(
+      e, gid, x[1], x[2],
+      x[3]
+    ),
+    tolerance = 1e-10, info = paste("prod =", prod)
     )
     expect_equal(as.numeric(logLik(f)), sum(tre_ref(e, gid, x[1], x[2], x[3])),
       tolerance = 1e-10
@@ -143,7 +161,10 @@ test_that("TRE_Z quadrature reduces to TRE when sigma_u is constant", {
   )
 })
 
-test_that("quadrature is the TRE/TRE_Z default, refused only when asked for elsewhere", {
+test_that(paste0(
+  "quadrature is the TRE/TRE_Z default, refused only when ",
+  "asked for elsewhere"
+), {
   pd <- pd_tre(N = 20, t = 4, rand = 3)
   expect_error(
     suppressWarnings(psfm(y_gtre ~ x1 + x2, "GTRE", pd,
@@ -178,14 +199,20 @@ test_that("quadrature is the TRE/TRE_Z default, refused only when asked for else
   expect_identical(s$integration, "simulate")
 })
 
-test_that("simulation_se() knows a quadrature TRE fit has no simulation variance", {
+test_that(paste0(
+  "simulation_se() knows a quadrature TRE fit has no ",
+  "simulation variance"
+), {
   skip_on_cran()
   pd <- pd_tre(N = 20, t = 4, rand = 3)
   q <- suppressWarnings(psfm(y_tre ~ x1 + x2, "TRE", pd,
     individual = "name",
     maxit.bobyqa = 20, maxit.optim = 1, optHessian = FALSE
   ))
-  expect_error(simulation_se(q, K = 2, quiet = TRUE), "not estimated by simulation")
+  expect_error(simulation_se(q, K = 2, quiet = TRUE), paste0(
+    "not estimated ",
+    "by simulation"
+  ))
   expect_null(sfa:::.sim_seed_arg(q))
   s <- q
   s$integration <- "simulate"
@@ -220,10 +247,15 @@ test_that("the Mills curvature stays in [0, 1] and sigma_v -> 0 gives no NaN", {
   N <- 20
   Tt <- 8
   gid <- rep(seq_len(N), each = Tt)
-  e <- rnorm(N * Tt, sd = 0.3) - abs(rnorm(N * Tt)) + rep(rnorm(N, sd = 0.7), each = Tt)
+  e <- rnorm(N * Tt, sd = 0.3) - abs(rnorm(N * Tt)) + rep(rnorm(N, sd = 0.7),
+    each = Tt
+  )
   su <- exp(rnorm(N * Tt, sd = 0.3))
   sv <- .Machine$double.eps # the lower bound bobyqa probes
   gh <- sfa:::.gauss_hermite_nodes(24L)
-  expect_no_warning(ll <- sfa:::.tre_quad_loglik(e, gid, N, su / sv, sqrt(sv^2 + su^2), 0.7, gh))
+  expect_no_warning(ll <- sfa:::.tre_quad_loglik(
+    e, gid, N, su / sv,
+    sqrt(sv^2 + su^2), 0.7, gh
+  ))
   expect_false(anyNA(ll))
 })

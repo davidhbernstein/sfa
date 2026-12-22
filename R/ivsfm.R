@@ -77,7 +77,10 @@ ivsfm <- function(formula,
   for (nm in c("formula", "endogenous", "instruments")) {
     if (any(grepl("|", deparse(get(nm)), fixed = TRUE))) {
       stop("ivsfm(): `", nm, "` must not contain a `|` segment. The frontier, ",
-        "the endogenous regressors and the instruments are separate arguments; ",
+        paste0(
+          "the endogenous regressors and the instruments are separate ",
+          "arguments; "
+        ),
         "environmental variables go in `uhet`.",
         call. = FALSE
       )
@@ -138,7 +141,10 @@ ivsfm <- function(formula,
   bad <- setdiff(colnames(P), c(colnames(X), colnames(Q)))
   if (length(bad)) {
     stop("ivsfm(): endogenous regressor(s) ", paste(bad, collapse = ", "),
-      " appear in neither the frontier nor `uhet`. An endogenous regressor must ",
+      paste0(
+        " appear in neither the frontier nor `uhet`. An endogenous ",
+        "regressor must "
+      ),
       "be a regressor somewhere in the model, written in `endogenous` exactly ",
       "as it is in the frontier or `uhet`, e.g. ~log(x2) for a frontier term ",
       "log(x2).",
@@ -171,7 +177,10 @@ ivsfm <- function(formula,
       ),
       " but are not listed in `endogenous`, so they would be treated as ",
       "exogenous and used as their own instruments. List them in `endogenous` ",
-      "too (with enough excluded instruments), or remove them from the frontier.",
+      paste0(
+        "too (with enough excluded instruments), or remove them from ",
+        "the frontier."
+      ),
       call. = FALSE
     )
   }
@@ -185,7 +194,10 @@ ivsfm <- function(formula,
     tvq <- lapply(tlq, function(l) {
       tryCatch(all.vars(str2lang(l)), error = function(e) character(0))
     })
-    q_term <- attr(stats::model.matrix(stats::delete.response(tq), dsub), "assign")
+    q_term <- attr(
+      stats::model.matrix(stats::delete.response(tq), dsub),
+      "assign"
+    )
     q_term <- q_term[q_term > 0L]
     hidq <- vapply(seq_along(q_term), function(j) {
       any(tvq[[q_term[j]]] %in% endog_v)
@@ -194,7 +206,10 @@ ivsfm <- function(formula,
     if (length(hidq)) {
       stop("ivsfm(): `uhet` term(s) ", paste(hidq, collapse = ", "),
         " use an endogenous variable but are not listed in `endogenous`, so ",
-        "they would be treated as exogenous and used as their own instruments. ",
+        paste0(
+          "they would be treated as exogenous and used as their own ",
+          "instruments. "
+        ),
         "List them in `endogenous` too (with enough excluded instruments).",
         call. = FALSE
       )
@@ -209,7 +224,13 @@ ivsfm <- function(formula,
   ## of the system too (APS 2017), so they belong in the reduced form. Left
   ## out, xi absorbs their effect on p, mu_c = E[v | xi] is misstated, and
   ## delta, sigma_u and rho are biased.
-  Q_exog <- if (is.null(Q)) NULL else Q[, setdiff(colnames(Q), colnames(P)), drop = FALSE]
+  Q_exog <- if (is.null(Q)) {
+    NULL
+  } else {
+    Q[, setdiff(colnames(Q), colnames(P)),
+      drop = FALSE
+    ]
+  }
   ## Before R 4.4, reformulate(character(0)) is an error of its own, which
   ## pre-empted the order-condition message below for `instruments = ~1`.
   W <- if (length(inst_v)) {
@@ -243,7 +264,10 @@ ivsfm <- function(formula,
   Sxx_ols <- crossprod(Xi_ols) / n
 
   Xhat <- Z %*% (ZtZi %*% crossprod(Z, X))
-  b_2sls <- as.numeric(.safe_inverse(crossprod(Xhat, X))$value %*% crossprod(Xhat, y))
+  b_2sls <- as.numeric(.safe_inverse(crossprod(
+    Xhat,
+    X
+  ))$value %*% crossprod(Xhat, y))
 
   ## APS (2016) Eq (11): the residual uses the ACTUAL endogenous regressors,
   ## not their fitted values. Using x-hat here is the classic mistake and
@@ -259,7 +283,14 @@ ivsfm <- function(formula,
   su0 <- if (!wrong_skew) (S * m3 / k3)^(1 / 3) else 0.5 * stats::sd(e_2sls)
   uy <- .unit_of(stats::sd(e_2sls))
   .fl <- 1e-3 * min(uy, 1)
-  su0 <- if (is.finite(su0)) max(su0, .fl) else max(0.5 * stats::sd(e_2sls), .fl)
+  su0 <- if (is.finite(su0)) {
+    max(su0, .fl)
+  } else {
+    max(
+      0.5 * stats::sd(e_2sls),
+      .fl
+    )
+  }
   sv0 <- sqrt(max(m2 - (1 - 2 / pi) * su0^2, .fl^2))
 
   has_int <- attr(stats::terms(mf), "intercept") == 1L
@@ -323,9 +354,15 @@ ivsfm <- function(formula,
   n_base <- k + 2L + n_q + m
   full <- identical(model_name, "IVLIML")
   i_pi <- if (full) (n_base + 1L):(n_base + L * m) else integer(0)
-  i_ch <- if (full) (n_base + L * m + 1L):(n_base + L * m + m * (m + 1L) / 2L) else integer(0)
+  i_ch <- if (full) {
+    (n_base + L * m + 1L):(n_base + L * m + m * (m + 1L) /
+      2L)
+  } else {
+    integer(0)
+  }
 
-  up <- .unit_of(sqrt(diag(as.matrix(Sxx_ols)))) # units of the endogenous regressors
+  # units of the endogenous regressors
+  up <- .unit_of(sqrt(diag(as.matrix(Sxx_ols))))
   .chol_from <- function(v) {
     A <- matrix(0, m, m)
     A[lower.tri(A, diag = TRUE)] <- v
@@ -368,7 +405,14 @@ ivsfm <- function(formula,
     mu_c <- sv * as.numeric(Zi %*% r)
     sc <- sv * sqrt(max(1 - sum(r^2), cz$MIN_POSITIVE))
 
-    su_i <- if (n_q) su * exp(pmin(as.numeric(Q %*% th[i_d]), cz$EXP_CLIP_UPPER / 4)) else su
+    su_i <- if (n_q) {
+      su * exp(pmin(
+        as.numeric(Q %*% th[i_d]),
+        cz$EXP_CLIP_UPPER / 4
+      ))
+    } else {
+      su
+    }
     s_i <- sqrt(su_i^2 + sc^2)
     lam_i <- su_i / sc
 
@@ -480,7 +524,9 @@ ivsfm <- function(formula,
   rho <- tt / ss
 
   V <- if (optHessian == TRUE) {
-    suppressWarnings(tryCatch(.solve_hessian(opt$hessian), error = function(e) NULL))
+    suppressWarnings(tryCatch(.solve_hessian(opt$hessian),
+      error = function(e) NULL
+    ))
   } else {
     NULL
   }
@@ -542,7 +588,10 @@ ivsfm <- function(formula,
 
   ## vcov_rho travels with the fit so endogeneity_test() can form the JOINT
   ## Wald statistic; the diagonal alone would only give one-at-a-time t-ratios.
-  dimnames(V_rho) <- list(paste0("rho_", colnames(P)), paste0("rho_", colnames(P)))
+  dimnames(V_rho) <- list(paste0("rho_", colnames(P)), paste0(
+    "rho_",
+    colnames(P)
+  ))
 
   results <- list(
     t(out), c(opt), End.Time, start_v, model_name, formula, endogenous,
@@ -559,7 +608,8 @@ ivsfm <- function(formula,
   )
   results$inefdec <- isTRUE(inefdec)
   results$used_rows <- used_rows
-  ## E[exp(-u) | e] for efficiency(type = "bc"); `efficiency` is exp(-jlms) (A102).
+  ## E[exp(-u) | e] for efficiency(type = "bc"); `efficiency` is exp(-jlms)
+  ## (A102).
   results$exp_u_hat <- .te_battese_coelli(mus, sst)
   ## Appended, not rebuilt: re-listing a long value vector against a long name
   ## vector to add one field is how a misalignment gets introduced.

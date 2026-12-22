@@ -88,7 +88,10 @@ test_that("vcov()'s diagonal fallback carries NA, not a zero variance", {
   )
   V <- vcov(x)
   expect_equal(dim(V), c(3L, 3L))
-  expect_identical(dimnames(V), list(names(x$coefficients), names(x$coefficients)))
+  expect_identical(dimnames(V), list(
+    names(x$coefficients),
+    names(x$coefficients)
+  ))
   expect_true(all(is.na(diag(V)[c("x1", "sigv")])))
   expect_equal(diag(V)[["x2"]], 0.002921^2)
   ## The defect's signature at this level: no variance is an exact zero.

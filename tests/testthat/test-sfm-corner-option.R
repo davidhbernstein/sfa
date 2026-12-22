@@ -8,12 +8,18 @@
   ))
 }
 
-test_that("corner = \"collapsed\" is the default and leaves the fit unchanged", {
+test_that(paste0(
+  "corner = \"collapsed\" is the default and leaves the fit ",
+  "unchanged"
+), {
   d <- .corner_data(2)
   for (m in c("NHN", "NE")) {
     fo <- if (m == "NHN") y_pcs ~ x1 + x2 else y_pcs_e ~ x1 + x2
     a <- suppressWarnings(sfm(fo, data = d, model_name = m))
-    b <- suppressWarnings(sfm(fo, data = d, model_name = m, corner = "collapsed"))
+    b <- suppressWarnings(sfm(fo,
+      data = d, model_name = m,
+      corner = "collapsed"
+    ))
     expect_identical(a$coefficients, b$coefficients)
     expect_identical(a$opt$value, b$opt$value)
     expect_identical(a$std.errors, b$std.errors)
@@ -30,7 +36,10 @@ test_that("corner = \"collapsed\" is the default and leaves the fit unchanged", 
   ))
   expect_identical(a$coefficients, b$coefficients)
   expect_identical(a$opt$value, b$opt$value)
-  expect_error(sfm(y_pcs ~ x1 + x2, data = d, corner = "sometimes"), "should be one of")
+  expect_error(sfm(y_pcs ~ x1 + x2, data = d, corner = "sometimes"), paste0(
+    "should be ",
+    "one of"
+  ))
 })
 
 test_that("corner = \"always\" refuses the fits it does not cover", {
@@ -47,7 +56,8 @@ test_that("corner = \"always\" refuses the fits it does not cover", {
 
 test_that("corner = \"always\" moves an interior NHN fit to a higher corner", {
   skip_on_cran()
-  ## Seed 1: the default stops at lambda near 39; the corner is about 1.3 higher.
+  ## Seed 1: the default stops at lambda near 39; the corner is about 1.3
+  ## higher.
   d <- .corner_data(1)
   a <- suppressWarnings(sfm(y_pcs ~ x1 + x2, data = d, model_name = "NHN"))
   expect_warning(
@@ -59,7 +69,9 @@ test_that("corner = \"always\" moves an interior NHN fit to a higher corner", {
   expect_true(b$corner$walked)
   expect_true(b$corner$adopted)
   expect_true(b$corner$moved)
-  expect_equal(b$corner$interior_loglik, as.numeric(logLik(a)), tolerance = 1e-6)
+  expect_equal(b$corner$interior_loglik, as.numeric(logLik(a)),
+    tolerance = 1e-6
+  )
   expect_equal(b$corner$corner_loglik, as.numeric(logLik(b)), tolerance = 1e-8)
   expect_true(b$sigma_v_at_bound)
   expect_true(all(is.na(b$out[, 2])))
@@ -81,10 +93,18 @@ test_that("corner = \"always\" never lowers the likelihood", {
     d <- .corner_data(s, sv = 0.1)
     for (m in names(spec)) {
       a <- suppressWarnings(sfm(spec[[m]], data = d, model_name = m))
-      b <- suppressWarnings(sfm(spec[[m]], data = d, model_name = m, corner = "always"))
+      b <- suppressWarnings(sfm(spec[[m]],
+        data = d, model_name = m,
+        corner = "always"
+      ))
       expect_gte(as.numeric(logLik(b)), as.numeric(logLik(a)) - 1e-8)
       expect_type(b$corner$adopted, "logical")
-      if (!isTRUE(b$corner$moved)) expect_identical(a$coefficients, b$coefficients)
+      if (!isTRUE(b$corner$moved)) {
+        expect_identical(
+          a$coefficients,
+          b$coefficients
+        )
+      }
     }
   }
 })
@@ -102,7 +122,10 @@ test_that("corner = \"always\" changes nothing for NR and NTN", {
   expect_false(b$corner$walked)
 })
 
-test_that("corner = \"always\" keeps a higher interior point as an interior fit", {
+test_that(paste0(
+  "corner = \"always\" keeps a higher interior point as an ",
+  "interior fit"
+), {
   skip_on_cran()
   ## The walk ends with sigma_v free, so it can return a better point that is
   ## not at the corner. That point keeps its standard errors and no corner flag.

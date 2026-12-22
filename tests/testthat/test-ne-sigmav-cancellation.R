@@ -53,7 +53,10 @@ test_that("the two algebraic forms agree across the switch", {
   }
   ## And the switch sits where log Phi(z) is negligible, which is what makes
   ## the closed form the whole story above it.
-  expect_lt(pnorm(sfa:::.SFA_CONSTANTS$NE_TILT_SWITCH, lower.tail = FALSE), 1e-190)
+  expect_lt(
+    pnorm(sfa:::.SFA_CONSTANTS$NE_TILT_SWITCH, lower.tail = FALSE),
+    1e-190
+  )
 })
 
 test_that("the replication that failed now reaches the right optimum", {

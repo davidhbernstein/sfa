@@ -8,7 +8,9 @@
   d$x1 <- runif(n, 1, 5)
   d$x2 <- runif(n, 1, 5)
   tt <- seq_len(Tt) / Tt
-  G <- cbind(sin(pi * tt), cos(2 * pi * tt), tt^2 - mean(tt^2))[, seq_len(L), drop = FALSE]
+  G <- cbind(sin(pi * tt), cos(2 * pi * tt), tt^2 - mean(tt^2))[, seq_len(L),
+    drop = FALSE
+  ]
   TH <- matrix(rnorm(N * L, 0, c(.8, .4, .25)[seq_len(L)]), N, L, byrow = TRUE)
   a <- rowSums(TH[d$name, , drop = FALSE] * G[d$t, , drop = FALSE])
   d$y <- 0.6 * d$x1 + 0.3 * d$x2 + a + rnorm(n, 0, sd_v)
@@ -35,7 +37,10 @@ test_that("KSS recovers the rank of the factor space", {
 test_that("kss_L overrides the criterion and kss_smooth the GCV", {
   skip_on_cran()
   d <- .kss_dgp(L = 2)
-  f4 <- psfm(y ~ x1 + x2, "KSS", d, individual = "name", time = "year", kss_L = 4)
+  f4 <- psfm(y ~ x1 + x2, "KSS", d,
+    individual = "name", time = "year",
+    kss_L = 4
+  )
   expect_identical(f4$kss$L, 4L)
   expect_equal(dim(f4$kss$basis), c(10L, 4L))
   f0 <- psfm(y ~ x1 + x2, "KSS", d,
@@ -219,7 +224,10 @@ test_that("the dimension criterion is not let loose on a short panel", {
   }
 })
 
-test_that("the unsmoothed default does not choose too few factors on a short panel", {
+test_that(paste0(
+  "the unsmoothed default does not choose too few factors on ",
+  "a short panel"
+), {
   skip_on_cran()
   ## Without smoothing the criterion can choose more factors than the truth on
   ## a short panel, which leaves the slope unbiased; it should not choose fewer,
@@ -256,7 +264,10 @@ test_that("KSS warns when the criterion lands on its own cap", {
   expect_identical(f$kss$L, 5L)
 })
 
-test_that("KSS standard errors use the regressors projected off basis and loadings", {
+test_that(paste0(
+  "KSS standard errors use the regressors projected off ",
+  "basis and loadings"
+), {
   set.seed(21)
   n <- 60
   Tn <- 10
@@ -334,7 +345,10 @@ test_that("KSS kss_smooth = \"auto\" does not smooth below 40 periods", {
 test_that("psfm('KSS') refuses a kss_L or kss_L_max it cannot use", {
   d <- .rpe_a_panel(t = 6, N = 20)
   kss <- function(...) {
-    psfm(y_tre ~ x1 + x2, "KSS", data = d, individual = "name", time = "year", ...)
+    psfm(y_tre ~ x1 + x2, "KSS",
+      data = d, individual = "name", time = "year",
+      ...
+    )
   }
   expect_error(kss(kss_L = 0), "whole number of at least 1")
   expect_error(kss(kss_L = "x"), "whole number of at least 1")

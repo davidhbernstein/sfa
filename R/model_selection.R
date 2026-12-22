@@ -6,10 +6,22 @@
     stop("TIC(): this fit stores no Hessian, so the Takeuchi penalty cannot ",
       "be formed. ",
       if (inherits(object, "esfm")) {
-        "esfm() keeps neither its Hessian nor the per-observation likelihood the penalty needs; compare esfm() fits with AIC() or BIC()."
+        paste0(
+          "esfm() keeps neither its Hessian nor the per-observation ",
+          paste0(
+            "likelihood the penalty needs; compare esfm() fits with ",
+            "AIC() or BIC()."
+          )
+        )
       } else if (identical(object$estimator, "cmle")) {
-        "sfm(estimator = \"cmle\") reports moment-constrained standard errors and keeps no Hessian of the likelihood."
-      } else if (identical(object$optHessian, FALSE) || isFALSE(object$call$optHessian)) {
+        paste0(
+          "sfm(estimator = \"cmle\") reports moment-constrained ",
+          "standard errors and keeps no Hessian of the likelihood."
+        )
+      } else if (identical(
+        object$optHessian,
+        FALSE
+      ) || isFALSE(object$call$optHessian)) {
         "Refit with optHessian = TRUE."
       } else {
         paste0(
@@ -42,9 +54,11 @@
   Iinv <- .safe_inverse(I_sum, name = "Hessian")$value
   pen <- sum(diag(H_sum %*% Iinv))
   if (!is.finite(pen) || pen <= 0) {
-    stop("TIC(): the Takeuchi penalty is not positive (", format(pen, digits = 3),
-      "), so it is undefined for this fit.",
-      call. = FALSE
+    stop("TIC(): the Takeuchi penalty is not positive (", format(pen,
+      digits = 3
+    ),
+    "), so it is undefined for this fit.",
+    call. = FALSE
     )
   }
   pen
@@ -150,7 +164,9 @@ vuong <- function(object1, object2,
   if (!is.null(w1) && (!identical(deparse(w1), deparse(w2)) ||
     !identical(deparse(object1$call$wscale), deparse(object2$call$wscale)))) {
     warning("vuong(): the two fits name different `weights` (",
-      paste(deparse(w1), collapse = ""), " and ", paste(deparse(w2), collapse = ""),
+      paste(deparse(w1), collapse = ""), " and ", paste(deparse(w2),
+        collapse = ""
+      ),
       ") or `wscale`. The test is only meaningful when both weight the ",
       "observations the same way.",
       call. = FALSE

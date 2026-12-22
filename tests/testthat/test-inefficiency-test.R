@@ -22,7 +22,9 @@ test_that("the chi-bar-square mixture is the documented one", {
   ## critical value is Kodde and Palm's 5.138.
   expect_equal(
     .chi_bar_p(3.0, 2L),
-    0.5 * pchisq(3, 1, lower.tail = FALSE) + 0.5 * pchisq(3, 2, lower.tail = FALSE)
+    0.5 * pchisq(3, 1, lower.tail = FALSE) + 0.5 * pchisq(3, 2,
+      lower.tail = FALSE
+    )
   )
   expect_equal(.chi_bar_p(5.138, 2L), 0.05, tolerance = 1e-3)
   expect_equal(.chi_bar_p(0, 1L), 1)
@@ -39,9 +41,14 @@ test_that("the one-sided LR p-value is exactly half the naive one", {
   expect_true(tt$p.value[1] <= tt$p.value[2])
 })
 
-test_that("inefficiency_test() returns a well-formed table and rejects on strong data", {
+test_that(paste0(
+  "inefficiency_test() returns a well-formed table and ",
+  "rejects on strong data"
+), {
   skip_on_cran()
-  f <- sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = .ct_data(600, 11, sig_u = 2, sig_v = 0.5))
+  f <- sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = .ct_data(600, 11,
+    sig_u = 2, sig_v = 0.5
+  ))
   tt <- inefficiency_test(f, test = c("lr_1sided", "lr", "wald", "m3t"))
   expect_s3_class(tt, "data.frame")
   expect_equal(nrow(tt), 4L)
@@ -53,7 +60,10 @@ test_that("inefficiency_test() returns a well-formed table and rejects on strong
   expect_true(attr(tt, "logLik_H1") >= attr(tt, "logLik_H0") - 1e-6)
 })
 
-test_that("the default is the one-sided LR test alone, not the oversized Wald", {
+test_that(paste0(
+  "the default is the one-sided LR test alone, not the ",
+  "oversized Wald"
+), {
   skip_on_cran()
   f <- sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = .ct_data(300, 7))
   tt <- inefficiency_test(f)
@@ -61,7 +71,10 @@ test_that("the default is the one-sided LR test alone, not the oversized Wald", 
   expect_error(inefficiency_test(f, test = "nope"))
 })
 
-test_that("inefficiency_test() refuses models Coelli's mixture is not stated for", {
+test_that(paste0(
+  "inefficiency_test() refuses models Coelli's mixture is ",
+  "not stated for"
+), {
   skip_on_cran()
   f <- sfm(y_pcs_e ~ x1 + x2, model_name = "NE", data = .ct_data(200, 3))
   expect_error(inefficiency_test(f), "half-normal")
@@ -73,11 +86,20 @@ test_that("inefficiency_test() refuses models Coelli's mixture is not stated for
 test_that("inefficiency_test() refuses vhet/uhet/muhet fits and says why", {
   skip_on_cran()
   d <- .ct_data(300, 11)
-  f_mu <- suppressWarnings(sfm(y_pcs ~ x1 + x2, model_name = "NTN", muhet = ~z, data = d))
+  f_mu <- suppressWarnings(sfm(y_pcs ~ x1 + x2,
+    model_name = "NTN", muhet = ~z,
+    data = d
+  ))
   expect_error(inefficiency_test(f_mu), "this fit has muhet")
   expect_error(inefficiency_test(f_mu), "not identified under H0")
-  expect_no_error(skewness_test(sfm(y_pcs ~ x1 + x2, model_name = "NTN", data = d)))
-  f_v <- suppressWarnings(sfm(y_pcs ~ x1 + x2, model_name = "NHN", vhet = ~z, data = d))
+  expect_no_error(skewness_test(sfm(y_pcs ~ x1 + x2,
+    model_name = "NTN",
+    data = d
+  )))
+  f_v <- suppressWarnings(sfm(y_pcs ~ x1 + x2,
+    model_name = "NHN", vhet = ~z,
+    data = d
+  ))
   expect_error(inefficiency_test(f_v), "this fit has vhet. ")
   expect_error(inefficiency_test(f_v), "under H0 is not OLS")
 })
@@ -129,7 +151,9 @@ test_that(".cols_se_nhn() is finite and tracks the bootstrap as n grows", {
   expect_named(se, c("sigma_v", "sigma_u", "eu"))
   ## sqrt(n)-consistent: quadrupling n halves the standard error
   se4 <- .cols_se_nhn(0.94, 0.54, n = 3200)
-  expect_equal(unname(se4[["sigma_u"]] / se[["sigma_u"]]), 0.5, tolerance = 1e-8)
+  expect_equal(unname(se4[["sigma_u"]] / se[["sigma_u"]]), 0.5,
+    tolerance = 1e-8
+  )
 
   ## and it agrees with a nonparametric bootstrap of the same estimator
   d <- .ct_data(3200, 7)
@@ -139,11 +163,18 @@ test_that(".cols_se_nhn() is finite and tracks the bootstrap as n grows", {
     cols_boot = 400, rand.cols = 2
   )
   bse <- apply(bo$cols_boot_draws, 2, stats::sd, na.rm = TRUE)
-  expect_equal(unname(an$out["sigu", "st_err"]), unname(bse[["sigu"]]), tolerance = 0.12)
-  expect_equal(unname(an$out["sigv", "st_err"]), unname(bse[["sigv"]]), tolerance = 0.15)
+  expect_equal(unname(an$out["sigu", "st_err"]), unname(bse[["sigu"]]),
+    tolerance = 0.12
+  )
+  expect_equal(unname(an$out["sigv", "st_err"]), unname(bse[["sigv"]]),
+    tolerance = 0.15
+  )
 })
 
-test_that("estimator = \"cols\" reports analytic errors for NHN and NA elsewhere", {
+test_that(paste0(
+  "estimator = \"cols\" reports analytic errors for NHN and ",
+  "NA elsewhere"
+), {
   skip_on_cran()
   d <- .ct_data(600, 7)
   fh <- sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d, estimator = "cols")
@@ -166,7 +197,10 @@ test_that("inefficiency_test(): no LR on robust fits, NA for NA statistics", {
   expect_equal(sfa:::.chi_bar_p(-1, 1L), 1)
 })
 
-test_that("inefficiency_test() refuses the unweighted tests on a weighted fit", {
+test_that(paste0(
+  "inefficiency_test() refuses the unweighted tests on a ",
+  "weighted fit"
+), {
   d <- .rpe_data()
   set.seed(4)
   wt <- runif(nrow(d), 0.2, 3)

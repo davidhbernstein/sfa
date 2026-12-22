@@ -24,9 +24,13 @@ test_that("the two H-score evaluations agree where both are computable", {
   }
 })
 
-test_that("the log-space evaluation survives residuals that overflow the natural one", {
+test_that(paste0(
+  "the log-space evaluation survives residuals that overflow ",
+  "the natural one"
+), {
   ## An outlier far enough out that its fitted density underflows to zero. The
-  ## natural-scale form then contains f^(c-2) = Inf; the log-space form does not.
+  ## natural-scale form then contains f^(c-2) = Inf; the log-space form does
+  ## not.
   ## This is the failure the paper documents: it is silent, and it biases the
   ## selected tuning parameter toward maximum likelihood.
   set.seed(1)
@@ -247,7 +251,9 @@ test_that("hscore_select returns a coherent object", {
   expect_true(is.finite(sel$hscore))
   expect_true(all(c("c", "hscore", "stage") %in% names(sel$path)))
   ## the reported minimum really is the minimum over the scorable path
-  expect_equal(sel$hscore, min(sel$path$hscore, na.rm = TRUE), tolerance = 1e-10)
+  expect_equal(sel$hscore, min(sel$path$hscore, na.rm = TRUE),
+    tolerance = 1e-10
+  )
 })
 
 ## ---------------------------------------------------------------------------
@@ -293,7 +299,10 @@ test_that("weights past the floor keep their ordering", {
 test_that("log weights are exact where the natural scale cannot reach", {
   g <- tail_grid()
   lf <- sfa:::.dens_nhn(g$e, g$sv, g$su, log = TRUE)
-  lw <- density_weights(g$e, sigma_v = g$sv, sigma_u = g$su, c = g$c, log = TRUE)
+  lw <- density_weights(g$e,
+    sigma_v = g$sv, sigma_u = g$su, c = g$c,
+    log = TRUE
+  )
 
   expect_equal(lw, g$c * (lf - max(lf)), tolerance = 1e-12)
   expect_equal(max(lw), 0)
@@ -308,7 +317,10 @@ test_that("log = TRUE and the default agree wherever the default is exact", {
   set.seed(4)
   e <- rnorm(300, 0, 0.30) - abs(rnorm(300, 0, 0.60))
   w <- density_weights(e, sigma_v = 0.30, sigma_u = 0.60, c = 0.217)
-  lw <- density_weights(e, sigma_v = 0.30, sigma_u = 0.60, c = 0.217, log = TRUE)
+  lw <- density_weights(e,
+    sigma_v = 0.30, sigma_u = 0.60, c = 0.217,
+    log = TRUE
+  )
   expect_equal(exp(lw), w, tolerance = 1e-12)
 })
 
@@ -351,7 +363,10 @@ test_that("the robust objectives carry the density in the exponent", {
 ## ---------------------------------------------------------------------------
 ## opt$value is a DIVERGENCE for these fits, not a negative log-likelihood.
 
-test_that("logLik() refuses robust divergence fits instead of returning the objective", {
+test_that(paste0(
+  "logLik() refuses robust divergence fits instead of ",
+  "returning the objective"
+), {
   skip_on_cran()
   d <- as.data.frame(cs_small(N = 300))
   mle <- sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d)
@@ -388,7 +403,10 @@ test_that("logLik() refuses robust divergence fits instead of returning the obje
   }
 })
 
-test_that("estfun() refuses a robust fit for the right reason, not the generic one", {
+test_that(paste0(
+  "estfun() refuses a robust fit for the right reason, not ",
+  "the generic one"
+), {
   skip_on_cran()
   d <- as.data.frame(cs_small(N = 300))
   ## Without keep_objective the objective check used to fire first, so a
@@ -445,7 +463,9 @@ test_that("hscore_select() and calibrate_c() name what they need (#178)", {
   n <- 150
   d <- data.frame(x1 = runif(n))
   d$y <- 1 + 0.5 * d$x1 + rnorm(n, 0, 0.2) - abs(rnorm(n, 0, 0.4))
-  expect_error(hscore_select(list(a = 1)), "needs a fit from sfm()", fixed = TRUE)
+  expect_error(hscore_select(list(a = 1)), "needs a fit from sfm()",
+    fixed = TRUE
+  )
   f <- sfm(y ~ x1, model_name = "NE", data = d)
   expect_error(hscore_select(f), "this fit is 'NE'", fixed = TRUE)
   expect_error(calibrate_c(-1, 1), "sigma_v must be positive")

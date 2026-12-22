@@ -66,7 +66,10 @@ test_that("a polish that cannot improve leaves the fit unchanged", {
   expect_identical(r$opt$par, c(1, 2))
 })
 
-test_that("a coordinate against its bound is differenced forward, not across the cliff", {
+test_that(paste0(
+  "a coordinate against its bound is differenced forward, ",
+  "not across the cliff"
+), {
   ## The real case: NHN_Z returns sigma_v = 1.5e-6 against a bound, and the
   ## likelihood's domain guard returns a huge penalty below it. numDeriv's
   ## two-sided stencil takes an ABSOLUTE 1e-4 step that close to zero, so it

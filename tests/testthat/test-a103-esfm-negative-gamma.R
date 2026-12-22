@@ -26,17 +26,26 @@
   )
 }
 
-test_that("the gamma < 0 exponential log density is exact far into the right tail (A103b)", {
+test_that(paste0(
+  "the gamma < 0 exponential log density is exact far into ",
+  "the right tail (A103b)"
+), {
   ref <- .esfm_exp_neg(1.2, 0.9)
   w <- c(-8, -3, 0, 3, 7, 10, 20, 40)
-  expect_equal(.esfm_logdens(w, -1.2, 0.9, "exponential"), vapply(w, ref$logdens, 1),
-    tolerance = 1e-9
+  expect_equal(.esfm_logdens(w, -1.2, 0.9, "exponential"), vapply(
+    w,
+    ref$logdens, 1
+  ),
+  tolerance = 1e-9
   )
   ## the old form gave -54.0 here, 200 log-units above the truth
   expect_lt(.esfm_logdens(20, -1.2, 0.9, "exponential"), -250)
 })
 
-test_that("the gamma < 0 exponential score integrates the mirrored posterior (A103a)", {
+test_that(paste0(
+  "the gamma < 0 exponential score integrates the mirrored ",
+  "posterior (A103a)"
+), {
   ref <- .esfm_exp_neg(1.2, 0.9)
   w <- c(-8, -3, 0, 3, 7, 10, 20)
   fit <- list(
@@ -55,5 +64,7 @@ test_that("predict(type = 'efficiency') reads the same slot as efficiency()", {
     class = c("esfm", "sfareg")
   )
   expect_equal(predict(f, type = "efficiency"), c(0.8, 0.6))
-  expect_equal(predict(f, type = "efficiency"), as.numeric(efficiency(f, type = "bc")))
+  expect_equal(predict(f, type = "efficiency"), as.numeric(efficiency(f,
+    type = "bc"
+  )))
 })

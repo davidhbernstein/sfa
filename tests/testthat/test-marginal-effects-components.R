@@ -18,8 +18,12 @@ test_that("GTRE_Z exposes both blocks and keeps them apart", {
     individual = "name", halton_num = 40
   ))
   cf <- coef(f)
-  expect_equal(f$z_spec$delta, unname(cf[c("(Intercept u)", "z_gtre")]), tolerance = 1e-12)
-  expect_equal(f$z_spec_h$delta, unname(cf[c("(Intercept h)", "zp_gtre")]), tolerance = 1e-12)
+  expect_equal(f$z_spec$delta, unname(cf[c("(Intercept u)", "z_gtre")]),
+    tolerance = 1e-12
+  )
+  expect_equal(f$z_spec_h$delta, unname(cf[c("(Intercept h)", "zp_gtre")]),
+    tolerance = 1e-12
+  )
   ## The two blocks are different, so a mix-up would be visible.
   expect_false(isTRUE(all.equal(f$z_spec$delta, f$z_spec_h$delta)))
 
@@ -57,8 +61,14 @@ test_that("the u-component output is unchanged for cross-sectional fits", {
   skip_on_cran()
   d <- cs_small(N = 400)
   d$z <- runif(nrow(d), -1, 1)
-  f <- suppressWarnings(sfm(y_pcs ~ x1 + x2 | z, model_name = "NHN_Z", data = d))
+  f <- suppressWarnings(sfm(y_pcs ~ x1 + x2 | z,
+    model_name = "NHN_Z",
+    data = d
+  ))
   me <- marginal_effects(f)
-  expect_true(all(c("sigma_u", "E_u", "Var_u", "dE_u.dz", "dVar_u.dz") %in% names(me)))
+  expect_true(all(c(
+    "sigma_u", "E_u", "Var_u", "dE_u.dz",
+    "dVar_u.dz"
+  ) %in% names(me)))
   expect_error(marginal_effects(f, component = "h"), "GTRE_Z")
 })

@@ -14,7 +14,10 @@ fit_idx <- function(data, ..., model_name = "BC92") {
 test_that("a `time` column missing from `data` is an error naming it", {
   expect_s3_class(pd_idx, "pdata.frame")
   expect_false(inherits(df_idx, "pdata.frame"))
-  msg <- "`time` column 't' was not found in `data`. Available columns: name, year"
+  msg <- paste0(
+    "`time` column 't' was not found in `data`. Available ",
+    "columns: name, year"
+  )
   for (d in list(pd_idx, df_idx)) {
     for (m in c("PL80", "BC92", "K1990", "K1990modified", "CSS", "TRE")) {
       expect_error(
@@ -27,10 +30,15 @@ test_that("a `time` column missing from `data` is an error naming it", {
 })
 
 test_that("an `individual` column missing from `data` is an error naming it", {
-  msg <- "`individual` column 'nm' was not found in `data`. Available columns: name, year"
+  msg <- paste0(
+    "`individual` column 'nm' was not found in `data`. ",
+    "Available columns: name, year"
+  )
   for (d in list(pd_idx, df_idx)) {
     for (m in c("BC92", "TRE", "SSFE")) {
-      expect_error(fit_idx(d, individual = "nm", model_name = m), msg, fixed = TRUE)
+      expect_error(fit_idx(d, individual = "nm", model_name = m), msg,
+        fixed = TRUE
+      )
     }
     expect_error(
       suppressWarnings(fit_idx(d, individual = "nm", model_name = "GTRE")),
@@ -87,14 +95,23 @@ test_that("a pdata.frame's own index is used when `time` is left NULL (B5)", {
 
 test_that("zero-padded and other character ids index the panel (C4)", {
   d <- .rpc_b()
-  ref <- psfm(y_ssfe ~ x1 + x2, model_name = "SSFE", data = d, individual = "name")
+  ref <- psfm(y_ssfe ~ x1 + x2,
+    model_name = "SSFE", data = d,
+    individual = "name"
+  )
   nm <- as.numeric(as.character(d$name))
   d$name <- sprintf("%03d", nm)
-  a <- psfm(y_ssfe ~ x1 + x2, model_name = "SSFE", data = d, individual = "name")
+  a <- psfm(y_ssfe ~ x1 + x2,
+    model_name = "SSFE", data = d,
+    individual = "name"
+  )
   expect_equal(unname(a$out), unname(ref$out))
   expect_identical(levels(a$data$name)[1:3], c("001", "002", "003"))
   d$name <- paste0("firm", nm)
-  b <- psfm(y_ssfe ~ x1 + x2, model_name = "SSFE", data = d, individual = "name")
+  b <- psfm(y_ssfe ~ x1 + x2,
+    model_name = "SSFE", data = d,
+    individual = "name"
+  )
   expect_equal(unname(b$out), unname(ref$out))
 })
 
@@ -104,7 +121,10 @@ test_that("an unsorted pdata.frame is put in panel order", {
   sh <- P$p[sample(nrow(P$p)), ]
   expect_message(x <- sfa:::.as_panel_data(sh, "name", "year"), "sorted")
   ix <- attr(x, "index")
-  expect_identical(order(as.integer(ix[[1]]), as.integer(ix[[2]])), seq_len(nrow(x)))
+  expect_identical(
+    order(as.integer(ix[[1]]), as.integer(ix[[2]])),
+    seq_len(nrow(x))
+  )
   ## An already sorted one is left alone, without a message.
   expect_silent(y <- sfa:::.as_panel_data(P$p, "name", "year"))
   expect_identical(rownames(y), rownames(P$p))
@@ -116,12 +136,21 @@ test_that("FD and TFE_WMLE scores follow $data for an unsorted pdata.frame", {
   set.seed(5)
   sh <- P$p[sample(nrow(P$p)), ]
   key <- function(f) paste(f$data$name, f$data$year)
-  for (spec in list(list("FD", y_fd ~ x_fd | z_fd), list("TFE_WMLE", y_tfe ~ x1_w + x2_w))) {
+  for (spec in list(list("FD", y_fd ~ x_fd | z_fd), list(
+    "TFE_WMLE",
+    y_tfe ~ x1_w + x2_w
+  ))) {
     f1 <- suppressWarnings(suppressMessages(
-      psfm(spec[[2]], model_name = spec[[1]], data = P$p, individual = "name", time = "year")
+      psfm(spec[[2]],
+        model_name = spec[[1]], data = P$p, individual = "name",
+        time = "year"
+      )
     ))
     f2 <- suppressWarnings(suppressMessages(
-      psfm(spec[[2]], model_name = spec[[1]], data = sh, individual = "name", time = "year")
+      psfm(spec[[2]],
+        model_name = spec[[1]], data = sh, individual = "name",
+        time = "year"
+      )
     ))
     e1 <- f1$exp_u_hat[match(key(f2), key(f1))]
     expect_equal(as.numeric(f2$exp_u_hat), as.numeric(e1),
@@ -168,7 +197,10 @@ test_that("non-numeric period labels are numbered by position", {
     individual = "name", time = "per"
   )
   expect_equal(f_lab$out[, "par"], f_num$out[, "par"], tolerance = 1e-10)
-  expect_equal(sfa:::.panel_time_numeric(factor(c("2003", "2001"))), c(2003, 2001))
+  expect_equal(sfa:::.panel_time_numeric(factor(c("2003", "2001"))), c(
+    2003,
+    2001
+  ))
   expect_equal(sfa:::.panel_time_numeric(c("q2", "q1", "q3")), c(2, 1, 3))
 })
 
@@ -181,7 +213,10 @@ test_that("period labels are numbered in time order, not alphabetically", {
     tn(factor(c("Feb", "Jan", "Mar"), levels = c("Jan", "Feb", "Mar"))),
     c(2, 1, 3)
   )
-  expect_equal(tn(factor(c("b", "a"), levels = c("b", "a"), ordered = TRUE)), c(1, 2))
+  expect_equal(
+    tn(factor(c("b", "a"), levels = c("b", "a"), ordered = TRUE)),
+    c(1, 2)
+  )
   d <- as.Date(c("2001-03-01", "2001-01-01"))
   expect_equal(tn(d), as.numeric(d))
   expect_error(tn(c("Jan", "Feb", "Mar")), "time order cannot be inferred")
@@ -226,7 +261,10 @@ test_that("FD and BC92 with t1..t12 labels match the numeric fit", {
   df$per <- paste0("t", df$year)
   fit <- function(f, m, tm, dat = df) {
     suppressMessages(suppressWarnings(
-      psfm(f, model_name = m, data = dat, individual = "name", time = tm, PSopt = FALSE)
+      psfm(f,
+        model_name = m, data = dat, individual = "name", time = tm,
+        PSopt = FALSE
+      )
     ))
   }
   for (m in c("FD", "BC92")) {
@@ -239,15 +277,21 @@ test_that("FD and BC92 with t1..t12 labels match the numeric fit", {
   f_pd <- suppressMessages(suppressWarnings(
     psfm(y_fd ~ x_fd | z_fd, model_name = "FD", data = pd, PSopt = FALSE)
   ))
-  expect_equal(f_pd$out[, "par"], fit(y_fd ~ x_fd | z_fd, "FD", "year")$out[, "par"],
-    tolerance = 1e-10
+  expect_equal(f_pd$out[, "par"], fit(y_fd ~ x_fd | z_fd, "FD", "year")$out[
+    ,
+    "par"
+  ],
+  tolerance = 1e-10
   )
 })
 
 test_that("psfm(y ~ .) does not take the panel index columns as regressors", {
   d <- .rpe_a_panel()[, c("name", "year", "y_tre", "x1", "x2")]
   dot <- psfm(y_tre ~ ., "SSRE", data = d, individual = "name", time = "year")
-  ref <- psfm(y_tre ~ x1 + x2, "SSRE", data = d, individual = "name", time = "year")
+  ref <- psfm(y_tre ~ x1 + x2, "SSRE",
+    data = d, individual = "name",
+    time = "year"
+  )
   expect_identical(rownames(dot$out), c("(Intercept)", "x1", "x2"))
   expect_equal(dot$out, ref$out)
 
@@ -261,5 +305,8 @@ test_that("psfm(y ~ .) does not take the panel index columns as regressors", {
   dot3 <- psfm(y_tre ~ ., "SSRE", data = pd)
   expect_equal(dot3$out, ref$out)
   f <- sfa:::.expand_dot_panel(log(y_tre) ~ . | x1 | x2, d, c("name", "year"))
-  expect_identical(paste(deparse(f), collapse = ""), "log(y_tre) ~ x1 + x2 | x1 | x2")
+  expect_identical(paste(deparse(f), collapse = ""), paste0(
+    "log(y_tre) ~ ",
+    "x1 + x2 | x1 | x2"
+  ))
 })

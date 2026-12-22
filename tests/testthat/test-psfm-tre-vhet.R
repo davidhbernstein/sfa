@@ -1,4 +1,5 @@
-## psfm("TRE"/"TRE_Z", vhet =): sigma_v per observation in the exact likelihood (#184).
+## psfm("TRE"/"TRE_Z", vhet =): sigma_v per observation in the exact likelihood
+## (#184).
 
 .tv_data <- function(seed = 5, N = 80, Tt = 5) {
   set.seed(seed)
@@ -6,9 +7,14 @@
   x1 <- rnorm(N * Tt)
   zv <- rnorm(N * Tt)
   z <- rnorm(N * Tt)
-  y <- 1 + 0.8 * x1 + rnorm(N, sd = 0.4)[id] + rnorm(N * Tt) * sqrt(exp(log(0.09) + 0.6 * zv)) -
+  y <- 1 + 0.8 * x1 + rnorm(N,
+    sd = 0.4
+  )[id] + rnorm(N * Tt) * sqrt(exp(log(0.09) + 0.6 * zv)) -
     abs(rnorm(N * Tt)) * sqrt(exp(log(0.25) + 0.5 * z))
-  data.frame(name = id, year = rep(seq_len(Tt), N), y = y, x1 = x1, zv = zv, z = z)
+  data.frame(
+    name = id, year = rep(seq_len(Tt), N), y = y, x1 = x1, zv = zv,
+    z = z
+  )
 }
 
 ## The fit's data as plain vectors (psfm() keeps a pdata.frame).
@@ -32,9 +38,14 @@
     bc <- function(a) {
       ms <- -(e[t] - a) * su[t]^2 / s[t]^2
       ss <- su[t] * sv[t] / s[t]
-      exp(-ms + ss^2 / 2 + pnorm(ms / ss - ss, log.p = TRUE) - pnorm(ms / ss, log.p = TRUE))
+      exp(-ms + ss^2 / 2 + pnorm(ms / ss - ss, log.p = TRUE) - pnorm(ms / ss,
+        log.p = TRUE
+      ))
     }
-    integrate(function(a) w(a) * bc(a), -B, B, rel.tol = 1e-12, subdivisions = 1000L)$value / den
+    integrate(function(a) w(a) * bc(a), -B, B,
+      rel.tol = 1e-12,
+      subdivisions = 1000L
+    )$value / den
   }, 1)
 }
 
@@ -60,8 +71,12 @@ test_that("TRE with vhet: layout, sigma_v, and the posterior it reports", {
   f <- psfm(y ~ x1, "TRE", data = d, individual = "name", vhet = ~zv)
   f0 <- psfm(y ~ x1, "TRE", data = d, individual = "name")
   p <- f$out[, "par"]
-  expect_identical(names(p), c("sigu", "Zv.(Intercept)", "Zv.zv", "sigr", "(Intercept)", "x1"))
-  expect_equal(f$sigma_v, sqrt(exp(p[["Zv.(Intercept)"]] + p[["Zv.zv"]] * .tv_col(f, "zv"))),
+  expect_identical(names(p), c(
+    "sigu", "Zv.(Intercept)", "Zv.zv", "sigr",
+    "(Intercept)", "x1"
+  ))
+  expect_equal(f$sigma_v,
+    sqrt(exp(p[["Zv.(Intercept)"]] + p[["Zv.zv"]] * .tv_col(f, "zv"))),
     tolerance = 1e-12
   )
   expect_gt(as.numeric(logLik(f)), as.numeric(logLik(f0)))
@@ -69,9 +84,15 @@ test_that("TRE with vhet: layout, sigma_v, and the posterior it reports", {
   e <- .tv_col(f, "y") - p[["(Intercept)"]] - p[["x1"]] * .tv_col(f, "x1")
   id <- as.character(.tv_col(f, "name"))
   r <- id %in% unique(id)[1:4]
-  want <- unlist(lapply(split(which(r), factor(id[r], levels = unique(id[r]))), function(k) {
-    .tv_direct(e[k], rep(p[["sigu"]], length(k)), f$sigma_v[k], abs(p[["sigr"]]))
-  }))
+  want <- unlist(lapply(
+    split(which(r), factor(id[r], levels = unique(id[r]))),
+    function(k) {
+      .tv_direct(
+        e[k], rep(p[["sigu"]], length(k)), f$sigma_v[k],
+        abs(p[["sigr"]])
+      )
+    }
+  ))
   expect_equal(f$U[r], unname(want), tolerance = 1e-10)
 })
 
@@ -86,9 +107,12 @@ test_that("TRE_Z with vhet: the Zv block takes the sigv slot", {
   su <- sqrt(exp(p[["(Intercept u)"]] + p[["z"]] * .tv_col(f, "z")))
   id <- as.character(.tv_col(f, "name"))
   r <- id %in% unique(id)[1:4]
-  want <- unlist(lapply(split(which(r), factor(id[r], levels = unique(id[r]))), function(k) {
-    .tv_direct(e[k], su[k], f$sigma_v[k], abs(p[["sigr"]]))
-  }))
+  want <- unlist(lapply(
+    split(which(r), factor(id[r], levels = unique(id[r]))),
+    function(k) {
+      .tv_direct(e[k], su[k], f$sigma_v[k], abs(p[["sigr"]]))
+    }
+  ))
   expect_equal(f$U[r], unname(want), tolerance = 1e-10)
   expect_true(all(is.finite(marginal_effects(f, average = TRUE))))
 })
@@ -102,13 +126,25 @@ test_that("the TRE posterior gives the same numbers for a scalar sigma_v", {
   expect_identical(a, b)
 })
 
-test_that("psfm_bootstrap() refuses TRE and TRE_Z fits with vhet; the sandwich works", {
+test_that(paste0(
+  "psfm_bootstrap() refuses TRE and TRE_Z fits with vhet; ",
+  "the sandwich works"
+), {
   skip_on_cran()
   d <- .tv_data(N = 30)
-  f <- psfm(y ~ x1, "TRE", data = d, individual = "name", vhet = ~zv, keep_objective = TRUE)
-  expect_error(psfm_bootstrap(f, numCores = 1, BOOT = 2, individual = "name"), "with `vhet`")
+  f <- psfm(y ~ x1, "TRE",
+    data = d, individual = "name", vhet = ~zv,
+    keep_objective = TRUE
+  )
+  expect_error(
+    psfm_bootstrap(f, numCores = 1, BOOT = 2, individual = "name"),
+    "with `vhet`"
+  )
   v <- vcov(f, type = "sandwich")
   expect_true(all(is.finite(diag(v))))
   g <- psfm(y ~ x1 | z, "TRE_Z", data = d, individual = "name", vhet = ~zv)
-  expect_error(psfm_bootstrap(g, numCores = 1, BOOT = 2, individual = "name"), "with `vhet`")
+  expect_error(
+    psfm_bootstrap(g, numCores = 1, BOOT = 2, individual = "name"),
+    "with `vhet`"
+  )
 })

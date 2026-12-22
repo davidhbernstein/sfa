@@ -52,7 +52,10 @@ test_that("the boundary NOTE is silent when sigma_u is interior", {
     o <- structure(list(sigma_u_at_bound = FALSE, wrong_skew = wrong),
       class = "sfareg"
     )
-    expect_identical(capture.output(sfa:::.sfa_report_boundary(o)), character(0))
+    expect_identical(
+      capture.output(sfa:::.sfa_report_boundary(o)),
+      character(0)
+    )
   }
   ## NA is the "could not be computed" case from .wrong_skew_boundary(); it must
   ## not take either branch.
@@ -86,7 +89,10 @@ test_that(".warn_boundary_correct_skew() reports the moment and the code", {
   ## conv 0 and conv NA both drop the convergence clause rather than printing
   ## "code 0" or "code NA".
   for (cv in list(0L, NA_integer_)) {
-    w0 <- tryCatch(sfa:::.warn_boundary_correct_skew(ws, "NW", "sigu", conv = cv),
+    w0 <- tryCatch(
+      sfa:::.warn_boundary_correct_skew(ws, "NW", "sigu",
+        conv = cv
+      ),
       warning = function(e) conditionMessage(e)
     )
     expect_false(grepl("convergence code", w0, fixed = TRUE))
@@ -118,7 +124,9 @@ test_that("the two boundary warnings stay distinguishable", {
     fixed = TRUE
   ))
   ## The new one's defining claim is the opposite.
-  expect_match(b, "unlikely to be the maximum likelihood estimate", fixed = TRUE)
+  expect_match(b, "unlikely to be the maximum likelihood estimate",
+    fixed = TRUE
+  )
   expect_false(grepl("unlikely to be the maximum likelihood estimate", a,
     fixed = TRUE
   ))
@@ -140,7 +148,10 @@ test_that("tHN keeps its own reading of a collapsed sigma_u", {
   expect_false(grepl("may not be a maximum", o, fixed = TRUE))
   expect_false(grepl("does not apply", o, fixed = TRUE))
   ## And exactly one NOTE, not the tHN one plus a contradicting one.
-  expect_equal(lengths(regmatches(o, gregexpr("NOTE:", o, fixed = TRUE)))[[1]], 1L)
+  expect_equal(
+    lengths(regmatches(o, gregexpr("NOTE:", o, fixed = TRUE)))[[1]],
+    1L
+  )
 
   ## The two thresholds differ (tHN uses sig_u/sqrt(sig_u^2+sig_v^2) < 1e-3,
   ## the generic one sigu/sd(resid) < 1e-2), so the generic flag can fire alone.
@@ -150,7 +161,9 @@ test_that("tHN keeps its own reading of a collapsed sigma_u", {
     sigma_u_at_bound = TRUE, wrong_skew = FALSE,
     model_name = "tHN", thn_sigma_u_at_bound = FALSE
   ), class = "sfareg")
-  g <- paste(capture.output(sfa:::.sfa_report_boundary(thn_gen)), collapse = " ")
+  g <- paste(capture.output(sfa:::.sfa_report_boundary(thn_gen)),
+    collapse = " "
+  )
   expect_match(g, "sigma_u is on the zero boundary")
   expect_match(g, "known property")
   expect_false(grepl("may not be a maximum", g, fixed = TRUE))

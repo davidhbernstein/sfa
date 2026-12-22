@@ -35,7 +35,10 @@ skip_if_no_torch <- function() {
   skip_if_not(isTRUE(torch::torch_is_installed()), "libtorch not installed")
 }
 
-test_that("the torch log-density matches .gtre_sim_logdens() exactly in double", {
+test_that(paste0(
+  "the torch log-density matches .gtre_sim_logdens() exactly ",
+  "in double"
+), {
   skip_if_no_torch()
   set.seed(1)
   n <- 40
@@ -201,13 +204,18 @@ test_that("chunked torch evaluation equals one block, GTRE and TRE", {
     options(sfa.torch_chunk_cells = 70)
     many <- fit()
     expect_gt(length(sfa:::.sim_torch_chunks(100, 20, 70)), 30)
-    expect_equal(many$objective(x, per_obs = TRUE), one$objective(x, per_obs = TRUE),
-      tolerance = 1e-13, info = m
+    expect_equal(many$objective(x, per_obs = TRUE), one$objective(x,
+      per_obs = TRUE
+    ),
+    tolerance = 1e-13, info = m
     )
   }
 })
 
-test_that("torch on TRE needs integration = 'simulate', since TRE defaults to exact", {
+test_that(paste0(
+  "torch on TRE needs integration = 'simulate', since TRE ",
+  "defaults to exact"
+), {
   d <- data_gen_p(
     t = 4, N = 20, rand = 3, sig_u = 1, sig_v = 0.3, sig_r = 0.2,
     sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5

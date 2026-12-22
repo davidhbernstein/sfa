@@ -56,7 +56,9 @@ test_that("NE and NHN corrections use their own E[u], not a shared one", {
   )
   g <- sfm(y_pcs_e ~ x1 + x2, model_name = "NE", data = d, estimator = "cols")
   ols <- stats::lm(y_pcs_e ~ x1 + x2, data = d)$coefficients[["(Intercept)"]]
-  expect_equal(coef(g)[["(Intercept)"]] - ols, coef(g)[["sigu"]], tolerance = 1e-8)
+  expect_equal(coef(g)[["(Intercept)"]] - ols, coef(g)[["sigu"]],
+    tolerance = 1e-8
+  )
 })
 
 test_that("wrong-skew residuals are reported, not silently absorbed", {
@@ -67,7 +69,10 @@ test_that("wrong-skew residuals are reported, not silently absorbed", {
   x1 <- stats::runif(n)
   x2 <- stats::runif(n)
   ## deliberately POSITIVE skew: an "inefficiency" term with the wrong sign
-  y <- 0.5 + 0.5 * x1 + 0.5 * x2 + stats::rnorm(n, 0, 0.3) + abs(stats::rnorm(n))
+  y <- 0.5 + 0.5 * x1 + 0.5 * x2 + stats::rnorm(
+    n, 0,
+    0.3
+  ) + abs(stats::rnorm(n))
   dd <- data.frame(y, x1, x2)
 
   expect_warning(f <- sfm(y ~ x1 + x2,
@@ -219,7 +224,12 @@ test_that("the binomial inversion returns the moments it was built from", {
         ## Invert exactly as .cols_fit() does, from the moments alone.
         xr <- k4 / m3
         rt <- sqrt(xr^2 + 3) / 6
-        pp <- if (xr < -1) 0.5 + xr / 6 + rt else if (xr > 1) 0.5 + xr / 6 - rt else if (m3 > 0) 0.5 + xr / 6 + rt else 0.5 + xr / 6 - rt
+        pp <- if (xr < -1) {
+          0.5 + xr / 6 + rt
+        } else if (xr > 1) {
+          0.5 + xr / 6 -
+            rt
+        } else if (m3 > 0) 0.5 + xr / 6 + rt else 0.5 + xr / 6 - rt
         nn <- -m3 / (pp * (1 - pp) * (1 - 2 * pp))
         expect_equal(pp, pb, tolerance = 1e-8, info = paste(nb, pb, sv))
         expect_equal(nn, nb, tolerance = 1e-6, info = paste(nb, pb, sv))
@@ -353,12 +363,18 @@ test_that("the COLS efficiency predictor is the one that model implies", {
     pg[c("(Intercept)", "x1", "x2")])
   zg <- epsg / pg[["sigv"]] + pg[["sigv"]] / pg[["sigu"]]
   wantg <- exp(((zg + pg[["sigv"]]) / 2)^2 - (zg / 2)^2 +
-    sfa:::.log_pcf(-pg[["mu"]], zg + pg[["sigv"]]) - sfa:::.log_pcf(-pg[["mu"]], zg))
+    sfa:::.log_pcf(-pg[["mu"]], zg + pg[["sigv"]]) - sfa:::.log_pcf(
+      -pg[["mu"]],
+      zg
+    ))
   expect_equal(g$exp_u_hat, pmin(pmax(wantg, 0), 1), tolerance = 1e-12)
   expect_true(all(is.finite(g$exp_u_hat)))
 })
 
-test_that("the moment path reports COST coefficients in the right orientation", {
+test_that(paste0(
+  "the moment path reports COST coefficients in the right ",
+  "orientation"
+), {
   ## Released 1.2.0 returned -b for estimator = "cols" with inefdec = FALSE.
   ## The moment path fits on Yc = inefdec_n * Y, which is production form
   ## whatever the caller asked for: a cost frontier y = x'b + v + u is fitted
@@ -418,41 +434,68 @@ test_that("COLS, ACOLS and CMLE fits answer every truncated-normal predictor", {
   for (m in c("NHN", "NE")) {
     for (e in c("cols", "acols", "cmle")) {
       if (m == "NE" && e == "cmle") next
-      f <- suppressWarnings(sfm(y ~ x1 + x2, data = d, model_name = m, estimator = e))
+      f <- suppressWarnings(sfm(y ~ x1 + x2,
+        data = d, model_name = m,
+        estimator = e
+      ))
       post <- f$u_posterior
       expect_false(is.null(post), info = paste(m, e))
       ## The stored Battese-Coelli score is the one this posterior implies.
-      expect_equal(f$exp_u_hat, .te_battese_coelli(post$mu_star, post$sigma_star),
-        tolerance = 1e-12, info = paste(m, e)
+      expect_equal(f$exp_u_hat, .te_battese_coelli(
+        post$mu_star,
+        post$sigma_star
+      ),
+      tolerance = 1e-12, info = paste(m, e)
       )
-      expect_equal(efficiency(f, "jlms"), exp(-.jlms_u(post$mu_star, post$sigma_star)),
-        tolerance = 1e-12, info = paste(m, e)
+      expect_equal(efficiency(f, "jlms"), exp(-.jlms_u(
+        post$mu_star,
+        post$sigma_star
+      )),
+      tolerance = 1e-12, info = paste(m, e)
       )
       expect_equal(efficiency(f, "mode"), exp(-pmax(post$mu_star, 0)),
         tolerance = 1e-12, info = paste(m, e)
       )
       ci <- efficiency_ci(f)
-      expect_true(all(ci$te_lower <= f$exp_u_hat & f$exp_u_hat <= ci$te_upper), info = paste(m, e))
+      expect_true(all(ci$te_lower <= f$exp_u_hat & f$exp_u_hat <= ci$te_upper),
+        info = paste(m, e)
+      )
     }
   }
 })
 
-test_that("the NHN COLS posterior is the textbook one at the moment estimates", {
+test_that(paste0(
+  "the NHN COLS posterior is the textbook one at the moment ",
+  "estimates"
+), {
   d <- .rp2_data()
   f <- sfm(y ~ x1 + x2, data = d, model_name = "NHN", estimator = "cols")
   su <- f$out["sigu", "par"]
   sv <- f$out["sigv", "par"]
-  e <- unname(d$y - drop(model.matrix(~ x1 + x2, d) %*% f$out[c("(Intercept)", "x1", "x2"), "par"]))
-  expect_equal(f$u_posterior$mu_star, -e * su^2 / (su^2 + sv^2), tolerance = 1e-8)
-  expect_equal(unique(f$u_posterior$sigma_star), su * sv / sqrt(su^2 + sv^2), tolerance = 1e-12)
+  e <- unname(d$y - drop(model.matrix(~ x1 + x2, d) %*% f$out[c(
+    "(Intercept)",
+    "x1", "x2"
+  ), "par"]))
+  expect_equal(f$u_posterior$mu_star, -e * su^2 / (su^2 + sv^2),
+    tolerance = 1e-8
+  )
+  expect_equal(unique(f$u_posterior$sigma_star), su * sv / sqrt(su^2 + sv^2),
+    tolerance = 1e-12
+  )
 })
 
-test_that("COLS flags the inadmissible cases instead of reporting placeholders", {
+test_that(paste0(
+  "COLS flags the inadmissible cases instead of reporting ",
+  "placeholders"
+), {
   set.seed(1)
   n <- 400
   x <- runif(n)
   ## Negative skew but negative excess kurtosis: no gamma solution.
-  d <- data.frame(y = 1 + 0.5 * x + rnorm(n, 0, 0.01) - 2 * rbeta(n, 1, 2), x = x)
+  d <- data.frame(
+    y = 1 + 0.5 * x + rnorm(n, 0, 0.01) - 2 * rbeta(n, 1, 2),
+    x = x
+  )
   expect_warning(
     f <- sfm(y ~ x, model_name = "NG", estimator = "cols", data = d),
     "excess fourth moment"

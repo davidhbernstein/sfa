@@ -74,7 +74,11 @@ lcsfm_homogeneity <- function(object, null = c("bootstrap", "chisq01"),
   frm <- object$formula
   if (is.null(frm)) frm <- object$call$formula
   dat <- object[["data", exact = TRUE]]
-  if (is.null(dat)) dat <- tryCatch(eval(object$call$data, envir = envir), error = function(e) NULL)
+  if (is.null(dat)) {
+    dat <- tryCatch(eval(object$call$data, envir = envir),
+      error = function(e) NULL
+    )
+  }
   if (!is.data.frame(dat)) {
     stop("lcsfm_homogeneity(): the data behind this fit could not be ",
       "recovered from its call. Pass `envir`.",
@@ -270,7 +274,10 @@ print.sfa_mlrt <- function(x, ...) {
     )
   }
   if (!is.null(x$size_note)) {
-    cat("\n  NOTE: \"LCM_CN\" is the restricted case the chi^2_{0:1} limit is\n")
+    cat(paste0(
+      "\n  NOTE: \"LCM_CN\" is the restricted case the chi^2_{0:1} ",
+      "limit is\n"
+    ))
     cat("  stated for, so it applies here, but it is not exact in finite\n")
     cat("  samples. ", x$size_note, ".\n", sep = "")
     cat("  Use null = \"bootstrap\" if the p-value is close to your cutoff.\n")

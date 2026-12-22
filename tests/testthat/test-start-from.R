@@ -4,11 +4,17 @@ sf_data <- function(seed, n = 300) {
   set.seed(seed)
   x1 <- rnorm(n)
   x2 <- rnorm(n)
-  y <- 2 + 0.5 * x1 + 0.5 * x2 + rnorm(n, 0, 0.3) - rgamma(n, shape = 2, scale = 0.4)
+  y <- 2 + 0.5 * x1 + 0.5 * x2 + rnorm(n, 0, 0.3) - rgamma(n,
+    shape = 2,
+    scale = 0.4
+  )
   data.frame(y = y, x1 = x1, x2 = x2)
 }
 
-test_that("matching is by NAME, so shared scale names carry and others do not", {
+test_that(paste0(
+  "matching is by NAME, so shared scale names carry and ",
+  "others do not"
+), {
   skip_on_cran()
   d <- sf_data(1)
   ne <- sfm(y ~ x1 + x2, model_name = "NE", data = d)
@@ -67,9 +73,11 @@ test_that("seeding never makes the fit worse", {
       error = function(e) e
     )
     expect_false(inherits(b, "error"))
-    ## 0.01, not 1e-6: since gap A40 both starts reach the same optimum here, and
+    ## 0.01, not 1e-6: since gap A40 both starts reach the same optimum here,
+    ## and
     ## two optimizer runs to one optimum agree only to their convergence
-    ## precision -- 7e-4 apart on the macOS runner for seed 4. A worse optimum is
+    ## precision -- 7e-4 apart on the macOS runner for seed 4. A worse optimum
+    ## is
     ## far larger: the rescue this test exists for was 176 points.
     if (!is.na(ll(a))) expect_gte(ll(b), ll(a) - 0.01)
   }
@@ -92,7 +100,10 @@ test_that("start_val is honoured and start_from refused by the het fitter", {
   n <- 300
   x <- runif(n)
   z <- rnorm(n)
-  d <- data.frame(y = 1 + 0.5 * x + rnorm(n, 0, 0.3) - abs(rnorm(n, 0, 0.5)), x = x, z = z)
+  d <- data.frame(
+    y = 1 + 0.5 * x + rnorm(n, 0, 0.3) - abs(rnorm(n, 0, 0.5)),
+    x = x, z = z
+  )
   expect_error(sfm(y ~ x,
     model_name = "NTN", muhet = ~z, data = d,
     start_val = rep(99, 17)
@@ -103,11 +114,17 @@ test_that("start_val is honoured and start_from refused by the het fitter", {
     "`start_from` cannot be combined"
   )
   a <- sfm(y ~ x, model_name = "NHN", vhet = ~z, data = d)
-  b <- sfm(y ~ x, model_name = "NHN", vhet = ~z, data = d, start_val = unname(coef(a)))
+  b <- sfm(y ~ x,
+    model_name = "NHN", vhet = ~z, data = d,
+    start_val = unname(coef(a))
+  )
   expect_equal(b$opt$value, a$opt$value, tolerance = 1e-6)
 })
 
-test_that("ttsfm() and lcsfm() refuse a start_val of the wrong length with a message", {
+test_that(paste0(
+  "ttsfm() and lcsfm() refuse a start_val of the wrong ",
+  "length with a message"
+), {
   d <- rp_m_data(8, n = 100)
   expect_error(
     ttsfm(y ~ x, "TTNE", data = d, start_val = c(1, 2)),
@@ -137,9 +154,15 @@ test_that("psfm() says when it ignores start_val", {
   ## "GTRE_SEQ1"/"GTRE_SEQ2" stopped with "NAs are not allowed in subscripted
   ## assignments" / "argument is of length zero".
   for (m in c("GTRE_SEQ1", "GTRE_SEQ2")) {
-    r <- warns(psfm(y_gtre ~ x1 + x2, m, data = d, individual = "name", start_val = sv))
+    r <- warns(psfm(y_gtre ~ x1 + x2, m,
+      data = d, individual = "name",
+      start_val = sv
+    ))
     expect_true(any(grepl("`start_val` is ignored", r$warnings, fixed = TRUE)))
-    ref <- suppressWarnings(psfm(y_gtre ~ x1 + x2, m, data = d, individual = "name"))
+    ref <- suppressWarnings(psfm(y_gtre ~ x1 + x2, m,
+      data = d,
+      individual = "name"
+    ))
     expect_equal(r$value$out, ref$out)
   }
   for (m in c("SSFE", "SSRE", "CSS")) {
@@ -169,7 +192,10 @@ test_that("sfm() refuses a start_val of the wrong length with a message", {
   expect_length(coef(f), 4L)
 })
 
-test_that("ivsfm() and selsfm(greene) refuse a numeric start_val they would ignore", {
+test_that(paste0(
+  "ivsfm() and selsfm(greene) refuse a numeric start_val ",
+  "they would ignore"
+), {
   d <- data.frame(
     y = rnorm(20), x1 = rnorm(20), x2 = rnorm(20), w = rnorm(20),
     s = rep(0:1, 10), z = rnorm(20)
@@ -202,7 +228,10 @@ test_that("psfm() names the parameters when start_val has the wrong length", {
   }
 })
 
-test_that("sfm()'s refusal of start_from with het terms says what would match", {
+test_that(paste0(
+  "sfm()'s refusal of start_from with het terms says what ",
+  "would match"
+), {
   d <- data.frame(x = stats::rnorm(50), z = stats::rnorm(50))
   d$y <- 1 + d$x + stats::rnorm(50)
   expect_error(

@@ -3,7 +3,10 @@
 test_that("zsfm() fits both variants", {
   skip_on_cran()
   d <- cs_small(N = 400)
-  for (s in list(list("ZISF", y_zisf ~ x1 + x2), list("ZISF_Z", y_zisf_z ~ x1 + x2 | z))) {
+  for (s in list(list("ZISF", y_zisf ~ x1 + x2), list(
+    "ZISF_Z",
+    y_zisf_z ~ x1 + x2 | z
+  ))) {
     fit <- zsfm(s[[2]], model_name = s[[1]], data = d)
     expect_s3_class(fit, "sfareg")
     expect_identical(fit$model_name, s[[1]])
@@ -60,10 +63,17 @@ test_that("TTNLS without determinants equals OLS, standard errors included", {
   ## kept the unidentified scale directions, which put the intercept's at
   ## 40.8 for every sample of this size.
   d <- cs_small(N = 300)
-  fit <- suppressWarnings(ttsfm(y_ttne ~ x1 + x2, model_name = "TTNLS", data = d))
+  fit <- suppressWarnings(ttsfm(y_ttne ~ x1 + x2,
+    model_name = "TTNLS",
+    data = d
+  ))
   ols <- lm(y_ttne ~ x1 + x2, data = d)
-  expect_equal(unname(fit$coefficients[1:3]), unname(coef(ols)), tolerance = 1e-8)
-  expect_equal(unname(fit$std.errors[1:3]), unname(sqrt(diag(vcov(ols)))), tolerance = 1e-6)
+  expect_equal(unname(fit$coefficients[1:3]), unname(coef(ols)),
+    tolerance = 1e-8
+  )
+  expect_equal(unname(fit$std.errors[1:3]), unname(sqrt(diag(vcov(ols)))),
+    tolerance = 1e-6
+  )
 })
 
 test_that("the two-tier likelihood has the right sign", {
@@ -141,7 +151,10 @@ test_that(".log_add2 matches the naive form and survives underflow", {
   expect_false(is.nan(sfa:::.log_add2(-Inf, -Inf)))
 })
 
-test_that("ZISF's likelihood is symmetric in gamma, and post.prob respects it", {
+test_that(paste0(
+  "ZISF's likelihood is symmetric in gamma, and post.prob ",
+  "respects it"
+), {
   ## prob = exp(-|gamma|), so +g and -g are the same model. The JLMS block used
   ## exp(-gamma), which returns prob > 1 for a negative estimate -- reachable
   ## from an ordinary start, not a pathology.
@@ -174,7 +187,10 @@ test_that("post.prob is a probability for both models", {
   )
   for (f in list(
     suppressWarnings(zsfm(y_zisf ~ x1 + x2, model_name = "ZISF", data = d)),
-    suppressWarnings(zsfm(y_zisf_z ~ x1 + x2 | z, model_name = "ZISF_Z", data = d))
+    suppressWarnings(zsfm(y_zisf_z ~ x1 + x2 | z,
+      model_name = "ZISF_Z",
+      data = d
+    ))
   )) {
     expect_true(all(f$post.prob >= 0 & f$post.prob <= 1))
     expect_true(all(is.finite(f$post.prob)))

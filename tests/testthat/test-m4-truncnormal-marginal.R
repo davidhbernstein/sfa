@@ -1,7 +1,8 @@
 ## Gap M4. marginal_effects() covered the families whose E[u] is proportional to
 ## the scale, where the effect is half * delta * E[u]. The truncated normal is
 ## not one: mu enters separately, so the derivative is genuinely two-term. These
-## tests check the ALGEBRA against numerical differentiation of the closed forms,
+## tests check the ALGEBRA against numerical differentiation of the closed
+## forms,
 ## which is where a hand-derived chain rule actually goes wrong.
 
 ## The closed forms, written out independently of the package's helpers.
@@ -16,7 +17,10 @@ V_tn <- function(mu, sig) {
 }
 
 test_that("dE/dmu and dE/dsigma match numerical differentiation", {
-  grid <- expand.grid(mu = c(-1.5, -0.4, 0, 0.3, 1.2, 3), sig = c(0.2, 0.7, 1, 2.5))
+  grid <- expand.grid(mu = c(-1.5, -0.4, 0, 0.3, 1.2, 3), sig = c(
+    0.2, 0.7, 1,
+    2.5
+  ))
   for (i in seq_len(nrow(grid))) {
     mu <- grid$mu[i]
     sig <- grid$sig[i]
@@ -35,7 +39,10 @@ test_that("dE/dmu and dE/dsigma match numerical differentiation", {
   }
 })
 
-test_that("g'(a), the Var factor's derivative, matches numerical differentiation", {
+test_that(paste0(
+  "g'(a), the Var factor's derivative, matches numerical ",
+  "differentiation"
+), {
   for (a in c(-1.5, -0.4, 0, 0.3, 1.2, 3)) {
     lam <- .sfa_lambda_ratio(a)
     gp_analytic <- lam * (lam + a) * (2 * lam + a) - lam
@@ -48,7 +55,10 @@ test_that("g'(a), the Var factor's derivative, matches numerical differentiation
   }
 })
 
-test_that(".sfa_lambda_ratio() is the inverse Mills ratio, and survives the left tail", {
+test_that(paste0(
+  ".sfa_lambda_ratio() is the inverse Mills ratio, and ",
+  "survives the left tail"
+), {
   for (a in c(-6, -3, -1, 0, 1, 4)) {
     expect_lt(abs(.sfa_lambda_ratio(a) - dnorm(a) / pnorm(a)), 1e-10)
   }
@@ -67,7 +77,10 @@ test_that(".sfa_me_delta_by_name() matches by name and zero-fills the absent", {
   expect_equal(unname(.sfa_me_delta_by_name(list(), c("z1"))), 0)
 })
 
-test_that("a truncated-normal het fit reports both terms, matching a hand chain rule", {
+test_that(paste0(
+  "a truncated-normal het fit reports both terms, matching a ",
+  "hand chain rule"
+), {
   skip_on_cran()
   set.seed(404)
   n <- 250

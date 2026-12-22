@@ -20,7 +20,10 @@
   rows
 }
 
-test_that("the cohort panel really is between-rank-deficient in only PART of a factor", {
+test_that(paste0(
+  "the cohort panel really is between-rank-deficient in only ",
+  "PART of a factor"
+), {
   d <- .mk_cohort_panel()
   chk <- .check_collinearity(y ~ x1 + x2 + factor(year), d, "id")
   expect_true(chk$pooled_rank == chk$pooled_cols) ## full rank pooled
@@ -73,7 +76,10 @@ test_that("psfm() fits with a partially collinear factor instead of erroring", {
   d <- .mk_cohort_panel()
   for (mn in c("GTRE_SEQ1", "GTRE_SEQ2")) {
     fit <- suppressWarnings(
-      psfm(y ~ x1 + x2 + factor(year), model_name = mn, data = d, individual = "id")
+      psfm(y ~ x1 + x2 + factor(year),
+        model_name = mn, data = d,
+        individual = "id"
+      )
     )
     expect_s3_class(fit, "sfareg")
     expect_true(all(is.finite(fit$out[, "par"])))
@@ -106,7 +112,10 @@ test_that("collinear_action is honoured for a partially collinear factor", {
   )
 })
 
-test_that(".gtre_two_step_se() matches the sampling sd of the moment inversion", {
+test_that(paste0(
+  ".gtre_two_step_se() matches the sampling sd of the moment ",
+  "inversion"
+), {
   skip_on_cran()
   su <- 1
   sv <- 0.5
@@ -137,7 +146,10 @@ test_that(".gtre_two_step_se() returns NA at the wrong-skew boundary", {
   z <- abs(rnorm(500)) ## positively skewed: m3 > 0, so min(0, m3) == 0
   s5 <- .gtre_two_step_se(z, z, 500, 500, 0.1)
   expect_true(all(is.na(s5)))
-  expect_named(s5, c("gamma_uv", "sigmaSq_uv", "gamma_hr", "sigmaSq_hr", "beta_0"))
+  expect_named(s5, c(
+    "gamma_uv", "sigmaSq_uv", "gamma_hr", "sigmaSq_hr",
+    "beta_0"
+  ))
 })
 
 test_that("models that do not use the RE starting regression never run it", {

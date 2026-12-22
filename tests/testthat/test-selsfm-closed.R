@@ -1,4 +1,5 @@
-## selsfm(integration = "closed"): Greene's (2010) likelihood in closed skew-normal form.
+## selsfm(integration = "closed"): Greene's (2010) likelihood in closed
+## skew-normal form.
 
 sel_data <- function(n = 300, seed = 1, rho = 0.6, su = 1, sv = 0.5, S = 1) {
   set.seed(seed)
@@ -29,7 +30,10 @@ sel_ref_ll <- function(fit, th) {
   }, numeric(1))
 }
 
-test_that("the bivariate normal CDF matches mvtnorm, and its tail stays finite", {
+test_that(paste0(
+  "the bivariate normal CDF matches mvtnorm, and its tail ",
+  "stays finite"
+), {
   g <- expand.grid(h = seq(-5, 5, 1.25), k = seq(-5, 5, 1.25))
   for (r in c(-0.99, -0.6, -0.1, 0, 0.4, 0.8, 0.95)) {
     ref <- mapply(function(h, k) {
@@ -43,8 +47,10 @@ test_that("the bivariate normal CDF matches mvtnorm, and its tail stays finite",
   }
   lt <- sfa:::.log_pbvn(c(-30, -40, -12), c(-30, 5, -12), -0.7)
   expect_true(all(is.finite(lt)))
-  expect_equal(sfa:::.log_pbvn(-40, 5, 0), pnorm(-40, log.p = TRUE) + pnorm(5, log.p = TRUE),
-    tolerance = 1e-10
+  expect_equal(sfa:::.log_pbvn(-40, 5, 0), pnorm(-40, log.p = TRUE) + pnorm(5,
+    log.p = TRUE
+  ),
+  tolerance = 1e-10
   )
 })
 
@@ -63,7 +69,10 @@ test_that("the closed form equals the integral it replaces", {
   }
 })
 
-test_that("with rho = 0 it is the normal-half normal density times the probit", {
+test_that(paste0(
+  "with rho = 0 it is the normal-half normal density times ",
+  "the probit"
+), {
   dat <- sel_data()
   f <- suppressWarnings(selsfm(d ~ z1, y ~ x1,
     data = dat, integration = "closed",
@@ -73,16 +82,26 @@ test_that("with rho = 0 it is the normal-half normal density times the probit", 
   th <- c(0.9, 0.4, 0, 0.5, 0.8)
   r0 <- as.numeric(e$y - e$X %*% th[4:5])
   s <- sqrt(th[1]^2 + th[2]^2)
-  als <- log(2 / s) + dnorm(r0 / s, log = TRUE) + pnorm(-r0 * th[1] / th[2] / s, log.p = TRUE)
-  expect_equal(f$objective(th, per_obs = TRUE), als + pnorm(e$a_i, log.p = TRUE),
-    tolerance = 1e-12
+  als <- log(2 / s) + dnorm(r0 / s, log = TRUE) + pnorm(-r0 * th[1] / th[2] / s,
+    log.p = TRUE
+  )
+  expect_equal(f$objective(th, per_obs = TRUE), als + pnorm(e$a_i,
+    log.p = TRUE
+  ),
+  tolerance = 1e-12
   )
 })
 
-test_that("the closed form agrees with the simulated likelihood to Monte Carlo error", {
+test_that(paste0(
+  "the closed form agrees with the simulated likelihood to ",
+  "Monte Carlo error"
+), {
   skip_on_cran()
   dat <- sel_data()
-  fc <- selsfm(d ~ z1, y ~ x1, data = dat, integration = "closed", keep_objective = TRUE)
+  fc <- selsfm(d ~ z1, y ~ x1,
+    data = dat, integration = "closed",
+    keep_objective = TRUE
+  )
   fs <- suppressWarnings(selsfm(d ~ z1, y ~ x1,
     data = dat, Nsim = 20000, seed = 1,
     keep_objective = TRUE, optHessian = FALSE, maxit.bobyqa = 1, maxit.optim = 1
@@ -101,7 +120,10 @@ test_that("a closed-form fit records itself and refuses what it does not use", {
   expect_true(is.na(f$Nsim))
   expect_true(all(is.finite(f$coefficients)))
   expect_true(all(f$efficiency > 0 & f$efficiency <= 1))
-  expect_error(simulation_se(f, K = 2, quiet = TRUE), "not estimated by simulation")
+  expect_error(simulation_se(f, K = 2, quiet = TRUE), paste0(
+    "not estimated ",
+    "by simulation"
+  ))
   expect_error(
     selsfm(d ~ z1, y ~ x1, data = dat, integration = "closed", Nsim = 500),
     "`Nsim` does nothing"
@@ -111,7 +133,10 @@ test_that("a closed-form fit records itself and refuses what it does not use", {
     "`seed` does nothing"
   )
   expect_error(
-    selsfm(d ~ z1, y ~ x1, data = dat, integration = "closed", model_name = "kts"),
+    selsfm(d ~ z1, y ~ x1,
+      data = dat, integration = "closed",
+      model_name = "kts"
+    ),
     "greene"
   )
   g <- selsfm(d ~ z1, y ~ x1, data = dat, Nsim = 200, seed = 1)

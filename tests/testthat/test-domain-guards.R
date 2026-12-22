@@ -4,7 +4,8 @@
 ## a large FINITE number. optim() differences the objective to get a gradient,
 ## and differencing .Machine$double.xmax overflows to a non-finite value, which
 ## aborts the fit with "non-finite finite-difference value" rather than steering
-## the search away. NGE used xmax and died on 3 of 45 fits at N = 150 -- including
+## the search away. NGE used xmax and died on 3 of 45 fits at N = 150 --
+## including
 ## at sigma_u = 1, sigma_v = 0.3 -- before this was changed. NU and NE carried
 ## the same construct.
 

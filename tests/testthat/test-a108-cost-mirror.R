@@ -27,22 +27,38 @@ test_that("TRE, TRE_Z and GTRE_Z cost fits mirror the production fits (A108)", {
   ))
   cases <- list(
     list("TRE", y_tre ~ x1 + x2, "y_tre", fr = c("(Intercept)", "x1", "x2")),
-    list("TRE_Z", y_tre ~ x1 + x2 | z_gtre, "y_tre", fr = c("(Intercept x)", "x1", "x2")),
-    list("GTRE_Z", y_gtre_z ~ x1 + x2 | z_gtre | zp_gtre, "y_gtre_z", fr = c("(Intercept x)", "x1", "x2"))
+    list("TRE_Z", y_tre ~ x1 + x2 | z_gtre, "y_tre", fr = c(
+      "(Intercept x)",
+      "x1", "x2"
+    )),
+    list("GTRE_Z", y_gtre_z ~ x1 + x2 | z_gtre | zp_gtre, "y_gtre_z",
+      fr = c("(Intercept x)", "x1", "x2")
+    )
   )
   for (k in cases) {
     ## A108 is about the simulated draws, so pin simulation (TRE/TRE_Z default
     ## to quadrature since 1.3.0, where the mirror is exact by construction).
-    m <- .mirror(k[[1]], k[[2]], d, k[[3]], halton_num = 30, integration = "simulate")
+    m <- .mirror(k[[1]], k[[2]], d, k[[3]],
+      halton_num = 30,
+      integration = "simulate"
+    )
     bp <- m$p$out[, "par"]
     bc <- m$c$out[, "par"]
-    expect_equal(unname(bc[k$fr]), unname(-bp[k$fr]), tolerance = 1e-5, info = k[[1]])
+    expect_equal(unname(bc[k$fr]), unname(-bp[k$fr]),
+      tolerance = 1e-5,
+      info = k[[1]]
+    )
     sc <- setdiff(names(bp), k$fr)
     ## 1e-4 for the scales: TRE_Z's sigr sits on its zero boundary here, and the
     ## flat direction there amplifies last-bit differences between y and -y
     ## arithmetic to ~3e-5 in the z block. Before A108 these were 1e-2 to 1e-1.
-    expect_equal(unname(abs(bc[sc])), unname(abs(bp[sc])), tolerance = 1e-4, info = k[[1]])
-    expect_equal(as.numeric(logLik(m$c)), as.numeric(logLik(m$p)), tolerance = 1e-7, info = k[[1]])
+    expect_equal(unname(abs(bc[sc])), unname(abs(bp[sc])),
+      tolerance = 1e-4,
+      info = k[[1]]
+    )
+    expect_equal(as.numeric(logLik(m$c)), as.numeric(logLik(m$p)),
+      tolerance = 1e-7, info = k[[1]]
+    )
   }
 })
 
@@ -51,9 +67,14 @@ test_that("start_cs() mirrors its moment starts for a cost frontier", {
   xv <- c("(Intercept)", "x")
   for (m in c("NR", "NE", "NNAK", "TSL")) {
     p <- sfa:::start_cs(y ~ x, d, xv, 1, m, 2, FALSE, NA, NULL)$start_v
-    cc <- sfa:::start_cs(yc ~ x, d, xv, 1, m, 2, FALSE, NA, NULL, inefdec_n = -1)$start_v
+    cc <- sfa:::start_cs(yc ~ x, d, xv, 1, m, 2, FALSE, NA, NULL,
+      inefdec_n = -1
+    )$start_v
     k <- length(p)
-    expect_equal(cc, c(p[1:(k - 2)], -p[(k - 1):k]), tolerance = 1e-10, info = m)
+    expect_equal(cc, c(p[1:(k - 2)], -p[(k - 1):k]),
+      tolerance = 1e-10,
+      info = m
+    )
   }
 })
 
@@ -61,7 +82,10 @@ test_that("a cost NR, NE and NG fit equals the mirrored production fit", {
   d <- rp_a_data(4)
   for (m in c("NR", "NE")) {
     p <- suppressWarnings(sfm(y ~ x, data = d, model_name = m))
-    cc <- suppressWarnings(sfm(yc ~ x, data = d, model_name = m, inefdec = FALSE))
+    cc <- suppressWarnings(sfm(yc ~ x,
+      data = d, model_name = m,
+      inefdec = FALSE
+    ))
     expect_equal(-cc$opt$value, -p$opt$value, tolerance = 1e-6, info = m)
     expect_equal(unname(coef(cc)), unname(coef(p)) * c(1, 1, -1, -1),
       tolerance = 1e-3, info = m
@@ -74,7 +98,10 @@ test_that("a cost NR, NE and NG fit equals the mirrored production fit", {
   ))$opt$value, -204.3164, tolerance = 1e-6)
   skip_on_cran()
   p <- suppressWarnings(sfm(y ~ x, data = d, model_name = "NG"))
-  cc <- suppressWarnings(sfm(yc ~ x, data = d, model_name = "NG", inefdec = FALSE))
+  cc <- suppressWarnings(sfm(yc ~ x,
+    data = d, model_name = "NG",
+    inefdec = FALSE
+  ))
   expect_equal(-cc$opt$value, -p$opt$value, tolerance = 1e-5)
 })
 
@@ -91,14 +118,23 @@ test_that("GTRE_SEQ2 on a cost frontier mirrors the production fit (B1)", {
   ))
   fr <- c("(Intercept)", "x1", "x2")
   sc <- c("gamma_uv", "sigmaSq_uv", "gamma_hr", "sigmaSq_hr")
-  expect_equal(unname(cst$out[fr, "par"]), unname(-p$out[fr, "par"]), tolerance = 1e-8)
-  expect_equal(unname(cst$out[sc, "par"]), unname(p$out[sc, "par"]), tolerance = 1e-8)
-  expect_equal(unname(cst$out[, "st_err"]), unname(p$out[, "st_err"]), tolerance = 1e-8)
+  expect_equal(unname(cst$out[fr, "par"]), unname(-p$out[fr, "par"]),
+    tolerance = 1e-8
+  )
+  expect_equal(unname(cst$out[sc, "par"]), unname(p$out[sc, "par"]),
+    tolerance = 1e-8
+  )
+  expect_equal(unname(cst$out[, "st_err"]), unname(p$out[, "st_err"]),
+    tolerance = 1e-8
+  )
   ## Before the fix the cost fit read the positive skew as "no inefficiency".
   expect_gt(cst$out["gamma_uv", "par"], 0.5)
 })
 
-test_that("the GTRE two-step decomposition is equivariant to the orientation (B1)", {
+test_that(paste0(
+  "the GTRE two-step decomposition is equivariant to the ",
+  "orientation (B1)"
+), {
   set.seed(1)
   e <- rnorm(400, sd = 0.3) - abs(rnorm(400))
   a <- rnorm(80, sd = 0.2) - abs(rnorm(80, sd = 0.4))
@@ -115,7 +151,10 @@ test_that("a TFE cost frontier starts from the production-oriented residuals", {
     sig_r = 0.4, sig_h = 0.8, cons = 0.5, beta1 = 0.5, beta2 = 0.5
   ))
   d$ny <- -d$y_tfe
-  p <- suppressWarnings(psfm(y_tfe ~ x1 + x2, "TFE", data = d, individual = "name"))
+  p <- suppressWarnings(psfm(y_tfe ~ x1 + x2, "TFE",
+    data = d,
+    individual = "name"
+  ))
   c <- suppressWarnings(psfm(ny ~ x1 + x2, "TFE",
     data = d, individual = "name",
     inefdec = FALSE

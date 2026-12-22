@@ -42,18 +42,30 @@ test_that(".log_within_mvn_density matches the explicit multivariate normal", {
   Sig <- sigma2 * (diag(Tn) - matrix(1 / Tn, Tn, Tn))
   S11 <- Sig[1:(Tn - 1), 1:(Tn - 1)]
   x1 <- e_dev[1:(Tn - 1)]
-  direct <- -0.5 * (Tn - 1) * log(2 * pi) - 0.5 * determinant(S11, logarithm = TRUE)$modulus -
+  direct <- -0.5 * (Tn - 1) * log(2 * pi) - 0.5 * determinant(S11,
+    logarithm = TRUE
+  )$modulus -
     0.5 * as.numeric(t(x1) %*% solve(S11) %*% x1)
-  expect_equal(.log_within_mvn_density(x1, sigma2), as.numeric(direct), tolerance = 1e-10)
+  expect_equal(.log_within_mvn_density(x1, sigma2), as.numeric(direct),
+    tolerance = 1e-10
+  )
 })
 
-test_that(".log_pnorm_diff equals log(Phi(b)-Phi(a)) where that is computable", {
+test_that(paste0(
+  ".log_pnorm_diff equals log(Phi(b)-Phi(a)) where that is ",
+  "computable"
+), {
   a <- c(-2, -1, 0, 0.5, -4)
   b <- c(-1, 0, 1, 2.0, -3)
-  expect_equal(.log_pnorm_diff(a, b), log(pnorm(b) - pnorm(a)), tolerance = 1e-10)
+  expect_equal(.log_pnorm_diff(a, b), log(pnorm(b) - pnorm(a)),
+    tolerance = 1e-10
+  )
 })
 
-test_that(".log_pnorm_diff stays finite deep in a tail where the naive form underflows", {
+test_that(paste0(
+  ".log_pnorm_diff stays finite deep in a tail where the ",
+  "naive form underflows"
+), {
   ## Both limits far out in the same tail: pnorm(b)-pnorm(a) rounds to 0 and the
   ## naive log is -Inf. This is the case the helper exists for.
   expect_true(pnorm(-40) - pnorm(-41) == 0)
@@ -61,7 +73,10 @@ test_that(".log_pnorm_diff stays finite deep in a tail where the naive form unde
   expect_lt(.log_pnorm_diff(-41, -40), 0)
 })
 
-test_that(".te_battese_coelli and .jlms_u are in range and move the right way", {
+test_that(paste0(
+  ".te_battese_coelli and .jlms_u are in range and move the ",
+  "right way"
+), {
   mu_star <- c(-1, 0, 1, 3)
   sigma_star <- 0.5
   te <- .te_battese_coelli(mu_star, sigma_star)
@@ -83,7 +98,10 @@ test_that(".te_battese_coelli and .jlms_u are in range and move the right way", 
   )
 })
 
-test_that(".grad_nhn is the analytic gradient of the NHN negative log-likelihood", {
+test_that(paste0(
+  ".grad_nhn is the analytic gradient of the NHN negative ",
+  "log-likelihood"
+), {
   skip_if_not_installed("numDeriv")
   set.seed(3)
   n <- 120
@@ -131,7 +149,10 @@ test_that(".grad_nhn handles the cost frontier orientation too", {
   )
 })
 
-test_that(".grad_nhn degrades to zeros rather than NaN outside the parameter space", {
+test_that(paste0(
+  ".grad_nhn degrades to zeros rather than NaN outside the ",
+  "parameter space"
+), {
   ## optim()'s numerical Hessian steps outside the optimizer's own bounds, so
   ## the gradient must survive a non-positive lambda or sigma.
   X <- cbind(1, rnorm(20))
@@ -183,10 +204,15 @@ test_that(".tfe_alpha_profile solves the same problem as a nested optimize()", {
   r <- rnorm(N * Tt) + rep(rnorm(N), each = Tt)
 
   ll_obs <- function(e, s, lam) {
-    log(2) - log(s) + dnorm(e / s, log = TRUE) + pnorm(-lam * e / s, log.p = TRUE)
+    log(2) - log(s) + dnorm(e / s, log = TRUE) + pnorm(-lam * e / s,
+      log.p = TRUE
+    )
   }
 
-  for (par in list(c(lam = 1, sig = 1), c(lam = 3.3, sig = 1.05), c(lam = 0.4, sig = 2))) {
+  for (par in list(c(lam = 1, sig = 1), c(lam = 3.3, sig = 1.05), c(
+    lam = 0.4,
+    sig = 2
+  ))) {
     got <- .tfe_alpha_profile(r, gid, N, par[["lam"]], par[["sig"]])
     ref <- vapply(split(r, gid), function(rg) {
       optimize(function(a) -sum(ll_obs(rg - a, par[["sig"]], par[["lam"]])),
@@ -214,7 +240,10 @@ test_that(".tfe_alpha_profile returns a true stationary point", {
   expect_lt(max(abs(score)), 1e-7)
 })
 
-test_that(".tfe_alpha_profile rejects a parameter outside the parameter space", {
+test_that(paste0(
+  ".tfe_alpha_profile rejects a parameter outside the ",
+  "parameter space"
+), {
   gid <- rep(1:3, each = 4)
   r <- rnorm(12)
   expect_null(.tfe_alpha_profile(r, gid, 3, lambda = -1, sigma = 1))
@@ -239,7 +268,10 @@ test_that(".fit_nhn_intercept() survives a constant input", {
   expect_true(all(fit$par[1:2] > 0))
 })
 
-test_that("GTRE_Z and TRE_Z fit a panel whose random-effects start has zero firm effects", {
+test_that(paste0(
+  "GTRE_Z and TRE_Z fit a panel whose random-effects start ",
+  "has zero firm effects"
+), {
   skip_on_cran()
   d <- as.data.frame(data_gen_p(
     t = 5, N = 40, rand = 8, sig_u = 1, sig_v = 0.3,
@@ -260,7 +292,10 @@ test_that("GTRE_Z and TRE_Z fit a panel whose random-effects start has zero firm
 ## Gap A35. bobyqa() refuses a start outside its bounds, and a boundary
 ## random-effects start put TRE's sigma_r below its 1e-7 bound on the CI
 ## platforms. opt.bobyqa() now moves only such coordinates just inside.
-test_that("opt.bobyqa() fits from a start below its lower bound and leaves valid starts alone", {
+test_that(paste0(
+  "opt.bobyqa() fits from a start below its lower bound and ",
+  "leaves valid starts alone"
+), {
   fn <- function(x) sum((x - c(1, 2))^2)
   r <- opt.bobyqa(fn,
     start_v = c(-1e-9, 2), lower.bobyqa = c(0, -Inf),

@@ -23,7 +23,10 @@ test_that("the stencil rule flags only coordinates optim() would step across", {
 test_that("no guard penalises with a power of double.xmax", {
   for (f in c("sfm", "lcsfm", "zsfm")) {
     src <- paste(deparse(get(f, envir = asNamespace("sfa"))), collapse = "\n")
-    expect_false(grepl("double.xmax/length(like)", gsub(" ", "", src), fixed = TRUE),
+    expect_false(
+      grepl("double.xmax/length(like)", gsub(" ", "", src),
+        fixed = TRUE
+      ),
       label = f
     )
   }
@@ -63,9 +66,15 @@ test_that("a coordinate on its bound loses only its own standard error", {
   }
 })
 
-test_that(".psfm_fill_out() withholds the SE of a coordinate on its bound (A56)", {
+test_that(paste0(
+  ".psfm_fill_out() withholds the SE of a coordinate on its ",
+  "bound (A56)"
+), {
   H <- matrix(c(4, 1, 0, 1, 3, 0.5, 0, 0.5, 2), 3, 3)
-  out <- matrix(0, 3, 3, dimnames = list(c("par", "st_err", "t-val"), c("a", "b", "c")))
+  out <- matrix(0, 3, 3, dimnames = list(c("par", "st_err", "t-val"), c(
+    "a",
+    "b", "c"
+  )))
   opt <- list(par = c(1e-6 + 1e-4, 0.5, 1), hessian = H)
   ## No bound given: the full inverse, as before.
   r0 <- .psfm_fill_out(out, opt, TRUE, "FD", unusable = FALSE)
@@ -78,11 +87,17 @@ test_that(".psfm_fill_out() withholds the SE of a coordinate on its bound (A56)"
     lower = c(1e-6, -Inf, -Inf)
   ), "lies on its lower bound")
   expect_true(is.na(r1$out["st_err", "a"]))
-  expect_equal(unname(r1$out["st_err", c("b", "c")]), sqrt(diag(solve(H[2:3, 2:3]))))
+  expect_equal(unname(r1$out["st_err", c("b", "c")]), sqrt(diag(solve(H[
+    2:3,
+    2:3
+  ]))))
   expect_identical(r1$se_at_bound, "a")
 })
 
-test_that("psfm(\"FD\")'s objective penalises a failed firm instead of dropping it", {
+test_that(paste0(
+  "psfm(\"FD\")'s objective penalises a failed firm instead ",
+  "of dropping it"
+), {
   d <- .rp2_panel()
   f <- suppressWarnings(psfm(y ~ x | z,
     data = d, model_name = "FD", individual = "id",

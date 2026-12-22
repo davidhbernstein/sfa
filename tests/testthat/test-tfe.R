@@ -18,7 +18,10 @@ test_that("model_name = \"TFE\" warns that its meaning changed in 1.1.3", {
   ## checks for the specific message rather than for silence.)
   w <- character()
   withCallingHandlers(
-    psfm(y_tfe ~ x1_w + x2_w, model_name = "TFE_WMLE", data = d, individual = "name"),
+    psfm(y_tfe ~ x1_w + x2_w,
+      model_name = "TFE_WMLE", data = d,
+      individual = "name"
+    ),
     warning = function(x) {
       w <<- c(w, conditionMessage(x))
       invokeRestart("muffleWarning")
@@ -34,7 +37,10 @@ test_that("the two estimators are genuinely different fits", {
     model_name = "TFE",
     data = d, individual = "name"
   ))
-  w <- psfm(y_tfe ~ x1_w + x2_w, model_name = "TFE_WMLE", data = d, individual = "name")
+  w <- psfm(y_tfe ~ x1_w + x2_w,
+    model_name = "TFE_WMLE", data = d,
+    individual = "name"
+  )
   ## Same parameter layout ...
   expect_equal(names(coef(g)), names(coef(w)))
   ## ... but not the same numbers, and not comparable log-likelihoods (one is
@@ -74,7 +80,10 @@ test_that("TFE recovers the frontier slopes and its firm effects", {
   expect_true(all(fit$u_hat >= 0))
 })
 
-test_that("TFE is invariant to row order and to numeric-looking individual labels", {
+test_that(paste0(
+  "TFE is invariant to row order and to numeric-looking ",
+  "individual labels"
+), {
   skip_on_cran()
   ## rowsum(reorder = TRUE) would sort ids as character, putting "10" before
   ## "2" and silently misassigning every firm effect; nothing may depend on the
@@ -97,7 +106,9 @@ test_that("TFE is invariant to row order and to numeric-looking individual label
   expect_equal(as.numeric(logLik(a)), as.numeric(logLik(b)), tolerance = 1e-6)
   ## Firm effects agree once matched by name, and the names are the real labels.
   expect_setequal(names(a$r_hat_m), unique(d$name))
-  expect_equal(unname(a$r_hat_m), unname(b$r_hat_m[names(a$r_hat_m)]), tolerance = 1e-5)
+  expect_equal(unname(a$r_hat_m), unname(b$r_hat_m[names(a$r_hat_m)]),
+    tolerance = 1e-5
+  )
 })
 
 test_that("the gamma parameterization reaches the same optimum as lambda", {
@@ -211,7 +222,10 @@ test_that("TFE_WMLE refuses a unit observed once, by name (B15)", {
   ), "unit 3 has only one usable observation")
 })
 
-test_that("fixed-effects models name a regressor that never varies within a unit", {
+test_that(paste0(
+  "fixed-effects models name a regressor that never varies ",
+  "within a unit"
+), {
   P <- .dp_panel()
   for (m in c("SSFE", "TFE_WMLE", "TFE")) {
     expect_error(

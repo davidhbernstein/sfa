@@ -4,13 +4,22 @@
   set.seed(seed)
   lx1 <- rnorm(n, 1.5, 0.3)
   lx2 <- rnorm(n, 1.8, 0.3)
-  u <- if (dist == "halfnormal") abs(rnorm(n, 0, gam)) else rexp(n, rate = 1 / gam)
+  u <- if (dist == "halfnormal") {
+    abs(rnorm(n, 0, gam))
+  } else {
+    rexp(n,
+      rate = 1 / gam
+    )
+  }
   data.frame(y = 0.9 + 0.6 * lx1 + 0.5 * lx2 + rnorm(n, 0, sv) - u, lx1, lx2)
 }
 
 test_that("the fixed constants are the paper's", {
   ## a0 solves E[u] under the mirrored density = E[u] under the original.
-  f_hn <- function(a) a + (dnorm(a) - dnorm(0)) / (pnorm(a) - pnorm(0)) - sqrt(2 / pi)
+  f_hn <- function(a) {
+    a + (dnorm(a) - dnorm(0)) / (pnorm(a) - pnorm(0)) -
+      sqrt(2 / pi)
+  }
   expect_equal(.HMS$halfnormal$a0, uniroot(f_hn, c(0.5, 3), tol = 1e-12)$root,
     tolerance = 1e-9
   )
@@ -54,9 +63,13 @@ test_that("gamma > 0 reproduces the package's own classical densities", {
   g <- 0.8
   sv <- 0.5
   s <- sqrt(g^2 + sv^2)
-  nhn <- log(2 / s) + dnorm(w / s, log = TRUE) + pnorm(-(w / s) * (g / sv), log.p = TRUE)
+  nhn <- log(2 / s) + dnorm(w / s, log = TRUE) + pnorm(-(w / s) * (g / sv),
+    log.p = TRUE
+  )
   expect_equal(.esfm_logdens(w, g, sv, "halfnormal"), nhn, tolerance = 1e-10)
-  ne <- -log(g) + w / g + sv^2 / (2 * g^2) + pnorm(-w / sv - sv / g, log.p = TRUE)
+  ne <- -log(g) + w / g + sv^2 / (2 * g^2) + pnorm(-w / sv - sv / g,
+    log.p = TRUE
+  )
   expect_equal(.esfm_logdens(w, g, sv, "exponential"), ne, tolerance = 1e-9)
 })
 
@@ -65,8 +78,14 @@ test_that("the density is continuous at gamma = 0", {
     w <- c(-1, -0.2, 0.4, 1.5)
     lim <- dnorm(w, 0, 0.5, log = TRUE)
     expect_equal(.esfm_logdens(w, 0, 0.5, dist), lim)
-    expect_equal(.esfm_logdens(w, 1e-6, 0.5, dist), lim, tolerance = 1e-4, info = dist)
-    expect_equal(.esfm_logdens(w, -1e-6, 0.5, dist), lim, tolerance = 1e-4, info = dist)
+    expect_equal(.esfm_logdens(w, 1e-6, 0.5, dist), lim,
+      tolerance = 1e-4,
+      info = dist
+    )
+    expect_equal(.esfm_logdens(w, -1e-6, 0.5, dist), lim,
+      tolerance = 1e-4,
+      info = dist
+    )
   }
 })
 
@@ -82,13 +101,21 @@ test_that("esfm() recovers gamma on a correctly skewed sample", {
   expect_equal(unname(f$sigma_v), 0.25, tolerance = 0.30)
   expect_equal(unname(f$out["lx1", "par"]), 0.6, tolerance = 0.15)
   ## and it agrees with the classical fit, which it nests at gamma > 0
-  cf <- sfm(y ~ lx1 + lx2, model_name = "NHN", data = .hms_gen(500, 0.5, 0.25, 3))
+  cf <- sfm(y ~ lx1 + lx2, model_name = "NHN", data = .hms_gen(
+    500, 0.5, 0.25,
+    3
+  ))
   lam <- cf$out["lambda", "par"]
   sg <- cf$out["sigma", "par"]
-  expect_equal(unname(f$gamma), unname(sg * lam / sqrt(1 + lam^2)), tolerance = 0.02)
+  expect_equal(unname(f$gamma), unname(sg * lam / sqrt(1 + lam^2)),
+    tolerance = 0.02
+  )
 })
 
-test_that("a wrongly skewed sample gives a negative gamma where sfm() collapses", {
+test_that(paste0(
+  "a wrongly skewed sample gives a negative gamma where ",
+  "sfm() collapses"
+), {
   skip_on_cran()
   d <- .hms_gen(50, 0.3, 0.25, 1)
   skip_if_not(mean(residuals(lm(y ~ lx1 + lx2, d))^3) > 0)
@@ -106,7 +133,10 @@ test_that("a wrongly skewed sample gives a negative gamma where sfm() collapses"
 test_that("efficiency is a proper score on both sides of zero", {
   skip_on_cran()
   for (dist in c("halfnormal", "exponential")) {
-    f <- esfm(y ~ lx1 + lx2, data = .hms_gen(200, 0.5, 0.25, 8, dist), dist = dist)
+    f <- esfm(y ~ lx1 + lx2,
+      data = .hms_gen(200, 0.5, 0.25, 8, dist),
+      dist = dist
+    )
     expect_length(f$Efficiency, 200L)
     expect_true(all(f$Efficiency > 0 & f$Efficiency <= 1))
   }
@@ -141,7 +171,10 @@ test_that("the exponential esfm density tends to the normal as gamma -> 0-", {
   }
 })
 
-test_that("the exponential esfm density at gamma < 0 matches direct integration", {
+test_that(paste0(
+  "the exponential esfm density at gamma < 0 matches direct ",
+  "integration"
+), {
   a0 <- .HMS$exponential$a0
   ref <- function(w, g, sv) {
     g <- abs(g)
@@ -166,7 +199,10 @@ test_that("the exponential esfm density at gamma < 0 matches direct integration"
   }, -5, 5)$value, 1, tolerance = 1e-6)
 })
 
-test_that("the exponential esfm efficiency at gamma < 0 is stable and correct", {
+test_that(paste0(
+  "the exponential esfm efficiency at gamma < 0 is stable ",
+  "and correct"
+), {
   a0 <- .HMS$exponential$a0
   X <- matrix(1, 5, 1, dimnames = list(NULL, "(Intercept)"))
   te_at <- function(g, sv, w) {
@@ -181,7 +217,9 @@ test_that("the exponential esfm efficiency at gamma < 0 is stable and correct", 
     B <- a0 * g
     vapply(w, function(wi) {
       k <- function(u) stats::dnorm(wi + u, 0, sv) * exp((u - B) / g)
-      stats::integrate(function(u) exp(-u) * k(u), 0, B, rel.tol = 1e-12)$value /
+      stats::integrate(function(u) exp(-u) * k(u), 0, B,
+        rel.tol = 1e-12
+      )$value /
         stats::integrate(k, 0, B, rel.tol = 1e-12)$value
     }, numeric(1))
   }
@@ -190,7 +228,9 @@ test_that("the exponential esfm efficiency at gamma < 0 is stable and correct", 
     expect_equal(te_at(g, 0.4, w), ref(w, g, 0.4), tolerance = 1e-8, label = g)
   }
   ## As gamma -> 0- there is no inefficiency left.
-  expect_equal(te_at(-1e-9, 0.4, c(-1, -0.5, 0, 0.5, 1)), rep(1, 5), tolerance = 1e-8)
+  expect_equal(te_at(-1e-9, 0.4, c(-1, -0.5, 0, 0.5, 1)), rep(1, 5),
+    tolerance = 1e-8
+  )
 })
 
 test_that("a wrongly skewed exponential sample no longer gets a spurious fit", {
@@ -218,8 +258,12 @@ test_that("a wrongly skewed exponential sample no longer gets a spurious fit", {
 
 test_that("esfm() refuses a formula it cannot fit, and prints a fit (#178)", {
   d <- .hms_gen(150, 0.4, 0.2, 178)
-  expect_error(esfm(~lx1, data = d), "must be a two-sided formula", fixed = TRUE)
-  expect_error(esfm(y ~ lx1 | lx2, data = d), "must not contain a `|` segment", fixed = TRUE)
+  expect_error(esfm(~lx1, data = d), "must be a two-sided formula",
+    fixed = TRUE
+  )
+  expect_error(esfm(y ~ lx1 | lx2, data = d), "must not contain a `|` segment",
+    fixed = TRUE
+  )
   f <- esfm(y ~ lx1 + lx2, data = d)
   expect_output(print(f), "Extended stochastic frontier", fixed = TRUE)
   expect_error(TIC(f), "esfm() keeps neither its Hessian", fixed = TRUE)

@@ -6,7 +6,11 @@
 .ttne_post_E <- function(lg, eps, sv, su, sw) {
   U <- 60 * max(su, sv) + abs(eps) + 5
   W <- 60 * max(sw, sv) + abs(eps) + 5
-  lf <- function(u, w) dnorm((eps + u - w) / sv, log = TRUE) - log(sv) - u / su - log(su) - w / sw - log(sw)
+  lf <- function(u, w) {
+    dnorm((eps + u - w) / sv,
+      log = TRUE
+    ) - log(sv) - u / su - log(su) - w / sw - log(sw)
+  }
   one <- function(g) {
     inner <- function(w) {
       vapply(w, function(ww) {
@@ -27,7 +31,10 @@ test_that("TTNE conditional expectations match numerical integration", {
   n <- 400
   x <- rnorm(n)
   y <- 1 + 0.5 * x + rnorm(n, 0, 0.3) - rexp(n, 1 / 0.6) + rexp(n, 1 / 0.2)
-  f <- suppressWarnings(ttsfm(y ~ x, model_name = "TTNE", data = data.frame(y, x)))
+  f <- suppressWarnings(ttsfm(y ~ x, model_name = "TTNE", data = data.frame(
+    y,
+    x
+  )))
   ## Layout as metrics.ne() reads opt$par for a formula without pipes: frontier
   ## coefficients, then log sigma_v, then the u and w scale predictors, which
   ## the default z_link = "sd" maps through exp(); the residual is the raw
@@ -39,7 +46,13 @@ test_that("TTNE conditional expectations match numerical integration", {
   expect_gt(abs(sv - 1), 0.3)
   ep <- y - p[1] - p[2] * x
   for (i in c(3, 50, 200)) {
-    expect_equal(f$metrics$Eemu.cond[i], .ttne_post_E(function(u, w) -u, ep[i], sv, su, sw), tolerance = 1e-6)
-    expect_equal(f$metrics$Eemw.cond[i], .ttne_post_E(function(u, w) -w, ep[i], sv, su, sw), tolerance = 1e-6)
+    expect_equal(f$metrics$Eemu.cond[i], .ttne_post_E(
+      function(u, w) -u, ep[i],
+      sv, su, sw
+    ), tolerance = 1e-6)
+    expect_equal(f$metrics$Eemw.cond[i], .ttne_post_E(
+      function(u, w) -w, ep[i],
+      sv, su, sw
+    ), tolerance = 1e-6)
   }
 })

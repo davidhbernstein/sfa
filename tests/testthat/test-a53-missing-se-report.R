@@ -62,7 +62,10 @@ test_that("only two-tier fits are pointed to tt_boundary_report()", {
   }
 })
 
-test_that("an unreadable Hessian is reported as unavailable, not as indefinite", {
+test_that(paste0(
+  "an unreadable Hessian is reported as unavailable, not as ",
+  "indefinite"
+), {
   r <- sfa:::.se_missing_report(c(1, NA_real_), c("a", "b"), NULL)
   expect_true(is.na(r$indefinite))
   expect_true(is.na(r$min_eigenvalue))
@@ -75,7 +78,10 @@ test_that("an unreadable Hessian is reported as unavailable, not as indefinite",
   expect_true(is.na(r2$indefinite))
 })
 
-test_that("a positive definite but near-singular Hessian gets its own wording", {
+test_that(paste0(
+  "a positive definite but near-singular Hessian gets its ",
+  "own wording"
+), {
   r <- sfa:::.se_missing_report(c(1, NaN), c("a", "b"), mk_h(c(1e12, 1e-14)))
   expect_false(r$indefinite)
   expect_match(r$message, "close enough to singular", fixed = TRUE)
@@ -87,7 +93,10 @@ test_that("unnamed standard errors fall back to positional labels", {
   expect_equal(r$parameters, "[2]")
 })
 
-test_that("print() reports the flag, because a warning does not survive saveRDS", {
+test_that(paste0(
+  "print() reports the flag, because a warning does not ",
+  "survive saveRDS"
+), {
   x <- structure(
     list(
       out = matrix(1, 1, 1), formula = y ~ x, total_time = 1,

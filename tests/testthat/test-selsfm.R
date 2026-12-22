@@ -118,7 +118,10 @@ test_that("a cost frontier flips the sign of the inefficiency term", {
   )
 })
 
-test_that("the same seed gives the same fit, and the caller's RNG is untouched", {
+test_that(paste0(
+  "the same seed gives the same fit, and the caller's RNG is ",
+  "untouched"
+), {
   dat <- sel_data(11, n = 400)
   a <- sel_fit(d ~ z1 + z2, y ~ x1 + x2, dat, Nsim = 50, seed = 99)
   b <- sel_fit(d ~ z1 + z2, y ~ x1 + x2, dat, Nsim = 50, seed = 99)
@@ -137,7 +140,10 @@ test_that("selsfm rejects malformed calls", {
 
   expect_error(sel_fit("d ~ z1", y ~ x1, dat), "must be a two-sided formula")
   expect_error(sel_fit(d ~ z1, ~x1, dat), "must have a left-hand side")
-  expect_error(sel_fit(d ~ z1 + z2, y ~ x1, as.matrix(dat)), "must be a data.frame")
+  expect_error(sel_fit(d ~ z1 + z2, y ~ x1, as.matrix(dat)), paste0(
+    "must be a ",
+    "data.frame"
+  ))
   expect_error(
     sel_fit(d ~ z1 + z2, y ~ x1 | x2, dat),
     "must not contain a `\\|` segment"

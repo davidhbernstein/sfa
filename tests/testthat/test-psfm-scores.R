@@ -64,7 +64,10 @@ test_that("GTRE_Z retains per-firm log-likelihood contributions", {
   .check_panel_scores(fit, 40L)
 })
 
-test_that("GTRE (sml): per-firm contributions, and the loop and vectorised paths agree", {
+test_that(paste0(
+  "GTRE (sml): per-firm contributions, and the loop and ",
+  "vectorised paths agree"
+), {
   skip_on_cran()
   d <- .score_panel()
   fit <- suppressWarnings(psfm(y_gtre ~ x1 + x2,
@@ -92,7 +95,10 @@ test_that("a psfm() fit without a per-observation likelihood still says so", {
   expect_error(estfun.sfareg(fit), "does not retain its likelihood")
 })
 
-test_that("keep_objective = TRUE warns for a psfm() model that cannot retain it", {
+test_that(paste0(
+  "keep_objective = TRUE warns for a psfm() model that ",
+  "cannot retain it"
+), {
   skip_on_cran()
   d <- .score_panel()
   ## SSFE is a within/LSDV estimator, not maximum likelihood, so there is no
@@ -133,7 +139,10 @@ test_that("SSFE efficiency is reported per observation (B2)", {
   d <- .rpc_b()
   set.seed(2)
   d <- d[-sample(nrow(d), 20), ]
-  s <- psfm(y_ssfe ~ x1 + x2, model_name = "SSFE", data = d, individual = "name")
+  s <- psfm(y_ssfe ~ x1 + x2,
+    model_name = "SSFE", data = d,
+    individual = "name"
+  )
   expect_length(s$alpha_hat, length(unique(d$name)))
   expect_length(s$exp_u_hat, nrow(s$data))
   expect_length(efficiency(s), nrow(s$data))

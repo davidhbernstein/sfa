@@ -37,9 +37,15 @@ test_that("codes 51 and 52 warn only away from a stationary point", {
     )
   }
   for (code in c(51L, 52L)) {
-    expect_silent(sfa:::.tt_warn_convergence(opt(.p190, code), TRUE, "TTHN", fn))
+    expect_silent(sfa:::.tt_warn_convergence(
+      opt(.p190, code), TRUE, "TTHN",
+      fn
+    ))
     expect_warning(
-      sfa:::.tt_warn_convergence(opt(.p190 + c(0, 0.05, 0), code), TRUE, "TTHN", fn),
+      sfa:::.tt_warn_convergence(
+        opt(.p190 + c(0, 0.05, 0), code), TRUE, "TTHN",
+        fn
+      ),
       "non-zero convergence code"
     )
   }
@@ -52,7 +58,10 @@ test_that("codes 51 and 52 warn only away from a stationary point", {
     sfa:::.tt_warn_convergence(opt(.p190, 52L), TRUE, "TTHN"),
     "non-zero convergence code"
   )
-  expect_silent(sfa:::.tt_warn_convergence(opt(.p190 + 1, 52L), FALSE, "TTHN", fn))
+  expect_silent(sfa:::.tt_warn_convergence(
+    opt(.p190 + 1, 52L), FALSE, "TTHN",
+    fn
+  ))
 })
 
 ## The invariant: a last-bit change to the data, as between platforms, leaves

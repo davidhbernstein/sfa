@@ -2,7 +2,10 @@
 ## their own model. Each test pins arithmetic or an invariant the fix
 ## guarantees, not where an optimizer lands.
 
-test_that("cols and cmle score a cost frontier on the production-oriented residual (A107a)", {
+test_that(paste0(
+  "cols and cmle score a cost frontier on the ",
+  "production-oriented residual (A107a)"
+), {
   ## -y is a cost frontier with the frontier negated and the same u and v.
   ## Both estimators fit Yc = inefdec_n * Y, so the cost fit of -y and the
   ## production fit of y see the SAME data internally: their scores must be
@@ -26,7 +29,10 @@ test_that("cols and cmle score a cost frontier on the production-oriented residu
   }
 })
 
-test_that("sfm('NR') stores E[u | e], checked against a posterior built by hand (A104)", {
+test_that(paste0(
+  "sfm('NR') stores E[u | e], checked against a posterior ",
+  "built by hand (A104)"
+), {
   d <- cs_small(N = 300)
   f <- suppressWarnings(sfm(y_pcs_r ~ x1 + x2, data = d, model_name = "NR"))
   expect_false(is.null(f$u_hat))
@@ -52,7 +58,10 @@ test_that("sfm('NR') stores E[u | e], checked against a posterior built by hand 
   expect_gt(max(abs(f$u_hat + log(f$exp_u_hat))), 1e-3)
 })
 
-test_that("ivsfm() and selsfm() report E[exp(-u) | e] under type = 'bc' (A102)", {
+test_that(paste0(
+  "ivsfm() and selsfm() report E[exp(-u) | e] under type = ",
+  "'bc' (A102)"
+), {
   set.seed(1)
   n <- 600
   w1 <- rnorm(n)
@@ -85,10 +94,14 @@ test_that("ivsfm() and selsfm() report E[exp(-u) | e] under type = 'bc' (A102)",
   z2 <- rnorm(n)
   w <- rnorm(n)
   sel <- as.numeric(0.2 + 0.7 * z1 - 0.5 * z2 + w > 0)
-  ys <- 0.5 + 0.8 * x1 - 0.3 * x2 + 0.5 * (0.6 * w + 0.8 * rnorm(n)) - abs(rnorm(n))
+  ys <- 0.5 + 0.8 * x1 - 0.3 * x2 + 0.5 * (0.6 * w + 0.8 * rnorm(n)) -
+    abs(rnorm(n))
   ys[sel == 0] <- NA
   ds <- data.frame(y = ys, x1 = x1, x2 = x2, z1 = z1, z2 = z2, d = sel)
-  g <- suppressWarnings(selsfm(d ~ z1 + z2, y ~ x1 + x2, ds, Nsim = 60, seed = 1))
+  g <- suppressWarnings(selsfm(d ~ z1 + z2, y ~ x1 + x2, ds,
+    Nsim = 60,
+    seed = 1
+  ))
   bc <- as.numeric(efficiency(g, type = "bc"))
   jl <- as.numeric(efficiency(g, type = "jlms"))
   expect_true(all(bc >= jl - 1e-12))

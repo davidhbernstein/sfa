@@ -30,7 +30,10 @@ test_that("TRE_Z carries a variance-link z_spec and reports marginal effects", {
     tolerance = 1e-12
   )
   me <- marginal_effects(f)
-  expect_true(all(c("sigma_u", "E_u", "Var_u", "dE_u.dz_gtre", "dVar_u.dz_gtre") %in% names(me)))
+  expect_true(all(c(
+    "sigma_u", "E_u", "Var_u", "dE_u.dz_gtre",
+    "dVar_u.dz_gtre"
+  ) %in% names(me)))
   expect_equal(nrow(me), nrow(d))
   expect_true(all(is.finite(me$sigma_u)) && all(me$sigma_u > 0))
   ## The DGP has a positive delta on z, so E[u] must rise with z.
@@ -47,11 +50,19 @@ test_that("GTRE_Z takes the sigma_u block, not the sigma_h block", {
     individual = "name", halton_num = 40
   ))
   cf <- coef(f)
-  expect_true(all(c("(Intercept u)", "z_gtre", "(Intercept h)", "zp_gtre") %in% names(cf)))
+  expect_true(all(c(
+    "(Intercept u)", "z_gtre", "(Intercept h)",
+    "zp_gtre"
+  ) %in% names(cf)))
   expect_false(is.null(f$z_spec))
-  expect_equal(f$z_spec$delta, unname(cf[c("(Intercept u)", "z_gtre")]), tolerance = 1e-12)
+  expect_equal(f$z_spec$delta, unname(cf[c("(Intercept u)", "z_gtre")]),
+    tolerance = 1e-12
+  )
   ## And explicitly NOT the h block.
-  expect_false(isTRUE(all.equal(f$z_spec$delta, unname(cf[c("(Intercept h)", "zp_gtre")]))))
+  expect_false(isTRUE(all.equal(f$z_spec$delta, unname(cf[c(
+    "(Intercept h)",
+    "zp_gtre"
+  )]))))
 })
 
 test_that("a panel model with no z still refuses politely", {

@@ -6,7 +6,9 @@
   x2 <- runif(n)
   z <- rnorm(n)
   data.frame(
-    y = 1 + 0.5 * x1 + 0.5 * x2 + rnorm(n, sd = 0.3) - abs(rnorm(n)) * exp(0.4 * z),
+    y = 1 + 0.5 * x1 + 0.5 * x2 + rnorm(n,
+      sd = 0.3
+    ) - abs(rnorm(n)) * exp(0.4 * z),
     ye = 1 + 0.5 * x1 + 0.5 * x2 + rnorm(n, sd = 0.3) - rexp(n) * exp(0.4 * z),
     x1 = x1, x2 = x2, z = z
   )
@@ -56,7 +58,10 @@ test_that("a `y ~ .` formula fits the same model as the spelled-out one", {
   c(m, s)
 }
 
-test_that("meanefficiency() handles covariate-dependent u (it used to always error)", {
+test_that(paste0(
+  "meanefficiency() handles covariate-dependent u (it used ",
+  "to always error)"
+), {
   d <- .rp_data(n = 60)
   fits <- list(
     suppressWarnings(sfm(y ~ x1 + x2 | z, data = d, model_name = "NHN_Z")),

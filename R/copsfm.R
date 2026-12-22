@@ -6,7 +6,8 @@
     independent = rep(0, length(w1)),
     gaussian = {
       ## rho in (-1, 1). a = Phi^-1(w1), b = Phi^-1(w2):
-      ##   c = (1-rho^2)^-1/2 exp{ [2 rho a b - rho^2 (a^2 + b^2)] / [2(1-rho^2)] }
+      ## c = (1-rho^2)^-1/2 exp{ [2 rho a b - rho^2 (a^2 + b^2)] / [2(1-rho^2)]
+      ## }
       rho <- par
       if (abs(rho) >= 1) {
         return(rep(NA_real_, length(w1)))
@@ -47,7 +48,14 @@
     clayton = {
       th <- par
       if (!is.finite(th) || th <= 0) {
-        return(if (isTRUE(all.equal(th, 0))) rep(0, length(w1)) else rep(NA_real_, length(w1)))
+        return(if (isTRUE(all.equal(th, 0))) {
+          rep(
+            0,
+            length(w1)
+          )
+        } else {
+          rep(NA_real_, length(w1))
+        })
       }
       l1 <- log(w1)
       l2 <- log(w2)
@@ -149,16 +157,19 @@
 .COP_VERIFIED <- c("gaussian", "fgm", "frank", "clayton")
 
 .cop_warn_family <- function(family) {
-  ## "independent" has no parameter to recover, so there is nothing to warn about.
+  ## "independent" has no parameter to recover, so there is nothing to warn
+  ## about.
   if (identical(family, "independent") || family %in% .COP_VERIFIED) {
     return(invisible(NULL))
   }
   ## `[` not `[[`: a name absent from the vector must give NA, not an error.
   rate <- unname(.COP_COLLAPSE[family])
   if (!is.na(rate)) {
-    warning("copsfm(copula = \"", family, "\"): this family did not recover its ",
+    warning("copsfm(copula = \"", family, "\"): this family did not recover ",
+      "its ",
       "own dependence parameter in testing: on 25 samples generated from it ",
-      "at n = 400, ", rate, "% of fits returned the independence boundary. The ",
+      "at n = 400, ", rate, "% of fits returned the independence boundary. ",
+      "The ",
       "density is correct; the parameter is weakly identified, and the ",
       "likelihood is close to flat in it. Prefer copula = \"frank\" or ",
       "\"clayton\", which recovered with no boundary collapses, and treat any ",
@@ -167,7 +178,10 @@
     )
   } else {
     warning("copsfm(copula = \"", family, "\"): this family's density is ",
-      "verified but its RECOVERY has not been measured. The families that were ",
+      paste0(
+        "verified but its RECOVERY has not been measured. The families ",
+        "that were "
+      ),
       "measured collapsed to the independence boundary on 36-60% of samples ",
       "generated from themselves, so do not assume this one behaves better. ",
       "Prefer copula = \"frank\" or \"clayton\". See ?copsfm.",
@@ -242,7 +256,14 @@
     lp <- .gl_lp(v, av, sv)
     return(list(p = exp(lp), q = -expm1(lp)))
   }
-  r <- if (identical(vdist, "normal")) stats::pnorm(-abs(v) / sv) else 0.5 * exp(-abs(v) / sv)
+  r <- if (identical(
+    vdist,
+    "normal"
+  )) {
+    stats::pnorm(-abs(v) / sv)
+  } else {
+    0.5 * exp(-abs(v) / sv)
+  }
   p <- r
   q <- 1 - r
   up <- which(v > 0)
@@ -256,9 +277,36 @@
 ## Moments the starting values need: the coefficient of sigma_u^3 in the third
 ## central moment of -u, the coefficient of sigma_u^2 in Var(u), E[u]/sigma_u,
 ## and the coefficient of delta_v^2 in Var(v) at alpha = 1.
-.cop_u_k3 <- function(udist) if (identical(udist, "exponential")) -2 else sqrt(2 / pi) * (1 - 4 / pi)
-.cop_u_v2 <- function(udist) if (identical(udist, "exponential")) 1 else 1 - 2 / pi
-.cop_u_m1 <- function(udist) if (identical(udist, "exponential")) 1 else sqrt(2 / pi)
+.cop_u_k3 <- function(udist) {
+  if (identical(
+    udist,
+    "exponential"
+  )) {
+    -2
+  } else {
+    sqrt(2 / pi) * (1 - 4 / pi)
+  }
+}
+.cop_u_v2 <- function(udist) {
+  if (identical(
+    udist,
+    "exponential"
+  )) {
+    1
+  } else {
+    1 - 2 / pi
+  }
+}
+.cop_u_m1 <- function(udist) {
+  if (identical(
+    udist,
+    "exponential"
+  )) {
+    1
+  } else {
+    sqrt(2 / pi)
+  }
+}
 .cop_v_v2 <- function(vdist) {
   switch(vdist,
     normal = 1,
@@ -271,7 +319,12 @@
 ## not identify Var(v). notes/code_history/copsfm.md (A90).
 .cop_sv_start <- function(m2, su0, sd_e, udist, vdist) {
   sv2 <- (m2 - .cop_u_v2(udist) * su0^2) / .cop_v_v2(vdist)
-  if (is.finite(sv2) && sv2 > (0.05 * sd_e)^2) sqrt(sv2) else 0.5 * sd_e / sqrt(.cop_v_v2(vdist))
+  if (is.finite(sv2) && sv2 > (0.05 * sd_e)^2) {
+    sqrt(sv2)
+  } else {
+    0.5 * sd_e /
+      sqrt(.cop_v_v2(vdist))
+  }
 }
 
 ## ---------------------------------------------------------------------------
@@ -305,12 +358,20 @@
 ## Log-odds of the marginals, used only to place breakpoints.
 .cop_u_lo <- function(u, su, udist) {
   x <- u / su
-  lq <- if (identical(udist, "exponential")) -x else log(2) + stats::pnorm(-x, log.p = TRUE)
+  lq <- if (identical(udist, "exponential")) {
+    -x
+  } else {
+    log(2) + stats::pnorm(-x,
+      log.p = TRUE
+    )
+  }
   log(.cop_u_p(u, su, udist)) - lq
 }
 .cop_v_lo <- function(v, sv, av, vdist) {
   switch(vdist,
-    normal = stats::pnorm(v / sv, log.p = TRUE) - stats::pnorm(-v / sv, log.p = TRUE),
+    normal = stats::pnorm(v / sv, log.p = TRUE) - stats::pnorm(-v / sv,
+      log.p = TRUE
+    ),
     laplace = {
       x <- -abs(v) / sv
       sign(v) * (log1p(-0.5 * exp(x)) - log(0.5) - x)
@@ -348,11 +409,17 @@
   lp <- stats::plogis(b, log.p = TRUE)
   lq <- stats::plogis(-b, log.p = TRUE)
   switch(vdist,
-    normal = sv * ifelse(b < 0, stats::qnorm(lp, log.p = TRUE), -stats::qnorm(lq, log.p = TRUE)),
-    laplace = sv * ifelse(b < 0, log(2) + lp, ifelse(b == 0, 0, -(log(2) + lq))),
+    normal = sv * ifelse(b < 0, stats::qnorm(lp, log.p = TRUE),
+      -stats::qnorm(lq, log.p = TRUE)
+    ),
+    laplace = sv * ifelse(b < 0, log(2) + lp, ifelse(b == 0, 0,
+      -(log(2) + lq)
+    )),
     {
       x <- -lp / av
-      sv * (-ifelse(x > 30, x + log1p(-exp(-x)), log(expm1(x))) - (digamma(av) - digamma(1)))
+      sv * (-ifelse(x > 30, x + log1p(-exp(-x)),
+        log(expm1(x))
+      ) - (digamma(av) - digamma(1)))
     }
   )
 }
@@ -410,7 +477,12 @@
   RL <- matrix(NA_real_, n, length(.COP_REL))
   if (length(far)) RL[far, ] <- outer(B0[far], S * .COP_REL, "+")
   UR <- matrix(Inf, n, length(.COP_REL))
-  if (length(far)) UR[far, ] <- S * .cop_v_at_lev(sv, av, vdist, RL[far, ]) - eps[far]
+  if (length(far)) {
+    UR[far, ] <- S * .cop_v_at_lev(
+      sv, av, vdist,
+      RL[far, ]
+    ) - eps[far]
+  }
   UB <- cbind(UB, UR)
   BR <- cbind(matrix(uA, n, nl, byrow = TRUE), UB)
   Aval <- cbind(matrix(L, n, nl, byrow = TRUE), matrix(NA_real_, n, ncol(UB)))
@@ -423,8 +495,14 @@
   rr <- rep(seq_len(n), K)
   o <- order(rr, as.vector(BR))
   BR <- matrix(as.vector(BR)[o], n, K, byrow = TRUE)
-  Aval <- pmin(pmax(matrix(as.vector(Aval)[o], n, K, byrow = TRUE), -1e100), 1e100)
-  Bval <- pmin(pmax(matrix(as.vector(Bval)[o], n, K, byrow = TRUE), -1e100), 1e100)
+  Aval <- pmin(
+    pmax(matrix(as.vector(Aval)[o], n, K, byrow = TRUE), -1e100),
+    1e100
+  )
+  Bval <- pmin(
+    pmax(matrix(as.vector(Bval)[o], n, K, byrow = TRUE), -1e100),
+    1e100
+  )
   fin <- is.finite(BR)
   ## Scout: the integrand, per unit of log u, at every breakpoint.
   sc <- matrix(-Inf, n, K)
@@ -480,18 +558,24 @@
   b1 <- BR[, 1L]
   bL <- BR[cbind(seq_len(n), nfin)]
   sL <- sc[cbind(seq_len(n), nfin)]
-  hL <- pmin(if (identical(udist, "exponential")) rep_len(su, n) else su^2 / bL, sv)
+  hL <- pmin(
+    if (identical(udist, "exponential")) rep_len(su, n) else su^2 / bL,
+    sv
+  )
   M <- pmax(apply(score, 1L, max), sc[, 1L], sL + log(hL / bL))
   M[!is.finite(M)] <- 0
   ## Prune, then cut.
   rowk <- (seq_along(score) - 1L) %% n + 1L
   lp <- pmin(score - M[rowk], 0)
-  keep <- which(ok & lp + lam - abs(sc[, j2, drop = FALSE] - sc[, j1, drop = FALSE]) > -40)
+  keep <- which(ok & lp + lam - abs(sc[, j2, drop = FALSE] - sc[, j1,
+    drop = FALSE
+  ]) > -40)
   lp <- lp[keep]
   lmk <- lam[keep]
   ms <- sort(unique(c(2L, 3L, 5L, m)))
   cost <- vapply(ms, function(mm) {
-    lk <- log(2 * mm + 1) + 3 * lfactorial(2 * mm) - (2 * mm + 1) * log(2) - 4 * lfactorial(mm)
+    lk <- log(2 * mm + 1) + 3 * lfactorial(2 * mm) - (2 * mm + 1) * log(2) - 4 *
+      lfactorial(mm)
     Lam <- 2 * exp((log(tol) - lp + lk) / (2 * mm + 1))
     pmin(pmax(ceiling(lmk / Lam), 1), 1e6) * mm
   }, numeric(length(keep)))
@@ -534,7 +618,8 @@
 ## log f_eps by .cop_quad(); with `parts = TRUE`, also the nodes and their
 ## normalized weights, for the efficiency predictors.
 .cop_log_dens <- function(eps, S, su, sv, av, udist, vdist, copula, cpar,
-                          tol = 1e-10, uA = .cop_u_at_lev(su, udist), parts = FALSE) {
+                          tol = 1e-10, uA = .cop_u_at_lev(su, udist),
+                          parts = FALSE) {
   n <- length(eps)
   q <- .cop_quad(eps, S, su, sv, av, udist, vdist, copula, cpar, tol, uA)
   if (is.null(q)) {
@@ -588,7 +673,10 @@ copsfm <- function(formula,
   Start.Time <- Sys.time()
   cz <- .SFA_CONSTANTS
 
-  if (missing(formula) || !inherits(formula, "formula") || length(formula) != 3L) {
+  if (missing(formula) || !inherits(
+    formula,
+    "formula"
+  ) || length(formula) != 3L) {
     stop("copsfm(): `formula` must be a two-sided formula, e.g. y ~ x1 + x2.",
       call. = FALSE
     )

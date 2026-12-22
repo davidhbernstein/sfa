@@ -46,7 +46,10 @@ test_that("each quick model answers every method in both orientations", {
       r <- residuals(f)
       expect_length(r, nrow(d))
       ## y = fitted + residuals in both orientations.
-      expect_equal(unname(fitted(f) + r), d[[lhs]], tolerance = 1e-8, label = lab)
+      expect_equal(unname(fitted(f) + r), d[[lhs]],
+        tolerance = 1e-8,
+        label = lab
+      )
       expect_equal(nobs(f), nrow(d))
     }
   }

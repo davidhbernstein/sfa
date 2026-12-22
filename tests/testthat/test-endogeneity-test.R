@@ -107,7 +107,10 @@ test_that("it is correctly sized under exogeneity and powerful under it", {
   expect_equal(mean(p8 < 0.05), 1) # power at rho = 0.8 is 1.000
 })
 
-test_that("endogeneity_test() refuses a covariance for rho it cannot use (#178)", {
+test_that(paste0(
+  "endogeneity_test() refuses a covariance for rho it cannot ",
+  "use (#178)"
+), {
   skip_on_cran()
   f <- suppressWarnings(ivsfm(y ~ x1 + x2,
     endogenous = ~x2, instruments = ~z,

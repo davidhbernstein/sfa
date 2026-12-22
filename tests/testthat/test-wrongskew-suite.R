@@ -5,7 +5,8 @@
 ## --- ACOLS ------------------------------------------------------------------
 
 test_that("the absolute-moment equations are the ones in the paper", {
-  ## Eq. (8): (1/n) sum |sqrt(pi/2) e_i - sigma_u| - (r2 + (2/pi) sigma_u^2)^(1/2)
+  ## Eq. (8): (1/n) sum |sqrt(pi/2) e_i - sigma_u| - (r2 + (2/pi)
+  ## sigma_u^2)^(1/2)
   set.seed(1)
   e <- rnorm(200)
   e <- e - mean(e)
@@ -155,7 +156,9 @@ test_that("the CMLE constraints hold at the fitted values", {
   g <- sfa:::.cmle_fit(y2, X, "NE", 1L)
   e2 <- as.numeric(y2 - X %*% g$beta)
   ## Eq. (2.8) and Proposition 2.1
-  expect_equal(mean((e2 - mean(e2))^2), g$sigma_v^2 + g$sigma_u^2, tolerance = 1e-8)
+  expect_equal(mean((e2 - mean(e2))^2), g$sigma_v^2 + g$sigma_u^2,
+    tolerance = 1e-8
+  )
   expect_equal(mean(abs(e2)),
     2 * g$sigma_u * exp(g$sigma_v^2 / (2 * g$sigma_u^2)) *
       pnorm(-g$sigma_v / g$sigma_u) + sqrt(2 / pi) * g$sigma_v,
@@ -174,7 +177,10 @@ test_that("CMLE is a CONSTRAINED maximum: never above the unconstrained one", {
     f <- sfa:::.cmle_fit(y, X, mdl, 1L)
     ## unconstrained ML on the same likelihood closure
     nll <- function(th) {
-      v <- sfa:::.cmle_ll(mdl, as.numeric(y - X %*% th[1:2]), exp(th[4]), exp(th[3]))
+      v <- sfa:::.cmle_ll(
+        mdl, as.numeric(y - X %*% th[1:2]), exp(th[4]),
+        exp(th[3])
+      )
       if (is.finite(v)) -v else 1e12
     }
     o <- optim(c(f$beta, log(f$sigma_v), log(f$sigma_u)), nll,
@@ -204,7 +210,10 @@ test_that("CMLE survives wrong skew where plain ML collapses", {
   }
   expect_true(found)
   nll <- function(th) {
-    v <- sfa:::.cmle_ll("NHN", as.numeric(y - X %*% th[1:2]), exp(th[4]), exp(th[3]))
+    v <- sfa:::.cmle_ll(
+      "NHN", as.numeric(y - X %*% th[1:2]), exp(th[4]),
+      exp(th[3])
+    )
     if (is.finite(v)) -v else 1e12
   }
   o <- optim(c(lm.fit(X, y)$coefficients, log(0.7), log(0.7)), nll,
@@ -265,7 +274,10 @@ test_that("the decomposition reproduces the FGM cross moments exactly", {
   }
 })
 
-test_that("the generalized logistic FGM weights have the closed forms we derived", {
+test_that(paste0(
+  "the generalized logistic FGM weights have the closed ",
+  "forms we derived"
+), {
   ## A1 = -delta [psi(2a) - psi(a)] and
   ## A2 =  delta^2 [psi'(a) - psi'(2a) - (psi(2a) - psi(a))^2].
   ## These are what the paper's Eq. (10) and (11) should have been built from;
@@ -294,7 +306,8 @@ test_that("the three components sum to the composed third moment", {
   m3_exact <- function(du, dv, av, th) {
     D <- digamma(2 * av) - digamma(av)
     -2 * du^3 + dv^3 * (psigamma(av, 2) - psigamma(1, 2)) +
-      1.5 * th * du * dv * (du * D + dv * (trigamma(av) - trigamma(2 * av) - D^2))
+      1.5 * th * du * dv * (du * D + dv * (trigamma(av) - trigamma(2 * av) - D^
+        2))
   }
   for (p in list(
     c(0.5, 0.3, 0.6, -0.7), c(1.2, 0.9, 2.5, 0.5),
@@ -388,7 +401,8 @@ test_that("skewness_decomp() decomposes v + u for a cost fit", {
   cf <- coef(fc)
   sv <- cf[["sigma"]] / sqrt(1 + cf[["lambda"]]^2)
   su <- cf[["lambda"]] * sv
-  ## v + u, half-normal u: m3 = su^3 sqrt(2/pi) (4/pi - 1), mean = su sqrt(2/pi).
+  ## v + u, half-normal u: m3 = su^3 sqrt(2/pi) (4/pi - 1), mean = su
+  ## sqrt(2/pi).
   expect_equal(s$total, su^3 * sqrt(2 / pi) * (4 / pi - 1), tolerance = 1e-8)
   expect_gt(s$components[["inefficiency"]], 0)
   expect_equal(s$mean, su * sqrt(2 / pi), tolerance = 1e-8)

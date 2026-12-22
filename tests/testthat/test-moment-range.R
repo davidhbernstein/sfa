@@ -12,8 +12,14 @@ test_that("the truncated-normal zeta formulas reproduce PP2021's table", {
   ## recursion and the paper's own table give three different answers.
   z <- c(-10, -5, 0, 1, 2, 3, 5)
   m <- sfa:::.mr_tn_moments(z)
-  expect_equal(round(m$g1, 3), c(1.946, 1.831, 0.995, 0.592, 0.221, 0.036, 0.000))
-  expect_equal(round(m$g2, 3), c(5.580, 4.759, 0.869, 0.001, -0.239, -0.083, 0.000))
+  expect_equal(round(m$g1, 3), c(
+    1.946, 1.831, 0.995, 0.592, 0.221, 0.036,
+    0.000
+  ))
+  expect_equal(round(m$g2, 3), c(
+    5.580, 4.759, 0.869, 0.001, -0.239, -0.083,
+    0.000
+  ))
 })
 
 test_that("z = 0 is the half-normal, in closed form", {
@@ -30,7 +36,9 @@ test_that("the truncated-normal moments agree with direct integration", {
     d <- function(u) stats::dnorm(u - z) / stats::pnorm(z)
     m1 <- stats::integrate(function(u) u * d(u), 0, Inf, rel.tol = 1e-12)$value
     ck <- function(k) {
-      stats::integrate(function(u) (u - m1)^k * d(u), 0, Inf, rel.tol = 1e-12)$value
+      stats::integrate(function(u) (u - m1)^k * d(u), 0, Inf,
+        rel.tol = 1e-12
+      )$value
     }
     m2 <- ck(2)
     c(ck(3) / m2^1.5, ck(4) / m2^2 - 3)
@@ -69,8 +77,12 @@ test_that("the generalized exponential constants match a direct sample", {
   u <- -log(1 - sqrt(stats::runif(2e6)))
   uc <- u - mean(u)
   m2 <- mean(uc^2)
-  expect_equal(mean(uc^3) / m2^1.5, unname(sfa:::.MR_GENEXP[["g1"]]), tolerance = 0.01)
-  expect_equal(mean(uc^4) / m2^2 - 3, unname(sfa:::.MR_GENEXP[["g2"]]), tolerance = 0.05)
+  expect_equal(mean(uc^3) / m2^1.5, unname(sfa:::.MR_GENEXP[["g1"]]),
+    tolerance = 0.01
+  )
+  expect_equal(mean(uc^4) / m2^2 - 3, unname(sfa:::.MR_GENEXP[["g2"]]),
+    tolerance = 0.05
+  )
 })
 
 test_that("the kurtosis range agrees with brute force over R", {
@@ -241,7 +253,10 @@ test_that("a fitted sfm() object carries its own residuals and orientation", {
   expect_true(is.finite(attr(r, "skewness")))
   expect_output(print(r), "sample skewness")
   ## The data really is normal-half-normal, so that pair must survive.
-  expect_equal(r$verdict[r$noise == "normal" & r$inefficiency == "halfnormal"], "ok")
+  expect_equal(
+    r$verdict[r$noise == "normal" & r$inefficiency == "halfnormal"],
+    "ok"
+  )
 })
 
 test_that("it refuses input it cannot use", {

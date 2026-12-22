@@ -130,7 +130,10 @@ test_that("ttsfm reports the three scales on their natural scale, named", {
   expect_equal(unname(s[["sigma_w"]]), 0.5, tolerance = 0.40)
   ## standard errors carry the delta-method factor, so they are positive and
   ## finite on the same scale
-  expect_true(all(is.finite(f$out[c("sigma_v", "sigma_u", "sigma_w"), "st_err"])))
+  expect_true(all(is.finite(f$out[
+    c("sigma_v", "sigma_u", "sigma_w"),
+    "st_err"
+  ])))
   expect_true(all(f$out[c("sigma_v", "sigma_u", "sigma_w"), "st_err"] > 0))
 })
 
@@ -149,7 +152,10 @@ test_that("determinants stay coefficients and carry Zu./Zw. prefixes", {
     ttsfm(y_ttne ~ x1 + x2 | zz | zz, data = d, model_name = "TTNE")
   )
   nm <- rownames(g$out)
-  expect_true(all(c("Zu.(Intercept)", "Zu.zz", "Zw.(Intercept)", "Zw.zz") %in% nm))
+  expect_true(all(c(
+    "Zu.(Intercept)", "Zu.zz", "Zw.(Intercept)",
+    "Zw.zz"
+  ) %in% nm))
   expect_false(any(duplicated(nm)))
   ## sigma_v is still a single homoskedastic scale and is still exponentiated
   expect_gt(g$out[["sigma_v", "par"]], 0)
@@ -177,7 +183,11 @@ test_that("tt_boundary_report compares likelihoods and calls it nothing more", {
   ## a number presented as one, or a chi-square reference -- not for the
   ## words appearing at all.
   txt <- utils::capture.output(print(r))
-  expect_false(any(grepl("p.?value\\s*[:=]\\s*[0-9.]|chi|LR test|likelihood.ratio test",
+  expect_false(any(grepl(
+    paste0(
+      "p.?value\\s*[:=]\\s*[0-9.]|chi|LR ",
+      "test|likelihood.ratio test"
+    ),
     txt,
     ignore.case = TRUE
   )))

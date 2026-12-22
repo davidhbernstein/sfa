@@ -30,11 +30,17 @@ test_that("extract() produces a texreg object carrying the fit's numbers", {
     tr@pvalues,
     unname(2 * pnorm(-abs(f$out[, "par"] / f$out[, "st_err"])))
   )
-  expect_true(all(c("Log Likelihood", "AIC", "BIC", "Num. obs.") %in% tr@gof.names))
+  expect_true(all(c(
+    "Log Likelihood", "AIC", "BIC",
+    "Num. obs."
+  ) %in% tr@gof.names))
   expect_equal(tr@gof[tr@gof.names == "Num. obs."], nobs(f))
 })
 
-test_that("include.scales separates the frontier from the variance parameters", {
+test_that(paste0(
+  "include.scales separates the frontier from the variance ",
+  "parameters"
+), {
   skip_if_no_texreg()
   skip_on_cran()
   f <- tex_fit()
@@ -100,7 +106,10 @@ test_that("texreg DISPATCHES on a fit, not just on an extracted object", {
   expect_false(any(grepl("does not support|Neither texreg", out)))
 })
 
-test_that("texreg::extract() dispatches on an esfm() fit (class c('esfm', 'sfareg'))", {
+test_that(paste0(
+  "texreg::extract() dispatches on an esfm() fit (class ",
+  "c('esfm', 'sfareg'))"
+), {
   skip_on_cran()
   skip_if_not_installed("texreg")
   set.seed(3)

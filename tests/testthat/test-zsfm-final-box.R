@@ -11,7 +11,10 @@ test_that("a ZISF_Z fit does not stop on the final optimizer's box", {
   z <- rnorm(n, 3.8, 1)
   u <- abs(rnorm(n, 0, 0.3)) * (runif(n) > plogis(-20 + 5 * z))
   d <- data.frame(y = 1 + 0.5 * x + rnorm(n, 0, 0.2) - u, x = x, z = z)
-  f0 <- suppressWarnings(zsfm(y ~ x | z, model_name = "ZISF_Z", data = d, logit = TRUE))
+  f0 <- suppressWarnings(zsfm(y ~ x | z,
+    model_name = "ZISF_Z", data = d,
+    logit = TRUE
+  ))
 
   ## Start the regime link at zero and let bobyqa run only briefly, so the
   ## final stage starts far from the maximum; before the fix the intercept

@@ -115,7 +115,10 @@ test_that("optHessian = FALSE skips the numerical hessian entirely", {
   expect_equal(bs$opt$value, 0)
 })
 
-test_that("the substituted stage does not trigger the optim convergence warning", {
+test_that(paste0(
+  "the substituted stage does not trigger the optim ",
+  "convergence warning"
+), {
   cands <- list(
     bobyqa = .bob_like(c(1, 2), 0),
     optim = .optim_like(c(4, 4), 13)
@@ -127,7 +130,10 @@ test_that("the substituted stage does not trigger the optim convergence warning"
   expect_match(bs$opt$message, "not the best of the three stages")
 })
 
-test_that("the substituted hessian is on the same scale optim() would have used", {
+test_that(paste0(
+  "the substituted hessian is on the same scale optim() ",
+  "would have used"
+), {
   ## The point of the substitution is that SEs stay comparable no matter which
   ## stage won. If numDeriv's hessian disagreed with optim(hessian = TRUE)'s,
   ## a reported SE would mean different things on different seeds.

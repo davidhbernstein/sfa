@@ -250,7 +250,8 @@ esfm <- function(formula, data, dist = c("halfnormal", "exponential"),
   B <- a0 * g
   mu <- -w + sv^2 / g
   ## E[exp(-u)] for u ~ N(mu, sv^2) on [0, B]:
-  ## exp(-mu + sv^2/2) [Phi((B-mu)/sv + sv) - Phi(-mu/sv + sv)] / [Phi((B-mu)/sv) - Phi(-mu/sv)]
+  ## exp(-mu + sv^2/2) [Phi((B-mu)/sv + sv) - Phi(-mu/sv + sv)] /
+  ## [Phi((B-mu)/sv) - Phi(-mu/sv)]
   num <- .log_phi_diff2(-mu / sv + sv, (B - mu) / sv + sv)
   den <- .log_phi_diff2(-mu / sv, (B - mu) / sv)
   lte <- -mu + sv^2 / 2 + num - den
@@ -297,7 +298,12 @@ print.esfm <- function(x, ...) {
   cat("Extended stochastic frontier (Hafner, Manner and Simar 2018)\n")
   cat("  base density: ", x$dist, "   n = ", x$nobs, "\n", sep = "")
   cat("  gamma = ", format(x$gamma, digits = 5),
-    if (x$gamma < 0) "  (negative: the sample's skewness is the 'wrong' way)" else "",
+    if (x$gamma <
+      0) {
+      "  (negative: the sample's skewness is the 'wrong' way)"
+    } else {
+      ""
+    },
     "\n",
     sep = ""
   )

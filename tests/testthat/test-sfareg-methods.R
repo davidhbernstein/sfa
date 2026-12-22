@@ -10,9 +10,13 @@ test_that("coef/vcov/logLik/nobs are mutually consistent", {
   expect_equal(dim(vcov(fit)), rep(length(coef(fit)), 2))
   expect_equal(rownames(vcov(fit)), names(coef(fit)))
   ## Standard errors are the square roots of the diagonal of vcov.
-  expect_equal(unname(sqrt(diag(vcov(fit)))), unname(fit$std.errors), tolerance = 1e-8)
+  expect_equal(unname(sqrt(diag(vcov(fit)))), unname(fit$std.errors),
+    tolerance = 1e-8
+  )
   ## t-values are par/se.
-  expect_equal(unname(fit$t.values), unname(fit$coefficients / fit$std.errors), tolerance = 1e-8)
+  expect_equal(unname(fit$t.values), unname(fit$coefficients / fit$std.errors),
+    tolerance = 1e-8
+  )
 
   ll <- logLik(fit)
   expect_s3_class(ll, "logLik")
@@ -22,8 +26,12 @@ test_that("coef/vcov/logLik/nobs are mutually consistent", {
   expect_equal(attr(ll, "df"), length(coef(fit)))
   expect_equal(attr(ll, "nobs"), nrow(d))
   ## AIC/BIC follow from logLik, so check they agree with the definition.
-  expect_equal(AIC(fit), -2 * as.numeric(ll) + 2 * length(coef(fit)), tolerance = 1e-8)
-  expect_equal(BIC(fit), -2 * as.numeric(ll) + log(nrow(d)) * length(coef(fit)), tolerance = 1e-8)
+  expect_equal(AIC(fit), -2 * as.numeric(ll) + 2 * length(coef(fit)),
+    tolerance = 1e-8
+  )
+  expect_equal(BIC(fit), -2 * as.numeric(ll) + log(nrow(d)) * length(coef(fit)),
+    tolerance = 1e-8
+  )
 })
 
 test_that("fitted + residuals reconstructs the response exactly", {
@@ -32,7 +40,10 @@ test_that("fitted + residuals reconstructs the response exactly", {
   fit <- sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d)
   expect_length(fitted(fit), nrow(d))
   expect_length(residuals(fit), nrow(d))
-  expect_equal(fitted(fit) + residuals(fit), d$y_pcs, tolerance = 1e-10, ignore_attr = TRUE)
+  expect_equal(fitted(fit) + residuals(fit), d$y_pcs,
+    tolerance = 1e-10,
+    ignore_attr = TRUE
+  )
 })
 
 test_that("predict() on the training data equals fitted()", {
@@ -77,7 +88,12 @@ test_that("nobs() works when the fit happens inside another function", {
   ## parent.frame() finds a global but not a local, which made BIC() -- which
   ## needs the "nobs" attribute -- return NA from inside any function.
   d <- cs_small(N = 200)
-  fit_inside <- function(dat) sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = dat)
+  fit_inside <- function(dat) {
+    sfm(y_pcs ~ x1 + x2,
+      model_name = "NHN",
+      data = dat
+    )
+  }
   local({
     dat <- d
     fit <- fit_inside(dat)
@@ -109,7 +125,10 @@ test_that("print() and summary() run without error and return invisibly", {
   expect_invisible(print(fit))
 })
 
-test_that("vcov(type = \"bhhh\") is an alternative to the Hessian, not a copy of it", {
+test_that(paste0(
+  "vcov(type = \"bhhh\") is an alternative to the Hessian, ",
+  "not a copy of it"
+), {
   skip_on_cran()
   set.seed(4)
   n <- 400
@@ -150,7 +169,10 @@ test_that("print() returns the fit invisibly and names the model", {
   expect_true(any(grepl("Model: NHN", out, fixed = TRUE)))
 })
 
-test_that("fitted/residuals/predict drop the rows a determinant argument dropped", {
+test_that(paste0(
+  "fitted/residuals/predict drop the rows a determinant ",
+  "argument dropped"
+), {
   d <- .rpe_data()
   d$z[c(5, 17)] <- NA
   d$w[c(3, 40)] <- NA
@@ -173,13 +195,19 @@ test_that("fitted/residuals/predict drop the rows a determinant argument dropped
   set.seed(9)
   dz$w <- rnorm(200)
   dz$w[c(5, 6)] <- NA
-  fz <- suppressWarnings(zsfm(y_zisf ~ x1 + x2, data = dz, model_name = "ZISF", vhet = ~w))
+  fz <- suppressWarnings(zsfm(y_zisf ~ x1 + x2,
+    data = dz, model_name = "ZISF",
+    vhet = ~w
+  ))
   expect_equal(nobs(fz), 198L)
   expect_length(fitted(fz), 198L)
   expect_length(residuals(fz), 198L)
 })
 
-test_that("predict(newdata) on a `y ~ .` fit takes its terms from the estimation data", {
+test_that(paste0(
+  "predict(newdata) on a `y ~ .` fit takes its terms from ",
+  "the estimation data"
+), {
   skip_on_cran()
   set.seed(1)
   n <- 300

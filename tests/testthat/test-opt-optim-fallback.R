@@ -23,8 +23,20 @@ call_stage3 <- function(fn, opt.TF = TRUE, optHessian = TRUE) {
   )
 }
 
-test_that("an objective that throws away from the start does not abort the stage", {
-  fn <- function(p) if (identical(p, p0)) 10 else stop("objective unusable here")
+test_that(paste0(
+  "an objective that throws away from the start does not ",
+  "abort the stage"
+), {
+  fn <- function(p) {
+    if (identical(p, p0)) {
+      10
+    } else {
+      stop(
+        "objective unusable ",
+        "here"
+      )
+    }
+  }
 
   res <- NULL
   expect_warning(res <- call_stage3(fn), "final optim\\(\\) stage")
@@ -42,7 +54,10 @@ test_that("an objective that throws away from the start does not abort the stage
   expect_true(all(is.na(res$opt$hessian)))
 })
 
-test_that("an objective that goes non-finite away from the start does not abort the stage", {
+test_that(paste0(
+  "an objective that goes non-finite away from the start ",
+  "does not abort the stage"
+), {
   fn <- function(p) if (identical(p, p0)) 10 else NaN
 
   res <- NULL
@@ -77,7 +92,16 @@ test_that("opt.TF = FALSE still means stage 3 is skipped entirely", {
 })
 
 test_that("with optHessian = FALSE the fallback carries no Hessian", {
-  fn <- function(p) if (identical(p, p0)) 10 else stop("objective unusable here")
+  fn <- function(p) {
+    if (identical(p, p0)) {
+      10
+    } else {
+      stop(
+        "objective unusable ",
+        "here"
+      )
+    }
+  }
 
   res <- NULL
   expect_warning(

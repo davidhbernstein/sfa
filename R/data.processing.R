@@ -24,8 +24,10 @@
 
 ## Second data cleaning for missing values
 data_proc2 <- function(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var,
-                       x_vars_vec, halton_num, individual, N, model_name, rand.gtre,
-                       sim_ctrl = list(), fancy_vars_zp = NULL, data_zp = NULL) {
+                       x_vars_vec, halton_num, individual, N, model_name,
+                       rand.gtre,
+                       sim_ctrl = list(), fancy_vars_zp = NULL,
+                       data_zp = NULL) {
   data <- data[rownames(data_x), , drop = FALSE]
 
   if (isTRUE(length(fancy_vars) > 0)) {
@@ -44,14 +46,17 @@ data_proc2 <- function(data, data_x, fancy_vars, fancy_vars_z, data_z, y_var,
   ## carried for the second.
   new_zp <- setdiff(fancy_vars_zp, names(data))
   if (length(new_zp)) {
-    data[new_zp] <- as.data.frame(data_zp[, new_zp, drop = FALSE], check.names = FALSE)
+    data[new_zp] <- as.data.frame(data_zp[, new_zp, drop = FALSE],
+      check.names = FALSE
+    )
   }
 
   Y <- as.matrix(subset(data, select = y_var))
   data_i_vars <- as.matrix(data.frame(subset(data, select = x_vars_vec)))
 
   if (model_name %in% c("GTRE", "TRE")) {
-    FD <- .re_firm_data(data, individual, N, y_var, halton_num, rand.gtre, sim_ctrl,
+    FD <- .re_firm_data(data, individual, N, y_var, halton_num, rand.gtre,
+      sim_ctrl,
       blocks = list(x = x_vars_vec)
     )
     Y <- FD$y
@@ -112,14 +117,19 @@ data_proc <- function(formula, data, model_name, individual = NULL, inefdec) {
     formula <- .format_formula(formula)
   }
   ## TRE_Z and FD read one variance segment; an omitted one means `| 1`.
-  if (model_name %in% c("TRE_Z", "FD") && length(Formula::Formula(formula))[2] < 2) {
+  if (model_name %in% c(
+    "TRE_Z",
+    "FD"
+  ) && length(Formula::Formula(formula))[2] < 2) {
     formula_env <- environment(formula)
     formula <- as.formula(paste(paste(format(formula), collapse = ""), "| 1"))
     environment(formula) <- formula_env
   }
 
-  data_z <- formula_z <- z_vars <- intercept_z <- z_vars_vec <- z_z_vec <- n_z_vars <- formula_zp <- data_zp <- zp_vars <-
-    intercept_zp <- zp_vars_vec <- n_zp_vars <- zp_zp_vec <- fancy_vars_zp <- NULL
+  data_z <- formula_z <- z_vars <- intercept_z <- z_vars_vec <- z_z_vec <-
+    n_z_vars <- formula_zp <- data_zp <- zp_vars <-
+    intercept_zp <- zp_vars_vec <- n_zp_vars <- zp_zp_vec <- fancy_vars_zp <-
+    NULL
   n_z_vars <- NA ## maybe make condition here making this default to null
 
   ## Formula parsing via .parse_pipe_formula() (matrix_utils.R), which uses
@@ -152,10 +162,15 @@ data_proc <- function(formula, data, model_name, individual = NULL, inefdec) {
     if (parsed_f$n_parts >= 3) list(parsed_f$formula_zp)
   )
   is_complete <- Reduce(`&`, lapply(.segs, function(f) {
-    stats::complete.cases(stats::model.frame(f, data = data, na.action = stats::na.pass))
+    stats::complete.cases(stats::model.frame(f,
+      data = data,
+      na.action = stats::na.pass
+    ))
   }))
   if (!any(is_complete)) {
-    stop("no row of `data` is complete for every variable in the formula.", call. = FALSE)
+    stop("no row of `data` is complete for every variable in the formula.",
+      call. = FALSE
+    )
   }
   if (!all(is_complete)) data <- data[is_complete, , drop = FALSE]
   data_orig <- data
@@ -207,7 +222,10 @@ data_proc <- function(formula, data, model_name, individual = NULL, inefdec) {
   } else {
     FALSE
   }
-  x_vars_vec <- if (model_name %in% c("TFE", "TFE_WMLE", "FD", "SSFE") & intercept == 1) {
+  x_vars_vec <- if (model_name %in% c(
+    "TFE", "TFE_WMLE", "FD",
+    "SSFE"
+  ) & intercept == 1) {
     colnames(data_x)[-c(1)]
   } else {
     colnames(data_x)
@@ -225,7 +243,10 @@ data_proc <- function(formula, data, model_name, individual = NULL, inefdec) {
 
   if (length(unlist(form_parts)) > 3) {
     intercept_z <- attr(terms(formula_z, data = data), "intercept")
-    z_vars_vec <- if (model_name %in% c("TFE", "TFE_WMLE", "FD") & intercept_z == 1) {
+    z_vars_vec <- if (model_name %in% c(
+      "TFE", "TFE_WMLE",
+      "FD"
+    ) & intercept_z == 1) {
       colnames(data_z)[-c(1)]
     } else {
       colnames(data_z)
@@ -238,7 +259,10 @@ data_proc <- function(formula, data, model_name, individual = NULL, inefdec) {
 
   if (length(unlist(form_parts)) > 4) {
     intercept_zp <- attr(terms(formula_zp), "intercept")
-    zp_vars_vec <- if (model_name %in% c("TFE", "TFE_WMLE", "FD") & intercept_zp == 1) {
+    zp_vars_vec <- if (model_name %in% c(
+      "TFE", "TFE_WMLE",
+      "FD"
+    ) & intercept_zp == 1) {
       colnames(data_zp)[-c(1)]
     } else {
       colnames(data_zp)
@@ -251,24 +275,33 @@ data_proc <- function(formula, data, model_name, individual = NULL, inefdec) {
 
 
   result <- list(
-    data_orig, form_parts, formula_x, y_var, model_name, data_x, intercept, inefdec_n, inefdec_TF,
-    x_vars_vec, n_x_vars, x_vars, x_x_vec, fancy_vars, fancy_vars_z, n_z_vars, N,
-    formula_z, z_vars, data_z, intercept_z, z_vars_vec, z_z_vec, n_z_vars, formula_zp,
-    data_zp, zp_vars, intercept_zp, zp_vars_vec, n_zp_vars, zp_zp_vec, fancy_vars_zp, formula
+    data_orig, form_parts, formula_x, y_var, model_name, data_x, intercept,
+    inefdec_n, inefdec_TF,
+    x_vars_vec, n_x_vars, x_vars, x_x_vec, fancy_vars, fancy_vars_z, n_z_vars,
+    N,
+    formula_z, z_vars, data_z, intercept_z, z_vars_vec, z_z_vec, n_z_vars,
+    formula_zp,
+    data_zp, zp_vars, intercept_zp, zp_vars_vec, n_zp_vars, zp_zp_vec,
+    fancy_vars_zp, formula
   )
 
   names(result) <- c(
-    "data_orig", "form_parts", "formula_x", "y_var", "model_name", "data_x", "intercept", "inefdec_n",
-    "inefdec_TF", "x_vars_vec", "n_x_vars", "x_vars", "x_x_vec", "fancy_vars", "fancy_vars_z", "n_z_vars", "N",
-    "formula_z", "z_vars", "data_z", "intercept_z", "z_vars_vec", "z_z_vec", "n_z_vars", "formula_zp",
-    "data_zp", "zp_vars", "intercept_zp", "zp_vars_vec", "n_zp_vars", "zp_zp_vec", "fancy_vars_zp", "formula"
+    "data_orig", "form_parts", "formula_x", "y_var", "model_name", "data_x",
+    "intercept", "inefdec_n",
+    "inefdec_TF", "x_vars_vec", "n_x_vars", "x_vars", "x_x_vec", "fancy_vars",
+    "fancy_vars_z", "n_z_vars", "N",
+    "formula_z", "z_vars", "data_z", "intercept_z", "z_vars_vec", "z_z_vec",
+    "n_z_vars", "formula_zp",
+    "data_zp", "zp_vars", "intercept_zp", "zp_vars_vec", "n_zp_vars",
+    "zp_zp_vec", "fancy_vars_zp", "formula"
   )
   return(result)
 }
 
 ## lm code for data
 data_conform <- function(formula, data, na.action, method = "qr",
-                         model = TRUE, x = FALSE, y = FALSE, qr = TRUE, singular.ok = TRUE,
+                         model = TRUE, x = FALSE, y = FALSE, qr = TRUE,
+                         singular.ok = TRUE,
                          contrasts = NULL, offset, ...) {
   ret.x <- x
   ret.y <- y
@@ -285,7 +318,9 @@ data_conform <- function(formula, data, na.action, method = "qr",
   if (method == "model.frame") {
     return(mf)
   } else if (method != "qr") {
-    warning(gettextf("method = '%s' is not supported. Using 'qr'", method), domain = NA, call. = FALSE)
+    warning(gettextf("method = '%s' is not supported. Using 'qr'", method),
+      domain = NA, call. = FALSE
+    )
   }
   mt <- attr(mf, "terms")
   y <- model.response(mf, "numeric")
@@ -433,9 +468,16 @@ print.sfareg <- function(x, ...) {
   ## heavy-tailed noise can absorb the whole one-sided component, so this is not
   ## the wrong-skew story and must not cite it.
   if (isTRUE(x$thn_sigma_u_at_bound)) {
-    cat("NOTE: sigma_u is on the zero boundary, so this fit reports essentially",
+    cat(
+      paste0(
+        "NOTE: sigma_u is on the zero boundary, so this fit reports ",
+        "essentially"
+      ),
       " no\n  inefficiency and the efficiency scores are uninformative. Heavy-",
-      "tailed\n  noise absorbing the one-sided component is a known property of",
+      paste0(
+        "tailed\n  noise absorbing the one-sided component is a known ",
+        "property of"
+      ),
       " tHN,\n  not necessarily a numerical failure. See ?sfm.\n",
       sep = ""
     )
@@ -444,7 +486,10 @@ print.sfareg <- function(x, ...) {
     gone <- if (isTRUE(x$sigh_at_bound)) "sigh" else "sigr"
     kept <- if (isTRUE(x$sigh_at_bound)) "sigr" else "sigh"
     cat("NOTE: ", gone, " is on the zero boundary, so the two persistent",
-      " components\n  have merged: ", kept, " has absorbed its variance and the",
+      " components\n  have merged: ", kept, paste0(
+        " has absorbed its ",
+        "variance and the"
+      ),
       " intercept has\n  absorbed its mean. Frequently the correct MLE rather",
       " than a failure;\n  read the persistent scales together, and treat",
       " both the split and any\n  level from coef() as unidentified in this",
@@ -464,7 +509,10 @@ print.sfareg <- function(x, ...) {
       } else {
         ""
       },
-      ". Either the point is not a maximum or it is a\n  boundary solution, and",
+      paste0(
+        ". Either the point is not a maximum or it is a\n  boundary ",
+        "solution, and"
+      ),
       " the two readings differ. Inspect $se_unresolved.\n",
       sep = ""
     )
@@ -488,16 +536,27 @@ print.sfareg <- function(x, ...) {
         "10" = "Nelder-Mead simplex degenerated",
         "51" = "L-BFGS-B warning",
         "52" = "L-BFGS-B error",
-        "99" = "final optim() polish stage did not produce a usable result; the preceding stage's estimates are reported",
+        "99" = paste0(
+          "final optim() polish stage did not produce a usable ",
+          "result; the preceding stage's estimates are reported"
+        ),
         "see ?optim for this code"
       ), "\n",
       sep = ""
     )
-    if (!is.null(x$opt$message)) cat("  optimizer message: ", x$opt$message, "\n", sep = "")
+    if (!is.null(x$opt$message)) {
+      cat("  optimizer message: ", x$opt$message,
+        "\n",
+        sep = ""
+      )
+    }
     ## A non-zero code frequently means only that the final polish stage could
     ## not improve on an already-converged point.
     cat("  a non-zero code does not by itself mean the fit failed;\n")
-    cat("  run sfa_diagnostics() on this fit to see the gradient and Hessian.\n")
+    cat(paste0(
+      "  run sfa_diagnostics() on this fit to see the gradient and ",
+      "Hessian.\n"
+    ))
   }
   invisible(NULL)
 }

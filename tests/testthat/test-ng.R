@@ -6,7 +6,10 @@
 ## three (sigv, sigu, mu) but were in the two-parameter group, so the slice
 ## took the right NUMBER of coefficients starting one slot too early.
 
-test_that("the NG log-density matches a numerical convolution of its two parts", {
+test_that(paste0(
+  "the NG log-density matches a numerical convolution of its ",
+  "two parts"
+), {
   ## The density itself was never wrong -- this pins that, so a future change
   ## to .log_pcf() cannot quietly break it.
   sv <- 0.3
@@ -19,7 +22,12 @@ test_that("the NG log-density matches a numerical convolution of its two parts",
       0.5 * (e / sv)^2 + 0.25 * z^2 + sfa:::.log_pcf(-P, z)
   }
   ref <- vapply(e, function(ei) {
-    f <- function(u) stats::dnorm(ei + u, 0, sv) * stats::dgamma(u, shape = P, scale = th)
+    f <- function(u) {
+      stats::dnorm(ei + u, 0, sv) * stats::dgamma(u,
+        shape = P,
+        scale = th
+      )
+    }
     pk <- max(-ei, 0)
     br <- sort(unique(pmax(c(0, pk * c(0.5, 1, 2), pk + 10 * sv, 50 * th), 0)))
     s <- sum(vapply(seq_len(length(br) - 1), function(j) {
@@ -153,7 +161,10 @@ test_that(".ng_start_candidates sweeps the shape along the E[u] ridge", {
   expect_lt(stats::sd(eu[-1]) / mean(eu[-1]), 1e-8)
 })
 
-test_that("NG never ends below the NE solution it nests at shape 1 (issue #45)", {
+test_that(paste0(
+  "NG never ends below the NE solution it nests at shape 1 ",
+  "(issue #45)"
+), {
   skip_on_cran()
   ## On this sample every ridge start led NG to the OLS boundary (sigma_u on
   ## its floor, log-likelihood -359.2835), below NE's maximum of -359.2456.

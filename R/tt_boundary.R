@@ -1,5 +1,7 @@
-## tt_boundary_report(): is a collapsed sigma_v the maximum, or did the optimizer stop
-## short? Gap A20. A likelihood comparison across starts, NOT a likelihood-ratio test:
+## tt_boundary_report(): is a collapsed sigma_v the maximum, or did the
+## optimizer stop
+## short? Gap A20. A likelihood comparison across starts, NOT a likelihood-ratio
+## test:
 ## no p-value is reported. See notes/code_history/tt_boundary.md.
 
 tt_boundary_report <- function(object, data = NULL,
@@ -70,13 +72,21 @@ tt_boundary_report <- function(object, data = NULL,
     fit <- tryCatch(
       suppressWarnings(ttsfm(object$formula,
         data = data,
-        model_name = object$model_name, z_link = z_link, start_val = unname(st), ...
+        model_name = object$model_name, z_link = z_link, start_val = unname(st),
+        ...
       )),
       error = function(e) NULL
     )
     rows <- rbind(rows, data.frame(
       start = sprintf("sigma_v = %g", sv), sigma_v_start = sv,
-      sigma_v = if (is.null(fit)) NA_real_ else unname(fit$out[["sigma_v", "par"]]),
+      sigma_v = if (is.null(fit)) {
+        NA_real_
+      } else {
+        unname(fit$out[[
+          "sigma_v",
+          "par"
+        ]])
+      },
       logLik = if (is.null(fit)) {
         NA_real_
       } else {
@@ -90,7 +100,10 @@ tt_boundary_report <- function(object, data = NULL,
   ## collapsed sigma_v is NOT the same thing as "there is no frontier here",
   ## and the gap to this row is what says so.
   fx <- stats::formula(Formula::Formula(object$formula), lhs = 1, rhs = 1)
-  lmfit <- tryCatch(stats::lm(fx, data = .sfa_complete_rows(object, as.data.frame(data))), error = function(e) NULL)
+  lmfit <- tryCatch(stats::lm(fx, data = .sfa_complete_rows(
+    object,
+    as.data.frame(data)
+  )), error = function(e) NULL)
   ll_lm <- if (is.null(lmfit)) NA_real_ else as.numeric(stats::logLik(lmfit))
 
   ## Ties go to the returned fit.
@@ -117,8 +130,14 @@ tt_boundary_report <- function(object, data = NULL,
 
 print.sfa_tt_boundary <- function(x, ...) {
   cat("Two-tier noise-scale boundary report (", x$model_name, ")\n", sep = "")
-  cat("This is a likelihood comparison, not a test. No p-value is reported, and none\n")
-  cat("should be inferred: the null lies on the boundary of the parameter space.\n\n")
+  cat(paste0(
+    "This is a likelihood comparison, not a test. No p-value is ",
+    "reported, and none\n"
+  ))
+  cat(paste0(
+    "should be inferred: the null lies on the boundary of the ",
+    "parameter space.\n\n"
+  ))
   tb <- x$table
   tb$logLik <- round(tb$logLik, 4)
   tb$sigma_v <- signif(tb$sigma_v, 4)
@@ -133,7 +152,10 @@ print.sfa_tt_boundary <- function(x, ...) {
   if (isTRUE(x$returned_is_best)) {
     cat("No restart found a higher likelihood.")
     if (x$collapsed) {
-      cat(" On this evidence the collapse is the maximum,\nnot a failure of the optimizer.")
+      cat(paste0(
+        " On this evidence the collapse is the maximum,\nnot a ",
+        "failure of the optimizer."
+      ))
     }
     cat("\n")
   } else {
@@ -144,7 +166,11 @@ print.sfa_tt_boundary <- function(x, ...) {
     cat("The returned fit is not the maximum. Refit from that start.\n")
   }
   if (is.finite(x$lm_gap)) {
-    cat("\nAgainst the ordinary normal linear model on the same data: the fit\n",
+    cat(
+      paste0(
+        "\nAgainst the ordinary normal linear model on the same ",
+        "data: the fit\n"
+      ),
       "is ", format(round(x$lm_gap, 2)), " log units ",
       if (x$lm_gap > 0) "better" else "worse",
       " (lm logLik ", format(round(x$lm_logLik, 2)), ").",

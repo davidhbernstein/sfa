@@ -9,7 +9,8 @@
 
 ## log D_nu(z) + z^2/4 from its integral, independently of the series: with
 ## p = -nu and t = s / z,
-##   D_nu(z) e^(z^2/4) = z^(-p) / Gamma(p) int_0^Inf s^(p-1) e^(-s - s^2/(2 z^2)) ds,
+## D_nu(z) e^(z^2/4) = z^(-p) / Gamma(p) int_0^Inf s^(p-1) e^(-s - s^2/(2 z^2))
+## ds,
 ## and s = w^(1/p) removes the s^(p-1) singularity at 0 for p < 1.
 scaled_ref <- function(p, z) {
   g <- function(w) {
@@ -20,7 +21,10 @@ scaled_ref <- function(p, z) {
     log(stats::integrate(g, 0, Inf, rel.tol = 1e-12)$value)
 }
 
-test_that(".log_pcf_scaled() matches the integral where the old sum cancelled", {
+test_that(paste0(
+  ".log_pcf_scaled() matches the integral where the old sum ",
+  "cancelled"
+), {
   for (p in c(0.3, 1, 2.5, 6)) {
     for (z in c(2e3, 1e5, 3e7, 1e10, 1e15)) {
       expect_equal(.log_pcf_scaled(-p, z), scaled_ref(p, z),
@@ -31,7 +35,10 @@ test_that(".log_pcf_scaled() matches the integral where the old sum cancelled", 
   }
 })
 
-test_that(".log_pcf_scaled() is continuous across its switch to the expansion", {
+test_that(paste0(
+  ".log_pcf_scaled() is continuous across its switch to the ",
+  "expansion"
+), {
   ## Both forms are valid near the switch; the plain sum loses only about
   ## z^2/4 * 1e-16 there.
   for (p in c(0.5, 2, 8)) {
@@ -53,7 +60,10 @@ test_that("NG's likelihood tends to its normal limit as sigma_u collapses", {
     N = 200, rand = 1, sig_u = 1, sig_v = 0.3, cons = 0.5,
     beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5
   )
-  f <- sfm(y_pcs_g ~ x1 + x2, model_name = "NG", data = d, keep_objective = TRUE)
+  f <- sfm(y_pcs_g ~ x1 + x2,
+    model_name = "NG", data = d,
+    keep_objective = TRUE
+  )
   p <- f$out[, "par"]
   X <- cbind(1, d$x1, d$x2)
   for (su in c(1e-7, 1e-9, 1e-10, 1e-13, 1e-16)) {
@@ -79,14 +89,25 @@ test_that("NG's E[exp(-u) | eps] survives a large z instead of returning NaN", {
   z <- eps / sv + sv / su
   expect_gt(z, 53)
   got <- exp(.log_pcf_scaled(-mu, z + sv) - .log_pcf_scaled(-mu, z))
-  lk <- function(u) (mu - 1) * log(u) - u / su + dnorm((eps + u) / sv, log = TRUE)
+  lk <- function(u) {
+    (mu - 1) * log(u) - u / su + dnorm((eps + u) / sv,
+      log = TRUE
+    )
+  }
   m <- max(lk(seq(1e-8, 0.2, length.out = 2e4)))
-  num <- stats::integrate(function(u) exp(lk(u) - m - u), 0, Inf, rel.tol = 1e-12)$value
-  den <- stats::integrate(function(u) exp(lk(u) - m), 0, Inf, rel.tol = 1e-12)$value
+  num <- stats::integrate(function(u) exp(lk(u) - m - u), 0, Inf,
+    rel.tol = 1e-12
+  )$value
+  den <- stats::integrate(function(u) exp(lk(u) - m), 0, Inf,
+    rel.tol = 1e-12
+  )$value
   expect_equal(got, num / den, tolerance = 1e-8)
 })
 
-test_that("an ordinary NG fit no longer returns the collapsed point (seed 12)", {
+test_that(paste0(
+  "an ordinary NG fit no longer returns the collapsed point ",
+  "(seed 12)"
+), {
   skip_on_cran()
   ## On main this plain call returned an objective of exactly 0 at
   ## sigma_u = mu = 1e-7 (the lower bounds) and sigma_v = 120, with no warning:

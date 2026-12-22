@@ -174,9 +174,15 @@ test_that("SSCRE refuses a design with nothing to correct", {
   d[d$t >= start, ]
 }
 
-test_that("SSRE names the between-collinear columns instead of a LAPACK error", {
+test_that(paste0(
+  "SSRE names the between-collinear columns instead of a ",
+  "LAPACK error"
+), {
   d <- .ss_cohort()
-  err <- tryCatch(psfm(y ~ x1 + x2 + factor(year), "SSRE", d, individual = "name", time = "year"),
+  err <- tryCatch(
+    psfm(y ~ x1 + x2 + factor(year), "SSRE", d,
+      individual = "name", time = "year"
+    ),
     error = function(e) conditionMessage(e)
   )
   expect_type(err, "character")
@@ -189,21 +195,32 @@ test_that("SSRE names the between-collinear columns instead of a LAPACK error", 
 ## Gap A21. SSCRE's variance components are Swamy-Arora's for the model without
 ## the Mundlak means. plm computes exactly those on a balanced panel; on an
 ## unbalanced one its Swamy-Arora step was singular, and SSCRE refused to fit.
-test_that("SSCRE fits an unbalanced panel, with the no-Mundlak Swamy-Arora components", {
+test_that(paste0(
+  "SSCRE fits an unbalanced panel, with the no-Mundlak ",
+  "Swamy-Arora components"
+), {
   d <- .ss_panel()
   set.seed(7)
   d <- d[-sample(nrow(d), 60), ]
   cre <- psfm(y ~ x1 + x2, "SSCRE", d, individual = "name", time = "year")
   fe <- psfm(y ~ x1 + x2, "SSFE", d, individual = "name", time = "year")
-  expect_equal(coef(cre)[c("x1", "x2")], coef(fe)[c("x1", "x2")], tolerance = 1e-6)
+  expect_equal(coef(cre)[c("x1", "x2")], coef(fe)[c("x1", "x2")],
+    tolerance = 1e-6
+  )
   e0 <- plm::ercomp(y ~ x1 + x2, d, effect = "individual", index = "name")
   expect_equal(cre$ercomp$sigma2, e0$sigma2, tolerance = 1e-10)
   expect_length(cre$exp_u_hat, nrow(d))
   expect_true(all(is.finite(cre$exp_u_hat)))
-  expect_s3_class(psfm(y ~ x1 + x2, "SSRE", d, individual = "name", time = "year"), "sfareg")
+  expect_s3_class(psfm(y ~ x1 + x2, "SSRE", d,
+    individual = "name",
+    time = "year"
+  ), "sfareg")
 })
 
-test_that("SSCRE's balanced-panel variance components are the no-Mundlak Swamy-Arora ones", {
+test_that(paste0(
+  "SSCRE's balanced-panel variance components are the ",
+  "no-Mundlak Swamy-Arora ones"
+), {
   d <- .ss_panel()
   cre <- psfm(y ~ x1 + x2, "SSCRE", d, individual = "name", time = "year")
   e0 <- plm::ercomp(y ~ x1 + x2, d, effect = "individual", index = "name")
@@ -320,7 +337,9 @@ test_that("SSCRE fits time dummies on a balanced panel (B14)", {
   )
   ## Mundlak's equivalence still holds; the dummies' means (1/T for every
   ## firm) are left out rather than made collinear with the intercept.
-  expect_equal(coef(cre)[c("x1", "x2")], coef(fe)[c("x1", "x2")], tolerance = 1e-6)
+  expect_equal(coef(cre)[c("x1", "x2")], coef(fe)[c("x1", "x2")],
+    tolerance = 1e-6
+  )
   expect_identical(cre$mundlak_terms, c(".mean_x1", ".mean_x2"))
 })
 
@@ -336,7 +355,9 @@ test_that("psfm('CSS') counts a short firm's own parameters in df.residual", {
   ## The same estimator as least squares on firm-specific quadratics.
   l <- stats::lm(y_tre ~ x1 + x2 + id + id:t + id:I(t^2) - 1, data = d)
   expect_identical(as.integer(f$df.residual), as.integer(stats::df.residual(l)))
-  expect_equal(unname(f$out[, 1]), unname(stats::coef(l)[c("x1", "x2")]), tolerance = 1e-8)
+  expect_equal(unname(f$out[, 1]), unname(stats::coef(l)[c("x1", "x2")]),
+    tolerance = 1e-8
+  )
   expect_equal(unname(f$out[, 2]),
     unname(summary(l)$coefficients[c("x1", "x2"), 2]),
     tolerance = 1e-8

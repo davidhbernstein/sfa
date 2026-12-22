@@ -20,7 +20,8 @@
 
 ## One right-hand-side part of the fit's formula as a design matrix on
 ## `newdata`, with factor levels and the constants behind poly(), scale() and
-## the like taken from the estimation sample, as .sfa_xb() does for the frontier.
+## the like taken from the estimation sample, as .sfa_xb() does for the
+## frontier.
 .eff_newdata_design <- function(object, newdata, rhs) {
   f <- stats::formula(Formula::Formula(object$formula), lhs = 0, rhs = rhs)
   miss <- setdiff(all.vars(f), names(newdata))
@@ -78,7 +79,10 @@
     if (identical(fn, "psfm")) {
       return(paste0(
         "is implemented for psfm() fits with model_name = \"PL80\", \"BC92\", ",
-        "\"K1990\" or \"K1990modified\" only, and this fit used model_name = \"",
+        paste0(
+          "\"K1990\" or \"K1990modified\" only, and this fit used ",
+          "model_name = \""
+        ),
         m, "\". Its efficiency depends on effects or quantities that newdata ",
         "does not carry."
       ))
@@ -134,14 +138,19 @@
 
   cost <- .is_cost_fit(object)
   if (is.na(cost)) {
-    stop(.cost_fit_unknown("predict(type = \"efficiency\", newdata =)"), call. = FALSE)
+    stop(.cost_fit_unknown("predict(type = \"efficiency\", newdata =)"),
+      call. = FALSE
+    )
   }
   inefdec_n <- if (cost) -1 else 1
 
   y <- .eff_newdata_response(object, newdata)
   xb <- .sfa_xb(object, newdata)$xb
   if (length(y) != length(xb)) {
-    .eff_newdata_refuse("could not align the response with the frontier rows of `newdata`.")
+    .eff_newdata_refuse(paste0(
+      "could not align the response with the ",
+      "frontier rows of `newdata`."
+    ))
   }
   eps_all <- inefdec_n * (y - xb)
 
@@ -161,8 +170,11 @@
     Z <- .eff_newdata_design(object, newdata, rhs = 2)
     if (!identical(colnames(Z), names(zs$delta))) {
       .eff_newdata_refuse(paste0(
-        "rebuilt a variance design whose columns (", paste(colnames(Z), collapse = ", "),
-        ") do not match the fit's (", paste(names(zs$delta), collapse = ", "), ")."
+        "rebuilt a variance design whose columns (", paste(colnames(Z),
+          collapse = ", "
+        ),
+        ") do not match the fit's (", paste(names(zs$delta), collapse = ", "),
+        ")."
       ))
     }
     eta <- as.numeric(Z %*% zs$delta)
@@ -170,7 +182,8 @@
   }
 
   ## Rows with a missing response, regressor or determinant predict NA.
-  ok <- is.finite(eps_all) & (if (is.null(sig_u_z)) TRUE else is.finite(sig_u_z))
+  ok <- is.finite(eps_all) &
+    (if (is.null(sig_u_z)) TRUE else is.finite(sig_u_z))
   out <- rep(NA_real_, length(eps_all))
   if (!any(ok)) {
     return(out)
@@ -209,7 +222,10 @@
       mu <- par[3]
       sig_u <- (lamb * sig) / sqrt(1 + lamb^2)
       sig_v <- sig_u / lamb
-      .te_battese_coelli((sig_v^2 * mu - sig_u^2 * eps_hat) / sig^2, sig_u * sig_v / sig)
+      .te_battese_coelli(
+        (sig_v^2 * mu - sig_u^2 * eps_hat) / sig^2,
+        sig_u * sig_v / sig
+      )
     },
     NU = {
       sig_v <- par[1]
@@ -225,7 +241,10 @@
       sig_v <- par[1]
       lam <- 1 / par[2]
       d <- pmin(
-        .log_exp_phi(eps_hat, sig_v, 2 * lam) - .log_exp_phi(eps_hat, sig_v, lam),
+        .log_exp_phi(eps_hat, sig_v, 2 * lam) - .log_exp_phi(
+          eps_hat, sig_v,
+          lam
+        ),
         -.Machine$double.eps
       )
       w1 <- -1 / expm1(d)
@@ -261,7 +280,10 @@
       F0 <- stats::pt(-mu_star / s_star, df = nu_t)
       P <- outer(F0, gl$nodes, function(f, p) f + p * (1 - f))
       Zq <- pmax(mu_star + s_star * stats::qt(P, df = nu_t), 0)
-      W <- matrix(gl$weights, nrow = length(mu_star), ncol = length(gl$weights), byrow = TRUE)
+      W <- matrix(gl$weights,
+        nrow = length(mu_star), ncol = length(gl$weights),
+        byrow = TRUE
+      )
       pmin(pmax(rowSums(W * exp(-Zq)), 0), 1)
     },
     TSL = {
@@ -270,7 +292,10 @@
       r1 <- 1 / sig_u
       r2 <- (1 + par[3]) / sig_u
       d <- pmin(
-        .log_exp_phi(eps_hat, sig_v, r2) - (log(2) + .log_exp_phi(eps_hat, sig_v, r1)),
+        .log_exp_phi(eps_hat, sig_v, r2) - (log(2) + .log_exp_phi(
+          eps_hat,
+          sig_v, r1
+        )),
         -.Machine$double.eps
       )
       w1 <- -1 / expm1(d)
@@ -291,7 +316,10 @@
       mu <- par[3]
       sigma <- sqrt(2 * mu * sig_v^2 + sig_u^2)
       z <- (eps_hat * sig_u / sig_v) / sigma
-      pmin(pmax(exp(.log_pcf_scaled_ratio(-2 * mu, z, sig_v * sig_u / sigma)), 0), 1)
+      pmin(pmax(
+        exp(.log_pcf_scaled_ratio(-2 * mu, z, sig_v * sig_u / sigma)),
+        0
+      ), 1)
     }
   )
   out[ok] <- as.numeric(te)
@@ -352,7 +380,10 @@
   u <- unique(lab[unseen])
   if (is.na(kind_est)) {
     .eff_newdata_refuse(paste0(
-      "can only place periods seen in estimation, because this fit ordered its ",
+      paste0(
+        "can only place periods seen in estimation, because this fit ",
+        "ordered its "
+      ),
       "period labels rather than reading them as numbers or dates. `newdata` ",
       "has period", if (length(u) > 1L) "s " else " ",
       paste0("\"", utils::head(u, 5), "\"", collapse = ", "),
@@ -381,23 +412,33 @@
   if (is.null(pi) || is.null(pi$Ti_own)) {
     .eff_newdata_refuse(paste0(
       "needs the panel index that psfm() stores with model_name = \"", m,
-      "\", and this fit does not have it. Refit with the current version of sfa."
+      paste0(
+        "\", and this fit does not have it. Refit with the current ",
+        "version of sfa."
+      )
     ))
   }
   if (is.null(object$opt$par)) {
-    .eff_newdata_refuse("needs the fitted parameters ($opt$par), which this fit does not store.")
+    .eff_newdata_refuse(paste0(
+      "needs the fitted parameters ($opt$par), ",
+      "which this fit does not store."
+    ))
   }
   newdata <- as.data.frame(newdata)
   if (!(pi$individual %in% names(newdata))) {
     .eff_newdata_refuse(paste0(
-      "needs the firm identifier to group a panel's rows, and `newdata` has no ",
+      paste0(
+        "needs the firm identifier to group a panel's rows, and ",
+        "`newdata` has no "
+      ),
       "column \"", pi$individual, "\"."
     ))
   }
   decay <- m != "PL80"
   if (decay && is.null(pi$time)) {
     .eff_newdata_refuse(paste0(
-      "needs the period of each row for model_name = \"", m, "\", and this fit ",
+      "needs the period of each row for model_name = \"", m, "\", and this ",
+      "fit ",
       "took its periods from row order (time = NULL), which `newdata` cannot ",
       "be matched to. Refit with `time` set to a column of periods."
     ))
@@ -417,21 +458,33 @@
       "scores only firms in the estimation sample, because a panel firm's ",
       "efficiency rests on its own rows. Not in the sample: ",
       paste0("\"", utils::head(new_firms, 5), "\"", collapse = ", "),
-      if (length(new_firms) > 5L) paste0(" and ", length(new_firms) - 5L, " more") else "",
+      if (length(new_firms) > 5L) {
+        paste0(
+          " and ", length(new_firms) - 5L,
+          " more"
+        )
+      } else {
+        ""
+      },
       "."
     ))
   }
 
   cost <- .is_cost_fit(object)
   if (is.na(cost)) {
-    stop(.cost_fit_unknown("predict(type = \"efficiency\", newdata =)"), call. = FALSE)
+    stop(.cost_fit_unknown("predict(type = \"efficiency\", newdata =)"),
+      call. = FALSE
+    )
   }
   inefdec_n <- if (cost) -1 else 1
 
   y <- .eff_newdata_response(object, newdata)
   xb <- .sfa_xb(object, newdata)$xb
   if (length(y) != length(xb) || length(y) != nrow(newdata)) {
-    .eff_newdata_refuse("could not align the response with the frontier rows of `newdata`.")
+    .eff_newdata_refuse(paste0(
+      "could not align the response with the ",
+      "frontier rows of `newdata`."
+    ))
   }
   eps_all <- inefdec_n * (y - xb)
   t_all <- if (decay) {
@@ -444,7 +497,12 @@
   n_decay <- c(PL80 = 0L, BC92 = 1L, K1990 = 2L, K1990modified = 2L)[[m]]
   sig_v <- par[1]
   sig_u <- par[2]
-  decay_par <- if (n_decay) par[(length(par) - n_decay + 1L):length(par)] else numeric(0)
+  decay_par <- if (n_decay) {
+    par[(length(par) - n_decay +
+      1L):length(par)]
+  } else {
+    numeric(0)
+  }
 
   ## Rows with a missing response, regressor, firm or period predict NA and
   ## take no part in their firm's score.

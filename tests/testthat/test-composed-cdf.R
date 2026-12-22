@@ -19,13 +19,25 @@ test_that("the general path reproduces pcomposed() for the half-normal", {
 
 test_that("it is a proper CDF for every supported model", {
   cases <- list(
-    NHN = c(lambda = 2, sigma = 1.2), NTN = c(lambda = 2, sigma = 1.5, mu = -0.4),
+    NHN = c(lambda = 2, sigma = 1.2), NTN = c(
+      lambda = 2, sigma = 1.5,
+      mu = -0.4
+    ),
     NE = c(sigv = 0.6, sigu = 1.1), NR = c(sigv = 0.5, sigu = 1.2),
     NU = c(sigv = 0.4, theta = 1.8), NGE = c(sigv = 0.5, sigu = 0.9),
-    NLN = c(sigv = 0.4, sigu = 0.8, mu = -0.2), NW = c(sigv = 0.4, sigu = 1.3, k = 1.8),
-    NG = c(sigv = 0.5, sigu = 0.5, mu = 2), NNAK = c(sigv = 0.5, sigu = 1, mu = 1),
+    NLN = c(sigv = 0.4, sigu = 0.8, mu = -0.2), NW = c(
+      sigv = 0.4, sigu = 1.3,
+      k = 1.8
+    ),
+    NG = c(sigv = 0.5, sigu = 0.5, mu = 2), NNAK = c(
+      sigv = 0.5, sigu = 1,
+      mu = 1
+    ),
     TSL = c(sigv = 0.5, sigu = 0.9, lambda = 2),
-    THT = c(sigu = 1.2, sigv = 0.5, a = 9), tHN = c(sigv = 0.35, sigu = 0.95, nu = 6)
+    THT = c(sigu = 1.2, sigv = 0.5, a = 9), tHN = c(
+      sigv = 0.35, sigu = 0.95,
+      nu = 6
+    )
   )
   qs <- seq(-12, 6, by = 0.5)
   for (mn in names(cases)) {
@@ -63,8 +75,14 @@ test_that("THT is a scale mixture, NOT an independent t-plus-half-normal", {
 
 test_that("bad input is refused clearly", {
   expect_error(pcomposed_model(0, "NHN", c(1, 2)), "NAMED")
-  expect_error(pcomposed_model(0, "NOPE", c(sigv = 1, sigu = 1)), "no composed-error CDF")
-  expect_error(pcomposed_model(0, "NHN", c(lambda = 2, sigma = 1), n_nodes = 4), "n_nodes")
+  expect_error(
+    pcomposed_model(0, "NOPE", c(sigv = 1, sigu = 1)),
+    "no composed-error CDF"
+  )
+  expect_error(
+    pcomposed_model(0, "NHN", c(lambda = 2, sigma = 1), n_nodes = 4),
+    "n_nodes"
+  )
   expect_error(pcomposed_model("a", "NHN", c(lambda = 2, sigma = 1)), "numeric")
   ## a parameter the model does not carry
   expect_error(pcomposed_model(0, "NE", c(sigv = 1)), "not found")
@@ -101,9 +119,14 @@ test_that("composed_cdf() takes NHN COLS scales and refuses het fits", {
     tolerance = 1e-8
   )
   h <- sfm(y ~ x, model_name = "NHN", uhet = ~z, data = d)
-  expect_error(composed_cdf(h, data = d), "not supported for covariate-dependent")
+  expect_error(composed_cdf(h, data = d), paste0(
+    "not supported for ",
+    "covariate-dependent"
+  ))
 })
 
 test_that("composed_cdf() refuses an object that is not a fit (#178)", {
-  expect_error(composed_cdf(list(a = 1)), "must be an \"sfareg\" fit", fixed = TRUE)
+  expect_error(composed_cdf(list(a = 1)), "must be an \"sfareg\" fit",
+    fixed = TRUE
+  )
 })

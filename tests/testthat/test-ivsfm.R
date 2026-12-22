@@ -176,7 +176,10 @@ test_that("ivsfm rejects malformed calls", {
   d <- iv_data(8, n = 400)
 
   expect_error(ivsfm("y ~ x1", ~x2, ~ w1 + w2, d), "must be a formula")
-  expect_error(ivsfm(~ x1 + x2, ~x2, ~ w1 + w2, d), "must have a left-hand side")
+  expect_error(ivsfm(~ x1 + x2, ~x2, ~ w1 + w2, d), paste0(
+    "must have a ",
+    "left-hand side"
+  ))
   expect_error(
     ivsfm(y ~ x1 + x2, ~x2, ~ w1 + w2, as.matrix(d)),
     "must be a data.frame"
@@ -271,7 +274,10 @@ test_that("IVLIML does not walk into the rho = -10/sqrt(101) corner", {
 test_that("ivsfm() reports rho with the right sign for a cost frontier", {
   d <- .rp3d_iv()
   fp <- ivsfm(y ~ x1 + x2, ~x2, ~w1, data = d, model_name = "IVCF")
-  fc <- ivsfm(yc ~ x1 + x2, ~x2, ~w1, data = d, model_name = "IVCF", inefdec = FALSE)
+  fc <- ivsfm(yc ~ x1 + x2, ~x2, ~w1,
+    data = d, model_name = "IVCF",
+    inefdec = FALSE
+  )
   ## corr(v, xi) = +0.7 in both; the cost fit used to report about -0.7.
   expect_gt(fp$rho, 0.4)
   expect_gt(fc$rho, 0.4)
@@ -279,13 +285,19 @@ test_that("ivsfm() reports rho with the right sign for a cost frontier", {
   ## so rho flips and nothing else changes.
   dm <- d
   dm$y <- -d$y
-  fm <- ivsfm(y ~ x1 + x2, ~x2, ~w1, data = dm, model_name = "IVCF", inefdec = FALSE)
+  fm <- ivsfm(y ~ x1 + x2, ~x2, ~w1,
+    data = dm, model_name = "IVCF",
+    inefdec = FALSE
+  )
   expect_equal(fm$rho, -fp$rho, tolerance = 1e-4)
   expect_equal(fm$opt$value, fp$opt$value, tolerance = 1e-8)
   expect_equal(fm$jlms, fp$jlms, tolerance = 1e-4)
 })
 
-test_that("ivsfm() stores the rows it used, so fitted() and residuals() align", {
+test_that(paste0(
+  "ivsfm() stores the rows it used, so fitted() and ",
+  "residuals() align"
+), {
   d <- .rp3d_iv()
   d$w1[c(5, 9)] <- NA
   for (mn in c("IVCF", "C2SLS")) {
@@ -293,7 +305,9 @@ test_that("ivsfm() stores the rows it used, so fitted() and residuals() align", 
     expect_identical(f$used_rows, setdiff(seq_len(nrow(d)), c(5L, 9L)))
     b <- f$coefficients[c("(Intercept)", "x1", "x2")]
     keep <- f$used_rows
-    expect_equal(fitted(f), as.numeric(cbind(1, d$x1, d$x2)[keep, ] %*% b), info = mn)
+    expect_equal(fitted(f), as.numeric(cbind(1, d$x1, d$x2)[keep, ] %*% b),
+      info = mn
+    )
     expect_length(residuals(f), f$nobs)
     expect_length(predict(f), f$nobs)
   }
@@ -304,7 +318,9 @@ test_that("ivsfm() accepts a transformed endogenous regressor", {
   d$ex2 <- exp(d$x2)
   f0 <- ivsfm(y ~ x1 + x2, ~x2, ~w1, data = d, model_name = "IVCF")
   f1 <- ivsfm(y ~ x1 + log(ex2), ~ log(ex2), ~w1, data = d, model_name = "IVCF")
-  expect_equal(unname(f1$coefficients), unname(f0$coefficients), tolerance = 1e-4)
+  expect_equal(unname(f1$coefficients), unname(f0$coefficients),
+    tolerance = 1e-4
+  )
   expect_true("rho_log(ex2)" %in% names(f1$coefficients))
   expect_identical(rownames(f1$vcov_rho), "rho_log(ex2)")
   ## Declared untransformed, it does not match the frontier term.
@@ -333,7 +349,10 @@ test_that("ivsfm() refuses a frontier term that hides an endogenous variable", {
   expect_true(all(c("rho_x2", "rho_I(x2^2)") %in% names(f$coefficients)))
 })
 
-test_that("ivsfm(): an exogenous uhet variable is an instrument in the reduced form", {
+test_that(paste0(
+  "ivsfm(): an exogenous uhet variable is an instrument in ",
+  "the reduced form"
+), {
   skip_on_cran()
   ## APS (2017): the reduced form of the endogenous block is on ALL exogenous
   ## variables of the system. An exogenous environmental variable was left out
@@ -366,7 +385,10 @@ test_that("ivsfm(): an exogenous uhet variable is an instrument in the reduced f
   set.seed(9)
   d$q2 <- 0.5 * d$w + rnorm(n)
   expect_error(
-    ivsfm(y ~ x1, ~q2, ~w, data = d, uhet = ~ q2 + I(q2^2), model_name = "IVCF"),
+    ivsfm(y ~ x1, ~q2, ~w,
+      data = d, uhet = ~ q2 + I(q2^2),
+      model_name = "IVCF"
+    ),
     "I\\(q2\\^2\\).*endogenous"
   )
 })

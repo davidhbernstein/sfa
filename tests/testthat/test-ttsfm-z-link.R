@@ -66,7 +66,8 @@ test_that("the default is the SD link and is unchanged", {
     tolerance = 0.02, info = m
   )
   ## The second tier moves the same way.
-  expect_equal(unname(coef(sd_l)[["Zw.zp"]]) / unname(coef(vr_l)[["Zw.zp"]]), 0.5,
+  expect_equal(unname(coef(sd_l)[["Zw.zp"]]) / unname(coef(vr_l)[["Zw.zp"]]),
+    0.5,
     tolerance = 0.02, info = m
   )
   ## The frontier is untouched by the reparameterization.

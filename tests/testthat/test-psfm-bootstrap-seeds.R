@@ -31,7 +31,11 @@ test_that("runs at different seed_offset share no replication", {
   expect_true(all(is.finite(p0)))
   shared <- outer(
     seq_len(nrow(p0)), seq_len(nrow(p1)),
-    Vectorize(function(i, j) isTRUE(all.equal(p0[i, ], p1[j, ], tolerance = 1e-12)))
+    Vectorize(function(i, j) {
+      isTRUE(all.equal(p0[i, ], p1[j, ],
+        tolerance = 1e-12
+      ))
+    })
   )
   expect_false(any(shared))
 })

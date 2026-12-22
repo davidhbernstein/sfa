@@ -23,7 +23,12 @@ panel_small <- function(t = 5, N = 40, rand = 42) {
 ## else it is noise.
 fit_tfe_quietly <- function(expr) {
   withCallingHandlers(expr, warning = function(w) {
-    if (grepl("now fits Greene", conditionMessage(w))) invokeRestart("muffleWarning")
+    if (grepl(
+      "now fits Greene",
+      conditionMessage(w)
+    )) {
+      invokeRestart("muffleWarning")
+    }
   })
 }
 

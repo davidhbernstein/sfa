@@ -128,7 +128,10 @@ test_that("spec_test_all runs the twelve pairs and ranks them", {
   expect_output(print(g), "comparative evidence")
 })
 
-test_that("it takes a fit as well as a vector, and refuses what it cannot use", {
+test_that(paste0(
+  "it takes a fit as well as a vector, and refuses what it ",
+  "cannot use"
+), {
   skip_on_cran()
   set.seed(5)
   n <- 600
@@ -147,7 +150,8 @@ test_that("the bootstrap null is calibrated where the asymptotic one is not", {
   skip_on_cran()
   ## The asymptotic p-value rejects 19.4% of the time at a nominal 5% averaged
   ## over 24 correctly-specified designs, and up to 42% when u is exponential;
-  ## the bootstrap rejects 5.9% (re-measured 2026-11-26). The cause is the 8th moment, which a
+  ## the bootstrap rejects 5.9% (re-measured 2026-11-26). The cause is the 8th
+  ## moment, which a
   ## heavy-tailed u estimates far too imprecisely at these n. Not re-measured
   ## here -- that study is in the notes -- but the mechanism is asserted: the
   ## two nulls must actually differ on such a sample.
@@ -210,7 +214,10 @@ test_that("a seeded bootstrap is reproducible and leaves the RNG alone", {
   expect_equal(before, after)
 })
 
-test_that("component simulators hit the standard deviation they are asked for", {
+test_that(paste0(
+  "component simulators hit the standard deviation they are ",
+  "asked for"
+), {
   ## The bootstrap draws under the ASSUMED pair, so a simulator whose scale is
   ## wrong would silently test the wrong null.
   set.seed(6)

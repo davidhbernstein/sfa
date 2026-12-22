@@ -3,7 +3,14 @@
 ## Quantile functions on the (0,1) scale, so the cross moments become an
 ## integral over the unit square against the copula density.
 .sd_qu <- function(a, su, udist) {
-  if (identical(udist, "exponential")) -su * log1p(-a) else su * stats::qnorm((1 + a) / 2)
+  if (identical(
+    udist,
+    "exponential"
+  )) {
+    -su * log1p(-a)
+  } else {
+    su * stats::qnorm((1 + a) / 2)
+  }
 }
 .sd_qv <- function(b, sv, av, vdist) {
   switch(vdist,
@@ -142,7 +149,8 @@ skewness_decomp <- function(object, nodes = 160L) {
   } else {
     stop("skewness_decomp() needs a model whose two error components have ",
       "separately identified third moments. That means a copsfm() fit, or an ",
-      "sfm() fit with model_name \"NHN\" or \"NE\". Got model_name \"", mn, "\".",
+      "sfm() fit with model_name \"NHN\" or \"NE\". Got model_name \"", mn,
+      "\".",
       call. = FALSE
     )
   }
@@ -198,9 +206,15 @@ skewness_decomp <- function(object, nodes = 160L) {
 print.sfa_skew_decomp <- function(x, ...) {
   cat("Third-moment decomposition of the composed error\n")
   cat("Bonanno, De Giovanni and Domma (2017), Eq. (11)\n\n")
-  cat("  inefficiency: ", format(x$components[["inefficiency"]], digits = 5), "\n")
+  cat(
+    "  inefficiency: ", format(x$components[["inefficiency"]], digits = 5),
+    "\n"
+  )
   cat("  noise:        ", format(x$components[["noise"]], digits = 5), "\n")
-  cat("  dependence:   ", format(x$components[["dependence"]], digits = 5), "\n")
+  cat(
+    "  dependence:   ", format(x$components[["dependence"]], digits = 5),
+    "\n"
+  )
   cat("  ------------------------------\n")
   cat("  total m3:     ", format(x$total, digits = 5), "\n\n")
   cat("  median-based (Eq. 13): ", format(x$median_based, digits = 5), "\n")

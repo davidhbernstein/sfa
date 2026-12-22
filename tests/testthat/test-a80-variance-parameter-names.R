@@ -27,9 +27,24 @@ zdata <- function(seed = 6, n = 300) {
 ## de-duplication (R/psfm.R:1321, :1775) and cost minutes to fit, so they are
 ## checked by that code's own tests rather than refitted here.
 pipe_fits <- list(
-  NHN_Z  = function(d) sfm(y_pcs_z ~ x1 + x2 | z, data = d, model_name = "NHN_Z"),
-  NE_Z   = function(d) sfm(y_pcs_ez ~ x1 + x2 | z, data = d, model_name = "NE_Z"),
-  ZISF_Z = function(d) zsfm(y_zisf_z ~ x1 + x2 | z, data = d, model_name = "ZISF_Z")
+  NHN_Z = function(d) {
+    sfm(y_pcs_z ~ x1 + x2 | z,
+      data = d,
+      model_name = "NHN_Z"
+    )
+  },
+  NE_Z = function(d) {
+    sfm(y_pcs_ez ~ x1 + x2 | z,
+      data = d,
+      model_name = "NE_Z"
+    )
+  },
+  ZISF_Z = function(d) {
+    zsfm(y_zisf_z ~ x1 + x2 | z,
+      data = d,
+      model_name = "ZISF_Z"
+    )
+  }
 )
 
 test_that("no reported parameter name is duplicated on a pipe model", {
@@ -74,7 +89,10 @@ test_that("include.scales = FALSE drops the heteroskedasticity coefficients", {
   zv <- runif(n, -1, 1)
   x1 <- rnorm(n)
   x2 <- rnorm(n)
-  y <- .5 + .5 * x1 + .5 * x2 + rnorm(n, 0, exp(-1 + .5 * zv)) - abs(rnorm(n, 0, 1))
+  y <- .5 + .5 * x1 + .5 * x2 + rnorm(n, 0, exp(-1 + .5 * zv)) - abs(rnorm(
+    n, 0,
+    1
+  ))
   h <- suppressWarnings(sfm(y ~ x1 + x2,
     vhet = ~zv,
     data = data.frame(y, x1, x2, zv), model_name = "NHN"

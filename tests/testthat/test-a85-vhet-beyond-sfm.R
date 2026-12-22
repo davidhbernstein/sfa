@@ -15,7 +15,10 @@ cs <- function(N = 250, rand = 7) {
   ))
 }
 
-test_that("vhet must be a one-sided formula in every entry point that takes it", {
+test_that(paste0(
+  "vhet must be a one-sided formula in every entry point ",
+  "that takes it"
+), {
   d <- cs(80)
   expect_error(
     ttsfm(y_ttne ~ x1 + x2, "TTNE", data = d, vhet = "zv"),
@@ -51,14 +54,20 @@ test_that("vhet is refused where sigma_v is not in the objective", {
   )
 })
 
-test_that("a vhet block replaces the single sigma_v row and is named for its design", {
+test_that(paste0(
+  "a vhet block replaces the single sigma_v row and is named ",
+  "for its design"
+), {
   skip_on_cran()
   set.seed(3)
   n <- 300
   zv <- runif(n)
   x1 <- runif(n)
   x2 <- runif(n)
-  d <- data.frame(y = 0.5 + 0.5 * x1 + 0.5 * x2 + rnorm(n, 0, exp(log(0.3) + 0.6 * zv)) +
+  d <- data.frame(y = 0.5 + 0.5 * x1 + 0.5 * x2 + rnorm(
+    n, 0,
+    exp(log(0.3) + 0.6 * zv)
+  ) +
     rexp(n, 1 / 0.8) - rexp(n, 1), x1, x2, zv)
 
   hom <- ttsfm(y ~ x1 + x2, "TTNE", data = d)
@@ -199,7 +208,10 @@ test_that("psfm('FD') with vhet reduces to the homoskedastic covariance", {
   expect_equal(length(unique(round(f$sigma_v, 12))), 1L)
 })
 
-test_that("psfm('FD') heteroskedastic covariance reduces to the old one exactly", {
+test_that(paste0(
+  "psfm('FD') heteroskedastic covariance reduces to the old ",
+  "one exactly"
+), {
   skip_on_cran()
   ## The sharpest check available for the generalisation, and the reason it is
   ## written this way: evaluating the HET closure at the parameters the
@@ -256,13 +268,24 @@ test_that("ttsfm(vhet) is on the log-SD scale whatever z_link is", {
   zv <- rnorm(n)
   d <- data.frame(y = 1 + 0.5 * x + rnorm(n, 0, 0.3 * exp(0.3 * zv)) -
     rexp(n, 1 / 0.8) + rexp(n, 1 / 0.5), x, zv)
-  fs <- suppressWarnings(ttsfm(y ~ x, "TTNE", data = d, z_link = "sd", vhet = ~zv))
-  fv <- suppressWarnings(ttsfm(y ~ x, "TTNE", data = d, z_link = "var", vhet = ~zv))
+  fs <- suppressWarnings(ttsfm(y ~ x, "TTNE",
+    data = d, z_link = "sd",
+    vhet = ~zv
+  ))
+  fv <- suppressWarnings(ttsfm(y ~ x, "TTNE",
+    data = d, z_link = "var",
+    vhet = ~zv
+  ))
   zv_rows <- c("Zv.(Intercept)", "Zv.zv")
   ## Under the old code the "var" coefficients were twice the "sd" ones.
-  expect_equal(fv$coefficients[zv_rows], fs$coefficients[zv_rows], tolerance = 1e-3)
-  expect_equal(fv$sigma_v, exp(as.numeric(cbind(1, d$zv) %*% fv$coefficients[zv_rows])),
-    tolerance = 1e-8
+  expect_equal(fv$coefficients[zv_rows], fs$coefficients[zv_rows],
+    tolerance = 1e-3
+  )
+  expect_equal(fv$sigma_v, exp(as.numeric(cbind(
+    1,
+    d$zv
+  ) %*% fv$coefficients[zv_rows])),
+  tolerance = 1e-8
   )
   expect_equal(as.numeric(logLik(fv)), as.numeric(logLik(fs)), tolerance = 1e-6)
 })
@@ -292,7 +315,10 @@ test_that("ttsfm(vhet = ) methods drop the rows vhet dropped", {
   set.seed(9)
   dz$w <- rnorm(200)
   dz$w[c(5, 6)] <- NA
-  ft <- suppressWarnings(ttsfm(y_tthn ~ x1 + x2, data = dz, model_name = "TTHN", vhet = ~w))
+  ft <- suppressWarnings(ttsfm(y_tthn ~ x1 + x2,
+    data = dz, model_name = "TTHN",
+    vhet = ~w
+  ))
   expect_length(fitted(ft), nobs(ft))
   expect_length(residuals(ft), nobs(ft))
 })

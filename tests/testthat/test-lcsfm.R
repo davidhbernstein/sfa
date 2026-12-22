@@ -29,8 +29,10 @@ test_that("LCM returns a well-formed sfareg with the right parameter layout", {
   expect_identical(
     rownames(f$out),
     c(
-      "sigv_class1", "sigu_class1", "(Intercept)_class1", "x1_class1", "x2_class1",
-      "sigv_class2", "sigu_class2", "(Intercept)_class2", "x1_class2", "x2_class2",
+      "sigv_class1", "sigu_class1", "(Intercept)_class1", "x1_class1",
+      "x2_class1",
+      "sigv_class2", "sigu_class2", "(Intercept)_class2", "x1_class2",
+      "x2_class2",
       "logit_(Intercept)_class1"
     )
   )
@@ -168,7 +170,9 @@ test_that("the two mixture entry points stay separate", {
 
 test_that("the row-wise log-sum-exp helper stays on the log scale", {
   M <- matrix(c(-1, -2, -3, -4), nrow = 2)
-  expect_equal(sfa:::.log_row_sum_exp(M), log(rowSums(exp(M))), tolerance = 1e-12)
+  expect_equal(sfa:::.log_row_sum_exp(M), log(rowSums(exp(M))),
+    tolerance = 1e-12
+  )
   ## Values far below the underflow threshold: exp() of any of these is 0 in
   ## double precision, so the naive log(rowSums(exp(.))) gives -Inf, while the
   ## shifted computation gives the right answer.
@@ -185,7 +189,10 @@ test_that("the row-wise log-sum-exp helper stays on the log scale", {
   expect_identical(sfa:::.log_row_sum_exp(matrix(-Inf, 1, 3))[1], -Inf)
 })
 
-test_that("lcsfm(LCM_CN): fitted(), residuals() and predict() use its one frontier", {
+test_that(paste0(
+  "lcsfm(LCM_CN): fitted(), residuals() and predict() use ",
+  "its one frontier"
+), {
   skip_on_cran()
   ## LCM_CN's classes share one frontier, but the methods refused it with
   ## "a latent class fit has one frontier per class".
@@ -194,7 +201,9 @@ test_that("lcsfm(LCM_CN): fitted(), residuals() and predict() use its one fronti
   x1 <- rnorm(n)
   cl <- rbinom(n, 1, 0.8)
   g <- factor(sample(c("a", "b"), n, TRUE))
-  y <- 1 + 0.5 * x1 + 0.2 * (g == "b") + rnorm(n, 0, ifelse(cl == 1, 0.15, 0.6)) -
+  y <- 1 + 0.5 * x1 + 0.2 * (g == "b") + rnorm(n, 0, ifelse(cl == 1, 0.15,
+    0.6
+  )) -
     abs(rnorm(n, 0, 0.5))
   d <- data.frame(y, x1, g)
   d$x1[4] <- NA

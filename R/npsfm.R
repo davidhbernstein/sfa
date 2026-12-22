@@ -139,7 +139,8 @@
     ## u ~ U(0, b)
     bhat2 <- (3 * m2^2 - m4) * 120
     if (!is.finite(bhat2) || bhat2 < 0) {
-      warning("FLW: implied uniform upper bound is negative; setting it to zero.",
+      warning("FLW: implied uniform upper bound is negative; setting it to ",
+        "zero.",
         call. = FALSE
       )
       bhat <- 0
@@ -174,12 +175,21 @@
   ## r1: conditional mean
   ## A supplied `bw` is used for all three regressions, as ?npsfm says; it
   ## used to be ignored here, so cross-validation ran regardless.
-  r1 <- .npsfm_kreg(xdat = xdat, ydat = yy, regtype = "ll", bw.sel = bw.sel, bw = bw)
+  r1 <- .npsfm_kreg(
+    xdat = xdat, ydat = yy, regtype = "ll", bw.sel = bw.sel,
+    bw = bw
+  )
   e1 <- r1$resid
 
   ## r2, r3: conditional second and third moments of the residual
-  r2 <- .npsfm_kreg(xdat = xdat, ydat = e1^2, regtype = "ll", bw.sel = bw.sel, bw = bw)
-  r3 <- .npsfm_kreg(xdat = xdat, ydat = e1^3, regtype = "ll", bw.sel = bw.sel, bw = bw)
+  r2 <- .npsfm_kreg(
+    xdat = xdat, ydat = e1^2, regtype = "ll", bw.sel = bw.sel,
+    bw = bw
+  )
+  r3 <- .npsfm_kreg(
+    xdat = xdat, ydat = e1^3, regtype = "ll", bw.sel = bw.sel,
+    bw = bw
+  )
 
   ## SVKZ (3.5): sigma_u(x)^3 = sqrt(pi/2) * (pi/(pi-4)) * r3(x).
   sigu3 <- sqrt(pi / 2) * (pi / (pi - 4)) * r3$fitted
@@ -194,7 +204,10 @@
 
   ## Gradient of the correction, by the chain rule through (3.5).
   dsigu3 <- sqrt(pi / 2) * (pi / (pi - 4)) * r3$grad
-  scale_g <- (1 / 3) * ifelse(wrong_skew, 0, pmax(sigu3, .SFA_CONSTANTS$MIN_POSITIVE)^(-2 / 3))
+  scale_g <- (1 / 3) * ifelse(wrong_skew, 0, pmax(
+    sigu3,
+    .SFA_CONSTANTS$MIN_POSITIVE
+  )^(-2 / 3))
   sigma_u_grad <- dsigu3 * scale_g
   sigma_u_grad[wrong_skew, ] <- 0
 
@@ -213,13 +226,17 @@
 
 
 ## User-facing entry point
-npsfm <- function(formula, data, method = c("FLW", "SVKZ", "PSZ", "KPST", "MY", "SZ"),
+npsfm <- function(formula, data, method = c(
+                    "FLW", "SVKZ", "PSZ", "KPST", "MY",
+                    "SZ"
+                  ),
                   dist = c("hn", "exp", "gamma", "unif"),
                   regtype = c("lc", "ll"), bw.sel = c("cv.ls", "cv.aic"),
                   bw = NULL, cost = FALSE, eff = TRUE,
                   maxit = 5000, tol = 1e-3, iter = 25,
                   rts = c("vrs", "crs", "drs", "irs"),
-                  prior.fit = NULL, log.form = TRUE, verbose = FALSE, cores = 1L) {
+                  prior.fit = NULL, log.form = TRUE, verbose = FALSE,
+                  cores = 1L) {
   .npsfm_need_np()
 
   ## np prints "Multistart 1 of 1" progress from every bandwidth search, which
@@ -232,7 +249,8 @@ npsfm <- function(formula, data, method = c("FLW", "SVKZ", "PSZ", "KPST", "MY", 
   regtype <- match.arg(regtype)
   bw.sel <- match.arg(bw.sel)
   dist <- match.arg(dist)
-  if (!is.numeric(cores) || length(cores) != 1L || is.na(cores) || cores < 1 || cores != round(cores)) {
+  if (!is.numeric(cores) || length(cores) != 1L || is.na(cores) || cores < 1 ||
+    cores != round(cores)) {
     stop("`cores` must be a positive whole number.", call. = FALSE)
   }
   rts <- match.arg(rts)
@@ -263,11 +281,16 @@ npsfm <- function(formula, data, method = c("FLW", "SVKZ", "PSZ", "KPST", "MY", 
   }
 
   .reject_offset(formula, "npsfm")
-  mf <- stats::model.frame(parsed$formula_x, data = data, na.action = stats::na.omit)
+  mf <- stats::model.frame(parsed$formula_x,
+    data = data,
+    na.action = stats::na.omit
+  )
   ydat <- as.numeric(stats::model.response(mf))
   xdat <- mf[, -1, drop = FALSE]
   if (!ncol(xdat)) {
-    stop("npsfm() needs at least one covariate on the right-hand side.", call. = FALSE)
+    stop("npsfm() needs at least one covariate on the right-hand side.",
+      call. = FALSE
+    )
   }
   n_obs <- length(ydat)
   ## PSZ and MY expand every covariate linearly around each point, and SZ
@@ -285,11 +308,14 @@ npsfm <- function(formula, data, method = c("FLW", "SVKZ", "PSZ", "KPST", "MY", 
 
   start_time <- Sys.time()
   fit <- switch(method,
-    FLW  = .npsfm_flw(xdat, ydat, dist, regtype, bw.sel, bw, cost),
+    FLW = .npsfm_flw(xdat, ydat, dist, regtype, bw.sel, bw, cost),
     SVKZ = .npsfm_svkz(xdat, ydat, bw.sel, cost, bw),
-    PSZ  = .npsfm_psz(xdat, ydat, bw.sel, bw, cost, maxit, verbose, cores),
-    MY   = .npsfm_my(xdat, ydat, bw.sel, bw, cost, tol, iter, maxit, verbose, cores),
-    SZ   = .npsfm_sz(xdat, ydat, bw.sel, bw, cost, rts, prior.fit, log.form)
+    PSZ = .npsfm_psz(xdat, ydat, bw.sel, bw, cost, maxit, verbose, cores),
+    MY = .npsfm_my(
+      xdat, ydat, bw.sel, bw, cost, tol, iter, maxit, verbose,
+      cores
+    ),
+    SZ = .npsfm_sz(xdat, ydat, bw.sel, bw, cost, rts, prior.fit, log.form)
   )
   total_time <- Sys.time() - start_time
 
@@ -305,7 +331,8 @@ npsfm <- function(formula, data, method = c("FLW", "SVKZ", "PSZ", "KPST", "MY", 
       sco <- .npsfm_hn_scores(-sc * eps, su, sv)
       u_hat <- sco$u
       exp_u_hat <- sco$te
-    } else if (dist == "exp" && is.finite(fit$theta) && is.finite(sv) && sv > 0) {
+    } else if (dist == "exp" && is.finite(fit$theta) && is.finite(sv) && sv >
+      0) {
       mu_star <- -sc * eps - sv^2 * fit$theta
       u_hat <- .jlms_u(mu_star, rep(sv, length(mu_star)))
       exp_u_hat <- .te_battese_coelli(mu_star, rep(sv, length(mu_star)))
@@ -382,13 +409,19 @@ print.npsfareg <- function(x, ...) {
     print(summary(data.frame(sigma_u = x$sigma.u, sigma_v = x$sigma.v)))
     if (!is.null(x$wrong.skew) && any(x$wrong.skew)) {
       cat("\n", sum(x$wrong.skew), " of ", x$nobs,
-        " points had the wrong residual skew and were floored at sigma_u = 0.\n",
+        paste0(
+          " points had the wrong residual skew and were floored at ",
+          "sigma_u = 0.\n"
+        ),
         sep = ""
       )
     }
     if (any(x$sigma.v %in% 0)) {
       cat("\n", sum(x$sigma.v %in% 0), " of ", x$nobs,
-        " points had sigma_v floored at 0; their scores are the no-noise limit.\n",
+        paste0(
+          " points had sigma_v floored at 0; their scores are the ",
+          "no-noise limit.\n"
+        ),
         sep = ""
       )
     }
@@ -435,9 +468,15 @@ plot.npsfareg <- function(x, ...) {
   )
   graphics::abline(0, 1, lty = 2)
   if (!is.null(x$exp_u_hat)) {
-    graphics::hist(x$exp_u_hat, xlab = "E[exp(-u) | e]", main = "Efficiency scores")
+    graphics::hist(x$exp_u_hat,
+      xlab = "E[exp(-u) | e]",
+      main = "Efficiency scores"
+    )
   } else {
-    graphics::hist(x$residuals, xlab = "y - frontier", main = "Composed residuals")
+    graphics::hist(x$residuals, xlab = "y - frontier", main = paste0(
+      "Composed ",
+      "residuals"
+    ))
   }
   invisible(x)
 }
@@ -492,8 +531,14 @@ plot.npsfareg <- function(x, ...) {
   ls2u <- b0 + as.numeric(wm %*% b1)
 
   ## Keep the exponentials inside representable range
-  ls2v <- pmin(pmax(ls2v, -.SFA_CONSTANTS$EXP_CLIP_UPPER), .SFA_CONSTANTS$EXP_CLIP_UPPER)
-  ls2u <- pmin(pmax(ls2u, -.SFA_CONSTANTS$EXP_CLIP_UPPER), .SFA_CONSTANTS$EXP_CLIP_UPPER)
+  ls2v <- pmin(
+    pmax(ls2v, -.SFA_CONSTANTS$EXP_CLIP_UPPER),
+    .SFA_CONSTANTS$EXP_CLIP_UPPER
+  )
+  ls2u <- pmin(
+    pmax(ls2u, -.SFA_CONSTANTS$EXP_CLIP_UPPER),
+    .SFA_CONSTANTS$EXP_CLIP_UPPER
+  )
 
   s2 <- exp(ls2u) + exp(ls2v)
   if (any(!is.finite(s2)) || any(s2 <= 0)) {
@@ -508,7 +553,10 @@ plot.npsfareg <- function(x, ...) {
   -val
 }
 
-.npsfm_psz <- function(xdat, ydat, bw.sel, bw, cost, maxit, verbose, cores = 1L) {
+.npsfm_psz <- function(
+  xdat, ydat, bw.sel, bw, cost, maxit, verbose,
+  cores = 1L
+) {
   cost_sc <- if (cost) -1 else 1
   yv <- cost_sc * ydat
   xm <- as.matrix(xdat)
@@ -542,7 +590,14 @@ plot.npsfareg <- function(x, ...) {
       ),
       error = function(e) NULL
     )
-    if (is.null(fitj)) list(par = start, conv = -1L) else list(par = fitj$par, conv = fitj$ierr)
+    if (is.null(fitj)) {
+      list(par = start, conv = -1L)
+    } else {
+      list(
+        par = fitj$par,
+        conv = fitj$ierr
+      )
+    }
   }
   fits <- .npsfm_lapply(seq_len(n), one, cores)
   par_store <- matrix(NA_real_, n, 3L * q)
@@ -553,7 +608,10 @@ plot.npsfareg <- function(x, ...) {
   }
 
   sigma_v <- sqrt(exp(pmin(par_store[, q + 1L], .SFA_CONSTANTS$EXP_CLIP_UPPER)))
-  sigma_u <- sqrt(exp(pmin(par_store[, 2L * q + 1L], .SFA_CONSTANTS$EXP_CLIP_UPPER)))
+  sigma_u <- sqrt(exp(pmin(
+    par_store[, 2L * q + 1L],
+    .SFA_CONSTANTS$EXP_CLIP_UPPER
+  )))
   mu <- sqrt(2 / pi) * sigma_u
 
   ## NO mean correction here.
@@ -595,7 +653,10 @@ plot.npsfareg <- function(x, ...) {
   -val
 }
 
-.npsfm_my <- function(xdat, ydat, bw.sel, bw, cost, tol, iter, maxit, verbose, cores = 1L) {
+.npsfm_my <- function(
+  xdat, ydat, bw.sel, bw, cost, tol, iter, maxit, verbose,
+  cores = 1L
+) {
   cost_sc <- if (cost) -1 else 1
   yv <- cost_sc * ydat
   xm <- as.matrix(xdat)
@@ -696,7 +757,8 @@ plot.npsfareg <- function(x, ...) {
     )
   }
 
-  ## Stage 1: a smooth frontier to monotonize. Default to SVKZ, as the paper does.
+  ## Stage 1: a smooth frontier to monotonize. Default to SVKZ, as the paper
+  ## does.
   base <- NULL
   if (is.null(prior.fit)) {
     base <- .npsfm_svkz(xdat, ydat, bw.sel, cost = FALSE, bw = bw)

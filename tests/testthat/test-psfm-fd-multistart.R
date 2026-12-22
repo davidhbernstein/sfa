@@ -47,7 +47,10 @@ test_that("multistart = FALSE is the default and leaves the FD fit unchanged", {
   expect_null(a$multistart)
 })
 
-test_that("multistart is never worse, reports its starts, and leaves the RNG alone", {
+test_that(paste0(
+  "multistart is never worse, reports its starts, and leaves ",
+  "the RNG alone"
+), {
   skip_on_cran()
   d <- .fd_ms_data()
   a <- suppressWarnings(psfm(y_fd ~ x_fd | z_fd,

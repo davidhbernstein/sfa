@@ -39,7 +39,10 @@ test_that("at a tie the reference Hessian is carried across as-is", {
   carried <- matrix(c(4, 1, 0, 1, 3, 0, 0, 0, 2), 3, 3)
   ## 1e-10 relative: the size of the recorded TTHN tie (8.87e-11).
   ref <- list(par = .a53_par * (1 + 1e-10), hessian = carried)
-  expect_identical(.sfa_substitute_hessian(.a53_nll, .a53_par, ref = ref), carried)
+  expect_identical(
+    .sfa_substitute_hessian(.a53_nll, .a53_par, ref = ref),
+    carried
+  )
 
   ## Just outside the tolerance it is recomputed instead.
   ref_far <- list(
@@ -68,7 +71,15 @@ test_that(".tt_as_optim uses optimHess(), not numDeriv", {
 test_that(".tt_best_stage carries optim()'s Hessian across a tie", {
   carried <- stats::optimHess(.a53_par, .a53_nll) + 0.25
   ## bobyqa wins by more than optim()'s reltol margin, at a point 1e-10 away.
-  bump <- function(p) .a53_nll(p) + if (isTRUE(all.equal(p, .a53_par, tolerance = 0))) 0 else 1e-3
+  bump <- function(p) {
+    .a53_nll(p) + if (isTRUE(all.equal(p, .a53_par,
+      tolerance = 0
+    ))) {
+      0
+    } else {
+      1e-3
+    }
+  }
   cands <- list(
     bobyqa = list(par = .a53_par, fval = 0, feval = 1L, ierr = 0L, msg = ""),
     optim = list(

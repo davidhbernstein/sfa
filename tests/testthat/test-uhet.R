@@ -11,7 +11,10 @@
   data.frame(y, x1, x2, z)
 }
 
-test_that("the two tests agree when z is independent of x, and differ when it is not", {
+test_that(paste0(
+  "the two tests agree when z is independent of x, and ",
+  "differ when it is not"
+), {
   skip_on_cran()
   ## G = E[z grad_psi b] is zero when z is independent of x, and that is
   ## exactly when Kim and Schmidt say the naive test is valid.
@@ -71,7 +74,10 @@ test_that("unsupported and degenerate cases are refused, not answered", {
   f <- sfm(y ~ x1 + x2, model_name = "NHN", data = d, keep_objective = TRUE)
   expect_error(uhet_test(f, ~1, data = d), "at least one non-constant")
   expect_error(uhet_test(f, ~z, data = d[1:100, ]), "rows")
-  expect_error(uhet_test(structure(list(), class = "lm"), ~z, data = d), "sfareg")
+  expect_error(
+    uhet_test(structure(list(), class = "lm"), ~z, data = d),
+    "sfareg"
+  )
 })
 
 test_that("a wrong-skew fit is refused: there is no inefficiency to explain", {
@@ -118,11 +124,20 @@ test_that("the first-step score matches an analytic half-normal score", {
   expect_lt(max(abs(colMeans(Sn))), 1e-5)
 })
 
-test_that("uhet_test() refuses a heteroskedastic fit and reads scales by name", {
+test_that(paste0(
+  "uhet_test() refuses a heteroskedastic fit and reads ",
+  "scales by name"
+), {
   d <- .rpe_data()
-  fv <- sfm(yp ~ x, data = d, model_name = "NHN", vhet = ~w, keep_objective = TRUE)
+  fv <- sfm(yp ~ x,
+    data = d, model_name = "NHN", vhet = ~w,
+    keep_objective = TRUE
+  )
   expect_error(uhet_test(fv, ~z, data = d), "homoskedastic")
-  fu <- sfm(yp ~ x, data = d, model_name = "NHN", uhet = ~w, keep_objective = TRUE)
+  fu <- sfm(yp ~ x,
+    data = d, model_name = "NHN", uhet = ~w,
+    keep_objective = TRUE
+  )
   expect_error(uhet_test(fu, ~z, data = d), "homoskedastic")
   ## A regressor named sigma is a slope, not the scale.
   d$sigma <- d$w
@@ -152,7 +167,10 @@ test_that("uhet_test() refuses weighted, robust and moment-estimator fits", {
   expect_true(all(is.finite(uhet_test(f, ~z)$statistic)))
 })
 
-test_that("uhet_test() reads z on the rows the fit used when it dropped an NA row", {
+test_that(paste0(
+  "uhet_test() reads z on the rows the fit used when it ",
+  "dropped an NA row"
+), {
   set.seed(5)
   n <- 300
   d <- data.frame(x = rnorm(n), z = rnorm(n))
@@ -170,7 +188,10 @@ test_that("uhet_test() reads z on the rows the fit used when it dropped an NA ro
   expect_equal(unname(r3$statistic), unname(r2$statistic), tolerance = 1e-8)
 })
 
-test_that("a z orthogonal to the frontier design gets no first-step correction (#180)", {
+test_that(paste0(
+  "a z orthogonal to the frontier design gets no first-step ",
+  "correction (#180)"
+), {
   skip_on_cran()
   ## G is built from the part of d b / d psi explained by the design, so when z
   ## is exactly orthogonal to that design the slope's correction is zero.

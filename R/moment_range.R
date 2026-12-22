@@ -30,7 +30,10 @@
       g2 <- 8 * (pi - 3) / (pi - 2)^2
       list(g1min = g1, g1max = g1, g2min = g2, g2max = g2, fixed = TRUE)
     },
-    exponential = list(g1min = 2, g1max = 2, g2min = 6, g2max = 6, fixed = TRUE),
+    exponential = list(
+      g1min = 2, g1max = 2, g2min = 6, g2max = 6,
+      fixed = TRUE
+    ),
     genexponential = {
       g <- .MR_GENEXP
       list(
@@ -115,7 +118,10 @@
 }
 
 moment_range <- function(object = NULL,
-                         noise = c("normal", "logistic", "laplace", "uniform", "t"),
+                         noise = c(
+                           "normal", "logistic", "laplace", "uniform",
+                           "t"
+                         ),
                          inefficiency = c(
                            "halfnormal", "exponential",
                            "genexponential", "truncatednormal",
@@ -144,7 +150,9 @@ moment_range <- function(object = NULL,
     e <- r$e[is.finite(r$e)]
     n <- length(e)
     if (n < 10L) {
-      stop("moment_range(): ", n, " usable residuals is too few.", call. = FALSE)
+      stop("moment_range(): ", n, " usable residuals is too few.",
+        call. = FALSE
+      )
     }
     ec <- e - mean(e)
     m2 <- mean(ec^2)
@@ -194,7 +202,13 @@ moment_range <- function(object = NULL,
           } else {
             if (!isTRUE(skew_ok)) bad <- c(bad, "skew")
             if (!isTRUE(kurt_ok)) bad <- c(bad, "kurt")
-            if (!length(bad)) "ok" else paste0("type II (", paste(bad, collapse = "+"), ")")
+            if (!length(bad)) {
+              "ok"
+            } else {
+              paste0("type II (", paste(bad,
+                collapse = "+"
+              ), ")")
+            }
           }
         },
         stringsAsFactors = FALSE

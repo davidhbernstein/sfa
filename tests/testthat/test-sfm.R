@@ -55,7 +55,10 @@ test_that("NE recovers its true parameters", {
   expect_equal(unname(cf["x2"]), 0.5, tolerance = 0.15)
 })
 
-test_that("the likelihood sign convention is right (a fit beats its own start)", {
+test_that(paste0(
+  "the likelihood sign convention is right (a fit beats its ",
+  "own start)"
+), {
   ## Every likelihood closure in this package must return the NEGATIVE summed
   ## log-likelihood, because bobyqa/psoptim/optim all minimize and none of the
   ## opts.R wrappers flip the sign. A flipped sign still "converges" and still
@@ -81,7 +84,10 @@ test_that("the likelihood sign convention is right (a fit beats its own start)",
   expect_equal(as.numeric(logLik(fit)), -at_fit, tolerance = 1e-4)
 })
 
-test_that("efficiency predictions are probabilities and track true inefficiency", {
+test_that(paste0(
+  "efficiency predictions are probabilities and track true ",
+  "inefficiency"
+), {
   skip_on_cran()
   d <- cs_small(N = 800)
   fit <- sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d)
@@ -103,7 +109,9 @@ test_that("inefdec = FALSE fits the cost orientation", {
   expect_equal(unname(fit$coefficients["x1"]), 0.5, tolerance = 0.05)
   expect_equal(unname(fit$coefficients["x2"]), 0.5, tolerance = 0.05)
   expect_equal(unname(fit$coefficients["lambda"]), 1 / 0.3, tolerance = 0.30)
-  expect_equal(unname(fit$coefficients["sigma"]), sqrt(1 + 0.09), tolerance = 0.10)
+  expect_equal(unname(fit$coefficients["sigma"]), sqrt(1 + 0.09),
+    tolerance = 0.10
+  )
 })
 
 test_that("sfm() rejects an unknown model_name and a bad robust request", {
@@ -117,7 +125,10 @@ test_that("sfm() rejects an unknown model_name and a bad robust request", {
   )
 })
 
-test_that("robust divergence estimators run and stay close to MLE on clean data", {
+test_that(paste0(
+  "robust divergence estimators run and stay close to MLE on ",
+  "clean data"
+), {
   skip_on_cran()
   d <- cs_small(N = 500)
   mle <- sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d)

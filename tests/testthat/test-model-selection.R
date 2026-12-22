@@ -109,7 +109,10 @@ test_that("vuong is antisymmetric in its arguments", {
   expect_identical(v1$favoured, v2$favoured)
 })
 
-test_that("the log-likelihood difference is the sum of the per-observation ones", {
+test_that(paste0(
+  "the log-likelihood difference is the sum of the ",
+  "per-observation ones"
+), {
   skip_on_cran()
   d <- ms_data()
   a <- ms_fit(d, "NHN")
@@ -201,19 +204,31 @@ test_that("a moment-based fit has no likelihood-based criterion", {
 ## Gap A37. At a fit with a parameter on its bound the Takeuchi penalty is
 ## undefined; it came out as -2.6e14 for NR on this data and gave NR all of
 ## sfma()'s TIC weight although NE fits better.
-test_that("TIC() refuses a fit whose Hessian is not positive definite, and sfma's TIC weights are sane", {
+test_that(paste0(
+  "TIC() refuses a fit whose Hessian is not positive ",
+  "definite, and sfma's TIC weights are sane"
+), {
   skip_on_cran()
   set.seed(3)
   n <- 400
   x1 <- rnorm(n)
   x2 <- rnorm(n)
   ui <- rexp(n, 1)
-  d <- data.frame(y = 1 + 0.5 * x1 + 0.5 * x2 + rnorm(n, 0, 0.4) - ui, x1 = x1, x2 = x2)
-  fe <- suppressWarnings(sfm(y ~ x1 + x2, model_name = "NE", data = d, keep_objective = TRUE))
+  d <- data.frame(
+    y = 1 + 0.5 * x1 + 0.5 * x2 + rnorm(n, 0, 0.4) - ui, x1 = x1,
+    x2 = x2
+  )
+  fe <- suppressWarnings(sfm(y ~ x1 + x2,
+    model_name = "NE", data = d,
+    keep_objective = TRUE
+  ))
   expect_true(is.finite(TIC(fe)) && TIC(fe) > 0)
   msgs <- character(0)
   a <- withCallingHandlers(
-    suppressWarnings(sfma(y ~ x1 + x2, data = d, models = c("NHN", "NE", "NR"), weights = "tic")),
+    suppressWarnings(sfma(y ~ x1 + x2,
+      data = d, models = c("NHN", "NE", "NR"),
+      weights = "tic"
+    )),
     message = function(cnd) {
       msgs <<- c(msgs, conditionMessage(cnd))
       invokeRestart("muffleMessage")
@@ -227,7 +242,10 @@ test_that("TIC() refuses a fit whose Hessian is not positive definite, and sfma'
 ## ---------------------------------------------------------------------------
 ## Degrees of freedom are the number of parameters ESTIMATED, not reported.
 
-test_that("df counts estimated parameters, so AIC cannot under-penalise IVLIML", {
+test_that(paste0(
+  "df counts estimated parameters, so AIC cannot ",
+  "under-penalise IVLIML"
+), {
   skip_on_cran()
   set.seed(9)
   n <- 300
@@ -392,7 +410,10 @@ test_that("vuong() names a stored likelihood it cannot use (#178)", {
     if (per_obs) v[3] <- NaN
     v
   }
-  expect_error(vuong(g, b), "1 of 150 per-observation log-likelihood differences are not finite",
-    fixed = TRUE
+  expect_error(vuong(g, b), paste0(
+    "1 of 150 per-observation log-likelihood ",
+    "differences are not finite"
+  ),
+  fixed = TRUE
   )
 })

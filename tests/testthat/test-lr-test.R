@@ -27,14 +27,22 @@ test_that("the critical values are Kodde and Palm's Table 1", {
   expect_equal(.chi_bar_half_crit(0.05, 0L), 2.705543, tolerance = 1e-6)
   ## Each critical value has exactly `level` above it, up to q = 40.
   for (d in c(0L, 1L, 7L, 39L)) {
-    expect_equal(.chi_bar_half_p(.chi_bar_half_crit(0.05, d), d), 0.05, tolerance = 1e-8)
+    expect_equal(.chi_bar_half_p(.chi_bar_half_crit(0.05, d), d), 0.05,
+      tolerance = 1e-8
+    )
   }
 })
 
 test_that("inefficiency_test()'s mixture is unchanged by the shared helper", {
   for (s in c(0.3, 2.705543, 5.138, 11)) {
-    expect_identical(.chi_bar_p(s, 1L), 0.5 * pchisq(s, df = 1, lower.tail = FALSE))
-    expect_identical(.chi_bar_p(s, 2L), 0.5 * pchisq(s, df = 1, lower.tail = FALSE) +
+    expect_identical(.chi_bar_p(s, 1L), 0.5 * pchisq(s,
+      df = 1,
+      lower.tail = FALSE
+    ))
+    expect_identical(.chi_bar_p(s, 2L), 0.5 * pchisq(s,
+      df = 1,
+      lower.tail = FALSE
+    ) +
       0.5 * pchisq(s, df = 2, lower.tail = FALSE))
   }
 })
@@ -57,7 +65,10 @@ test_that("lr_test() gives the statistic and each null distribution", {
   expect_equal(unname(r1$critical), rep(qchisq(0.9, 1), 2))
 })
 
-test_that("with two or more boundary restrictions lr_test() reports the bounds", {
+test_that(paste0(
+  "with two or more boundary restrictions lr_test() reports ",
+  "the bounds"
+), {
   d <- .lr_data()
   f0 <- suppressWarnings(sfm(y_pcs_e ~ 1, model_name = "NHN", data = d))
   f1 <- suppressWarnings(sfm(y_pcs_e ~ x1 + x2, model_name = "NHN", data = d))
@@ -68,7 +79,9 @@ test_that("with two or more boundary restrictions lr_test() reports the bounds",
     unname(r$p.value.bounds),
     c(
       0.5 * pchisq(LR, 1, lower.tail = FALSE),
-      0.5 * pchisq(LR, 1, lower.tail = FALSE) + 0.5 * pchisq(LR, 2, lower.tail = FALSE)
+      0.5 * pchisq(LR, 1, lower.tail = FALSE) + 0.5 * pchisq(LR, 2,
+        lower.tail = FALSE
+      )
     )
   )
   expect_equal(r$p.value, r$p.value.bounds[["upper"]])
@@ -85,22 +98,34 @@ test_that("lr_test() refuses what it cannot test", {
   f0 <- suppressWarnings(sfm(y_pcs_e ~ x1, model_name = "NHN", data = d))
   f1 <- suppressWarnings(sfm(y_pcs_e ~ x1 + x2, model_name = "NHN", data = d))
   expect_error(lr_test(f0, f1), "give `boundary`")
-  expect_error(lr_test(f1, f0, boundary = 0), "Pass the restricted model as `fit0`")
+  expect_error(lr_test(f1, f0, boundary = 0), paste0(
+    "Pass the restricted ",
+    "model as `fit0`"
+  ))
   expect_error(lr_test(f0, f1, boundary = 2), "from 0 to 1")
   expect_error(lr_test(f0, f1, boundary = 0.5), "whole number")
   expect_error(
     lr_test(lm(y_pcs_e ~ x1, data = d), f1, boundary = 1),
     "inefficiency_test\\(fit1\\)"
   )
-  g1 <- suppressWarnings(sfm(y_pcs_e ~ x1 + x2, model_name = "NHN", data = d[-1, ]))
-  expect_error(lr_test(f0, g1, boundary = 0), "different numbers of observations")
+  g1 <- suppressWarnings(sfm(y_pcs_e ~ x1 + x2,
+    model_name = "NHN",
+    data = d[-1, ]
+  ))
+  expect_error(lr_test(f0, g1, boundary = 0), paste0(
+    "different numbers of ",
+    "observations"
+  ))
   d2 <- d
   d2$y_pcs_e <- d2$y_pcs_e + 1
   h1 <- suppressWarnings(sfm(y_pcs_e ~ x1 + x2, model_name = "NHN", data = d2))
   expect_error(lr_test(f0, h1, boundary = 0), "different responses")
 })
 
-test_that("lr_test() refuses latent class fits with different numbers of classes", {
+test_that(paste0(
+  "lr_test() refuses latent class fits with different ",
+  "numbers of classes"
+), {
   a <- structure(list(n_class = 2L), class = "sfareg")
   b <- structure(list(n_class = 3L), class = "sfareg")
   expect_error(lr_test(a, b, boundary = 1), "BIC\\(\\)")
@@ -143,7 +168,9 @@ test_that("lr_test() checks its arguments and the fits' weights (#178)", {
   b0 <- f0
   b0$opt$value <- NA_real_
   b0$loglik <- NA_real_
-  ll <- tryCatch(suppressWarnings(as.numeric(logLik(b0))), error = function(e) NA)
+  ll <- tryCatch(suppressWarnings(as.numeric(logLik(b0))),
+    error = function(e) NA
+  )
   skip_if(is.finite(ll), "logLik() does not read the fields cleared here")
   expect_error(lr_test(b0, f1, boundary = 0),
     "`fit0` has no log likelihood",

@@ -84,7 +84,8 @@ bread.sfareg <- function(x, ...) {
   if (length(dead)) {
     msg <- c(msg, sprintf(
       "the likelihood is flat in %s (score column%s numerically zero)",
-      paste(dQuote(dead, FALSE), collapse = ", "), if (length(dead) > 1L) "s" else ""
+      paste(dQuote(dead, FALSE), collapse = ", "),
+      if (length(dead) > 1L) "s" else ""
     ))
   }
   if (length(pinned)) {
@@ -95,9 +96,22 @@ bread.sfareg <- function(x, ...) {
   }
   if (length(huge)) {
     msg <- c(msg, sprintf(
-      "%s carries a score of order %.0e, which cancels catastrophically in the cross-product",
+      paste0(
+        "%s carries a score of order %.0e, which cancels ",
+        "catastrophically in the cross-product"
+      ),
       paste(dQuote(huge, FALSE), collapse = ", "),
-      max(apply(abs(G[, match(huge, if (!is.null(nm) && length(nm) == ncol(G)) nm else paste0("[", seq_len(ncol(G)), "]")), drop = FALSE]), 2L, max))
+      max(apply(abs(G[, match(
+        huge,
+        if (!is.null(nm) && length(nm) == ncol(G)) {
+          nm
+        } else {
+          paste0(
+            "[",
+            seq_len(ncol(G)), "]"
+          )
+        }
+      ), drop = FALSE]), 2L, max))
     ))
   }
   if (!is.null(H) && is.matrix(H) && nrow(H) == ncol(H) && all(is.finite(H))) {
@@ -121,7 +135,10 @@ bread.sfareg <- function(x, ...) {
             lab[w >= 0.5 * max(w)]
           })))
           msg <- c(msg, sprintf(
-            "the likelihood is flat in %d direction%s of the scaled Hessian, loading on %s",
+            paste0(
+              "the likelihood is flat in %d direction%s of the scaled ",
+              "Hessian, loading on %s"
+            ),
             length(flat), if (length(flat) > 1L) "s" else "",
             paste(dQuote(who, FALSE), collapse = ", ")
           ))
@@ -133,7 +150,10 @@ bread.sfareg <- function(x, ...) {
     bad <- lab[is.finite(dg) & dg <= 0]
     if (length(bad)) {
       msg <- c(msg, sprintf(
-        "the Hessian has non-positive curvature in %s, so the fit is not at a maximum in %s",
+        paste0(
+          "the Hessian has non-positive curvature in %s, so the fit is ",
+          "not at a maximum in %s"
+        ),
         paste(dQuote(bad, FALSE), collapse = ", "),
         if (length(bad) > 1L) "those directions" else "that direction"
       ))
@@ -149,7 +169,8 @@ bread.sfareg <- function(x, ...) {
   )
 }
 
-## Per-observation scores d loglik_i / d theta (n x p), by central differences of the
+## Per-observation scores d loglik_i / d theta (n x p), by central differences
+## of the
 ## likelihood kept by keep_objective = TRUE, step scaled per parameter.
 estfun.sfareg <- function(x, ...) {
   if (!is.null(x$robust) && !identical(x$robust, "mle")) {
@@ -164,7 +185,8 @@ estfun.sfareg <- function(x, ...) {
   ## below would only send the user round in a circle.
   if (is.character(x$estimator) && length(x$estimator) == 1L &&
     x$estimator %in% c("cols", "acols", "cmle")) {
-    stop("estfun(): a fit by sfm(estimator = ", dQuote(x$estimator, FALSE), ") keeps ",
+    stop("estfun(): a fit by sfm(estimator = ", dQuote(x$estimator, FALSE),
+      ") keeps ",
       "no likelihood, with or without keep_objective = TRUE, so a score ",
       "matrix is not available for it. Use cols_boot for \"cols\"/\"acols\" ",
       "standard errors, or refit by maximum likelihood.",

@@ -97,7 +97,9 @@ pcomposed <- function(q, sigma_u, sigma_v, inefdec = TRUE,
   nd <- list(u = uu, lw = lw)
 
   ## NA stays NA (.logsumexp() would turn it into 0); names are kept.
-  out <- .composed_lcdf(as.numeric(q), sp, s, sgn, n_nodes, nd, normalise = FALSE)
+  out <- .composed_lcdf(as.numeric(q), sp, s, sgn, n_nodes, nd,
+    normalise = FALSE
+  )
   names(out) <- names(q)
   ## The weights sum to 1 only to rounding, so far in the tail the rule can
   ## return a probability a few ulps above 1. A probability is at most 1.

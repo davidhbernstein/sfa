@@ -108,7 +108,10 @@
   invisible(foc)
 }
 
-test_that("the closed-form time-decay panel models retain per-firm contributions", {
+test_that(paste0(
+  "the closed-form time-decay panel models retain per-firm ",
+  "contributions"
+), {
   skip_on_cran()
   d <- .cf_panel()
   asserted <- logical(0)
@@ -276,7 +279,10 @@ test_that("GTRE_FML retains per-firm contributions", {
   .cf_check(fit, 40L, "GTRE_FML")
 })
 
-test_that("clustered standard errors now work for the closed-form panel models", {
+test_that(paste0(
+  "clustered standard errors now work for the closed-form ",
+  "panel models"
+), {
   skip_on_cran()
   skip_if_not_installed("sandwich")
   d <- .cf_panel()
