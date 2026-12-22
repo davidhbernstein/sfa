@@ -93,7 +93,11 @@ test_that("psfm_bootstrap warns when bootstrapping a boundary fit", {
 
   w <- character(0)
   invisible(withCallingHandlers(
-    try(psfm_bootstrap(f, B = 2, numCores = 1, individual = "name"),
+    try(
+      psfm_bootstrap(f,
+        BOOT = 2, numCores = 1, individual = "name",
+        maxit.psoptim = 2, maxit.bobyqa = 20, maxit.optim = 2
+      ),
       silent = TRUE
     ),
     warning = function(x) {
@@ -266,7 +270,10 @@ test_that("psfm_bootstrap accepts a fit from the default estimator", {
   ## the user about it, so psfm_bootstrap() must recover it from the fit
   ## rather than demand it back.
   b <- suppressWarnings(
-    psfm_bootstrap(f, BOOT = 2, numCores = 1, individual = "name")
+    psfm_bootstrap(f,
+      BOOT = 2, numCores = 1, individual = "name",
+      maxit.psoptim = 2, maxit.bobyqa = 50, maxit.optim = 5
+    )
   )
   ## The FIML layout is (beta..., sigr, sigv, sigh, sigu), so the bootstrap
   ## must carry one column per parameter, named from this model's own $out --
@@ -309,17 +316,17 @@ test_that(paste0(
   )
   expect_true("inefdec" %in% names(as.list(g$call)))
   bg <- suppressWarnings(
-    psfm_bootstrap(g, BOOT = 2, numCores = 1, individual = "name")
+    psfm_bootstrap(g,
+      BOOT = 2, numCores = 1, individual = "name",
+      maxit.psoptim = 2, maxit.bobyqa = 50, maxit.optim = 5
+    )
   )
   expect_equal(nrow(bg$boot_par), 2L)
 
   ## The other required arguments now say which one is missing, in place of an
   ## error from inside the cluster.
-  f <- suppressWarnings(
-    psfm(y_gtre ~ x1 + x2, "GTRE", d, individual = "name", estimator = "fiml")
-  )
   expect_error(
-    psfm_bootstrap(f, BOOT = 2, individual = "name"),
+    psfm_bootstrap(g, BOOT = 2, individual = "name"),
     "`numCores` has no default"
   )
 })

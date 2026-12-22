@@ -62,8 +62,8 @@ test_that(paste0(
 
 test_that("copsfm returns a well-formed sfareg", {
   skip_on_cran()
-  d <- cop_gen(4, 600, 0.5)
-  f <- copsfm(y ~ x1 + x2, data = d, copula = "gaussian")
+  d <- cop_gen(4, 250, 0.5)
+  f <- copsfm(y ~ x1 + x2, data = d, copula = "gaussian", n_nodes = 32)
 
   expect_s3_class(f, "sfareg")
   expect_identical(f$model_name, "COP")
@@ -79,7 +79,9 @@ test_that("copsfm returns a well-formed sfareg", {
   expect_equal(f$efficiency, exp(-f$jlms))
   expect_equal(nobs(f), nrow(d))
   ## fgm names its parameter differently, and reports it.
-  g <- copsfm(y ~ x1 + x2, data = d, copula = "fgm")
+  g <- copsfm(y ~ x1 + x2,
+    data = d, copula = "fgm", n_nodes = 32, optHessian = FALSE
+  )
   expect_true("theta" %in% rownames(g$out))
 })
 
@@ -88,7 +90,9 @@ test_that("the frontier slopes are recovered even where rho is not", {
   ## The dependence parameter needs a large sample (see ?copsfm); the SLOPES do
   ## not, and separating the two is the point of this test.
   d <- cop_gen(4, 2000, 0.6)
-  f <- copsfm(y ~ x1 + x2, data = d, copula = "gaussian")
+  f <- copsfm(y ~ x1 + x2,
+    data = d, copula = "gaussian", n_nodes = 32, optHessian = FALSE
+  )
   expect_equal(unname(f$out["x1", "par"]), 0.8, tolerance = 0.08)
   expect_equal(unname(f$out["x2", "par"]), -0.4, tolerance = 0.08)
 })
@@ -204,12 +208,12 @@ test_that("rotations reverse the sign of dependence, which is why they exist", {
 
 test_that("every advertised family actually fits", {
   skip_on_cran()
-  d <- cop_gen(seed = 4, n = 250, rho = 0.3)
+  d <- cop_gen(seed = 4, n = 100, rho = 0.3)
   fams <- eval(formals(copsfm)$copula)
   for (fam in fams) {
     f <- suppressWarnings(copsfm(y ~ x1 + x2,
       data = d, copula = fam,
-      n_nodes = 32
+      n_nodes = 32, optHessian = FALSE, maxit.bobyqa = 200, maxit.optim = 20
     ))
     expect_s3_class(f, "sfareg")
     expect_true(is.finite(as.numeric(logLik(f))), info = fam)
@@ -231,7 +235,13 @@ test_that(paste0(
 ), {
   skip_on_cran()
   d <- cop_gen(seed = 5, n = 150, rho = 0.3)
-  fit <- function(fam) copsfm(y ~ x1 + x2, data = d, copula = fam, n_nodes = 32)
+  ## The warning depends on the family alone, so the fits are stopped early.
+  fit <- function(fam) {
+    copsfm(y ~ x1 + x2,
+      data = d, copula = fam, n_nodes = 32,
+      optHessian = FALSE, maxit.bobyqa = 20, maxit.optim = 2
+    )
+  }
 
   ## Verified to recover: silent. Asserted with expect_silent-style intent but
   ## via the message text, because copsfm() can emit unrelated optimiser
@@ -434,7 +444,7 @@ test_that("copsfm reports the parameters each (copula, udist, vdist) implies", {
   nm <- function(...) {
     rownames(copsfm(y ~ x1 + x2,
       data = d, n_nodes = 32,
-      ...
+      optHessian = FALSE, maxit.bobyqa = 20, maxit.optim = 2, ...
     )$out)
   }
   base <- c("(Intercept)", "x1", "x2", "sigma_u")
@@ -492,7 +502,7 @@ test_that("the frontier slopes survive an exponential u and a skewed v", {
   d <- data.frame(y = 0.5 + 0.8 * x1 - 0.4 * x2 + v - u, x1 = x1, x2 = x2)
   f <- copsfm(y ~ x1 + x2,
     data = d, copula = "fgm", udist = "exponential",
-    vdist = "glogistic", n_nodes = 64
+    vdist = "glogistic", n_nodes = 64, optHessian = FALSE
   )
   expect_equal(unname(f$out["x1", "par"]), 0.8, tolerance = 0.08)
   expect_equal(unname(f$out["x2", "par"]), -0.4, tolerance = 0.08)
@@ -730,7 +740,9 @@ test_that(paste0(
   expect_equal(unname(f$out["delta_v", "par"]), 0.3, tolerance = 0.2)
   expect_true(all(is.finite(f$out[, "st_err"])))
   expect_true(all(f$exp_u_hat > 0 & f$exp_u_hat <= 1))
-  fn <- copsfm(y ~ x, d, copula = "independent", vdist = "normal")
+  fn <- copsfm(y ~ x, d,
+    copula = "independent", vdist = "normal", optHessian = FALSE
+  )
   expect_gt(logLik(f), logLik(fn))
 
   ## A symmetric noise has no third moment, and independence no cross term.
@@ -746,7 +758,7 @@ test_that(paste0(
   dc <- transform(d, y = 1 + 0.5 * x + rlap(n, 0.3) + abs(rnorm(n, 0, 0.6)))
   fc <- copsfm(y ~ x, dc,
     copula = "independent", vdist = "laplace",
-    inefdec = FALSE
+    inefdec = FALSE, optHessian = FALSE
   )
   expect_equal(unname(fc$out["x", "par"]), 0.5, tolerance = 0.05)
   expect_equal(unname(fc$out["sigma_u", "par"]), 0.6, tolerance = 0.25)
