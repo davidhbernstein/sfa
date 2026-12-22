@@ -857,6 +857,17 @@
   z <- mu_star / sigma_star
   out <- exp(-mu_star + 0.5 * sigma_star^2 +
     pnorm(z - sigma_star, log.p = TRUE) - pnorm(z, log.p = TRUE))
+  ## Below z = -40 the two log-CDFs cancel; there the Mills-ratio series gives the same ratio stably.
+  far <- !is.na(z) & z < -40
+  if (any(far)) {
+    zf <- rep_len(z, length(out))[far]
+    sf <- rep_len(sigma_star, length(out))[far]
+    ser <- function(x) {
+      w <- 1 / (x * x)
+      log1p(w * (-1 + w * (3 + w * (-15 + 105 * w))))
+    }
+    out[far] <- exp(-log1p(-sf / zf) + ser(zf - sf) - ser(zf))
+  }
   pmin(pmax(out, 0), 1)
 }
 
@@ -913,7 +924,17 @@
 .jlms_u <- function(mu_star, sigma_star) {
   sigma_star <- pmax(sigma_star, .SFA_CONSTANTS$MIN_POSITIVE)
   z <- mu_star / sigma_star
-  pmax(mu_star + sigma_star * exp(dnorm(z, log = TRUE) - pnorm(z, log.p = TRUE)), 0)
+  out <- mu_star + sigma_star * exp(dnorm(z, log = TRUE) - pnorm(z, log.p = TRUE))
+  ## Below z = -40, mu* and sigma* lambda(z) cancel; the Mills-ratio series gives sigma* (z + lambda(z)).
+  far <- !is.na(z) & z < -40
+  if (any(far)) {
+    zf <- rep_len(z, length(out))[far]
+    sf <- rep_len(sigma_star, length(out))[far]
+    w <- 1 / (zf * zf)
+    tt <- 1 + w * (-3 + w * (15 + w * (-105 + w * (945 - 10395 * w))))
+    out[far] <- sf * tt / (-zf * (1 - w * tt))
+  }
+  pmax(out, 0)
 }
 
 
