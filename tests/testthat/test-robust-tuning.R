@@ -24,14 +24,17 @@ test_that("the two H-score evaluations agree where both are computable", {
   }
 })
 
-test_that("the log-space evaluation survives residuals that overflow the natural one", {
+test_that(paste0(
+  "the log-space evaluation survives residuals that overflow ",
+  "the natural one"
+), {
   ## An outlier far enough out that its fitted density underflows to zero. The
-  ## natural-scale form then contains f^(c-2) = Inf; the log-space form does not.
-  ## This is the failure the paper documents: it is silent, and it biases the
-  ## selected tuning parameter toward maximum likelihood.
+  ## natural-scale form then contains f^(c-2) = Inf; the log-space form does
+  ## not. This is the failure the paper documents: it is silent, and it biases
+  ## the selected tuning parameter toward maximum likelihood.
   set.seed(1)
   e <- c(rnorm(200, 0, 0.30) - abs(rnorm(200, 0, 0.60)), -60)
-  stable  <- hscore(e, 0.30, 0.60, 0.15, stable = TRUE)
+  stable <- hscore(e, 0.30, 0.60, 0.15, stable = TRUE)
   natural <- hscore(e, 0.30, 0.60, 0.15, stable = FALSE)
   expect_true(is.finite(stable))
   expect_false(is.finite(natural))
@@ -39,8 +42,8 @@ test_that("the log-space evaluation survives residuals that overflow the natural
 
 test_that("hscore rejects invalid arguments", {
   e <- rnorm(50)
-  expect_error(hscore(e, -1,  0.6, 0.2), "sigma_v")
-  expect_error(hscore(e, 0.3, 0,   0.2), "sigma_u")
+  expect_error(hscore(e, -1, 0.6, 0.2), "sigma_v")
+  expect_error(hscore(e, 0.3, 0, 0.2), "sigma_u")
   expect_error(hscore(e, 0.3, 0.6, -0.1), "non-negative")
 })
 
@@ -68,7 +71,9 @@ test_that("the calibrated c does what it says", {
   for (m in c("mlqe", "psi", "mdpd")) {
     cc <- calibrate_c(0.30, 0.60, method = m)
     expect_equal(sfa:::.weight_ratio(m, 0.30, 0.60, unname(cc), k = 3),
-                 0.10, tolerance = 1e-8)
+      0.10,
+      tolerance = 1e-8
+    )
   }
 })
 
@@ -77,7 +82,7 @@ test_that("the influence ratio is non-monotone, and both roots are reported", {
   ## and why the first implementation silently returned a grid point instead of
   ## a root. Psi/MDPD cross the target twice; MLqE crosses once.
   cal <- calibrate_c(0.30, 0.60, method = "all")
-  rt  <- attr(cal, "roots")
+  rt <- attr(cal, "roots")
   expect_length(rt[["mlqe"]], 1L)
   expect_length(rt[["mdpd"]], 2L)
   ## The larger root is the one returned.
@@ -87,7 +92,8 @@ test_that("the influence ratio is non-monotone, and both roots are reported", {
   ## between -- which is what makes them two crossings rather than one.
   for (r in rt[["mdpd"]]) {
     expect_equal(sfa:::.weight_ratio("mdpd", 0.30, 0.60, r, k = 3), 0.10,
-                 tolerance = 1e-8)
+      tolerance = 1e-8
+    )
   }
   mid <- mean(rt[["mdpd"]])
   expect_lt(sfa:::.weight_ratio("mdpd", 0.30, 0.60, mid, k = 3), 0.10)
@@ -121,7 +127,7 @@ nhn_fit <- function(seed = 3, n = 200, ...) {
   set.seed(seed)
   x <- runif(n, 1, 10)
   dat <- data.frame(y = 1 + 0.5 * log(x) + rnorm(n, 0, 0.3) -
-                        abs(rnorm(n, 0, 0.6)), x = log(x))
+    abs(rnorm(n, 0, 0.6)), x = log(x))
   sfm(y ~ x, data = dat, model_name = "NHN", ...)
 }
 
@@ -141,12 +147,17 @@ test_that("the scale accessor inverts sfm()'s (lambda, sigma) reporting", {
   expect_true(sv > 0 && su > 0)
 
   ## A direct (sigma_v, sigma_u) layout is still honoured.
-  expect_equal(sfa:::.robust_scales(c(sigma_v = 0.3, sigma_u = 0.6)),
-               c(sigma_v = 0.3, sigma_u = 0.6))
+  expect_equal(
+    sfa:::.robust_scales(c(sigma_v = 0.3, sigma_u = 0.6)),
+    c(sigma_v = 0.3, sigma_u = 0.6)
+  )
   expect_null(sfa:::.robust_scales(c(a = 1, b = 2)))
-  expect_error(sfa:::.robust_get(structure(list(coefficients = c(a = 1)),
-                                           class = "sfareg"), "sigma_v"),
-               "neither")
+  expect_error(
+    sfa:::.robust_get(structure(list(coefficients = c(a = 1)),
+      class = "sfareg"
+    ), "sigma_v"),
+    "neither"
+  )
 })
 
 test_that("residuals are rebuilt in the v - u orientation", {
@@ -170,11 +181,16 @@ test_that("the refit closure passes a fit, not a parameter vector", {
   ## swallow that and report a failed candidate, so the bug is only visible
   ## from the outside as "no candidate was scorable". Both halves are asserted.
   fit <- nhn_fit()
-  expect_error(sfm(y ~ x, data = eval(fit$call$data,
-                                      envir = environment(fit$formula)),
-                   model_name = "NHN",
-                   start_from = as.numeric(fit$coefficients)),
-               "sfareg")
+  expect_error(
+    sfm(y ~ x,
+      data = eval(fit$call$data,
+        envir = environment(fit$formula)
+      ),
+      model_name = "NHN",
+      start_from = as.numeric(fit$coefficients)
+    ),
+    "sfareg"
+  )
   expect_s3_class(sfa:::.robust_ref_start(fit), "sfareg")
 
   refit <- sfa:::.robust_refit_fn(fit, "mlqe")
@@ -203,8 +219,10 @@ test_that("density_weights reads the tuning value off a robust fit", {
   expect_equal(max(w), 1)
   ## The weight orders inversely with distance from the fitted surface.
   e <- sfa:::.robust_residuals(fit)
-  expect_equal(order(w), order(sfa:::.dens_nhn(e,
-    sfa:::.robust_get(fit, "sigma_v"), sfa:::.robust_get(fit, "sigma_u"))))
+  expect_equal(order(w), order(sfa:::.dens_nhn(
+    e,
+    sfa:::.robust_get(fit, "sigma_v"), sfa:::.robust_get(fit, "sigma_u")
+  )))
   ## An MLE fit carries no tuning value, so every weight is one.
   expect_equal(density_weights(nhn_fit()), rep(1, 200))
 })
@@ -216,21 +234,25 @@ test_that("hscore_select returns a coherent object", {
   skip_on_cran()
   skip_if_not(exists("sfm"), "sfm() not available")
   set.seed(3)
-  n  <- 200
-  x  <- runif(n, 1, 10)
-  y  <- 1 + 0.5 * log(x) + rnorm(n, 0, 0.3) - abs(rnorm(n, 0, 0.6))
+  n <- 200
+  x <- runif(n, 1, 10)
+  y <- 1 + 0.5 * log(x) + rnorm(n, 0, 0.3) - abs(rnorm(n, 0, 0.6))
   dat <- data.frame(y = y, x = log(x))
   fit <- try(sfm(y ~ x, data = dat, model_name = "NHN"), silent = TRUE)
   skip_if(inherits(fit, "try-error"), "could not fit the reference model")
 
-  sel <- hscore_select(fit, method = "mlqe", range = c(0, 0.2), coarse = 0.05,
-                       fine = 0.01, half_width = 0.05)
+  sel <- hscore_select(fit,
+    method = "mlqe", range = c(0, 0.2), coarse = 0.05,
+    fine = 0.01, half_width = 0.05
+  )
   expect_s3_class(sel, "sfa_hscore")
   expect_true(sel$c >= 0 && sel$c <= 0.2)
   expect_true(is.finite(sel$hscore))
   expect_true(all(c("c", "hscore", "stage") %in% names(sel$path)))
   ## the reported minimum really is the minimum over the scorable path
-  expect_equal(sel$hscore, min(sel$path$hscore, na.rm = TRUE), tolerance = 1e-10)
+  expect_equal(sel$hscore, min(sel$path$hscore, na.rm = TRUE),
+    tolerance = 1e-10
+  )
 })
 
 ## ---------------------------------------------------------------------------
@@ -244,8 +266,12 @@ test_that("hscore_select returns a coherent object", {
 ## then log f in the upper tail runs to several thousand below zero -- far past
 ## log(.Machine$double.xmin) = -708.4. A deterministic grid keeps the test
 ## exact rather than dependent on a draw landing in the tail.
-tail_grid <- function() list(e = seq(-2, 4, length.out = 400),
-                             sv = 0.0408, su = 0.9851, c = 0.2166)
+tail_grid <- function() {
+  list(
+    e = seq(-2, 4, length.out = 400),
+    sv = 0.0408, su = 0.9851, c = 0.2166
+  )
+}
 
 test_that("the tail design really does pass the natural-scale floor", {
   g <- tail_grid()
@@ -255,9 +281,9 @@ test_that("the tail design really does pass the natural-scale floor", {
 })
 
 test_that("weights past the floor keep their ordering", {
-  g  <- tail_grid()
+  g <- tail_grid()
   lf <- sfa:::.dens_nhn(g$e, g$sv, g$su, log = TRUE)
-  w  <- density_weights(g$e, sigma_v = g$sv, sigma_u = g$su, c = g$c)
+  w <- density_weights(g$e, sigma_v = g$sv, sigma_u = g$su, c = g$c)
 
   ## Forming f first and then raising it to the power c put 165 of these 400
   ## observations on one identical positive weight and inverted the order
@@ -270,9 +296,12 @@ test_that("weights past the floor keep their ordering", {
 })
 
 test_that("log weights are exact where the natural scale cannot reach", {
-  g  <- tail_grid()
+  g <- tail_grid()
   lf <- sfa:::.dens_nhn(g$e, g$sv, g$su, log = TRUE)
-  lw <- density_weights(g$e, sigma_v = g$sv, sigma_u = g$su, c = g$c, log = TRUE)
+  lw <- density_weights(g$e,
+    sigma_v = g$sv, sigma_u = g$su, c = g$c,
+    log = TRUE
+  )
 
   expect_equal(lw, g$c * (lf - max(lf)), tolerance = 1e-12)
   expect_equal(max(lw), 0)
@@ -285,9 +314,12 @@ test_that("log weights are exact where the natural scale cannot reach", {
 
 test_that("log = TRUE and the default agree wherever the default is exact", {
   set.seed(4)
-  e  <- rnorm(300, 0, 0.30) - abs(rnorm(300, 0, 0.60))
-  w  <- density_weights(e, sigma_v = 0.30, sigma_u = 0.60, c = 0.217)
-  lw <- density_weights(e, sigma_v = 0.30, sigma_u = 0.60, c = 0.217, log = TRUE)
+  e <- rnorm(300, 0, 0.30) - abs(rnorm(300, 0, 0.60))
+  w <- density_weights(e, sigma_v = 0.30, sigma_u = 0.60, c = 0.217)
+  lw <- density_weights(e,
+    sigma_v = 0.30, sigma_u = 0.60, c = 0.217,
+    log = TRUE
+  )
   expect_equal(exp(lw), w, tolerance = 1e-12)
 })
 
@@ -297,10 +329,12 @@ test_that("log weights are zero at the maximum likelihood endpoint", {
 })
 
 test_that("normalize = FALSE returns c * log f unshifted", {
-  g  <- tail_grid()
+  g <- tail_grid()
   lf <- sfa:::.dens_nhn(g$e, g$sv, g$su, log = TRUE)
-  lw <- density_weights(g$e, sigma_v = g$sv, sigma_u = g$su, c = g$c,
-                        normalize = FALSE, log = TRUE)
+  lw <- density_weights(g$e,
+    sigma_v = g$sv, sigma_u = g$su, c = g$c,
+    normalize = FALSE, log = TRUE
+  )
   expect_equal(lw, g$c * lf, tolerance = 1e-12)
 })
 
@@ -312,7 +346,7 @@ test_that("the robust objectives carry the density in the exponent", {
   expect_identical(exp(-3000)^cc, 0)
   expect_gt(exp(cc * -3000), 0)
 
-  ll  <- c(-50, -800, -3000)
+  ll <- c(-50, -800, -3000)
   vec <- sfa:::.robust_objective_vec("mlqe", ll, c = cc)
   expect_equal(vec, -(exp(cc * ll) - 1) / cc, tolerance = 1e-15)
   expect_true(all(is.finite(vec)))
@@ -328,7 +362,10 @@ test_that("the robust objectives carry the density in the exponent", {
 ## ---------------------------------------------------------------------------
 ## opt$value is a DIVERGENCE for these fits, not a negative log-likelihood.
 
-test_that("logLik() refuses robust divergence fits instead of returning the objective", {
+test_that(paste0(
+  "logLik() refuses robust divergence fits instead of ",
+  "returning the objective"
+), {
   skip_on_cran()
   d <- as.data.frame(cs_small(N = 300))
   mle <- sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d)
@@ -338,8 +375,10 @@ test_that("logLik() refuses robust divergence fits instead of returning the obje
   expect_true(is.finite(AIC(mle)))
 
   for (r in c("mlqe", "psi", "mdpd")) {
-    f <- suppressWarnings(sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d,
-      robust = r))
+    f <- suppressWarnings(sfm(y_pcs ~ x1 + x2,
+      model_name = "NHN", data = d,
+      robust = r
+    ))
     expect_identical(f$robust, r)
     ## Returning -opt$value here handed the robust fit an AIC of -2471 against
     ## the MLE's +609 -- a 3080-point advantage that is purely a change of
@@ -355,21 +394,28 @@ test_that("logLik() refuses robust divergence fits instead of returning the obje
     ## estfun() and TIC() already refused these; logLik() now agrees with them
     ## rather than quietly disagreeing. keep_objective = TRUE is needed to
     ## reach the robust-specific refusal rather than the generic one.
-    fk <- suppressWarnings(sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d,
-      robust = r, keep_objective = TRUE))
+    fk <- suppressWarnings(sfm(y_pcs ~ x1 + x2,
+      model_name = "NHN", data = d,
+      robust = r, keep_objective = TRUE
+    ))
     expect_error(estfun.sfareg(fk), "robust divergence estimators")
   }
 })
 
-test_that("estfun() refuses a robust fit for the right reason, not the generic one", {
+test_that(paste0(
+  "estfun() refuses a robust fit for the right reason, not ",
+  "the generic one"
+), {
   skip_on_cran()
   d <- as.data.frame(cs_small(N = 300))
   ## Without keep_objective the objective check used to fire first, so a
   ## robust fit was told to "Refit with keep_objective = TRUE" -- advice that
   ## cannot help, because the refit then hits the robust refusal. The robust
   ## check now comes first.
-  f <- suppressWarnings(sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d,
-    robust = "mdpd"))
+  f <- suppressWarnings(sfm(y_pcs ~ x1 + x2,
+    model_name = "NHN", data = d,
+    robust = "mdpd"
+  ))
   expect_null(f$objective)
   expect_error(estfun.sfareg(f), "robust divergence estimators")
   ## And specifically does NOT send the user off to refit.
@@ -387,8 +433,10 @@ test_that("print() names the objective it is showing", {
   mle <- sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d)
   expect_output(print(mle), "log likelihood:")
 
-  rob <- suppressWarnings(sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d,
-    robust = "mdpd"))
+  rob <- suppressWarnings(sfm(y_pcs ~ x1 + x2,
+    model_name = "NHN", data = d,
+    robust = "mdpd"
+  ))
   ## Was "log likelihood: 1240.59", which is an invitation to compare it with
   ## a real one.
   expect_output(print(rob), "mdpd objective \\(NOT a log likelihood\\)")
@@ -407,4 +455,18 @@ test_that("calibrate_c() reports the ratio actually reached", {
   reached <- sfa:::.weight_ratio("mlqe", 0.3, 0.6, as.numeric(r), 3)
   expect_lt(reached, 100)
   expect_match(msg, format(reached, digits = 4), fixed = TRUE)
+})
+
+test_that("hscore_select() and calibrate_c() name what they need (#178)", {
+  set.seed(178)
+  n <- 150
+  d <- data.frame(x1 = runif(n))
+  d$y <- 1 + 0.5 * d$x1 + rnorm(n, 0, 0.2) - abs(rnorm(n, 0, 0.4))
+  expect_error(hscore_select(list(a = 1)), "needs a fit from sfm()",
+    fixed = TRUE
+  )
+  f <- sfm(y ~ x1, model_name = "NE", data = d)
+  expect_error(hscore_select(f), "this fit is 'NE'", fixed = TRUE)
+  expect_error(calibrate_c(-1, 1), "sigma_v must be positive")
+  expect_error(calibrate_c(1, -1), "sigma_u must be positive")
 })

@@ -10,7 +10,7 @@ returned a wrong or irreproducible result without an error or a warning, and
 several fixes change estimates. `NEWS.md` groups them so that a user can see
 what to re-run:
 
-* **Breaking changes** (seven items). For example, `ttsfm()` now reports its
+* **Breaking changes** (eight items). For example, `ttsfm()` now reports its
   scales on their natural scale under their own names, and `Method` accepts
   only `"L-BFGS-B"`, because other methods dropped the bounds that keep the
   scales positive.
@@ -56,9 +56,6 @@ the swap.
 
 ## R CMD check results
 
-<!-- FILL ON THE RELEASE COMMIT (checklist item 10). Nothing below this line
-     until "Test environments" has been measured on 1.3.0 yet. -->
-
 One command, run once, on the tarball being submitted:
 
 ```
@@ -66,9 +63,8 @@ R CMD check --as-cran sfa_1.3.0.tar.gz
 ```
 
 with `NOT_CRAN=true` set, R 4.5.2 on macOS (aarch64), on a tarball built
-**with** the vignette. Result: **TO FILL**. The expected result is
-0 errors | 0 warnings | 1 note, the note being a property of the check machine
-rather than of the package:
+**with** the vignette. Result: **0 errors | 0 warnings | 1 note**, the note
+being a property of the check machine rather than of the package:
 
 1. `checking HTML version of manual ... NOTE`: HTML Tidy on this machine is
    not recent enough and package `V8` is unavailable, so the HTML-validation
@@ -83,7 +79,7 @@ flag, measured on 1.2.1; the command above is the one reported.
 
 ## Check time
 
-`checking tests ... TO FILL` under `NOT_CRAN=true`, which runs the Monte Carlo
+`checking tests ... [110m/56m] OK` (8,585 expectations, 0 failures) under `NOT_CRAN=true`, which runs the Monte Carlo
 and bootstrap validations that CRAN skips. Under CRAN's own conditions the
 stage is much shorter, because the tests that need a statistically meaningful
 sample size are behind `skip_on_cran()`. The warnings in that run are
@@ -92,7 +88,7 @@ deliberate diagnostics exercised by the tests that exist to fire them
 raised by `plm` and by `optim()`'s numerical Hessian. None accompanies a failed
 expectation.
 
-`checking examples` and `checking examples with --run-donttest`: TO FILL.
+`checking examples ... [14s/14s] OK` and `checking examples with --run-donttest ... [261s/262s] OK`.
 
 ## Test environments
 
@@ -100,6 +96,11 @@ expectation.
 * GitHub Actions: ubuntu-latest (release, devel, oldrel-1), macos-latest,
   windows-latest
 * win-builder (R-devel and R-release)
+
+win-builder reports 1 NOTE, `CRAN incoming feasibility`: possibly misspelled
+words in DESCRIPTION. They are the surnames of the cited authors (Aigner,
+Lovell, Meeusen, Broeck, Colombi, Kumbhakar, Vittadini, Amsler, Prokhorov) and
+"heteroskedasticity", all spelled correctly.
 
 ## Notes for the reviewer
 

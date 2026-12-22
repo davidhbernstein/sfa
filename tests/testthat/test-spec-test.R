@@ -105,7 +105,7 @@ test_that("R > 1 is reported as a Type II failure rather than a p-value", {
   ## An exponential u tolerates |gamma1| up to 2; a half-normal only 0.9953.
   set.seed(7)
   n <- 3000
-  e <- rnorm(n, 0, 0.15) - rexp(n, 1)     # strongly skewed
+  e <- rnorm(n, 0, 0.15) - rexp(n, 1) # strongly skewed
   tt <- spec_test(e, noise = "normal", inefficiency = "halfnormal")
   expect_gt(abs(tt$skewness), 0.9953)
   expect_gt(tt$R, 1)
@@ -128,7 +128,10 @@ test_that("spec_test_all runs the twelve pairs and ranks them", {
   expect_output(print(g), "comparative evidence")
 })
 
-test_that("it takes a fit as well as a vector, and refuses what it cannot use", {
+test_that(paste0(
+  "it takes a fit as well as a vector, and refuses what it ",
+  "cannot use"
+), {
   skip_on_cran()
   set.seed(5)
   n <- 600
@@ -147,16 +150,18 @@ test_that("the bootstrap null is calibrated where the asymptotic one is not", {
   skip_on_cran()
   ## The asymptotic p-value rejects 19.4% of the time at a nominal 5% averaged
   ## over 24 correctly-specified designs, and up to 42% when u is exponential;
-  ## the bootstrap rejects 5.9% (re-measured 2026-11-26). The cause is the 8th moment, which a
-  ## heavy-tailed u estimates far too imprecisely at these n. Not re-measured
-  ## here -- that study is in the notes -- but the mechanism is asserted: the
-  ## two nulls must actually differ on such a sample.
+  ## the bootstrap rejects 5.9% (re-measured 2026-11-26). The cause is the 8th
+  ## moment, which a heavy-tailed u estimates far too imprecisely at these n.
+  ## Not re-measured here -- that study is in the notes -- but the mechanism is
+  ## asserted: the two nulls must actually differ on such a sample.
   set.seed(9)
   e <- rnorm(1500, 0, 1) - rexp(1500, 1)
-  a <- spec_test(e, noise = "normal", inefficiency = "exponential",
+  a <- spec_test(e,
+    noise = "normal", inefficiency = "exponential",
     null = "asymptotic"
   )
-  b <- spec_test(e, noise = "normal", inefficiency = "exponential",
+  b <- spec_test(e,
+    noise = "normal", inefficiency = "exponential",
     null = "bootstrap", B = 199, seed = 1
   )
   expect_identical(a$null, "asymptotic")
@@ -177,12 +182,17 @@ test_that("the bootstrap p-value is equal-tailed, not symmetric in |z|", {
   ## size/power suite, SPEC_hn). The rule is pinned on the returned draws.
   set.seed(3)
   e <- rnorm(800, 0, 0.5) - abs(rnorm(800))
-  b <- spec_test(e, noise = "normal", inefficiency = "halfnormal",
+  b <- spec_test(e,
+    noise = "normal", inefficiency = "halfnormal",
     B = 199, seed = 1
   )
-  z <- unname(b$statistic); bs <- b$boot; nb <- length(bs)
-  expect_equal(b$p.value,
-    min(1, 2 * min(1 + sum(bs >= z), 1 + sum(bs <= z)) / (nb + 1)))
+  z <- unname(b$statistic)
+  bs <- b$boot
+  nb <- length(bs)
+  expect_equal(
+    b$p.value,
+    min(1, 2 * min(1 + sum(bs >= z), 1 + sum(bs <= z)) / (nb + 1))
+  )
   expect_lte(b$p.value, 1)
 })
 
@@ -195,12 +205,18 @@ test_that("a seeded bootstrap is reproducible and leaves the RNG alone", {
   expect_identical(p1, p2)
 
   ## The caller's stream must be untouched.
-  set.seed(123); before <- runif(3)
-  set.seed(123); invisible(spec_test(e, B = 99, seed = 7)); after <- runif(3)
+  set.seed(123)
+  before <- runif(3)
+  set.seed(123)
+  invisible(spec_test(e, B = 99, seed = 7))
+  after <- runif(3)
   expect_equal(before, after)
 })
 
-test_that("component simulators hit the standard deviation they are asked for", {
+test_that(paste0(
+  "component simulators hit the standard deviation they are ",
+  "asked for"
+), {
   ## The bootstrap draws under the ASSUMED pair, so a simulator whose scale is
   ## wrong would silently test the wrong null.
   set.seed(6)
@@ -213,4 +229,13 @@ test_that("component simulators hit the standard deviation they are asked for", 
     expect_equal(sd(x), 0.9, tolerance = 0.05)
     expect_true(all(x >= 0))
   }
+})
+
+test_that("spec_test() refuses too few bootstrap replicates (#178)", {
+  set.seed(178)
+  n <- 150
+  d <- data.frame(x1 = runif(n))
+  d$y <- 1 + 0.5 * d$x1 + rnorm(n, 0, 0.2) - abs(rnorm(n, 0, 0.4))
+  f <- sfm(y ~ x1, model_name = "NHN", data = d)
+  expect_error(spec_test(f, B = 5), "`B` must be a single number >= 19")
 })

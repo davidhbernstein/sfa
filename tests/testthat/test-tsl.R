@@ -9,14 +9,16 @@
 
 ## The implied u-density, written out independently of the package.
 tsl_fu <- function(u, su, lam) {
-  ((1 + lam) / (su * (2 * lam + 1))) * (2 * exp(-u / su) - exp(-(1 + lam) * u / su))
+  ((1 + lam) / (su * (2 * lam + 1))) * (2 * exp(-u / su) - exp(-(1 + lam) * u /
+    su))
 }
 
 test_that("the implied u-density is a proper density", {
   for (su in c(0.4, 0.8)) {
     for (lam in c(0.5, 1.5, 4)) {
       expect_equal(integrate(tsl_fu, 0, Inf, su = su, lam = lam)$value, 1,
-                   tolerance = 1e-8)
+        tolerance = 1e-8
+      )
       expect_true(all(tsl_fu(seq(0, 30, length.out = 2000), su, lam) >= -1e-12))
     }
   }
@@ -25,9 +27,14 @@ test_that("the implied u-density is a proper density", {
 test_that("the composed log-density matches numerical convolution", {
   skip_on_cran()
   d <- cs_small(N = 120)
-  fit <- suppressWarnings(sfm(y_pcs_tsl ~ x1 + x2, model_name = "TSL", data = d))
+  fit <- suppressWarnings(sfm(y_pcs_tsl ~ x1 + x2,
+    model_name = "TSL",
+    data = d
+  ))
   p <- fit$out[, "par"]
-  sv <- unname(p[["sigv"]]); su <- unname(p[["sigu"]]); lam <- unname(p[["lambda"]])
+  sv <- unname(p[["sigv"]])
+  su <- unname(p[["sigu"]])
+  lam <- unname(p[["lambda"]])
 
   ## Rebuild the closed form from the fitted parameters and compare against
   ## direct integration of f_u against the normal noise density.
@@ -38,14 +45,22 @@ test_that("the composed log-density matches numerical convolution", {
     b <- -sv * (1 + lam) / su - e / sv
     l1 <- log(2) + A + pnorm(a, log.p = TRUE)
     l2 <- B + pnorm(b, log.p = TRUE)
-    log1p(lam) - log(2 * lam + 1) - log(su) + l1 + log(-expm1(pmin(l2 - l1, -1e-300)))
+    log1p(lam) - log(2 * lam + 1) - log(su) + l1 + log(-expm1(pmin(
+      l2 - l1,
+      -1e-300
+    )))
   }
   numeric_ll <- function(e) {
     log(integrate(function(u) tsl_fu(u, su, lam) * dnorm((e + u) / sv) / sv,
-                  0, Inf, rel.tol = 1e-11, subdivisions = 2000L)$value)
+      0, Inf,
+      rel.tol = 1e-11, subdivisions = 2000L
+    )$value)
   }
   for (e in c(-4, -1.5, -0.25, 0, 0.75)) {
-    expect_equal(closed(e), numeric_ll(e), tolerance = 1e-6, info = paste("eps =", e))
+    expect_equal(closed(e), numeric_ll(e),
+      tolerance = 1e-6,
+      info = paste("eps =", e)
+    )
   }
 })
 
@@ -55,7 +70,8 @@ test_that("the log-domain form survives where subtracting raw terms does not", {
   naive <- function(e, su, sv, lam) {
     A <- sv^2 / (2 * su^2) + e / su
     B <- (1 + lam)^2 * sv^2 / (2 * su^2) + e * (1 + lam) / su
-    log(2 * exp(A) * pnorm(-sv / su - e / sv) - exp(B) * pnorm(-sv * (1 + lam) / su - e / sv))
+    log(2 * exp(A) * pnorm(-sv / su - e / sv) - exp(B) * pnorm(-sv * (1 + lam) /
+      su - e / sv))
   }
   stable <- function(e, su, sv, lam) {
     A <- sv^2 / (2 * su^2) + e / su
@@ -64,7 +80,10 @@ test_that("the log-domain form survives where subtracting raw terms does not", {
     l2 <- B + pnorm(-sv * (1 + lam) / su - e / sv, log.p = TRUE)
     l1 + log(-expm1(pmin(l2 - l1, -1e-300)))
   }
-  grid <- expand.grid(su = c(0.05, 0.1, 0.3), sv = c(0.3, 1), e = c(-2, 0, 2, 5, 20))
+  grid <- expand.grid(su = c(0.05, 0.1, 0.3), sv = c(0.3, 1), e = c(
+    -2, 0, 2, 5,
+    20
+  ))
   st <- mapply(stable, grid$e, grid$su, grid$sv, 1.5)
   nv <- mapply(naive, grid$e, grid$su, grid$sv, 1.5)
   expect_true(all(is.finite(st)))
@@ -77,12 +96,19 @@ test_that("the log-domain form survives where subtracting raw terms does not", {
 
 test_that("TSL recovers its DGP and predicts efficiency", {
   skip_on_cran()
-  d <- data_gen_cs(N = 1500, rand = 3, sig_u = 0.8, sig_v = 0.3, cons = 0.5,
-                   beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5, lam_tsl = 1.5)
-  fit <- suppressWarnings(sfm(y_pcs_tsl ~ x1 + x2, model_name = "TSL", data = d))
+  d <- data_gen_cs(
+    N = 1500, rand = 3, sig_u = 0.8, sig_v = 0.3, cons = 0.5,
+    beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5, lam_tsl = 1.5
+  )
+  fit <- suppressWarnings(sfm(y_pcs_tsl ~ x1 + x2,
+    model_name = "TSL",
+    data = d
+  ))
   p <- fit$out[, "par"]
-  expect_named(fit$out[, "par"], c("sigv", "sigu", "lambda",
-                                   "(Intercept)", "x1", "x2"))
+  expect_named(fit$out[, "par"], c(
+    "sigv", "sigu", "lambda",
+    "(Intercept)", "x1", "x2"
+  ))
   expect_equal(unname(p[["sigv"]]), 0.3, tolerance = 0.12)
   expect_equal(unname(p[["sigu"]]), 0.8, tolerance = 0.15)
   expect_equal(unname(p[["x1"]]), 0.5, tolerance = 0.1)
@@ -100,27 +126,39 @@ test_that("TSL recovers its DGP and predicts efficiency", {
 })
 
 test_that("the TSL generator matches the density it claims to draw from", {
-  d <- data_gen_cs(N = 60000, rand = 1, sig_u = 0.8, sig_v = 0.3, cons = 0.5,
-                   beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5, lam_tsl = 1.5)
+  d <- data_gen_cs(
+    N = 60000, rand = 1, sig_u = 0.8, sig_v = 0.3, cons = 0.5,
+    beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5, lam_tsl = 1.5
+  )
   u <- d$u_tsl
-  su <- 0.8; lam <- 1.5
+  su <- 0.8
+  lam <- 1.5
   w1 <- 2 * (1 + lam) / (2 * lam + 1)
   w2 <- 1 / (2 * lam + 1)
   expect_true(all(u >= 0))
   expect_equal(mean(u), w1 * su - w2 * su / (1 + lam), tolerance = 0.02)
-  expect_equal(mean(u^2), w1 * 2 * su^2 - w2 * 2 * (su / (1 + lam))^2, tolerance = 0.05)
+  expect_equal(mean(u^2), w1 * 2 * su^2 - w2 * 2 * (su / (1 + lam))^2,
+    tolerance = 0.05
+  )
 })
 
-test_that("the TSL start uses the exponential inversion, not the half-normal one", {
+test_that(paste0(
+  "the TSL start uses the exponential inversion, not the ",
+  "half-normal one"
+), {
   skip_on_cran()
   ## The half-normal inversion over-attributes variance to u on skew-Laplace
   ## data, driving m2 - su^2(1-2/pi) negative and pinning sigma_v at zero --
   ## worth 215 log-likelihood points on one sample in four before this was
   ## changed. sigma_v must start strictly positive.
-  d <- data_gen_cs(N = 800, rand = 3, sig_u = 0.8, sig_v = 0.3, cons = 0.5,
-                   beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5, lam_tsl = 1.5)
-  sc <- sfa:::start_cs(y_pcs_tsl ~ x1 + x2, d, c("(Intercept)", "x1", "x2"),
-                       1, "TSL", 3, FALSE, 0, NULL)
+  d <- data_gen_cs(
+    N = 800, rand = 3, sig_u = 0.8, sig_v = 0.3, cons = 0.5,
+    beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5, lam_tsl = 1.5
+  )
+  sc <- sfa:::start_cs(
+    y_pcs_tsl ~ x1 + x2, d, c("(Intercept)", "x1", "x2"),
+    1, "TSL", 3, FALSE, 0, NULL
+  )
   expect_length(sc$start_v, 6)
   expect_gt(sc$start_v[1], 0)
   expect_gt(sc$start_v[2], 0)
@@ -138,9 +176,11 @@ test_that("the TSL density is the thesis's, and its moments are too", {
     (1 + lam) / (phi * (2 * lam + 1)) *
       (2 * exp(-u / phi) - exp(-(1 + lam) * u / phi))
   }
-  ## eq (3.8): E[X^k] = phi^k (1+lam) Gamma(k+1)/(2 lam+1) * {2 - (1+lam)^-(k+1)}
+  ## eq (3.8): E[X^k] = phi^k (1+lam) Gamma(k+1)/(2 lam+1) * {2 -
+  ## (1+lam)^-(k+1)}
   mom_thesis <- function(k, phi, lam) {
-    phi^k * (1 + lam) * gamma(k + 1) / (2 * lam + 1) * (2 - 1 / (1 + lam)^(k + 1))
+    phi^k * (1 + lam) * gamma(k + 1) / (2 * lam + 1) * (2 - 1 / (1 + lam)^(k +
+      1))
   }
   for (lam in c(0.1, 1 / sqrt(2), 1.5, 3)) {
     for (phi in c(0.7, 1, 1.6)) {
@@ -150,12 +190,18 @@ test_that("the TSL density is the thesis's, and its moments are too", {
       ## disagreement with the thesis, and loosening the assertion instead
       ## would weaken the check for no reason.
       expect_equal(stats::integrate(function(u) f_thesis(u, phi, lam),
-        0, Inf, rel.tol = 1e-12)$value, 1, tolerance = 1e-9)
+        0, Inf,
+        rel.tol = 1e-12
+      )$value, 1, tolerance = 1e-9)
       for (k in 1:3) {
         num <- stats::integrate(function(u) u^k * f_thesis(u, phi, lam),
-          0, Inf, rel.tol = 1e-12, subdivisions = 400L)$value
-        expect_equal(num, mom_thesis(k, phi, lam), tolerance = 1e-7,
-          info = paste("lambda", lam, "phi", phi, "k", k))
+          0, Inf,
+          rel.tol = 1e-12, subdivisions = 400L
+        )$value
+        expect_equal(num, mom_thesis(k, phi, lam),
+          tolerance = 1e-7,
+          info = paste("lambda", lam, "phi", phi, "k", k)
+        )
       }
     }
   }
