@@ -44,6 +44,25 @@
   as.numeric(match(lab, u))
 }
 
+## Models whose estimates depend on which period each row is. Without `time`
+## they count a unit's rows 1, 2, ..., which cannot be checked from the data:
+## unsorted rows, a gap, or a unit that enters late all give a wrong fit.
+.PERIOD_MODELS <- c("BC92", "K1990", "K1990modified", "CSS", "LS", "KSS")
+
+.warn_row_order_periods <- function(model_name) {
+  if (!(model_name %in% .PERIOD_MODELS)) {
+    return(invisible(FALSE))
+  }
+  warning("psfm(model_name = \"", model_name, "\"): no `time` was given, so ",
+    "each unit's rows were numbered 1, 2, ... in the order they appear. The ",
+    "estimates can be wrong if the rows are not in time order within units, ",
+    "or if units have gaps or start in different periods. Set `time` to the ",
+    "column of periods.",
+    call. = FALSE
+  )
+  invisible(TRUE)
+}
+
 ## Shared setup: the response, the regressors with any intercept removed, and
 ## a firm/period index. The intercept goes because both estimators absorb it
 ## into the firm effect, exactly as psfm()'s SSFE does.

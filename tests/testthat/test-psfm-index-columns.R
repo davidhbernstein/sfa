@@ -309,3 +309,52 @@ test_that("psfm(y ~ .) does not take the panel index columns as regressors", {
     "x1 + x2 | x1 | x2"
   ))
 })
+
+test_that("the models that need periods warn when `time` is left out", {
+  period_models <- c("BC92", "K1990", "K1990modified", "CSS", "LS", "KSS")
+  for (m in period_models) {
+    expect_warning(.warn_row_order_periods(m), "no `time` was given",
+      fixed = TRUE
+    )
+  }
+  for (m in setdiff(eval(formals(psfm)$model_name), period_models)) {
+    expect_no_warning(.warn_row_order_periods(m))
+  }
+})
+
+test_that("psfm() warns on row-order periods only when it uses them", {
+  row_order <- "no `time` was given"
+  expect_warning(
+    fit_idx(df_idx, individual = "name", model_name = "CSS"),
+    row_order,
+    fixed = TRUE
+  )
+  ## `time`, or a pdata.frame's own index, supplies the periods.
+  expect_no_warning(
+    fit_idx(df_idx, individual = "name", time = "year", model_name = "CSS"),
+    message = row_order
+  )
+  expect_no_warning(fit_idx(pd_idx, model_name = "CSS"), message = row_order)
+  ## PL80's inefficiency is time-invariant, so the period does not matter.
+  expect_no_warning(
+    fit_idx(df_idx, individual = "name", model_name = "PL80"),
+    message = row_order
+  )
+})
+
+test_that("row-order periods are wrong when units enter late", {
+  d <- df_idx[!(df_idx$name %in% unique(df_idx$name)[1:10] &
+    df_idx$year %in% sort(unique(df_idx$year))[1:2]), ]
+  t_row <- stats::ave(seq_len(nrow(d)), d$name, FUN = seq_along)
+  d$row <- t_row
+  fit <- function(time) {
+    f <- suppressWarnings(
+      fit_idx(d, individual = "name", time = time, model_name = "BC92")
+    )
+    coef(f)
+  }
+  by_row <- fit(NULL)
+  ## No `time` is the same fit as numbering the rows, and not the right one.
+  expect_equal(by_row, fit("row"))
+  expect_gt(max(abs(by_row - fit("year"))), 1e-3)
+})

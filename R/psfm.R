@@ -347,6 +347,7 @@ psfm <- function(formula,
   ## Accept an ordinary data.frame (or tibble/data.table) as well as a
   ## plm::pdata.frame.
   data <- .as_panel_data(data, individual, time)
+  if (is.null(time)) .warn_row_order_periods(model_name)
 
   ## `y ~ .` means the other columns, not the panel index: written out against
   ## the data as given, the unit and period columns entered the frontier as

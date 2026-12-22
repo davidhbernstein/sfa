@@ -62,7 +62,7 @@ test_that("PL80 and BC92 recover their true parameters", {
 
   b <- psfm(y_bc92 ~ x1 + x2,
     model_name = "BC92", data = d,
-    individual = "name"
+    individual = "name", time = "year"
   )
   expect_equal(unname(b$coefficients["x1"]), 0.5, tolerance = 0.05)
   ## The decay parameter is reported as "time" (frontier's naming); the
@@ -81,7 +81,7 @@ test_that("PL80 is the eta = 0 special case of BC92", {
   )
   b <- psfm(y_ssfe ~ x1 + x2,
     model_name = "BC92", data = d,
-    individual = "name"
+    individual = "name", time = "year"
   )
   expect_lt(abs(unname(b$coefficients["time"])), 0.05)
   expect_equal(unname(b$coefficients["x1"]), unname(p$coefficients["x1"]),
@@ -99,7 +99,10 @@ test_that("K1990 and K1990modified nest PL80's constant path", {
     individual = "name"
   )
   for (mn in c("K1990", "K1990modified")) {
-    k <- psfm(y_ssfe ~ x1 + x2, model_name = mn, data = d, individual = "name")
+    k <- psfm(y_ssfe ~ x1 + x2,
+      model_name = mn, data = d,
+      individual = "name", time = "year"
+    )
     expect_true(all(is.finite(k$coefficients)), info = mn)
     expect_gte(as.numeric(logLik(k)), as.numeric(logLik(p)) - 1e-4)
   }

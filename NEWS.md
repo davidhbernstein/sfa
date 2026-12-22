@@ -361,6 +361,12 @@ wrong result came without an error or a warning.
   `"K1990modified"`, `"CSS"`, `"LS"` and `"FD"`. Labels with no digits are
   refused.
 
+* **A missing `time` now warns** for `"BC92"`, `"K1990"`, `"K1990modified"`,
+  `"CSS"`, `"LS"` and `"KSS"`. Without it, periods are each unit's row
+  numbers, which can be silently wrong when rows are unsorted, a unit has a
+  gap or units start in different periods. Estimates are unchanged; a
+  `pdata.frame` supplies its own index and does not warn.
+
 * **`mundlak` averages the regressors as the frontier uses them** (`log(x1)`,
   factor dummies), over the rows the fit uses, and leaves out a mean collinear
   with the frontier. `psfm("SSRE", mundlak = )` fits an unbalanced panel.
