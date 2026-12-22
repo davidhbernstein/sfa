@@ -34,8 +34,10 @@ test_that("returns to scale order the scores as they must", {
   n <- 40
   X <- matrix(runif(n * 2, 1, 10), n, 2)
   Y <- matrix(runif(n, 1, 10), n, 1)
-  th <- lapply(c("vrs", "drs", "irs", "crs"),
-               function(r) sfa:::.dea_out(X, Y, r))
+  th <- lapply(
+    c("vrs", "drs", "irs", "crs"),
+    function(r) sfa:::.dea_out(X, Y, r)
+  )
   names(th) <- c("vrs", "drs", "irs", "crs")
 
   ## VRS is the tightest envelope and CRS the loosest, so VRS gives the

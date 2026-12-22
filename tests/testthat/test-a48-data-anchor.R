@@ -6,8 +6,10 @@
 ## and fitted()/residuals()/predict() answered from it without a word.
 
 .a48_data <- function(seed) {
-  data_gen_cs(N = 120, rand = seed, sig_u = 0.5, sig_v = 0.2, cons = 5,
-    beta1 = 1.5, beta2 = 2.0, a = 5, mu = 0.1)
+  data_gen_cs(
+    N = 120, rand = seed, sig_u = 0.5, sig_v = 0.2, cons = 5,
+    beta1 = 1.5, beta2 = 2.0, a = 5, mu = 0.1
+  )
 }
 
 ## Each call names `a48_d` itself, so the call the fit records is the one
@@ -43,7 +45,10 @@ for (m in names(.a48_fits)) {
     expect_null(e$fit$ols_residuals)
   })
 
-  test_that(paste(m, "refuses a same-shaped decoy instead of answering from it"), {
+  test_that(paste(m, paste0(
+    "refuses a same-shaped decoy instead of ",
+    "answering from it"
+  )), {
     skip_on_cran()
     e <- .a48_fit_in(m)
     decoy <- .a48_data(999)

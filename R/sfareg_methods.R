@@ -101,7 +101,10 @@ coef.sfareg <- function(object, ...) {
   paste0(toupper(substr(m, 1L, 1L)), substring(m, 2L))
 }
 
-vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "clustered"),
+vcov.sfareg <- function(object, type = c(
+                          "hessian", "bhhh", "sandwich",
+                          "clustered"
+                        ),
                         cluster = NULL, ...) {
   type <- match.arg(type)
   p <- length(object$coefficients)
@@ -119,8 +122,8 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
       )
     }
     ## A weighted fit's scores are w_i s_i, and the outer product that estimates
-    ## its information sum(w_i H_i) is sum(w_i s_i s_i'), not sum(w_i^2 s_i s_i').
-    ## With frequency weights the latter understated every standard error
+    ## its information sum(w_i H_i) is sum(w_i s_i s_i'), not sum(w_i^2 s_i
+    ## s_i'). With frequency weights the latter understated every standard error
     ## against the same data with the rows replicated.
     w <- object$weights
     .opg <- if (is.numeric(w) && length(w) == nrow(G)) {
@@ -128,14 +131,17 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
     } else {
       crossprod(G)
     }
-    V <- tryCatch(.solve_hessian(.opg, .units(object$objective, ncol(G))), error = function(e) NULL)
+    V <- tryCatch(.solve_hessian(.opg, .units(object$objective, ncol(G))),
+      error = function(e) NULL
+    )
     if (is.null(V)) {
       stop("vcov(type = \"bhhh\"): the outer product of gradients is singular.",
         .sfa_dead_parameters(object, G),
         call. = FALSE
       )
     }
-    return(.sfa_map_vcov(V, attr(G, "par_index"), attr(G, "par_scale"),
+    return(.sfa_map_vcov(
+      V, attr(G, "par_index"), attr(G, "par_scale"),
       p, nm, "vcov(type = \"bhhh\")"
     ))
   }
@@ -153,11 +159,17 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
     }
     ## BHHH needs no Hessian but still inverts crossprod(G), which these flat
     ## fits often kill too. notes/code_history/sfareg_methods.md.
-    bhhh_ok <- !is.null(tryCatch(.solve_hessian(crossprod(G), .units(object$objective, ncol(G))), error = function(e) NULL))
+    bhhh_ok <- !is.null(tryCatch(.solve_hessian(
+      crossprod(G),
+      .units(object$objective, ncol(G))
+    ), error = function(e) NULL))
     bhhh_hint <- if (bhhh_ok) {
       " type = \"bhhh\" needs no Hessian and is defined here."
     } else {
-      " type = \"bhhh\" needs no Hessian, but is also undefined here: the outer product of the scores is singular too."
+      paste0(
+        " type = \"bhhh\" needs no Hessian, but is also undefined ",
+        "here: the outer product of the scores is singular too."
+      )
     }
     H <- if (!is.null(object$opt)) object$opt$hessian else NULL
     if (is.null(H)) {
@@ -190,7 +202,13 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
           call. = FALSE
         )
       }
-      cl <- if (is.data.frame(cluster)) interaction(cluster, drop = TRUE) else cluster
+      cl <- if (is.data.frame(cluster)) {
+        interaction(cluster,
+          drop = TRUE
+        )
+      } else {
+        cluster
+      }
       cl <- as.factor(cl)
       if (length(cl) != n) {
         stop(what, ": `cluster` has length ", length(cl), " but the score ",
@@ -214,7 +232,8 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
       meat <- crossprod(Gc) * (M / (M - 1))
     }
     V <- Hi %*% meat %*% Hi
-    return(.sfa_map_vcov(V, attr(G, "par_index"), attr(G, "par_scale"),
+    return(.sfa_map_vcov(
+      V, attr(G, "par_index"), attr(G, "par_scale"),
       p, nm, what
     ))
   }
@@ -250,7 +269,10 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
       return(.sfa_mask_vcov(V, object, p, nm, "vcov()"))
     }
     warning("vcov(): this robust fit (robust = ", dQuote(object$robust, FALSE),
-      ") stores no sandwich covariance; returning a diagonal matrix built from ",
+      paste0(
+        ") stores no sandwich covariance; returning a diagonal matrix ",
+        "built from "
+      ),
       "the reported standard errors.",
       call. = FALSE
     )
@@ -268,9 +290,14 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
         .sfa_map_vcov(V, object$par_index, object$par_scale, p, nm, "vcov()"),
         error = function(e) NULL
       )
-      if (!is.null(V)) return(.sfa_mask_vcov(V, object, p, nm, "vcov()"))
+      if (!is.null(V)) {
+        return(.sfa_mask_vcov(V, object, p, nm, "vcov()"))
+      }
     }
-    warning("Hessian stored on this fit could not be inverted; falling back to a diagonal approximation built from the reported standard errors.", call. = FALSE)
+    warning("Hessian stored on this fit could not be inverted; falling back ",
+      "to a diagonal approximation built from the reported standard errors.",
+      call. = FALSE
+    )
   }
 
   if (!is.null(object$std.errors) && !all(is.na(object$std.errors))) {
@@ -279,7 +306,10 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
     return(.sfa_mask_vcov(V, object, p, nm, "vcov()"))
   }
 
-  warning("No Hessian or standard errors are available on this fit (was optHessian = FALSE?); returning a matrix of NAs.", call. = FALSE)
+  warning("No Hessian or standard errors are available on this fit (was ",
+    "optHessian = FALSE?); returning a matrix of NAs.",
+    call. = FALSE
+  )
   matrix(NA_real_, p, p, dimnames = list(nm, nm))
 }
 
@@ -312,13 +342,17 @@ vcov.sfareg <- function(object, type = c("hessian", "bhhh", "sandwich", "cluster
   est <- object$estimator
   mn <- object$model_name
   if (!is.null(est) && est %in% c("cols", "acols")) {
-    return(paste0("sfm(estimator = \"", est, "\") estimates by the method ",
-      "of moments, not maximum likelihood"))
+    return(paste0(
+      "sfm(estimator = \"", est, "\") estimates by the method ",
+      "of moments, not maximum likelihood"
+    ))
   }
   if (!is.null(mn) && mn %in% c("GTRE_SEQ1", "GTRE_SEQ2", "SSFE")) {
-    return(paste0("psfm(\"", mn, "\") is a ",
+    return(paste0(
+      "psfm(\"", mn, "\") is a ",
       if (mn == "SSFE") "fixed-effects (LSDV)" else "moment-based",
-      " estimator, not maximum likelihood"))
+      " estimator, not maximum likelihood"
+    ))
   }
   "this fit stores no optimizer output"
 }
@@ -342,7 +376,9 @@ logLik.sfareg <- function(object, ...) {
   }
   if (is.null(object$opt) || is.null(object$opt$value)) {
     warning("logLik(): ", .sfa_not_ml_reason(object), ", so logLik() is not ",
-      "defined for it.", call. = FALSE)
+      "defined for it.",
+      call. = FALSE
+    )
     ## Return a properly classed logLik carrying NA rather than a bare
     ## NA_real_.
     val <- NA_real_
@@ -353,11 +389,13 @@ logLik.sfareg <- function(object, ...) {
   }
   ## Nonlinear least squares minimises a sum of squares.
   if (identical(object$model_name, "TTNLS")) {
-    warning("logLik(): ttsfm(model_name = \"TTNLS\") is nonlinear least squares, ",
+    warning("logLik(): ttsfm(model_name = \"TTNLS\") is nonlinear least ",
+      "squares, ",
       "so it has no log-likelihood and logLik(), AIC() and BIC() are NA.",
       call. = FALSE
     )
-    return(structure(NA_real_, df = .sfa_npar(object), nobs = nobs.sfareg(object),
+    return(structure(NA_real_,
+      df = .sfa_npar(object), nobs = nobs.sfareg(object),
       class = "logLik"
     ))
   }
@@ -425,7 +463,14 @@ nobs.sfareg <- function(object, ...) {
 ## fixed parent.frame() depth cannot (gap A47).
 .sfa_data_envs <- function(object, frames = list()) {
   envs <- list()
-  fenv <- if (inherits(object$formula, "formula")) environment(object$formula) else NULL
+  fenv <- if (inherits(
+    object$formula,
+    "formula"
+  )) {
+    environment(object$formula)
+  } else {
+    NULL
+  }
   if (is.environment(fenv)) envs <- c(envs, list(fenv))
   envs <- c(envs, Filter(is.environment, frames))
   c(envs, list(globalenv()))
@@ -433,8 +478,10 @@ nobs.sfareg <- function(object, ...) {
 
 ## Arguments of the entry points that hold a formula whose variables must be
 ## complete for a row to be used.
-.SFA_ROW_ARGS <- c("uhet", "vhet", "muhet", "scaling", "shapehet", "hhet",
-  "ghet", "whet", "classhet", "endogenous", "instruments")
+.SFA_ROW_ARGS <- c(
+  "uhet", "vhet", "muhet", "scaling", "shapehet", "hhet",
+  "ghet", "whet", "classhet", "endogenous", "instruments"
+)
 
 ## The rows a fit actually used: complete cases across every pipe segment at
 ## once, response included, the rule data_proc2() applies (gap A44), and
@@ -449,7 +496,14 @@ nobs.sfareg <- function(object, ...) {
     error = function(e) character()
   )
   ## The determinant and instrument formulas given as arguments drop rows too.
-  env <- if (inherits(object$formula, "formula")) environment(object$formula) else NULL
+  env <- if (inherits(
+    object$formula,
+    "formula"
+  )) {
+    environment(object$formula)
+  } else {
+    NULL
+  }
   if (!is.environment(env)) env <- globalenv()
   for (a in .SFA_ROW_ARGS) {
     e <- if (is.call(object$call)) object$call[[a]] else NULL
@@ -501,9 +555,13 @@ nobs.sfareg <- function(object, ...) {
         f1 <- stats::formula(Formula::Formula(object$formula), lhs = 1, rhs = 1)
         ## On the rows the fit used: lm() would keep a row dropped only for a
         ## missing variance determinant, and the lengths would disagree.
-        as.numeric(stats::resid(stats::lm(f1, data = .sfa_complete_rows(object, dat))))
+        as.numeric(stats::resid(stats::lm(f1, data = .sfa_complete_rows(
+          object,
+          dat
+        ))))
       },
-      error = function(e) NULL, warning = function(w) NULL
+      error = function(e) NULL,
+      warning = function(w) NULL
     )
     if (!is.null(own)) {
       if (length(own) != length(orr)) {
@@ -518,7 +576,8 @@ nobs.sfareg <- function(object, ...) {
   ## Tier 2: a count of rows USED, taken only from fields the fit stored
   ## outright.
   n_used <- NA_integer_
-  if (!is.null(object$nobs) && length(object$nobs) == 1L && is.finite(object$nobs)) {
+  if (!is.null(object$nobs) && length(object$nobs) == 1L &&
+    is.finite(object$nobs)) {
     n_used <- as.integer(object$nobs)
   }
   if (is.na(n_used)) {
@@ -575,7 +634,8 @@ nobs.sfareg <- function(object, ...) {
   }
   dcall <- object$call$data
   if (is.null(dcall)) {
-    stop("Cannot recover the data used to fit this model. Pass `newdata` explicitly.",
+    stop("Cannot recover the data used to fit this model. Pass `newdata` ",
+      "explicitly.",
       call. = FALSE
     )
   }
@@ -592,7 +652,8 @@ nobs.sfareg <- function(object, ...) {
   }
   stop("Cannot recover the data used to fit this model: `", deparse(dcall),
     "` could not be found, or what was found is not the data this model was ",
-    "fitted to (strongest available check: ", checked, "). Pass `newdata` explicitly.",
+    "fitted to (strongest available check: ", checked, "). Pass `newdata` ",
+    "explicitly.",
     call. = FALSE
   )
 }
@@ -603,7 +664,8 @@ nobs.sfareg <- function(object, ...) {
   ## one frontier, which coef() reports unsuffixed.
   if (is.character(object$model_name) && startsWith(object$model_name, "LCM") &&
     !identical(object$model_name, "LCM_CN")) {
-    stop("A latent class fit has one frontier per class, so there is no single ",
+    stop("A latent class fit has one frontier per class, so there is no ",
+      "single ",
       "frontier to predict from. Use efficiency(), which weights the classes ",
       "by their posterior probabilities.",
       call. = FALSE
@@ -611,7 +673,10 @@ nobs.sfareg <- function(object, ...) {
   }
   if (identical(object$model_name, "KTS")) {
     stop("A KTS fit (selsfm(model_name = \"kts\")) has two frontiers, one per ",
-      "technology, so there is no single frontier to predict from. coef() holds ",
+      paste0(
+        "technology, so there is no single frontier to predict from. ",
+        "coef() holds "
+      ),
       "both, as the t0. and t1. rows; efficiency() gives the scores.",
       call. = FALSE
     )
@@ -639,7 +704,8 @@ nobs.sfareg <- function(object, ...) {
       {
         d0 <- .sfa_complete_rows(object, .sfa_data(object))
         stats::model.frame(stats::delete.response(stats::terms(f1, data = d0)),
-          data = d0)
+          data = d0
+        )
       },
       error = function(e) NULL
     )
@@ -647,7 +713,8 @@ nobs.sfareg <- function(object, ...) {
       mm <- stats::model.matrix(tt, data = dat)
     } else {
       tr <- stats::terms(ref)
-      mf <- stats::model.frame(tr, data = dat, xlev = stats::.getXlevels(tr, ref),
+      mf <- stats::model.frame(tr,
+        data = dat, xlev = stats::.getXlevels(tr, ref),
         na.action = stats::na.pass
       )
       mm <- stats::model.matrix(tr, mf)
@@ -662,11 +729,15 @@ nobs.sfareg <- function(object, ...) {
       call. = FALSE
     )
   }
-  list(xb = as.numeric(mm[, nm, drop = FALSE] %*% cf[ix]), data = dat, formula = f1)
+  list(
+    xb = as.numeric(mm[, nm, drop = FALSE] %*% cf[ix]), data = dat,
+    formula = f1
+  )
 }
 
 predict.sfareg <- function(object, newdata = NULL,
-                           type = c("frontier", "response", "efficiency"), ...) {
+                           type = c("frontier", "response", "efficiency"),
+                           ...) {
   type <- match.arg(type)
   if (identical(type, "efficiency")) {
     ## With newdata, the residual comes from newdata's own response and the
@@ -682,7 +753,8 @@ predict.sfareg <- function(object, newdata = NULL,
     if (is.null(te)) te <- object$Efficiency
     if (is.null(te)) te <- object$U
     if (is.null(te)) {
-      stop("This model (", object$model_name, ") does not return an efficiency ",
+      stop("This model (", object$model_name, ") does not return an ",
+        "efficiency ",
         "prediction; see ?sfm for which models do.",
         call. = FALSE
       )
@@ -698,7 +770,9 @@ predict.sfareg <- function(object, newdata = NULL,
   ## efficiency(type = "jlms") reports. -log(exp_u_hat) is not E[u | e] (A68,
   ## A88), so a fit that stores only the Battese-Coelli score is refused.
   if (!is.null(newdata)) {
-    stop("type = \"response\" is only available for the estimation sample.", call. = FALSE)
+    stop("type = \"response\" is only available for the estimation sample.",
+      call. = FALSE
+    )
   }
   u <- .eff_jlms_u(object)
   if (is.null(u)) {
@@ -710,7 +784,11 @@ predict.sfareg <- function(object, newdata = NULL,
     )
   }
   cost <- .is_cost_fit(object)
-  if (is.na(cost)) stop(.cost_fit_unknown("predict(type = \"response\")"), call. = FALSE)
+  if (is.na(cost)) {
+    stop(.cost_fit_unknown("predict(type = \"response\")"),
+      call. = FALSE
+    )
+  }
   z$xb - (if (cost) -1 else 1) * as.numeric(u)
 }
 
@@ -730,8 +808,12 @@ predict.sfareg <- function(object, newdata = NULL,
     return(FALSE)
   }
   if (!is.logical(v)) {
-    env <- tryCatch(environment(stats::formula(object$formula)), error = function(e) NULL)
-    v <- tryCatch(eval(v, if (is.null(env)) globalenv() else env), error = function(e) NA)
+    env <- tryCatch(environment(stats::formula(object$formula)),
+      error = function(e) NULL
+    )
+    v <- tryCatch(eval(v, if (is.null(env)) globalenv() else env),
+      error = function(e) NA
+    )
   }
   if (length(v) != 1L || !is.logical(v) || is.na(v)) {
     return(NA)
@@ -740,9 +822,11 @@ predict.sfareg <- function(object, newdata = NULL,
 }
 
 .cost_fit_unknown <- function(what) {
-  paste0(what, ": cannot tell whether this fit is a production or a cost ",
+  paste0(
+    what, ": cannot tell whether this fit is a production or a cost ",
     "frontier, because its call gives `inefdec` as a name that no longer ",
-    "evaluates. Refit with inefdec = TRUE or FALSE written out.")
+    "evaluates. Refit with inefdec = TRUE or FALSE written out."
+  )
 }
 
 fitted.sfareg <- function(object, ...) .sfa_xb(object)$xb
@@ -750,9 +834,12 @@ fitted.sfareg <- function(object, ...) .sfa_xb(object)$xb
 residuals.sfareg <- function(object, ...) {
   z <- .sfa_xb(object)
   yv <- .response_name(z$formula)
-  y <- tryCatch(.add_response_column(z$formula, z$data, yv)[[yv]], error = function(e) NULL)
+  y <- tryCatch(.add_response_column(z$formula, z$data, yv)[[yv]],
+    error = function(e) NULL
+  )
   if (is.null(y)) {
-    stop("Response '", yv, "' not found in the fit's data; cannot form residuals.",
+    stop("Response '", yv, "' not found in the fit's data; cannot form ",
+      "residuals.",
       call. = FALSE
     )
   }

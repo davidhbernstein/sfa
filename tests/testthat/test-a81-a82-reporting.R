@@ -11,7 +11,10 @@
 
 zero_hess_fit <- function(p = 4L) {
   nm <- c("(Intercept)", paste0("x", seq_len(p - 1L)))
-  out <- cbind(par = rep(0.5, p), st_err = rep(NA_real_, p), `t-val` = rep(NA_real_, p))
+  out <- cbind(
+    par = rep(0.5, p), st_err = rep(NA_real_, p),
+    `t-val` = rep(NA_real_, p)
+  )
   rownames(out) <- nm
   z <- list(
     model_name = "NHN", out = out,
@@ -28,19 +31,34 @@ test_that("the Hessian-spectrum panel draws on an all-zero Hessian", {
   f <- zero_hess_fit()
   pf <- tempfile(fileext = ".pdf")
   grDevices::pdf(pf)
-  on.exit({ grDevices::dev.off(); unlink(pf) }, add = TRUE)
+  on.exit(
+    {
+      grDevices::dev.off()
+      unlink(pf)
+    },
+    add = TRUE
+  )
   ## The assertion is that it DRAWS. Before the fix this raised from plot().
   expect_error(plot(f, which = 1L), NA)
 })
 
-test_that("a spectrum with some positive eigenvalues still uses the log panel", {
+test_that(paste0(
+  "a spectrum with some positive eigenvalues still uses the ",
+  "log panel"
+), {
   f <- zero_hess_fit()
   h <- f$opt$hessian
-  diag(h) <- c(1, 2, 0, 0)          # two positive, two not
+  diag(h) <- c(1, 2, 0, 0) # two positive, two not
   f$opt$hessian <- h
   pf <- tempfile(fileext = ".pdf")
   grDevices::pdf(pf)
-  on.exit({ grDevices::dev.off(); unlink(pf) }, add = TRUE)
+  on.exit(
+    {
+      grDevices::dev.off()
+      unlink(pf)
+    },
+    add = TRUE
+  )
   expect_error(plot(f, which = 1L), NA)
 })
 
@@ -59,14 +77,19 @@ fake_sfma <- function(fitted, requested) {
     ## print.sfma() reads criterion$full_model and u_by_model, so the fixture
     ## has to carry the shape the real object has.
     criterion = list(full_model = fitted[1], value = 200),
-    u_by_model = matrix(0.3, nrow = 5, ncol = length(fitted),
-                        dimnames = list(NULL, fitted))
+    u_by_model = matrix(0.3,
+      nrow = 5, ncol = length(fitted),
+      dimnames = list(NULL, fitted)
+    )
   )
   class(z) <- "sfma"
   z
 }
 
-test_that("print.sfma reports the requested count, not the surviving one twice", {
+test_that(paste0(
+  "print.sfma reports the requested count, not the surviving ",
+  "one twice"
+), {
   z <- fake_sfma(c("NHN", "NE"), c("NHN", "NE", "NTN"))
   out <- capture.output(print(z))
   expect_true(any(grepl("2 of 3 fitted", out, fixed = TRUE)))
@@ -82,7 +105,10 @@ test_that("print.sfma says nothing about drops when nothing was dropped", {
   expect_false(any(grepl("dropped", out)))
 })
 
-test_that("an sfma object from before the fix does not get an invented denominator", {
+test_that(paste0(
+  "an sfma object from before the fix does not get an ",
+  "invented denominator"
+), {
   z <- fake_sfma(c("NHN", "NE"), c("NHN", "NE", "NTN"))
   z$models_requested <- NULL
   out <- capture.output(print(z))

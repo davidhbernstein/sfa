@@ -16,55 +16,77 @@ hscore_select <- function(object,
 
   score_at <- function(cc, warm) {
     fits <- list(refit(cc, warm))
-    if (isTRUE(multistart) && !identical(warm, ref_start))
+    if (isTRUE(multistart) && !identical(warm, ref_start)) {
       fits[[2]] <- refit(cc, ref_start)
+    }
     ok <- vapply(fits, function(f) isTRUE(f$ok), logical(1))
-    if (!any(ok)) return(list(fit = NULL, hs = NA_real_))
+    if (!any(ok)) {
+      return(list(fit = NULL, hs = NA_real_))
+    }
     fits <- fits[ok]
     best <- fits[[which.max(vapply(fits, function(f) f$objective, numeric(1)))]]
-    list(fit = best,
-         hs = hscore(best$residuals, best$sigma_v, best$sigma_u, cc))
+    list(
+      fit = best,
+      hs = hscore(best$residuals, best$sigma_v, best$sigma_u, cc)
+    )
   }
 
   grid <- seq(range[1], range[2], by = coarse)
-  path <- data.frame(c = grid, hscore = NA_real_, stage = "coarse",
-                     stringsAsFactors = FALSE)
+  path <- data.frame(
+    c = grid, hscore = NA_real_, stage = "coarse",
+    stringsAsFactors = FALSE
+  )
   warm <- ref_start
   best <- list(c = NA_real_, hs = Inf, fit = NULL)
   for (i in seq_along(grid)) {
     r <- score_at(grid[i], warm)
     path$hscore[i] <- r$hs
     if (!is.null(r$fit)) warm <- r$fit$fit
-    if (is.finite(r$hs) && r$hs < best$hs)
+    if (is.finite(r$hs) && r$hs < best$hs) {
       best <- list(c = grid[i], hs = r$hs, fit = r$fit)
-    if (verbose) message(sprintf("  c = %.3f   H = %s", grid[i],
-                                 format(r$hs, digits = 6)))
+    }
+    if (verbose) {
+      message(sprintf(
+        "  c = %.3f   H = %s", grid[i],
+        format(r$hs, digits = 6)
+      ))
+    }
   }
-  if (!is.finite(best$hs))
+  if (!is.finite(best$hs)) {
     stop("The H-score was not finite at any candidate. ",
-         "Check the fitted scale parameters.", call. = FALSE)
+      "Check the fitted scale parameters.",
+      call. = FALSE
+    )
+  }
 
   lo <- max(range[1], best$c - half_width)
   hi <- min(range[2], best$c + half_width)
   fgrid <- setdiff(round(seq(lo, hi, by = fine), 10), round(grid, 10))
   if (length(fgrid)) {
-    fpath <- data.frame(c = fgrid, hscore = NA_real_, stage = "fine",
-                        stringsAsFactors = FALSE)
+    fpath <- data.frame(
+      c = fgrid, hscore = NA_real_, stage = "fine",
+      stringsAsFactors = FALSE
+    )
     for (i in seq_along(fgrid)) {
       r <- score_at(fgrid[i], best$fit$fit)
       fpath$hscore[i] <- r$hs
-      if (is.finite(r$hs) && r$hs < best$hs)
+      if (is.finite(r$hs) && r$hs < best$hs) {
         best <- list(c = fgrid[i], hs = r$hs, fit = r$fit)
+      }
     }
     path <- rbind(path, fpath)
   }
   path <- path[order(path$c), ]
   rownames(path) <- NULL
 
-  out <- list(c = best$c, hscore = best$hs, path = path, fit = best$fit$fit,
-              method = method, range = range,
-              n_finite = c(finite = sum(is.finite(path$hscore)),
-                           tried = nrow(path)))
+  out <- list(
+    c = best$c, hscore = best$hs, path = path, fit = best$fit$fit,
+    method = method, range = range,
+    n_finite = c(
+      finite = sum(is.finite(path$hscore)),
+      tried = nrow(path)
+    )
+  )
   class(out) <- "sfa_hscore"
   out
 }
@@ -76,10 +98,14 @@ print.sfa_hscore <- function(x, ...) {
   cat("  criterion : ", toupper(x$method), "\n", sep = "")
   cat("  search    : [", x$range[1], ", ", x$range[2], "]\n", sep = "")
   cat("  scorable  : ", x$n_finite[["finite"]], " of ",
-      x$n_finite[["tried"]], " candidates\n", sep = "")
+    x$n_finite[["tried"]], " candidates\n",
+    sep = ""
+  )
   cat("  selected c: ", format(x$c, digits = 4),
-      if (isTRUE(all.equal(x$c, 0))) "   (maximum likelihood endpoint)" else "",
-      "\n", sep = "")
+    if (isTRUE(all.equal(x$c, 0))) "   (maximum likelihood endpoint)" else "",
+    "\n",
+    sep = ""
+  )
   cat("  H(c)      : ", format(x$hscore, digits = 6), "\n", sep = "")
   invisible(x)
 }
@@ -91,7 +117,12 @@ calibrate_c <- function(sigma_v, sigma_u,
   if (!is.finite(sigma_v) || sigma_v <= 0) stop("sigma_v must be positive.")
   if (!is.finite(sigma_u) || sigma_u <= 0) stop("sigma_u must be positive.")
   ms <- if (method == "all") c("mlqe", "psi", "mdpd") else method
-  res <- lapply(ms, function(m) .calibrate_one(m, sigma_v, sigma_u, target, k, range))
+  res <- lapply(ms, function(m) {
+    .calibrate_one(
+      m, sigma_v, sigma_u, target, k,
+      range
+    )
+  })
   out <- stats::setNames(vapply(res, as.numeric, numeric(1)), ms)
   attr(out, "roots") <- stats::setNames(lapply(res, attr, "roots"), ms)
   out
@@ -99,7 +130,8 @@ calibrate_c <- function(sigma_v, sigma_u,
 
 ## Per-observation data term in (shift, log sigma_v, log sigma_u).
 .per_obs_term <- function(method, e_base, b, log_sv, log_su, c) {
-  sigma_v <- exp(log_sv); sigma_u <- exp(log_su)
+  sigma_v <- exp(log_sv)
+  sigma_u <- exp(log_su)
   e <- e_base - b
   ## In logs, for the same reason as .robust_objective_vec() (gap A39).
   fc <- exp(c * .dens_nhn(e, sigma_v, sigma_u, log = TRUE))
@@ -112,14 +144,17 @@ calibrate_c <- function(sigma_v, sigma_u,
 
 .score_grad <- function(method, e_base, log_sv, log_su, c, h = 1e-4) {
   f <- function(b, lv, lu) .per_obs_term(method, e_base, b, lv, lu, c)
-  c((f( h, log_sv, log_su) - f(-h, log_sv, log_su)) / (2 * h),
+  c(
+    (f(h, log_sv, log_su) - f(-h, log_sv, log_su)) / (2 * h),
     (f(0, log_sv + h, log_su) - f(0, log_sv - h, log_su)) / (2 * h),
-    (f(0, log_sv, log_su + h) - f(0, log_sv, log_su - h)) / (2 * h))
+    (f(0, log_sv, log_su + h) - f(0, log_sv, log_su - h)) / (2 * h)
+  )
 }
 
 .weight_ratio <- function(method, sigma_v, sigma_u, c, k) {
   sigma <- sqrt(sigma_v^2 + sigma_u^2)
-  lv <- log(sigma_v); lu <- log(sigma_u)
+  lv <- log(sigma_v)
+  lu <- log(sigma_u)
   g0 <- .score_grad(method, 0, lv, lu, c)
   gk <- .score_grad(method, k * sigma, lv, lu, c)
   sqrt(sum(gk^2)) / sqrt(sum(g0^2))
@@ -136,14 +171,20 @@ calibrate_c <- function(sigma_v, sigma_u,
   if (!length(cuts)) {
     ## No crossing anywhere in range: report the closest approach, and say so.
     if (!any(fin)) {
-      stop("calibrate_c(): the influence ratio could not be evaluated anywhere ",
-        "in [", range[1], ", ", range[2], "].", call. = FALSE)
+      stop("calibrate_c(): the influence ratio could not be evaluated ",
+        "anywhere ",
+        "in [", range[1], ", ", range[2], "].",
+        call. = FALSE
+      )
     }
     best <- g[fin][which.min(abs(v[fin]))]
     warning("calibrate_c(): the influence ratio never reaches the target of ",
       target, " in [", range[1], ", ", range[2], "]; returning the closest ",
-      "approach (ratio ", format(v[fin][which.min(abs(v[fin]))] + target, digits = 4), ").",
-      call. = FALSE)
+      "approach (ratio ", format(v[fin][which.min(abs(v[fin]))] + target,
+        digits = 4
+      ), ").",
+      call. = FALSE
+    )
     return(structure(best, roots = numeric(0)))
   }
   roots <- vapply(cuts, function(i) {

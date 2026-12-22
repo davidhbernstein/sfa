@@ -139,6 +139,12 @@ wrong result came without an error or a warning.
 
 * **`moment_range()` used sign-flipped residuals for cost frontiers.**
 
+* **`psfm("TFE_WMLE")` evaluates its likelihood accurately when lambda is
+  large relative to sqrt(T).** Its rank-one normal CDF used a fixed 64-node
+  Gauss-Hermite rule, which lost up to 0.17 log-likelihood per firm there. It
+  now uses adaptive Gauss-Legendre panels. Ordinary fits move by about 1e-6,
+  and fits take about three times as long.
+
 * **`vcov()` on a `selsfm("kts")` fit** returned the scales' variances on the
   log scale.
 
@@ -151,6 +157,19 @@ wrong result came without an error or a warning.
   factor's, are switched as a group against the reference level. The new
   `discrete` argument controls this; `discrete = NULL` restores the
   all-derivative output.
+
+* **`psfm("GTRE_FML")` no longer overstates the likelihood when `sigma_v` is
+  small** (#213). Its fixed 64-node rule did, and could stop a fit at a false
+  `sigma_v = 0` boundary. The rule is kept wherever a 48-node check agrees
+  with it, so ordinary fits are unchanged or move by less than 1e-6.
+
+* **Efficiency and inefficiency scores are accurate far in the left tail.**
+  `efficiency()`/`exp_u_hat` and `u_hat` lost precision when a residual lay
+  far above the frontier relative to `sigma*` (z = mu*/sigma* below -40), as
+  for a new observation when `sigma_v` is near zero: the efficiency score was
+  off by up to 3%, and `u_hat` could come back as 0 or as 6e18. Below
+  z = -40 both now use the Mills-ratio series. Scores above that point are
+  unchanged.
 
 ### Panel efficiency scores
 
@@ -415,6 +434,12 @@ wrong result came without an error or a warning.
   Without `vhet` nothing moves. `"TTNLS"` and the other `psfm()` models refuse
   it. With `vhet` the noise rows are coefficients named `Zv.`, and the fitted
   scale is `$sigma_v`.
+
+* **`psfm("TRE")` and `psfm("TRE_Z")` accept `vhet`** under the default
+  `integration = "quadrature"`, and the efficiency scores use each
+  observation's own sigma_v. TRE's layout becomes `(sigu, Zv.*, sigr,
+  frontier)`; in TRE_Z the `Zv.` block takes the `sigv` slot. Refused under
+  `integration = "simulate"` and by `psfm_bootstrap()`.
 
 ### Formula syntax: pipes or named arguments
 
@@ -805,7 +830,9 @@ wrong result came without an error or a warning.
 * `sfa_diagnostics()` no longer moves with the units of the data: the relative
   gradient's floor is each parameter's unit, and the condition number and
   flattest direction come from the unit-diagonal Hessian (the raw number is
-  `hessian$condition_raw`). Estimates are unchanged.
+  `hessian$condition_raw`), and the condition flag fires above 1e4 rather than
+  1e8 on that scale: ordinary fits read about 5 to 2,500, a regressor 0.995
+  correlated with another about 2e4. Estimates are unchanged.
 
 * `ttsfm()` no longer warns about L-BFGS-B code 51 or 52 when the returned
   point is stationary; that code varied across platforms at the same optimum.
@@ -852,6 +879,8 @@ wrong result came without an error or a warning.
   - `?psfm`: `"FD"`'s `u_hat` is E[u_it | e_i]; which models use
     `halton_num`; and `rand.gtre` changes the simulated likelihood, so it is
     not a multistart.
+  - `?psfm`: `"SSCRE"`'s `u_hat` and `exp_u_hat` are net of the part of each
+    firm effect the Mundlak means explain.
   - `vignette("intro_to_psfm")` computes its numbers from the fit, and points
     to `vcov(fit, type = "clustered")` for clustered errors.
   - `optHessian = FALSE` also skips the final `optim()` stage.

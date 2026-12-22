@@ -10,7 +10,8 @@
   x2 <- stats::runif(n, 1, 3)
   v <- stats::rnorm(n, 0, 0.3)
   u <- abs(stats::rnorm(n, 0, 0.6))
-  data.frame(x1 = x1, x2 = x2,
+  data.frame(
+    x1 = x1, x2 = x2,
     y_prod = 4 + 1.5 * x1 + 0.8 * x2 + v - u,
     y_cost = 4 + 1.5 * x1 + 0.8 * x2 + v + u
   )
@@ -79,5 +80,8 @@ test_that("a fit carrying no orientation still errors instead of guessing", {
   f$call$inefdec <- as.name("no_such_variable_anywhere")
   expect_true(is.na(.is_cost_fit(f)))
   expect_error(.sfa_inefdec(f), "cannot tell whether")
-  expect_error(efficiency(f, logDepVar = FALSE, newdata = d), "cannot tell whether")
+  expect_error(efficiency(f, logDepVar = FALSE, newdata = d), paste0(
+    "cannot ",
+    "tell whether"
+  ))
 })

@@ -1,8 +1,8 @@
 ## Gap M4. marginal_effects() covered the families whose E[u] is proportional to
 ## the scale, where the effect is half * delta * E[u]. The truncated normal is
 ## not one: mu enters separately, so the derivative is genuinely two-term. These
-## tests check the ALGEBRA against numerical differentiation of the closed forms,
-## which is where a hand-derived chain rule actually goes wrong.
+## tests check the ALGEBRA against numerical differentiation of the closed
+## forms, which is where a hand-derived chain rule actually goes wrong.
 
 ## The closed forms, written out independently of the package's helpers.
 E_tn <- function(mu, sig) {
@@ -16,7 +16,10 @@ V_tn <- function(mu, sig) {
 }
 
 test_that("dE/dmu and dE/dsigma match numerical differentiation", {
-  grid <- expand.grid(mu = c(-1.5, -0.4, 0, 0.3, 1.2, 3), sig = c(0.2, 0.7, 1, 2.5))
+  grid <- expand.grid(mu = c(-1.5, -0.4, 0, 0.3, 1.2, 3), sig = c(
+    0.2, 0.7, 1,
+    2.5
+  ))
   for (i in seq_len(nrow(grid))) {
     mu <- grid$mu[i]
     sig <- grid$sig[i]
@@ -35,7 +38,10 @@ test_that("dE/dmu and dE/dsigma match numerical differentiation", {
   }
 })
 
-test_that("g'(a), the Var factor's derivative, matches numerical differentiation", {
+test_that(paste0(
+  "g'(a), the Var factor's derivative, matches numerical ",
+  "differentiation"
+), {
   for (a in c(-1.5, -0.4, 0, 0.3, 1.2, 3)) {
     lam <- .sfa_lambda_ratio(a)
     gp_analytic <- lam * (lam + a) * (2 * lam + a) - lam
@@ -48,7 +54,10 @@ test_that("g'(a), the Var factor's derivative, matches numerical differentiation
   }
 })
 
-test_that(".sfa_lambda_ratio() is the inverse Mills ratio, and survives the left tail", {
+test_that(paste0(
+  ".sfa_lambda_ratio() is the inverse Mills ratio, and ",
+  "survives the left tail"
+), {
   for (a in c(-6, -3, -1, 0, 1, 4)) {
     expect_lt(abs(.sfa_lambda_ratio(a) - dnorm(a) / pnorm(a)), 1e-10)
   }
@@ -67,12 +76,17 @@ test_that(".sfa_me_delta_by_name() matches by name and zero-fills the absent", {
   expect_equal(unname(.sfa_me_delta_by_name(list(), c("z1"))), 0)
 })
 
-test_that("a truncated-normal het fit reports both terms, matching a hand chain rule", {
+test_that(paste0(
+  "a truncated-normal het fit reports both terms, matching a ",
+  "hand chain rule"
+), {
   skip_on_cran()
   set.seed(404)
   n <- 250
-  d <- data_gen_cs(N = n, rand = 404, sig_u = 1, sig_v = 0.3, cons = 0.5,
-                   beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5)
+  d <- data_gen_cs(
+    N = n, rand = 404, sig_u = 1, sig_v = 0.3, cons = 0.5,
+    beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5
+  )
   d$z <- runif(n, -1, 1)
   f <- sfm(y_pcs ~ x1 + x2, model_name = "NTN", data = d, uhet = ~z, muhet = ~z)
   me <- marginal_effects(f)
@@ -86,19 +100,25 @@ test_that("a truncated-normal het fit reports both terms, matching a hand chain 
   ms <- f$mu_spec
   half <- if (identical(zs$link, "sd")) 1 else 0.5
   sig_of <- function(zv, row) {
-    Zr <- zs$Z[row, , drop = FALSE]; Zr[, "z"] <- zv
+    Zr <- zs$Z[row, , drop = FALSE]
+    Zr[, "z"] <- zv
     eta <- as.numeric(Zr %*% zs$delta)
     if (identical(zs$link, "sd")) exp(eta) else sqrt(exp(eta))
   }
   mu_of <- function(zv, row) {
-    Zr <- ms$Z[row, , drop = FALSE]; Zr[, "z"] <- zv
+    Zr <- ms$Z[row, , drop = FALSE]
+    Zr[, "z"] <- zv
     as.numeric(Zr %*% ms$delta)
   }
   for (row in c(1L, 50L, 200L)) {
-    num <- numDeriv::grad(function(zv) E_tn(mu_of(zv, row), sig_of(zv, row)),
-                          zs$Z[row, "z"])
-    expect_lt(abs(me[[grep("^dE_u[.]dz$", names(me))]][row] - num),
-              1e-5 * max(1, abs(num)))
+    num <- numDeriv::grad(
+      function(zv) E_tn(mu_of(zv, row), sig_of(zv, row)),
+      zs$Z[row, "z"]
+    )
+    expect_lt(
+      abs(me[[grep("^dE_u[.]dz$", names(me))]][row] - num),
+      1e-5 * max(1, abs(num))
+    )
   }
 })
 
@@ -109,39 +129,45 @@ test_that("a covariate in the mu design only is reported, not dropped", {
   ## muhet alone the call stopped claiming every column was constant.
   set.seed(405)
   n <- 250
-  d <- data_gen_cs(N = n, rand = 405, sig_u = 1, sig_v = 0.3, cons = 0.5,
-                   beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5)
+  d <- data_gen_cs(
+    N = n, rand = 405, sig_u = 1, sig_v = 0.3, cons = 0.5,
+    beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.5
+  )
   d$z1 <- runif(n, -1, 1)
   d$z2 <- runif(n, -1, 1)
 
-  f <- sfm(y_pcs ~ x1 + x2, model_name = "NTN", data = d,
-           uhet = ~z1, muhet = ~z2)
+  f <- sfm(y_pcs ~ x1 + x2,
+    model_name = "NTN", data = d,
+    uhet = ~z1, muhet = ~z2
+  )
   me <- marginal_effects(f)
   expect_true(all(c("dE_u.dz1", "dE_u.dz2", "dVar_u.dz1", "dVar_u.dz2") %in%
-                    names(me)))
+    names(me)))
 
   ## Independent check: numerical derivatives of the closed-form moments,
   ## moving one covariate in its own design.
   zs <- f$z_spec
   ms <- f$mu_spec
   sig_of <- function(z1, row) {
-    Zr <- zs$Z[row, , drop = FALSE]; Zr[, "z1"] <- z1
+    Zr <- zs$Z[row, , drop = FALSE]
+    Zr[, "z1"] <- z1
     eta <- as.numeric(Zr %*% zs$delta)
     if (identical(zs$link, "sd")) exp(eta) else sqrt(exp(eta))
   }
   mu_of <- function(z2, row) {
-    Zr <- ms$Z[row, , drop = FALSE]; Zr[, "z2"] <- z2
+    Zr <- ms$Z[row, , drop = FALSE]
+    Zr[, "z2"] <- z2
     as.numeric(Zr %*% ms$delta)
   }
   for (row in c(1L, 50L, 200L)) {
     s0 <- sig_of(zs$Z[row, "z1"], row)
     m0 <- mu_of(ms$Z[row, "z2"], row)
-    nE1 <- numDeriv::grad(function(v) E_tn(m0, sig_of(v, row)), zs$Z[row, "z1"])
-    nE2 <- numDeriv::grad(function(v) E_tn(mu_of(v, row), s0), ms$Z[row, "z2"])
-    nV2 <- numDeriv::grad(function(v) V_tn(mu_of(v, row), s0), ms$Z[row, "z2"])
-    expect_lt(abs(me$dE_u.dz1[row] - nE1), 1e-5 * max(1, abs(nE1)))
-    expect_lt(abs(me$dE_u.dz2[row] - nE2), 1e-5 * max(1, abs(nE2)))
-    expect_lt(abs(me$dVar_u.dz2[row] - nV2), 1e-5 * max(1, abs(nV2)))
+    ne1 <- numDeriv::grad(function(v) E_tn(m0, sig_of(v, row)), zs$Z[row, "z1"])
+    ne2 <- numDeriv::grad(function(v) E_tn(mu_of(v, row), s0), ms$Z[row, "z2"])
+    nv2 <- numDeriv::grad(function(v) V_tn(mu_of(v, row), s0), ms$Z[row, "z2"])
+    expect_lt(abs(me$dE_u.dz1[row] - ne1), 1e-5 * max(1, abs(ne1)))
+    expect_lt(abs(me$dE_u.dz2[row] - ne2), 1e-5 * max(1, abs(ne2)))
+    expect_lt(abs(me$dVar_u.dz2[row] - nv2), 1e-5 * max(1, abs(nv2)))
   }
 
   ## mu-only heterogeneity: sigma_u is constant, the effect runs through mu.

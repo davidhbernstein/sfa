@@ -4,14 +4,19 @@
 .u_mode <- function(mu_star) pmax(mu_star, 0)
 
 ## NNAK posterior: u^(2m-1) exp(-m u^2/sig_u^2 - (e+u)^2/(2 sig_v^2)) on u > 0.
-## For m >= 1/2 its only stationary point is the positive root of A u^2 + B u - C.
+## For m >= 1/2 its only stationary point is the positive root of A u^2 + B u -
+## C.
 .u_mode_nnak <- function(object) {
   par <- unname(object$coefficients)
   sig_v <- par[1]
   sig_u <- par[2]
   m <- par[3]
   cost <- .is_cost_fit(object)
-  if (is.na(cost)) stop(.cost_fit_unknown("efficiency(type = \"mode\")"), call. = FALSE)
+  if (is.na(cost)) {
+    stop(.cost_fit_unknown("efficiency(type = \"mode\")"),
+      call. = FALSE
+    )
+  }
   e <- (if (cost) -1 else 1) * as.numeric(stats::residuals(object))
   sp <- object$shape_spec
   if (!is.null(sp)) {
@@ -24,15 +29,25 @@
   C <- 2 * m - 1
   low <- which(m < 0.5)
   if (length(low)) {
-    ## Below 1/2 the density is unbounded at u = 0; count the interior local maxima.
+    ## Below 1/2 the density is unbounded at u = 0; count the interior local
+    ## maxima.
     inner <- sum(B[low] < 0 & B[low]^2 + 4 * A[low] * C[low] > 0, na.rm = TRUE)
     stop("efficiency(type = \"mode\"): this NNAK fit has shape mu ",
-      if (length(unique(m)) == 1L) paste0("= ", signif(m[1], 4)) else
-        paste0("below 1/2 for ", length(low), " of ", length(m), " observations"),
+      if (length(unique(m)) == 1L) {
+        paste0("= ", signif(m[1], 4))
+      } else {
+        paste0(
+          "below 1/2 for ", length(low), " of ", length(m),
+          " observations"
+        )
+      },
       ". Below 1/2 the posterior density of u is unbounded at u = 0, so the ",
-      "mode is u = 0 (efficiency 1) whatever the residual", if (inner > 0L)
-        paste0(", even where a second, interior peak exists (", inner, " of ",
-          length(low), " such observations here)"),
+      "mode is u = 0 (efficiency 1) whatever the residual", if (inner > 0L) {
+        paste0(
+          ", even where a second, interior peak exists (", inner, " of ",
+          length(low), " such observations here)"
+        )
+      },
       ". Use type = \"bc\", E[exp(-u) | e].",
       call. = FALSE
     )
@@ -66,26 +81,49 @@
   mn <- if (is.null(object$model_name)) "unknown" else object$model_name
   if (identical(component, "persistent")) {
     return(paste0(
-      "efficiency(component = \"persistent\"): model_name \"", mn, "\" stores no ",
+      "efficiency(component = \"persistent\"): model_name \"", mn, "\" stores ",
+      "no ",
       "persistent efficiency. Only the four-component panel models have one ",
-      "(psfm() \"GTRE\", \"GTRE_FML\", \"GTRE_Z\"); \"TRE\" and \"TRE_Z\" have a ",
+      paste0(
+        "(psfm() \"GTRE\", \"GTRE_FML\", \"GTRE_Z\"); \"TRE\" and ",
+        "\"TRE_Z\" have a "
+      ),
       "persistent random effect but no persistent INEFFICIENCY, and every ",
       "cross-sectional model has a single component. Use the default ",
-      "component = \"transient\"."))
+      "component = \"transient\"."
+    ))
   }
   have <- c(
     if (!is.null(object$exp_u_hat) || !is.null(object$efficiency) ||
-        !is.null(object$Efficiency) || !is.null(object$U)) "\"bc\"",
+      !is.null(object$Efficiency) || !is.null(object$U)) {
+      "\"bc\""
+    },
     if (!is.null(object$u_hat) || !is.null(object$jlms) ||
-        (!is.null(object$u_posterior) && !is.null(object$u_posterior$mu_star))) "\"jlms\"",
-    if ((!is.null(object$u_posterior) && !is.null(object$u_posterior$mu_star)) ||
-        identical(object$model_name, "NNAK")) "\"mode\"")
-  paste0("efficiency(type = \"", type, "\"): model_name \"", mn, "\" stores ",
-    if (identical(type, "bc")) "no E[exp(-u) | e]." else
-      "neither E[u | e] nor the posterior needed to rebuild it.",
-    if (length(have))
-      paste0(" This fit can answer type = ", paste(have, collapse = " or "), ".")
-    else " This fit stores no efficiency predictor at all.")
+      (!is.null(object$u_posterior) && !is.null(object$u_posterior$mu_star))) {
+      "\"jlms\""
+    },
+    if ((!is.null(object$u_posterior) &&
+      !is.null(object$u_posterior$mu_star)) ||
+      identical(object$model_name, "NNAK")) {
+      "\"mode\""
+    }
+  )
+  paste0(
+    "efficiency(type = \"", type, "\"): model_name \"", mn, "\" stores ",
+    if (identical(type, "bc")) {
+      "no E[exp(-u) | e]."
+    } else {
+      "neither E[u | e] nor the posterior needed to rebuild it."
+    },
+    if (length(have)) {
+      paste0(
+        " This fit can answer type = ", paste(have, collapse = " or "),
+        "."
+      )
+    } else {
+      " This fit stores no efficiency predictor at all."
+    }
+  )
 }
 
 efficiency <- function(object,
@@ -97,7 +135,9 @@ efficiency <- function(object,
     if (identical(match.arg(component), "persistent")) {
       stop("efficiency(component = \"persistent\"): an npsfm() fit has a ",
         "single inefficiency component. Use the default component = ",
-        "\"transient\".", call. = FALSE)
+        "\"transient\".",
+        call. = FALSE
+      )
     }
     return(.efficiency_npsfm(object, match.arg(type), logDepVar, newdata))
   }
@@ -112,14 +152,20 @@ efficiency <- function(object,
   }
   ## newdata only rebuilds the frontier of the FITTED sample; scoring other
   ## observations would need their composed residuals, which this does not form.
-  .n_fit <- if (is.null(newdata)) NA else
+  .n_fit <- if (is.null(newdata)) {
+    NA
+  } else {
     tryCatch(suppressWarnings(stats::nobs(object)), error = function(e) NA)
-  if (!is.null(newdata) && isTRUE(is.finite(.n_fit)) && NROW(newdata) != .n_fit) {
-    stop("efficiency(): `newdata` has ", NROW(newdata), " rows but the fit has ",
+  }
+  if (!is.null(newdata) && isTRUE(is.finite(.n_fit)) && NROW(newdata) !=
+    .n_fit) {
+    stop("efficiency(): `newdata` has ", NROW(newdata), " rows but the fit ",
+      "has ",
       .n_fit, " observations. efficiency() scores the estimation sample ",
       "only; `newdata` is for rebuilding that sample's frontier when ",
       "logDepVar = FALSE.",
-      call. = FALSE)
+      call. = FALSE
+    )
   }
 
   ## Only the Battese-Coelli persistent score is stored; "jlms" and "mode"
@@ -130,7 +176,8 @@ efficiency <- function(object,
       stop(.eff_nothing_stored(object, type, component), call. = FALSE)
     }
     stop("efficiency(type = \"", type, "\", component = \"persistent\"): ",
-      "model_name \"", if (is.null(object$model_name)) "unknown" else object$model_name,
+      "model_name \"",
+      if (is.null(object$model_name)) "unknown" else object$model_name,
       "\" stores the persistent efficiency only as E[exp(-h) | e], not ",
       "E[h | e] or the posterior of h. Use type = \"bc\" for the persistent ",
       "score.",
@@ -153,7 +200,9 @@ efficiency <- function(object,
       as.numeric(v)
     },
     bc = {
-      v <- if (identical(component, "persistent")) .te_persistent_slot(object) else {
+      v <- if (identical(component, "persistent")) {
+        .te_persistent_slot(object)
+      } else {
         ## Exhaustive rather than enumerated (gap A78).
         w <- object$exp_u_hat
         if (is.null(w)) w <- object$efficiency
@@ -167,22 +216,30 @@ efficiency <- function(object,
       ## A four-component fit has TWO efficiencies, and "the" efficiency of such
       ## a fit is ambiguous.
       if (!.component_given && identical(component, "transient") &&
-          !is.null(.te_persistent_slot(object))) {
-        message("efficiency(): model_name \"",
+        !is.null(.te_persistent_slot(object))) {
+        message(
+          "efficiency(): model_name \"",
           if (is.null(object$model_name)) "unknown" else object$model_name,
           "\" reports two efficiencies. Returning the transient one; ",
-          "component = \"persistent\" gives exp(-h), one value per firm.")
+          "component = \"persistent\" gives exp(-h), one value per firm."
+        )
       }
       -log(pmax(as.numeric(v), .SFA_CONSTANTS$MIN_POSITIVE))
     },
     mode = {
       post <- object$u_posterior
-      if (identical(object$model_name, "NNAK") && (is.null(post) || is.null(post$mu_star))) {
+      if (identical(
+        object$model_name,
+        "NNAK"
+      ) && (is.null(post) || is.null(post$mu_star))) {
         .u_mode_nnak(object)
       } else if (is.null(post) || is.null(post$mu_star)) {
         stop("efficiency(type = \"mode\"): the mode needs the posterior of u ",
           "given the composed residual, which is a truncated normal only for ",
-          "model_name \"NHN\", \"NHN_Z\", \"NE\" and \"NTN\" (\"NNAK\" has its ",
+          paste0(
+            "model_name \"NHN\", \"NHN_Z\", \"NE\" and \"NTN\" ",
+            "(\"NNAK\" has its "
+          ),
           "own closed form). This fit is ",
           "model_name \"",
           if (is.null(object$model_name)) "unknown" else object$model_name,
@@ -213,10 +270,16 @@ efficiency <- function(object,
 
   ## y in levels.
   if (identical(object$model_name, "KTS")) .sfa_xb(object, newdata)
-  f <- tryCatch(as.numeric(.sfa_xb(object, newdata)$xb), error = function(e) NULL)
+  f <- tryCatch(as.numeric(.sfa_xb(object, newdata)$xb),
+    error = function(e) NULL
+  )
   if (is.null(f) || length(f) != length(u)) {
-    stop("efficiency(logDepVar = FALSE): could not rebuild the fitted frontier ",
-      "for this fit. This happens when the data used to fit it can no longer be ",
+    stop("efficiency(logDepVar = FALSE): could not rebuild the fitted ",
+      "frontier ",
+      paste0(
+        "for this fit. This happens when the data used to fit it can ",
+        "no longer be "
+      ),
       "recovered from the call; pass it explicitly as `newdata`.",
       call. = FALSE
     )
@@ -225,13 +288,20 @@ efficiency <- function(object,
   ## cost, f / (f + u) -- the level analogue of exp(-u) on the log scale. The
   ## production form 1 - u/f was applied to both until gap A41.
   cost <- .is_cost_fit(object)
-  if (is.na(cost)) stop(.cost_fit_unknown("efficiency(logDepVar = FALSE)"), call. = FALSE)
+  if (is.na(cost)) {
+    stop(.cost_fit_unknown("efficiency(logDepVar = FALSE)"),
+      call. = FALSE
+    )
+  }
   te <- if (cost) f / (f + u) else 1 - u / f
   if (any(!is.finite(te)) || any(te < 0, na.rm = TRUE)) {
     warning("efficiency(logDepVar = FALSE): ",
       sum(!is.finite(te) | te < 0, na.rm = TRUE),
       " of ", length(te), " scores are negative or non-finite, which happens ",
-      "where the fitted frontier is at or below zero. Check that the dependent ",
+      paste0(
+        "where the fitted frontier is at or below zero. Check that the ",
+        "dependent "
+      ),
       "variable really is on a level scale.",
       call. = FALSE
     )
@@ -244,26 +314,37 @@ efficiency <- function(object,
 ## E[u | e] (JLMS), exp_u_hat is E[exp(-u) | e] (Battese-Coelli).
 .efficiency_npsfm <- function(object, type, logDepVar, newdata) {
   if (!is.null(newdata)) {
-    stop("efficiency(): an npsfm() fit scores only its estimation sample.", call. = FALSE)
+    stop("efficiency(): an npsfm() fit scores only its estimation sample.",
+      call. = FALSE
+    )
   }
   if (length(logDepVar) != 1L || !is.logical(logDepVar) || is.na(logDepVar)) {
     stop("`logDepVar` must be TRUE or FALSE.", call. = FALSE)
   }
   if (identical(type, "mode")) {
     stop("efficiency(type = \"mode\") is not available for npsfm() fits; use ",
-      "\"bc\" or \"jlms\".", call. = FALSE)
+      "\"bc\" or \"jlms\".",
+      call. = FALSE
+    )
   }
   v <- if (identical(type, "bc")) object$exp_u_hat else object$u_hat
   if (is.null(v)) {
-    stop("efficiency(): this npsfm() fit stores no efficiency predictions. They ",
-      "are computed with eff = TRUE and dist = \"hn\" or \"exp\".", call. = FALSE)
+    stop("efficiency(): this npsfm() fit stores no efficiency predictions. ",
+      "They ",
+      "are computed with eff = TRUE and dist = \"hn\" or \"exp\".",
+      call. = FALSE
+    )
   }
   u <- if (identical(type, "bc")) -log(v) else as.numeric(v)
-  if (isTRUE(logDepVar)) return(exp(-u))
+  if (isTRUE(logDepVar)) {
+    return(exp(-u))
+  }
   f <- as.numeric(object$frontier)
   if (length(f) != length(u)) {
     stop("efficiency(logDepVar = FALSE): this fit's frontier and its scores ",
-      "differ in length.", call. = FALSE)
+      "differ in length.",
+      call. = FALSE
+    )
   }
   te <- if (isTRUE(object$cost)) f / (f + u) else 1 - u / f
   if (any(!is.finite(te)) || any(te < 0, na.rm = TRUE)) {
@@ -271,7 +352,9 @@ efficiency <- function(object,
       sum(!is.finite(te) | te < 0, na.rm = TRUE), " of ", length(te),
       " scores are negative or non-finite, which happens where the fitted ",
       "frontier is at or below zero. Check that the dependent variable really ",
-      "is on a level scale.", call. = FALSE)
+      "is on a level scale.",
+      call. = FALSE
+    )
   }
   te
 }

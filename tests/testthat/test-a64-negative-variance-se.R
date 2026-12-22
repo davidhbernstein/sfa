@@ -42,11 +42,15 @@ test_that("psfm('GTRE_FML') reports no zero standard error on the A55 design", {
   ## do on any of CI's five platforms. So the invariant below is unconditional
   ## and the negative-variance clause is not; the helper's own contract above
   ## is what pins the fix down deterministically.
-  d <- as.data.frame(data_gen_p(t = 5, N = 40, rand = 1, sig_u = 1, sig_v = 0.3,
-                                sig_r = 0.2, sig_h = 0.4, cons = 0.5,
-                                beta1 = 0.5, beta2 = 0.5, eta = 0.1))
-  f <- suppressWarnings(psfm(y_gtre ~ x1 + x2, model_name = "GTRE_FML",
-                             data = d, individual = "name"))
+  d <- as.data.frame(data_gen_p(
+    t = 5, N = 40, rand = 1, sig_u = 1, sig_v = 0.3,
+    sig_r = 0.2, sig_h = 0.4, cons = 0.5,
+    beta1 = 0.5, beta2 = 0.5, eta = 0.1
+  ))
+  f <- suppressWarnings(psfm(y_gtre ~ x1 + x2,
+    model_name = "GTRE_FML",
+    data = d, individual = "name"
+  ))
   se <- f$out[, "st_err"]
   tv <- f$out[, "t-val"]
   expect_equal(sum(is.finite(se) & se == 0), 0L)
@@ -54,7 +58,8 @@ test_that("psfm('GTRE_FML') reports no zero standard error on the A55 design", {
   ## Where the variance estimates really are negative, the fit is not being
   ## asked for a different Hessian, only to report this one honestly.
   v <- tryCatch(diag(solve(f$opt$hessian)), error = function(e) NULL)
-  skip_if_not(!is.null(v) && any(v < 0),
+  skip_if_not(
+    !is.null(v) && any(v < 0),
     "no negative variance estimate on this platform"
   )
   ## Exactly the negative-variance coordinates lose their standard error.
@@ -83,7 +88,10 @@ test_that("vcov()'s diagonal fallback carries NA, not a zero variance", {
   )
   V <- vcov(x)
   expect_equal(dim(V), c(3L, 3L))
-  expect_identical(dimnames(V), list(names(x$coefficients), names(x$coefficients)))
+  expect_identical(dimnames(V), list(
+    names(x$coefficients),
+    names(x$coefficients)
+  ))
   expect_true(all(is.na(diag(V)[c("x1", "sigv")])))
   expect_equal(diag(V)[["x2"]], 0.002921^2)
   ## The defect's signature at this level: no variance is an exact zero.
