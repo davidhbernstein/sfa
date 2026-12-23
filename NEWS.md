@@ -162,6 +162,8 @@ wrong result came without an error or a warning.
   small** (#213). Its fixed 64-node rule did, and could stop a fit at a false
   `sigma_v = 0` boundary. The rule is kept wherever a 48-node check agrees
   with it, so ordinary fits are unchanged or move by less than 1e-6.
+  The accuracy check makes a `"GTRE"` fit slower, about 1.7 times in one
+  timing, with the same estimates (#235).
 
 * **Efficiency and inefficiency scores are accurate far in the left tail.**
   `efficiency()`/`exp_u_hat` and `u_hat` lost precision when a residual lay
@@ -337,6 +339,16 @@ wrong result came without an error or a warning.
   on the log scale, biasing the log-likelihood down (raised by Chris
   Parmeter).
 
+* **`"GTRE"` with `estimator = "seq1"` or `"seq2"` left out regressors that
+  are collinear between firms** (Mundlak means, year dummies) from its first
+  stage and reported pooled OLS values for them. The intercept and all four
+  variance components ignored them. They are now estimated with the rest, on
+  unbalanced panels too (#236).
+
+* **`"GTRE"` with `estimator = "seq1"` or `"seq2"` and a zero between-firm
+  variance** returned `NaN` or an arbitrary `gamma_hr`. The two scales are now
+  0 and `gamma_hr` is `NA`, with a warning (#216).
+
 * **`"GTRE_Z"`** treated a variance segment with one covariate and no
   intercept, `| -1 + z`, as a constant. Two intercepts are now named
   `"(Intercept x)"` and `"(Intercept h)"`.
@@ -478,7 +490,8 @@ wrong result came without an error or a warning.
   with the sigma_v -> 0 corner, which replaces it when its log-likelihood is
   higher; `$corner` records the outcome. A higher point the walk finds away
   from the corner is kept as an interior fit, with its standard errors
-  (`$corner$improved`). The default is unchanged.
+  (`$corner$improved`). Models the check does not cover are refused. The
+  default is unchanged.
 
 * `selsfm(model_name = "greene", integration = "closed")` maximises Greene's
   selection likelihood in closed skew-normal form (Lai 2015): exact, with no
@@ -558,9 +571,15 @@ wrong result came without an error or a warning.
 * **`psfm("BC92")` fits carry `eta`**, the `time` row of `$out`, which
   `print()` and `summary()` now name.
 
+* `psfm("GTRE")` with `estimator = "seq1"` or `"seq2"` returns transient and
+  persistent efficiencies (`$U`, `$H`), by step 3 of Kumbhakar, Lien and
+  Hardaker (2014), so `efficiency()` works on them. `$posterior` holds the
+  predictor of the likelihood routes at the same estimates (#220).
+
 * `psfm("FD", multistart = TRUE)` (or a number of refits) searches the flat
   (sig_u2, mu, delta) ridge from a grid of starts around the fit and keeps the
-  best optimum; `$multistart` records the starts. Off by default.
+  best optimum; `$multistart` records the starts. Off by default, and refused
+  without a scaling variable.
 
 ## Bug fixes
 
@@ -646,6 +665,26 @@ wrong result came without an error or a warning.
   parameter now has none and `$se_at_bound` names it. `"tHN"` lost all on
   about a third of fits, `copsfm()` at a bound, and `psfm()` whenever one
   Hessian entry was exactly zero.
+
+* **`psfm("GTRE")` gave a persistent scale on the zero boundary a tiny
+  standard error**, so `confint()` returned an interval of width 1e-8. The
+  scale now has none, and `$se_at_bound` names it (#209).
+
+* **The efficiencies of `"GTRE"` and `"GTRE_Z"` are exact.** They came from a
+  randomized rule for multivariate normal probabilities and were off by up to
+  about 2e-3. They are now one-dimensional integrals, also faster to compute
+  on all but very short panels (#210).
+
+* **`vcov()` on a fit with a parameter at its bound** now inverts the Hessian
+  of the free parameters, so it agrees with the standard errors reported. The
+  sandwich and clustered covariances and `influence_sfa()` do the same; the
+  parameter at the bound had distorted their other entries. `bread()` has zeros
+  in its row and column.
+
+* **`efficiency(logDepVar = FALSE)` is refused for models that remove the firm
+  effects** (`"TFE"`, `"TFE_WMLE"`, `"FD"`, `"SSFE"`, `"CSS"`, `"LS"`,
+  `"KSS"`). It divided by the slope part of the frontier alone, which gave
+  wrong scores, often without a warning, in either orientation.
 
 * **`ttsfm()`:** `"TTNLS"` standard errors omitted the residual variance (they
   now equal `lm()`'s without determinants), and `"TTHN"`'s depended on which
