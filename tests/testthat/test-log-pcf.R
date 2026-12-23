@@ -158,3 +158,37 @@ test_that("NG's fitted values are unchanged", {
   expect_equal(unname(p[["x1"]]), 0.560, tolerance = 0.02)
   expect_gt(p[["sigv"]], 0.05)
 })
+
+test_that(".pcf_series() stops early without changing a digit (#191)", {
+  ## The loop as it was, run to its full length.
+  full <- function(p, z) {
+    a <- abs(z)
+    n_k <- 2L * ceiling(max(z^2 / 2 + sqrt(z^4 / 4 + p * z^2) + 12 * a +
+      12 * sqrt(p) + 60) / 2)
+    l_t0 <- (p / 2 - 1) * log(2) + lgamma(p / 2)
+    l_t1 <- ifelse(a > 0, log(pmax(a, 1e-300)) + (p - 1) / 2 * log(2) +
+      lgamma((p + 1) / 2), -Inf)
+    m <- pmax(l_t0, l_t1)
+    te <- se <- exp(l_t0 - m)
+    to <- so <- exp(l_t1 - m)
+    z2 <- a^2
+    for (k in seq(0L, n_k - 2L, by = 2L)) {
+      te <- te * z2 * (p + k) / ((k + 1) * (k + 2))
+      to <- to * z2 * (p + k + 1) / ((k + 2) * (k + 3))
+      se <- se + te
+      so <- so + to
+    }
+    net <- se - sign(z) * so
+    list(
+      val = -z^2 / 4 - lgamma(p) + m + log(pmax(net, 0)),
+      ratio = (se + so) / net
+    )
+  }
+  z <- c(0, 1e-300, -1e-300, seq(-12, 12, length.out = 101))
+  for (p in c(1e-8, 0.01, 0.3, 0.67, 1, 2, 20, 150, 600)) {
+    p_v <- rep(p, length(z))
+    expect_identical(.pcf_series(p_v, z), full(p_v, z))
+  }
+  p_v <- 10^seq(-3, 2.5, length.out = length(z))
+  expect_identical(.pcf_series(p_v, z), full(p_v, z))
+})

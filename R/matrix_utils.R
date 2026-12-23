@@ -1220,19 +1220,30 @@
   s2 <- sigma * sigma
   ls <- lambda / sigma
 
-  score_curv <- function(alpha) {
+  ## rowsum(reorder = FALSE) returns the groups in order of appearance.
+  ids <- as.integer(unique(gid))
+  score_curv <- function(alpha, curv = TRUE) {
     e <- r - alpha[gid]
     a <- -ls * e
     m <- exp(dnorm(a, log = TRUE) - pnorm(a, log.p = TRUE))
     m[!is.finite(m)] <- 0
+    g <- numeric(ngroups)
+    if (!curv) {
+      g[ids] <- rowsum(e / s2 + ls * m, gid, reorder = FALSE)[, 1L]
+      return(list(g = g))
+    }
     ## m(a + m) is the truncated-normal variance factor, in [0, 1] on paper.
     w <- m * (a + m)
     w[!is.finite(w)] <- 0
-    w <- pmin(pmax(w, 0), 1)
-    list(
-      g = .gsum(e / s2 + ls * m, gid, ngroups),
-      h = .gsum(-1 / s2 - (ls * ls) * w, gid, ngroups)
+    w[w < 0] <- 0
+    w[w > 1] <- 1
+    sums <- rowsum(cbind(e / s2 + ls * m, -1 / s2 - (ls * ls) * w), gid,
+      reorder = FALSE
     )
+    h <- g
+    g[ids] <- sums[, 1L]
+    h[ids] <- sums[, 2L]
+    list(g = g, h = h)
   }
 
   n_i <- .gsum(rep(1, length(r)), gid, ngroups)
@@ -1242,7 +1253,7 @@
   step <- max(4 * sigma * (1 + lambda), 1e-6)
   for (k in seq_len(80L)) {
     hi[need] <- hi[need] + step
-    need <- score_curv(hi)$g >= 0
+    need <- score_curv(hi, curv = FALSE)$g >= 0
     if (!any(need)) break
     step <- step * 2
   }
@@ -3029,6 +3040,14 @@
   for (k in seq(0L, K - 2L, by = 2L)) {
     te <- te * z2 * (p + k) / ((k + 1) * (k + 2))
     to <- to * z2 * (p + k + 1) / ((k + 2) * (k + 3))
+    ## Stop once no sum can change: every term is below its sum's last bit,
+    ## and the terms at least halve from here on (their ratio falls in k for
+    ## k >= 2). The rest of the loop would add nothing, to the last digit.
+    if (k %% 16L == 14L) {
+      last <- se + te == se & so + to == so &
+        z2 * (p + k + 1) < 0.5 * (k + 1) * (k + 2)
+      if (isTRUE(all(last))) break
+    }
     se <- se + te
     so <- so + to
   }

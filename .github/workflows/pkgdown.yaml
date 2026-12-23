@@ -1,0 +1,65 @@
+# Workflow derived from https://github.com/r-lib/actions/tree/v2/examples
+#
+# Builds the documentation site and, except on pull requests, publishes it to
+# the gh-pages branch. Pull requests only build it, and only when they touch
+# something the site is made from.
+#
+# Publishing is off until the repository variable PKGDOWN_DEPLOY is set to
+# "true" (Settings > Secrets and variables > Actions > Variables). Until then
+# every run builds the site, which checks it, and publishes nothing.
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+    paths:
+      - '_pkgdown.yml'
+      - '.github/workflows/pkgdown.yaml'
+      - 'man/**'
+      - 'vignettes/**'
+      - 'README.md'
+      - 'NEWS.md'
+      - 'DESCRIPTION'
+  release:
+    types: [published]
+  workflow_dispatch:
+
+name: pkgdown
+
+permissions: read-all
+
+jobs:
+  pkgdown:
+    runs-on: ubuntu-latest
+    # Only one publishing run at a time; pull requests do not wait for each other.
+    concurrency:
+      group: pkgdown-${{ github.event_name != 'pull_request' || github.run_id }}
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: r-lib/actions/setup-pandoc@v2
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::pkgdown, local::.
+          needs: website
+
+      - name: Build site
+        run: pkgdown::build_site_github_pages(new_process = FALSE, install = FALSE)
+        shell: Rscript {0}
+
+      - name: Deploy to GitHub Pages
+        if: github.event_name != 'pull_request' && vars.PKGDOWN_DEPLOY == 'true'
+        uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          clean: false
+          branch: gh-pages
+          folder: docs
