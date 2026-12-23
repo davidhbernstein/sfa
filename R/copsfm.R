@@ -191,6 +191,34 @@
   invisible(NULL)
 }
 
+## A free shape in u beside a copula. From the expected information at
+## n = 2000: under the gaussian copula the standard error of E[u] exceeds E[u]
+## at every shape tried; under the families in .COP_SHAPE_OK it is at most 20%.
+.COP_SHAPE_OK <- c("independent", "clayton", "gumbel180", "joe180")
+
+.cop_check_shape <- function(family, udist) {
+  if (family %in% .COP_SHAPE_OK) {
+    return(invisible(NULL))
+  }
+  if (identical(family, "gaussian")) {
+    stop("copsfm(udist = \"", udist, "\", copula = \"gaussian\"): this pair ",
+      "is not identified in samples of any usual size. At n = 2000 the ",
+      "expected standard error of the mean inefficiency is larger than the ",
+      "mean itself. Use copula = \"clayton\" or \"independent\", or udist = ",
+      "\"hnormal\" or \"exponential\". See ?copsfm.",
+      call. = FALSE
+    )
+  }
+  warning("copsfm(udist = \"", udist, "\", copula = \"", family, "\"): the ",
+    "shape of u, the dependence parameter and the level of inefficiency are ",
+    "weakly identified together. Compare with udist = \"hnormal\" or ",
+    "\"exponential\", or with copula = \"independent\", before reading any ",
+    "of them. See ?copsfm.",
+    call. = FALSE
+  )
+  invisible(NULL)
+}
+
 ## Marginal distributions for the two error components.
 
 ## Generalized logistic GL(alpha, delta), in Bonanno and Domma's centred
@@ -744,9 +772,9 @@ copsfm <- function(formula,
   copula <- match.arg(copula)
   udist <- match.arg(udist)
   vdist <- match.arg(vdist)
-  .cop_warn_family(copula)
   has_cop <- !identical(copula, "independent")
   has_au <- udist %in% c("tnormal", "gamma")
+  if (has_au) .cop_check_shape(copula, udist) else .cop_warn_family(copula)
   start_time <- Sys.time()
 
   if (missing(formula) || !inherits(

@@ -168,3 +168,18 @@ test_that("a cost frontier is the mirror of production, and starts are read", {
   }
   expect_error(fit(y ~ x, start_val = c(st[-5], -1)), "must be positive")
 })
+
+test_that("a shape the copula cannot separate is refused or flagged", {
+  d <- .cm_data(40)
+  for (ud in c("tnormal", "gamma")) {
+    expect_error(copsfm(y ~ x, d, udist = ud), "is not identified")
+    expect_error(
+      copsfm(y ~ x, d, copula = "gaussian", udist = ud),
+      "is not identified"
+    )
+    expect_warning(sfa:::.cop_check_shape("frank", ud), "weakly identified")
+    for (cop in c("independent", "clayton", "gumbel180", "joe180")) {
+      expect_silent(sfa:::.cop_check_shape(cop, ud))
+    }
+  }
+})
