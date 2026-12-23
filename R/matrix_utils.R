@@ -2455,21 +2455,64 @@
 ## log Phi_q(z; 0, D + w w') for every firm at once, by the rank-one reduction:
 ## with X = sqrt(D) xi + w eta, Pr(X <= z) = E_eta[ prod_j Phi((z_j - w_j
 ## eta)/sqrt(D_j)) ].
-.log_csn_cdf_rank1 <- function(Z, w, D, gh) {
+##
+## Trapezoid rule on each firm's support. The integrand's log is concave with
+## curvature between 1 and K = 1 + sum(w^2 / D), so at spacing h the error is
+## about 2 exp(-2 pi^2 / (h^2 K)); h sqrt(K) = 0.85 puts it near 1e-11. NULL
+## when that takes more than `max_nodes`.
+.log_csn_cdf_rank1 <- function(Z, w, D, max_nodes = 400) {
   n <- nrow(Z)
-  SD <- rep(sqrt(D), each = n)
-  nodes <- sqrt(2) * gh$nodes
-  lw <- log(gh$weights) - 0.5 * log(pi)
-  acc <- matrix(NA_real_, n, length(nodes))
-  for (r in seq_along(nodes)) {
-    ## Shift each column by its node offset (rep(), not sweep(): same numbers,
-    ## no aperm), then sum log Phi along each row.
-    acc[, r] <- lw[r] + rowSums(pnorm((Z - rep(w * nodes[r], each = n)) / SD,
-      log.p = TRUE
-    ))
+  sd <- sqrt(D)
+  a <- w / sd
+  K <- 1 + sum(a * a)
+  if (!is.finite(K) || sqrt(K) > max_nodes) {
+    return(NULL)
   }
-  m <- acc[cbind(seq_len(n), max.col(acc, ties.method = "first"))]
-  m + log(rowSums(exp(acc - m)))
+  Zs <- Z / rep(sd, each = n)
+  g <- function(eta) {
+    x <- Zs - outer(eta, a)
+    lp <- stats::pnorm(x, log.p = TRUE)
+    M <- exp(stats::dnorm(x, log = TRUE) - lp)
+    list(
+      g0 = -0.5 * eta^2 + rowSums(lp), g1 = -eta - as.vector(M %*% a),
+      g2 = -1 - as.vector(.mills_curv(M, x) %*% (a * a))
+    )
+  }
+  ## The mode, roughly: it only places the support.
+  eta <- numeric(n)
+  for (it in 1:25) {
+    d <- g(eta)
+    step <- -d$g1 / d$g2
+    if (!all(is.finite(step))) {
+      return(NULL)
+    }
+    eta <- eta + step
+    if (max(abs(step) * sqrt(-d$g2)) < 0.05) break
+  }
+  top <- g(eta)$g0
+  ## Where the log falls 37 below the top. Curvature of at least 1 puts 8.7
+  ## outside that, and Newton on a concave function stays outside.
+  end <- function(side) {
+    e <- eta + side * 8.7
+    for (i in 1:3) {
+      d <- g(e)
+      s <- which(d$g0 < top - 37)
+      e[s] <- e[s] - ((d$g0 - top + 37) / d$g1)[s]
+    }
+    e
+  }
+  lo <- end(-1)
+  wd <- end(1) - lo
+  m <- ceiling(max(wd) * sqrt(K) / 0.85)
+  if (!is.finite(m) || m > max_nodes) {
+    return(NULL)
+  }
+  e <- lo + outer(wd, (0:m) / m)
+  L <- -0.5 * e * e - top
+  for (j in seq_along(a)) {
+    L <- L + stats::pnorm(Zs[, j] - a[j] * e, log.p = TRUE)
+  }
+  log(rowSums(exp(L))) + top + log(wd / m) - 0.5 * log(2 * pi)
 }
 
 ## The same probability for every firm by composite quadrature over eta, on the
@@ -2595,7 +2638,7 @@
 ## Negative summed log-likelihood. `gid` is an integer group id in 1..ngroups
 ## whose rows are already ordered within firm; the panel must be balanced.
 .csn_gtre_loglik <- function(
-  par, Y, X, gid, ngroups, BigT, gh, gh_check,
+  par, Y, X, gid, ngroups, BigT,
   per_obs = FALSE
 ) {
   ## The penalty keeps its length under per_obs: estfun() central-differences
@@ -2634,21 +2677,11 @@
 
   ## CDF term. Rank-one reduction, evaluated for all firms at once.
   Z <- E %*% t(P$R) ## ngroups x (T+1)
-  ## The 64-node rule stands where the 48-node rule agrees with it to 1e-8;
-  ## elsewhere (small sigma_v) the panels.
+  ## The panels where a small sigma_v would need too many nodes.
   lp <- tryCatch(
     {
-      l64 <- .log_csn_cdf_rank1(Z, P$w, P$D, gh)
-      off <- which(!(abs(l64 - .log_csn_cdf_rank1(
-        Z, P$w, P$D,
-        gh_check
-      )) < 1e-8))
-      if (length(off)) {
-        l64[off] <- .log_csn_cdf_rank1_panels(Z[off, ,
-          drop = FALSE
-        ], P$w, P$D)
-      }
-      l64
+      l <- .log_csn_cdf_rank1(Z, P$w, P$D)
+      if (is.null(l)) .log_csn_cdf_rank1_panels(Z, P$w, P$D) else l
     },
     error = function(e) NULL
   )
