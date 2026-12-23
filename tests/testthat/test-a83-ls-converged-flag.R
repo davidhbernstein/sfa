@@ -18,7 +18,7 @@ ls_setup <- function(seed = 4, N = 30, t = 5) {
     N = N, t = t, rand = seed, sig_u = 1, sig_v = .5,
     sig_r = .5, sig_h = .5, cons = .5, beta1 = .5, beta2 = .5
   )
-  .classical_panel_setup(y_ssfe ~ x1 + x2, d, "name", NULL, "y_ssfe", "LS")
+  .classical_panel_setup(y_ssfe ~ x1 + x2, d, "name", "year", "y_ssfe", "LS")
 }
 
 test_that("a converged LS fit reports converged and does not warn", {
