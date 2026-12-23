@@ -31,7 +31,10 @@
   )
 }
 .sd_v_moments <- function(sv, av, vdist) {
-  m3 <- if (vdist %in% c("normal", "laplace", "t")) {
+  ## Student-t noise has a third moment only for nu_v > 3.
+  m3 <- if (identical(vdist, "t") && !(av > 3)) {
+    NA_real_
+  } else if (vdist %in% c("normal", "laplace", "t")) {
     0
   } else {
     sv^3 * (psigamma(av, 2L) - psigamma(1, 2L))
@@ -170,6 +173,13 @@ skewness_decomp <- function(object, nodes = 160L) {
 
   um <- .sd_u_moments(su, udist)
   vm <- .sd_v_moments(sv, av, vdist)
+  if (identical(vdist, "t") && !(av > 3)) {
+    message("skewness_decomp(): the Student-t noise has nu_v = ",
+      format(av, digits = 4), ", and its third moment exists only for ",
+      "nu_v > 3. The noise component, the total, the shares and the ",
+      "median-based measure are NA."
+    )
+  }
   gg <- .sd_grid(su, sv, av, udist, vdist, cop, cpar, nodes)
   cr <- .sd_cross(gg)
 
@@ -225,7 +235,7 @@ print.sfa_skew_decomp <- function(x, ...) {
     "  Var[eps] ", format(x$variance, digits = 5), "\n",
     sep = ""
   )
-  if (sign(x$total) != sign(x$median_based)) {
+  if (isTRUE(sign(x$total) != sign(x$median_based))) {
     cat("\n  NOTE: the third central moment and the median-based measure ",
       "disagree in\n  sign. The mean-based measure is the misleading one ",
       "here; see the paper.\n",

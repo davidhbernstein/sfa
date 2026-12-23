@@ -28,7 +28,7 @@ The marginal contributions are closed forms. The dependence term is computed by 
 }
 \value{
 An object of class \code{"sfa_skew_decomp"}, a list with components:
-\item{components}{Named numeric of length three: \code{inefficiency}, \code{noise}, \code{dependence}. They sum to \code{total}.}
+\item{components}{Named numeric of length three: \code{inefficiency}, \code{noise}, \code{dependence}. They sum to \code{total}. With Student-t noise (\code{vdist = "t"}) and \code{nu_v <= 3} the noise has no third moment, so \code{noise}, \code{total}, \code{share} and \code{median_based} are \code{NA}, with a message.}
 \item{total}{The third central moment of the composed error implied by the fit.}
 \item{share}{\code{components / total}.}
 \item{mean, median, variance}{The first moment, median and variance of the composed error implied by the fit.}

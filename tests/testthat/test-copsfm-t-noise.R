@@ -63,3 +63,25 @@ test_that("copsfm(vdist = 't') reports nu_v and recovers it", {
   ## no noise skew
   expect_equal(skewness_decomp(fit)$components[["noise"]], 0)
 })
+
+test_that("skewness_decomp() gives NA for t noise with nu_v <= 3", {
+  skip_on_cran()
+  set.seed(3)
+  n <- 400
+  x <- rnorm(n)
+  d <- data.frame(y = 1 + 0.5 * x + 0.3 * rt(n, 5) - abs(rnorm(n)), x = x)
+  fit <- copsfm(y ~ x, data = d, copula = "independent", vdist = "t")
+  ## The decomposition reads nu_v off the fit; put it where t has no third
+  ## moment, as a fit can (nu_v goes down to 2.05).
+  for (nu in c(2.05, 3)) {
+    fit$alpha_v <- nu
+    expect_message(s <- skewness_decomp(fit), "exists only for nu_v > 3")
+    expect_true(is.na(s$components[["noise"]]))
+    expect_true(is.na(s$total) && is.na(s$median_based))
+    expect_true(is.finite(s$components[["inefficiency"]]))
+    expect_output(print(s), "noise")
+  }
+  fit$alpha_v <- 3.5
+  expect_silent(s <- skewness_decomp(fit))
+  expect_identical(s$components[["noise"]], 0)
+})
