@@ -13,7 +13,7 @@ test_that("the t marginal's CDF pair is complementary and matches pt()", {
   }
 })
 
-test_that("the composed density with t noise integrates to 1, with and without a copula", {
+test_that("the density with t noise integrates to 1, copula or not", {
   for (cop in c("independent", "gaussian", "clayton")) {
     cp <- switch(cop,
       independent = NULL,
