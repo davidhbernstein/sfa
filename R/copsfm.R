@@ -219,6 +219,29 @@
   invisible(NULL)
 }
 
+## Starts for a free shape in u beside a copula, one row each: the mean, scale
+## and shape of u, the noise scale and the copula parameter. The likelihood has
+## several local optima there, and a start at independence often ends in a
+## worse one. `s` is the residual standard deviation.
+.cop_shape_starts <- function(udist, copula, vdist, s) {
+  cpar <- switch(.cop_base(copula),
+    fgm = c(-0.6, 0.6),
+    frank = c(-4, 4),
+    clayton = 1.5,
+    gumbel = 1.75,
+    2
+  )
+  shape <- if (identical(udist, "gamma")) c(1, 3) else c(0, 1.5)
+  g <- expand.grid(cpar = cpar, shape = shape, sd_u = c(0.9, 1.2) * s)
+  m <- lapply(g$shape, function(a) .sd_u_moments(1, udist, a))
+  su <- g$sd_u / sqrt(vapply(m, `[[`, 0, "var"))
+  cbind(
+    mean = su * vapply(m, `[[`, 0, "mean"), su = su,
+    au = if (identical(udist, "gamma")) log(g$shape) else g$shape * su,
+    sv = 0.5 * s / sqrt(.cop_v_v2(vdist)), cpar = g$cpar
+  )
+}
+
 ## Marginal distributions for the two error components.
 
 ## Generalized logistic GL(alpha, delta), in Bonanno and Domma's centred
@@ -974,6 +997,20 @@ copsfm <- function(formula,
       rep(1, length(start_v) - k - 2L - has_au)
     )
   )
+  if (has_au && has_cop && !is.numeric(start_val)) {
+    st <- .cop_shape_starts(udist, copula, vdist, stats::sd(e0))
+    cand <- lapply(seq_len(nrow(st)), function(j) {
+      z <- start_v
+      if (attr(stats::terms(mf), "intercept") == 1L) {
+        z[1L] <- ols$coefficients[[1L]] + S * st[j, "mean"]
+      }
+      z[c(i_su, i_sv, i_au, i_c)] <- c(
+        log(st[j, "su"]), log(st[j, "sv"]), st[j, "au"], st[j, "cpar"]
+      )
+      pmin(pmax(z, lower1), upper1)
+    })
+    start_v <- cand[[which.min(vapply(cand, like_fn, 0))]]
+  }
   opt_bobyqa <- .opt_bobyqa(
     fn = like_fn, start_v = start_v,
     lower_bobyqa = lower1, upper_bobyqa = upper1,

@@ -183,3 +183,28 @@ test_that("a shape the copula cannot separate is refused or flagged", {
     }
   }
 })
+
+test_that("the fit does not stop at the optimum near independence", {
+  skip_on_cran()
+  ## v and u from a rotated Clayton copula (theta = 1), u gamma(2, 0.5). From a
+  ## start at independence this sample ends at theta = 0, 3.3 log-likelihood
+  ## units lower.
+  set.seed(12)
+  n <- 500
+  a <- runif(n)
+  p <- runif(n)
+  u <- 0.5 * qgamma(1 / ((p^(-1 / 2) - 1) / a + 1), 2)
+  d <- data.frame(x = rep(0, n), y = 0.4 * qnorm(1 - a) - u)
+  d$x <- rnorm(n)
+  d$y <- 1 + 0.5 * d$x + d$y
+  f <- suppressWarnings(copsfm(y ~ x, d,
+    copula = "clayton90", udist = "gamma", n_nodes = 32,
+    optHessian = FALSE, maxit.bobyqa = 400
+  ))
+  expect_gt(f$copula_par, 1)
+  expect_gt(as.numeric(logLik(f)), -637)
+  st <- sfa:::.cop_shape_starts("tnormal", "frank", "normal", 0.8)
+  expect_identical(nrow(st), 8L)
+  expect_true(all(st[, c("mean", "su", "sv")] > 0))
+  expect_setequal(st[, "cpar"], c(-4, 4))
+})
