@@ -11,4 +11,7 @@
 ^research$
 ^\.git-rewrite$
 ^faq$
+^_pkgdown\.yml$
+^docs$
+^pkgdown$
 ^\.lintr$
