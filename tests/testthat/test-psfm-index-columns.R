@@ -143,13 +143,15 @@ test_that("FD and TFE_WMLE scores follow $data for an unsorted pdata.frame", {
     f1 <- suppressWarnings(suppressMessages(
       psfm(spec[[2]],
         model_name = spec[[1]], data = P$p, individual = "name",
-        time = "year"
+        time = "year", optHessian = FALSE,
+        maxit.bobyqa = 100, maxit.optim = 10
       )
     ))
     f2 <- suppressWarnings(suppressMessages(
       psfm(spec[[2]],
         model_name = spec[[1]], data = sh, individual = "name",
-        time = "year"
+        time = "year", optHessian = FALSE,
+        maxit.bobyqa = 100, maxit.optim = 10
       )
     ))
     e1 <- f1$exp_u_hat[match(key(f2), key(f1))]

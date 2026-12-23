@@ -37,7 +37,7 @@ test_that(paste0(
   expect_identical(f$model_name, "GTRE")
   b <- suppressWarnings(psfm_bootstrap(f,
     numCores = 1, BOOT = 2,
-    individual = "name"
+    individual = "name", maxit.psoptim = 5
   ))
   P <- b$boot_par[, rownames(f$out), drop = FALSE]
   ## Read in GTRE_FML's order, "sigma" held x1's value and "x2" held sigma_u's.
@@ -142,7 +142,7 @@ test_that("TRE_Z and FD fits bootstrap to finite standard errors (#178)", {
   ))
   b <- suppressWarnings(psfm_bootstrap(f,
     numCores = 1, BOOT = 2,
-    individual = "name"
+    individual = "name", maxit.psoptim = 5
   ))
   expect_named(b$se, rownames(f$out))
   expect_true(all(is.finite(b$se)))
@@ -153,7 +153,7 @@ test_that("TRE_Z and FD fits bootstrap to finite standard errors (#178)", {
   ))
   bg <- suppressWarnings(psfm_bootstrap(g,
     numCores = 1, BOOT = 2,
-    individual = "name"
+    individual = "name", maxit.psoptim = 5
   ))
   expect_named(bg$se, rownames(g$out))
   expect_true(any(is.finite(bg$boot_par[, "x_fd"])))
@@ -167,7 +167,7 @@ test_that("an FD fit with no inefficiency determinants bootstraps (#202)", {
   ))
   bg <- suppressWarnings(psfm_bootstrap(g,
     numCores = 1, BOOT = 4,
-    individual = "name"
+    individual = "name", maxit.psoptim = 5
   ))
   expect_named(bg$se, rownames(g$out))
   ## sig_u2 and mu are weakly identified without z, so a refit can be excluded

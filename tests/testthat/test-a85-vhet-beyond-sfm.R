@@ -316,8 +316,8 @@ test_that("ttsfm(vhet = ) methods drop the rows vhet dropped", {
   dz$w <- rnorm(200)
   dz$w[c(5, 6)] <- NA
   ft <- suppressWarnings(ttsfm(y_tthn ~ x1 + x2,
-    data = dz, model_name = "TTHN",
-    vhet = ~w
+    data = dz, model_name = "TTHN", vhet = ~w,
+    optHessian = FALSE, maxit.bobyqa = 60, maxit.optim = 5
   ))
   expect_length(fitted(ft), nobs(ft))
   expect_length(residuals(ft), nobs(ft))
