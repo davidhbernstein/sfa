@@ -76,7 +76,16 @@ productivity_change <- function(object, inputs = NULL, trend = NULL,
       )
     }
   } else {
-    dat <- .sfa_complete_rows(object, .sfa_data(object, data))
+    ## The fit's own rows, in its order and with its column types, which
+    ## residuals() and efficiency() follow; `data` is only checked against
+    ## them.
+    own <- object$data
+    if (!is.null(data) && !is.null(own)) {
+      .pc_same_rows(own, as.data.frame(data), individual, time)
+    }
+    dat <- .sfa_complete_rows(
+      object, .sfa_data(object, if (is.null(own)) data)
+    )
   }
   for (v in c(individual, time)) {
     if (!v %in% names(dat)) {
@@ -285,4 +294,26 @@ productivity_change <- function(object, inputs = NULL, trend = NULL,
   attr(out, "trend") <- trend
   rownames(out) <- NULL
   out
+}
+
+## A psfm() fit carries its rows; `data` must hold the same firm-periods.
+.pc_same_rows <- function(own, data, individual, time) {
+  key <- function(d) {
+    if (!all(c(individual, time) %in% names(d))) {
+      return(NULL)
+    }
+    sort(paste(as.character(d[[individual]]), as.character(d[[time]]),
+      sep = "\r"
+    ))
+  }
+  a <- key(own)
+  b <- key(data)
+  if (is.null(b) || (!is.null(a) && !identical(a, b))) {
+    stop("`data` does not hold the firm-periods this psfm() fit used, ",
+      "matched by `individual` and `time`. Leave `data` out: a psfm() fit ",
+      "carries its own rows.",
+      call. = FALSE
+    )
+  }
+  invisible(TRUE)
 }

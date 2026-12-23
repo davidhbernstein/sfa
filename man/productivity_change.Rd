@@ -33,7 +33,10 @@ productivity_change(object, inputs = NULL, trend = NULL, data = NULL,
     naming \code{"tt"}. Default: the \code{time} column, if the formula uses
     it; otherwise the function stops and asks. \code{character(0)} declares a
     frontier with no technical change.}
-  \item{data}{the data. Default: the data stored with the fit.}
+  \item{data}{the data. Default: the data stored with the fit. A
+    \code{psfm()} fit always uses its stored rows, in the order and with the
+    column types of the fit; \code{data} given with it must hold the same
+    firm-periods, or the call stops.}
   \item{individual, time}{names of the firm and period columns. Default: the
     ones given to \code{psfm()}. Required for an \code{npsfm()} fit.}
   \item{type}{the efficiency predictor behind the efficiency change, as in

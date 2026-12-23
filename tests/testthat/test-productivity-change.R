@@ -154,6 +154,31 @@ test_that("npsfm(): the stored gradient gives the decomposition", {
   )
 })
 
+test_that("data in another row order gives the same decomposition", {
+  skip_on_cran()
+  d <- pc_dgp()
+  set.seed(9)
+  ds <- d[sample(nrow(d)), ]
+  f1 <- pc_fit(y ~ x1 + x2 + year, d)
+  f2 <- pc_fit(y ~ x1 + x2 + year, ds)
+  cols <- c("name", "year", "year_from", "tc", "tec", "sec", "noise")
+  by_key <- function(p) {
+    p <- p[order(as.integer(as.character(p$name)), p$year), cols]
+    rownames(p) <- NULL
+    p
+  }
+  p1 <- by_key(productivity_change(f1))
+  ## The period column of `ds` is an integer, the fit's is a factor.
+  for (p in list(
+    productivity_change(f2), productivity_change(f2, data = ds),
+    productivity_change(f1, data = ds), productivity_change(f2, data = d)
+  )) {
+    expect_equal(by_key(p), p1, tolerance = 1e-8, ignore_attr = TRUE)
+  }
+  expect_true(any(p1$tc != 0))
+  expect_error(productivity_change(f1, data = d[-1, ]), "firm-periods")
+})
+
 test_that("productivity_change() refuses what it cannot decompose", {
   skip_on_cran()
   d <- pc_dgp()
