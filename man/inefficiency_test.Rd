@@ -7,7 +7,12 @@ inefficiency_test(object, test = "lr_1sided",
 }
 \arguments{
 \item{object}{An \code{"sfareg"} fit from \code{\link{sfm}}, with
-\code{model_name = "NHN"} or \code{"NTN"}.}
+\code{model_name = "NHN"} or \code{"NTN"}, fitted by maximum likelihood
+(\code{estimator = "mle"}, the default) and without \code{vhet},
+\code{uhet}, \code{muhet} or \code{scaling}: with \code{vhet} the model under
+the null is not OLS, and the coefficients on inefficiency's determinants are not
+identified under it. For other fits, \code{\link{skewness_test}} tests for
+inefficiency from the OLS residuals.}
 \item{test}{Which statistics to compute: any subset of \code{"lr_1sided"},
 \code{"lr"}, \code{"wald"} and \code{"m3t"}. The default is the one-sided LR
 test alone, which is Coelli's recommendation; the naive LR and Wald tests are
@@ -54,12 +59,28 @@ recommendation. \bold{The Wald column's apparently high power is not
 comparable, because its size is wrong.}
 
 For \code{model_name = "NTN"} the null restricts both \eqn{\gamma} and
-\eqn{\mu}, and the mixture becomes
-\eqn{\tfrac14\chi^2(0) + \tfrac12\chi^2(1) + \tfrac14\chi^2(2)}.
+\eqn{\mu}. Only \eqn{\gamma} sits on the boundary (\eqn{\mu} may take
+either sign), so the mixture is
+\eqn{\tfrac12\chi^2(1) + \tfrac12\chi^2(2)}, whose 5\% critical value is
+5.138 (Kodde and Palm 1986, Table 1). Because
+\eqn{\mu} is not identified when \eqn{\gamma = 0}, no fixed mixture is
+exact: in simulation (\eqn{n} from 200 to 2000) the test rejects a true null
+about 11\% of the time at the 5\% level. For a test of the right size, test
+the half-normal fit (\code{model_name = "NHN"}) instead, or bootstrap the LR
+statistic under the OLS fit.
 
 The \code{"m3t"} statistic is the same one \code{\link{skewness_test}}
 reports as \code{test = "coelli"}; it is repeated here so the four tests can
 be compared in a single table by naming all four in \code{test}.
+
+The likelihood-ratio tests need a log likelihood, so they are refused for
+\code{sfm}'s robust divergence estimators (\code{robust = "mlqe"},
+\code{"psi"} or \code{"mdpd"}), and a statistic that cannot be computed
+gets an \code{NA} p-value rather than a non-rejection. The restricted model
+and the third moment are computed from the fit's unweighted OLS residuals,
+so for a fit with \code{weights} only \code{test = "wald"} is available.
+A fit with \code{vhet}, \code{uhet}, \code{muhet} or \code{scaling} is
+refused: its restricted model is not the homoskedastic OLS fit.
 }
 \references{
 Coelli, T. (1995). Estimators and hypothesis tests for a stochastic frontier
@@ -69,8 +90,17 @@ function: A Monte Carlo analysis. \emph{Journal of Productivity Analysis}
 Gourieroux, C., Holly, A. and Monfort, A. (1982). Likelihood ratio test,
 Wald test, and Kuhn-Tucker test in linear models with inequality constraints
 on the regression parameters. \emph{Econometrica} \bold{50}, 63--80.
+
+Kodde, D. A. and Palm, F. C. (1986). Wald criteria for jointly testing
+equality and inequality restrictions. \emph{Econometrica} \bold{54},
+1243--1248.
+
+Self, S. G. and Liang, K.-Y. (1987). Asymptotic properties of maximum
+likelihood estimators and likelihood ratio tests under nonstandard
+conditions. \emph{Journal of the American Statistical Association}
+\bold{82}, 605--610.
 }
-\seealso{\code{\link{skewness_test}}, \code{\link{spec_test}}, \code{\link{sfm}}}
+\seealso{\code{\link{skewness_test}}, \code{\link{spec_test}}, \code{\link{sfm}}, \code{\link{lr_test}} for other nested comparisons}
 \examples{
 d <- data_gen_cs(N = 300, rand = 7, sig_u = 1, sig_v = 0.5, cons = 0.5,
                  beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1)

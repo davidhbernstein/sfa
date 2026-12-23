@@ -1,16 +1,5 @@
-## spec_test(): is this PAIR of distributions defensible? Gap L2, from
-## Papadopoulos and Parmeter (2023), Economics Letters 233:111390, resting on
-## Papadopoulos and Parmeter (2021), EJOR 293:990-1001.
-## See notes/code_history/spec_test.md and notes/L2_spec_test_design.md.
-##
-## `skewness_test()` already asks whether the residuals are skewed the way
-## inefficiency makes them. That is a test of whether there IS inefficiency,
-## not of whether the assumed distributions are the right ones -- and the
-## package offers fifteen cross-sectional distributions.
-##
-## This test asks the second question, and asks it BEFORE anything is fitted:
-## it needs only the OLS residuals, so it costs nothing and cannot be
-## contaminated by a frontier optimizer that failed.
+## spec_test(): moment test of a pair of distributions (Papadopoulos and
+## Parmeter 2023).
 
 ## Skewness and excess kurtosis of the two components. gamma1(v) is 0 for any
 ## symmetric noise, so only its excess kurtosis matters.
@@ -22,18 +11,6 @@
 )
 
 ## The restriction being tested.
-##
-## With R = SNR^2/(1 + SNR^2), the share of composed-error variance coming from
-## u, PP2021's equations (5) and (10) become
-##
-##   |gamma1(eps)| = gamma1(u) R^{3/2}                    -- identifies R
-##   gamma2(eps)   = gamma2(v)(1-R)^2 + gamma2(u) R^2     -- the restriction
-##
-## so the skewness pins R down and the kurtosis then has nothing left to fit.
-## Gamma is the gap between the two, and is 0 when the assumed pair is right.
-##
-## Note |gamma1|^{2/3} = |m3|^{2/3}/m2, which is what keeps the derivatives
-## below short.
 .spec_gamma <- function(m2, m3, m4, g1u, g2u, g2v) {
   R <- (abs(m3)^(2 / 3) / m2) * g1u^(-2 / 3)
   g2 <- m4 / m2^2 - 3
@@ -45,25 +22,29 @@
 ## never compared to anything is a guess.
 .spec_jacobian <- function(m2, m3, m4, g1u, g2u, g2v) {
   R <- (abs(m3)^(2 / 3) / m2) * g1u^(-2 / 3)
-  dR_dm2 <- -R / m2
-  dR_dm3 <- (2 / 3) * R / m3
-  dG_dR <- 2 * g2v * (1 - R) - 2 * g2u * R
+  d_r_dm2 <- -R / m2
+  d_r_dm3 <- (2 / 3) * R / m3
+  d_g_d_r <- 2 * g2v * (1 - R) - 2 * g2u * R
   c(
-    m2 = -2 * m4 / m2^3 + dG_dR * dR_dm2,
-    m3 = dG_dR * dR_dm3,
+    m2 = -2 * m4 / m2^3 + d_g_d_r * d_r_dm2,
+    m3 = d_g_d_r * d_r_dm3,
     m4 = 1 / m2^2
   )
 }
 
-## Asymptotic covariance of the central moments (m2, m3, m4). These are the
-## standard expressions, and are the ones PP2023 reprints. PP2021's own
-## equation (13) is deliberately NOT used: PP2023 records that its H_k terms
-## are missing squares, and there is no reason to transcribe an equation whose
-## authors have published a correction to it.
+## Asymptotic covariance of the central moments (m2, m3, m4).
 .spec_moment_vcov <- function(m) {
-  m2 <- m[2]; m3 <- m[3]; m4 <- m[4]; m5 <- m[5]
-  m6 <- m[6]; m7 <- m[7]; m8 <- m[8]
-  S <- matrix(0, 3, 3, dimnames = list(c("m2", "m3", "m4"), c("m2", "m3", "m4")))
+  m2 <- m[2]
+  m3 <- m[3]
+  m4 <- m[4]
+  m5 <- m[5]
+  m6 <- m[6]
+  m7 <- m[7]
+  m8 <- m[8]
+  S <- matrix(0, 3, 3, dimnames = list(c("m2", "m3", "m4"), c(
+    "m2", "m3",
+    "m4"
+  )))
   S[1, 1] <- m4 - m2^2
   S[2, 2] <- m6 - m3^2 - 6 * m2 * m4 + 9 * m2^3
   S[3, 3] <- m8 - m4^2 - 8 * m3 * m5 + 16 * m2 * m3^2
@@ -74,10 +55,7 @@
 }
 
 
-## Draws from each component with a GIVEN standard deviation. The scale
-## parameter is recovered numerically from a unit-scale sample rather than
-## derived per distribution: three closed forms hand-derived is three chances
-## to be wrong, and this is exact to the precision of the reference draw.
+## Draws from each component with a GIVEN standard deviation.
 .SPEC_SD1 <- local({
   set.seed(1L)
   N <- 2e6
@@ -111,8 +89,10 @@
 
 spec_test <- function(object,
                       noise = c("normal", "logistic", "laplace", "uniform"),
-                      inefficiency = c("halfnormal", "exponential",
-                                       "genexponential"),
+                      inefficiency = c(
+                        "halfnormal", "exponential",
+                        "genexponential"
+                      ),
                       null = c("bootstrap", "asymptotic"),
                       B = 999, level = 0.05, seed = NULL) {
   noise <- match.arg(noise)
@@ -130,8 +110,9 @@ spec_test <- function(object,
     e <- object$epsilon_hat
     if (is.null(e)) e <- object$ols_residuals
     if (is.null(e)) {
-      stop("spec_test(): this fit does not retain its OLS residuals. Pass the ",
-        "residuals directly, or use a fit from sfm().",
+      stop("spec_test(): this fit does not retain its OLS residuals",
+        .no_ols_residuals_why(object), " Pass the OLS residuals directly as ",
+        "a numeric vector.",
         call. = FALSE
       )
     }
@@ -157,7 +138,9 @@ spec_test <- function(object,
 
   ec <- e - mean(e)
   m <- vapply(1:8, function(k) mean(ec^k), numeric(1))
-  m2 <- m[2]; m3 <- m[3]; m4 <- m[4]
+  m2 <- m[2]
+  m3 <- m[3]
+  m4 <- m[4]
   g1u <- .SPEC_INEFF[[inefficiency]][["g1"]]
   g2u <- .SPEC_INEFF[[inefficiency]][["g2"]]
   g2v <- .SPEC_NOISE[[noise]]
@@ -172,22 +155,15 @@ spec_test <- function(object,
 
   J <- .spec_jacobian(m2, m3, m4, g1u, g2u, g2v)
   S <- .spec_moment_vcov(m)
-  vG <- as.numeric(t(J) %*% S %*% J) / n
-  stat <- if (is.finite(vG) && vG > 0) gg$Gamma / sqrt(vG) else NA_real_
+  v_g <- as.numeric(t(J) %*% S %*% J) / n
+  stat <- if (is.finite(v_g) && v_g > 0) gg$Gamma / sqrt(v_g) else NA_real_
 
   boot <- NULL
   if (identical(null, "asymptotic") || isTRUE(type2)) {
-    ## The delta-method p-value. Measurably unreliable when the inefficiency
-    ## term is heavy-tailed: the variance needs moments up to the 8th, and for
-    ## an exponential u at n = 500-2000 that estimate is far too noisy. See the
-    ## size table in ?spec_test. Under Type II failure the pair is refuted by
-    ## the skewness alone and there is nothing to bootstrap under.
+    ## The delta-method p-value.
     p <- if (is.finite(stat)) 2 * stats::pnorm(-abs(stat)) else NA_real_
   } else {
-    ## Parametric bootstrap under the ASSUMED pair. The skewness identifies the
-    ## variance share R and m2 the total variance, so the two component scales
-    ## are pinned down and the null can be simulated directly. Cheap, because
-    ## nothing is fitted -- each replicate is n draws and eight moments.
+    ## Parametric bootstrap under the ASSUMED pair.
     if (!is.null(seed)) {
       .st <- .rng_snapshot()
       on.exit(.rng_restore(.st), add = TRUE)
@@ -213,9 +189,12 @@ spec_test <- function(object,
         call. = FALSE
       )
     }
-    ## Two-sided, on the studentised statistic so the bootstrap corrects the
-    ## variance estimate rather than merely relocating it.
-    p <- (1 + sum(abs(boot) >= abs(stat))) / (length(boot) + 1)
+    ## Two-sided and EQUAL-TAILED, on the studentised statistic.
+    nb <- length(boot)
+    p <- min(1, 2 * min(
+      1 + sum(boot >= stat),
+      1 + sum(boot <= stat)
+    ) / (nb + 1))
   }
 
   out <- list(
@@ -226,8 +205,11 @@ spec_test <- function(object,
       "pair: ", noise, " noise / ", inefficiency, " inefficiency"
     ),
     data.name = nm,
-    alternative = "the assumed pair of distributions is not consistent with the residuals",
-    Gamma = gg$Gamma, se = sqrt(vG),
+    alternative = paste0(
+      "the assumed pair of distributions is not ",
+      "consistent with the residuals"
+    ),
+    Gamma = gg$Gamma, se = sqrt(v_g),
     R = gg$R, skewness = g1, excess_kurtosis = gg$g2,
     noise = noise, inefficiency = inefficiency,
     g1u = g1u, g2u = g2u, g2v = g2v,
@@ -242,16 +224,13 @@ spec_test <- function(object,
   out
 }
 
-## Run every pair at once. The paper's own advice: "the researcher can run all
-## 12 and use the obtained p-values as comparative evidence". They are not
-## sequential tests, so no multiplicity correction is implied by the procedure
-## itself -- but reading twelve p-values and picking the largest is a selection,
-## and the print method says so.
+## Run every pair at once.
 spec_test_all <- function(object, level = 0.05) {
   rows <- list()
   for (v in names(.SPEC_NOISE)) {
     for (u in names(.SPEC_INEFF)) {
-      tt <- tryCatch(spec_test(object, noise = v, inefficiency = u,
+      tt <- tryCatch(spec_test(object,
+        noise = v, inefficiency = u,
         level = level
       ), error = function(e) NULL)
       if (is.null(tt)) next
@@ -276,15 +255,19 @@ print.sfa_spec_test <- function(x, ...) {
   cat("data:  ", x$data.name, "\n", sep = "")
   cat(sprintf("z = %.4f, p-value = %.4g\n", x$statistic, x$p.value))
   cat("alternative hypothesis: ", x$alternative, "\n\n", sep = "")
-  cat(sprintf("  sample skewness            : %+.4f  (this u allows |g1| <= %.4f)\n",
+  cat(sprintf(
+    "  sample skewness            : %+.4f  (this u allows |g1| <= %.4f)\n",
     x$skewness, x$g1u
   ))
   cat(sprintf("  sample excess kurtosis     : %+.4f\n", x$excess_kurtosis))
   cat(sprintf("  implied variance share R   : %.4f\n", x$R))
-  cat(sprintf("  Gamma (0 if pair is right) : %+.5f  (se %.5f)\n", x$Gamma, x$se))
+  cat(sprintf(
+    "  Gamma (0 if pair is right) : %+.5f  (se %.5f)\n", x$Gamma,
+    x$se
+  ))
   cat(sprintf("  observations               : %d\n\n", x$nobs))
   if (isTRUE(x$type2_failure)) {
-    cat("  TYPE II FAILURE: the residuals are MORE skewed than a ",
+    cat("  TYPE II FAILURE: the residuals are more skewed than a ",
       x$inefficiency, "\n  inefficiency term can be, so this pair is refuted ",
       "outright.\n  R > 1 means the skewness alone rules it out; the p-value ",
       "is\n  beside the point.\n\n",
@@ -310,8 +293,11 @@ print.sfa_spec_grid <- function(x, ...) {
   d$p.value <- signif(d$p.value, 3)
   d$R <- round(d$R, 3)
   print(d, row.names = FALSE)
-  cat("\nThese are NOT sequential tests, so one does not depend on another.\n")
-  cat("But choosing the largest p-value from twelve IS a selection: treat the\n")
+  cat("\nThese are not sequential tests, so one does not depend on another.\n")
+  cat(paste0(
+    "But choosing the largest p-value from twelve is a selection: ",
+    "treat the\n"
+  ))
   cat("ranking as comparative evidence, not as a significance level.\n")
   if (any(d$type2)) {
     cat("\nRows with type2 = TRUE are refuted by the skewness alone.\n")

@@ -9,13 +9,17 @@
 ## draw, and the pooled standard error understated the spread.
 
 .a46_fit <- function() {
-  d <- as.data.frame(data_gen_p(t = 4, N = 30, rand = 11, sig_u = 1,
-    sig_v = 0.3, sig_r = 0.4, sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5))
+  d <- as.data.frame(data_gen_p(
+    t = 4, N = 30, rand = 11, sig_u = 1,
+    sig_v = 0.3, sig_r = 0.4, sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5
+  ))
   suppressWarnings(psfm(y_tfe ~ x1 + x2, "TFE_WMLE", d, individual = "name"))
 }
 .a46_boot <- function(f, cores, ...) {
-  suppressWarnings(psfm_bootstrap(f, numCores = cores, BOOT = 4,
-    individual = "name", ...))
+  suppressWarnings(psfm_bootstrap(f,
+    numCores = cores, BOOT = 4,
+    individual = "name", ...
+  ))
 }
 .a46_par <- function(b) unname(b$boot_par[, colnames(b$boot_par) != "hours"])
 
@@ -25,8 +29,14 @@ test_that("runs at different seed_offset share no replication", {
   p0 <- .a46_par(.a46_boot(f, 1, seed_offset = 0))
   p1 <- .a46_par(.a46_boot(f, 1, seed_offset = 1))
   expect_true(all(is.finite(p0)))
-  shared <- outer(seq_len(nrow(p0)), seq_len(nrow(p1)),
-    Vectorize(function(i, j) isTRUE(all.equal(p0[i, ], p1[j, ], tolerance = 1e-12))))
+  shared <- outer(
+    seq_len(nrow(p0)), seq_len(nrow(p1)),
+    Vectorize(function(i, j) {
+      isTRUE(all.equal(p0[i, ], p1[j, ],
+        tolerance = 1e-12
+      ))
+    })
+  )
   expect_false(any(shared))
 })
 
@@ -46,11 +56,17 @@ test_that("the draws do not depend on the worker count or the caller's RNG", {
 })
 
 test_that("seed_offset is validated", {
-  f <- structure(list(out = matrix(0), data = data.frame(name = 1),
-    formula = y ~ x, model_name = "TRE"), class = "sfareg")
-  expect_error(psfm_bootstrap(f, 1, 2, "name", seed_offset = 0.5, inefdec = TRUE),
-    "single whole number")
+  f <- structure(list(
+    out = matrix(0), data = data.frame(name = 1),
+    formula = y ~ x, model_name = "TRE"
+  ), class = "sfareg")
+  expect_error(
+    psfm_bootstrap(f, 1, 2, "name", seed_offset = 0.5, inefdec = TRUE),
+    "single whole number"
+  )
   expect_error(psfm_bootstrap(f, 1, 100001, "name", inefdec = TRUE), "exceeds")
-  expect_error(psfm_bootstrap(f, 1, 2, "name", seed_offset = 1e5, inefdec = TRUE),
-    "must lie between")
+  expect_error(
+    psfm_bootstrap(f, 1, 2, "name", seed_offset = 1e5, inefdec = TRUE),
+    "must lie between"
+  )
 })

@@ -12,11 +12,13 @@
 
 test_that("dcomposed is a density that integrates to one", {
   for (p in list(c(1, 0.4), c(0.3, 1.2), c(2, 2))) {
-    su <- p[1]; sv <- p[2]
+    su <- p[1]
+    sv <- p[2]
     for (inef in c(TRUE, FALSE)) {
       tot <- stats::integrate(
         function(x) dcomposed(x, su, sv, inefdec = inef),
-        -Inf, Inf, rel.tol = 1e-12
+        -Inf, Inf,
+        rel.tol = 1e-12
       )$value
       expect_equal(tot, 1, tolerance = 1e-8)
     }
@@ -39,7 +41,7 @@ test_that("the quadrature reproduces the exact lambda = 1 closed form", {
   ## numerical methods have a standard to be judged against, and it is the only
   ## non-trivial one that exists, so this is a comparison against an external
   ## truth rather than against another part of the package.
-  su <- sv <- sqrt(0.5)              # lambda = 1, sigma = 1
+  su <- sv <- sqrt(0.5) # lambda = 1, sigma = 1
   for (Q in c(-16, -12, -10, -6, -2, 0, 1)) {
     exact <- stats::pnorm(Q / (sqrt(2) * su))^2
     quad <- exp(pcomposed(Q, su, sv, inefdec = FALSE, log.p = TRUE))
@@ -82,12 +84,14 @@ test_that("published table values are reproduced", {
 })
 
 test_that("the CDF is the integral of the density", {
-  su <- 1.2; sv <- 0.4
+  su <- 1.2
+  sv <- 0.4
   q <- c(-5, -2, -0.5, 0, 0.5, 2, 5)
   for (inef in c(TRUE, FALSE)) {
     num <- vapply(q, function(z) {
       stats::integrate(function(t) dcomposed(t, su, sv, inefdec = inef),
-        -Inf, z, rel.tol = 1e-12
+        -Inf, z,
+        rel.tol = 1e-12
       )$value
     }, numeric(1))
     expect_equal(pcomposed(q, su, sv, inefdec = inef), num, tolerance = 1e-8)
@@ -95,7 +99,8 @@ test_that("the CDF is the integral of the density", {
 })
 
 test_that("it behaves like a distribution function", {
-  su <- 1.2; sv <- 0.4
+  su <- 1.2
+  sv <- 0.4
   q <- c(-6, -3, -1, 0, 1, 3, 6)
   lo <- pcomposed(q, su, sv)
   hi <- pcomposed(q, su, sv, lower.tail = FALSE)
@@ -111,7 +116,8 @@ test_that("the upper tail does not saturate, which is why L5 exists", {
   ## far tail as 1 - F returns exactly 1 in double precision and qnorm(1) is
   ## +Inf, taking the copula density with it. Computing the tail directly is
   ## the fix, and this is the assertion that it worked.
-  su <- 1; sv <- 1
+  su <- 1
+  sv <- 1
   far <- 30
   direct <- pcomposed(far, su, sv, lower.tail = FALSE, log.p = TRUE)
   expect_true(is.finite(direct))
@@ -135,7 +141,8 @@ test_that("the boundary and the normal limit are exact", {
 
 test_that("simulation and quadrature agree to simulation error", {
   skip_on_cran()
-  su <- 1.2; sv <- 0.4
+  su <- 1.2
+  sv <- 0.4
   q <- c(-2, -0.5, 0, 1)
   a <- pcomposed(q, su, sv)
   b <- pcomposed(q, su, sv, method = "simulate", R = 2e6, seed = 1)
@@ -150,7 +157,8 @@ test_that("simulation and quadrature agree to simulation error", {
 
 test_that("more nodes do not move the answer", {
   ## If the default were short of convergence this would drift.
-  su <- 1.3; sv <- 0.5
+  su <- 1.3
+  sv <- 0.5
   q <- c(-4, -1, 0.5, 3)
   expect_equal(
     pcomposed(q, su, sv, n_nodes = 128),
@@ -166,4 +174,94 @@ test_that("the refusals name what is wrong", {
   expect_error(pcomposed(0, 1, 1, method = "simulate", R = 10), "R")
   expect_error(pcomposed("a", 1, 1), "numeric")
   expect_error(dcomposed(0, 1, -1), "sigma_v")
+})
+
+test_that("pcomposed() and pcomposed_model() return NA for NA quantiles", {
+  expect_identical(is.na(pcomposed(c(NA, 0, NaN), 1, 1)), c(TRUE, FALSE, TRUE))
+  expect_true(is.na(pcomposed(NA_real_, 1, 1,
+    method = "simulate", R = 1e4,
+    seed = 1
+  )))
+  expect_identical(
+    is.na(pcomposed_model(c(NA, 0, NaN), "NE", c(sigv = 1, sigu = 1))),
+    c(TRUE, FALSE, TRUE)
+  )
+  expect_true(is.na(pcomposed_model(NA_real_, "THT", c(
+    sigu = 1, sigv = 1,
+    a = 5
+  ))))
+})
+
+test_that("pcomposed() is accurate when sigma_v << sigma_u (large lambda)", {
+  ## Production lower tail of the skew-normal: F(q) = Phi(z) + 2 T(z, lambda),
+  ## z = q / sqrt(su^2 + sv^2) -- a sum of positives, so no cancellation.
+  ## Owen's T by its bounded angular integral.
+  l_t <- function(h, a) {
+    m <- -h^2 / 2
+    f <- function(th) exp(-h^2 / (2 * cos(th)^2) - m)
+    log(integrate(f, 0, atan(a), rel.tol = 1e-13)$value / (2 * pi)) + m
+  }
+  ex <- function(q, su, sv) {
+    z <- q / sqrt(su^2 + sv^2)
+    a <- pnorm(z, log.p = TRUE)
+    b <- log(2) + l_t(z, su / sv)
+    mx <- max(a, b)
+    mx + log(exp(a - mx) + exp(b - mx))
+  }
+  for (lam in c(10, 30, 100)) {
+    for (q in c(-8, -3, -1)) {
+      ref <- ex(q, 1, 1 / lam)
+      expect_equal(pcomposed(q, 1, 1 / lam, log.p = TRUE), ref,
+        tolerance = 1e-9
+      )
+      ## Cost is the mirror image.
+      expect_equal(pcomposed(-q, 1, 1 / lam,
+        inefdec = FALSE,
+        lower.tail = FALSE, log.p = TRUE
+      ), ref, tolerance = 1e-9)
+    }
+  }
+  ## Upper tail against integrate() of the density.
+  for (lam in c(10, 30)) {
+    sv <- 1 / lam
+    for (q in c(-2, -0.5, 0.05)) {
+      ref <- integrate(function(x) dcomposed(x, 1, sv), q, q + 1,
+        rel.tol = 1e-12
+      )$value +
+        integrate(function(x) dcomposed(x, 1, sv), q + 1, Inf,
+          rel.tol = 1e-12
+        )$value
+      expect_equal(pcomposed(q, 1, sv, lower.tail = FALSE), ref,
+        tolerance = 1e-8
+      )
+    }
+  }
+})
+
+test_that(paste0(
+  "pcomposed_model() is accurate when the noise is much ",
+  "narrower than u"
+), {
+  ## Reference: E_u[Phi((q + u) / sv)] by integrate() split at the step u = -q.
+  ref <- function(q, ldens, sv) {
+    f <- function(u) exp(ldens(u) + pnorm((q + u) / sv, log.p = TRUE))
+    br <- sort(unique(pmax(0, c(0, -q + c(-10, -1, 0, 1, 10) * sv, 50))))
+    log(sum(vapply(seq_len(length(br) - 1L), function(i) {
+      integrate(f, br[i], br[i + 1L], rel.tol = 1e-12)$value
+    }, numeric(1))) + integrate(f, 50, Inf)$value)
+  }
+  sv <- 0.03
+  for (q in c(-4, -1.5, -0.3)) {
+    expect_equal(pcomposed_model(q, "NE", c(sigu = 1, sigv = sv), log.p = TRUE),
+      ref(q, function(u) dexp(u, 1, log = TRUE), sv),
+      tolerance = 1e-8
+    )
+    expect_equal(
+      pcomposed_model(q, "NG", c(mu = 2, sigu = 0.5, sigv = sv),
+        log.p = TRUE
+      ),
+      ref(q, function(u) dgamma(u, 2, scale = 0.5, log = TRUE), sv),
+      tolerance = 1e-8
+    )
+  }
 })

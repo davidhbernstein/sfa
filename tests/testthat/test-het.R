@@ -39,7 +39,10 @@ test_that("the two z-links are the same model, reparameterized", {
   expect_equal(as.numeric(logLik(a)), as.numeric(logLik(b)), tolerance = 1e-6)
   ## Frontier identical; every variance coefficient exactly doubled.
   expect_equal(coef(a)[1:2], coef(b)[1:2], tolerance = 1e-5)
-  expect_equal(2 * coef(a)[3:6], coef(b)[3:6], tolerance = 1e-4, ignore_attr = TRUE)
+  expect_equal(2 * coef(a)[3:6], coef(b)[3:6],
+    tolerance = 1e-4,
+    ignore_attr = TRUE
+  )
 })
 
 test_that("muhet fits Battese-Coelli (1995) and needs NTN", {
@@ -59,7 +62,7 @@ test_that("muhet fits Battese-Coelli (1995) and needs NTN", {
   expect_lt(abs(coef(f)[["x1"]] - 0.5), 3 * f$std.errors[["x1"]])
   expect_false(is.null(f$het$mu))
 
-  expect_error(sfm(y ~ x1, "NHN", d, muhet = ~zm), "PRE-TRUNCATION MEAN")
+  expect_error(sfm(y ~ x1, "NHN", d, muhet = ~zm), "pre-truncation mean")
 })
 
 test_that("unsupported combinations refuse rather than ignore", {
@@ -68,8 +71,14 @@ test_that("unsupported combinations refuse rather than ignore", {
   expect_error(sfm(y ~ x1, "NGE", d, vhet = ~zv), "implemented for model_name")
   expect_error(sfm(y ~ x1 | zu, "NHN_Z", d, uhet = ~zv), "specified twice")
   expect_error(sfm(y ~ x1, "NHN", d, vhet = ~nosuchvar), "not found in")
-  expect_error(sfm(y ~ x1, "NHN", d, vhet = ~zv, estimator = "mols"), "moment estimator")
-  expect_error(sfm(y ~ x1, "NHN", d, vhet = ~zv, robust = "mdpd"), "homoskedastic")
+  expect_error(
+    sfm(y ~ x1, "NHN", d, vhet = ~zv, estimator = "mols"),
+    "moment estimator"
+  )
+  expect_error(
+    sfm(y ~ x1, "NHN", d, vhet = ~zv, robust = "mdpd"),
+    "homoskedastic"
+  )
 })
 
 test_that("uhet is the pipe segment by another name", {
@@ -106,4 +115,16 @@ test_that("rows missing a het covariate are dropped, not silently misaligned", {
   f <- sfm(y ~ x1, "NHN", d, vhet = ~zv)
   expect_equal(nobs(f), nrow(d) - 3L)
   expect_length(f$sigma_v, nrow(d) - 3L)
+})
+
+test_that("a `vhet` that is not a formula is named in the error (#178)", {
+  d <- .het_data(n = 150)
+  expect_error(
+    sfm(y ~ x1, model_name = "NHN", data = d, vhet = paste0(
+      "not a ",
+      "formula ("
+    )),
+    "`vhet` could not be interpreted as a formula",
+    fixed = TRUE
+  )
 })

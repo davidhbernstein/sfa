@@ -17,13 +17,13 @@ fit's own composed-error residuals.}
 \item{par}{A \emph{named} parameter vector, as in \code{fit$out[, "par"]}.}
 \item{inefdec}{\code{TRUE} for a production frontier, \code{FALSE} for cost.}
 \item{lower.tail, log.p}{As elsewhere in R.}
-\item{n_nodes}{Quadrature nodes over the inefficiency term.}
-\item{object}{An \code{"sfareg"} fit from \code{\link{sfm}}.}
+\item{n_nodes}{Quadrature nodes over the inefficiency term. When the noise is much narrower than the inefficiency, the range of \eqn{u} is cut into panels around the noise's step, as in \code{\link{pcomposed}}, each with a quarter of \code{n_nodes}.}
+\item{object}{An \code{"sfareg"} fit from \code{\link{sfm}}, by maximum likelihood or, for \code{"NHN"}, \code{"NE"} and \code{"NG"}, by \code{estimator = "cols"}. Fits whose scale or shape depends on covariates (the \code{"NHN_Z"} and \code{"NE_Z"} models, \code{vhet}, \code{uhet}, \code{muhet}, \code{scaling} or \code{shapehet}) are not supported and give an error: each observation then has its own composed-error distribution.}
 \item{data}{The data the model was fitted to, used whenever \code{q} is not
 supplied. Defaults to the data stored on the fit.}
 \item{...}{Passed to \code{pcomposed_model}.}
 }
-\value{A numeric vector of probabilities (or their logs).}
+\value{A numeric vector of probabilities (or their logs). An \code{NA} or \code{NaN} in \code{q} gives \code{NA} or \code{NaN} in that place.}
 \description{
 \eqn{P(\varepsilon \le q)} for the composed error of any cross-sectional
 model, where \code{\link{pcomposed}} covers only the half-normal case.
@@ -46,8 +46,8 @@ the \emph{shape}; \code{"NNAK"}'s \code{sigu} is the Nakagami spread, so
 \bold{\code{"THT"} is not an independent convolution.} Tancredi's (2002)
 composed error is skew-\eqn{t}, a scale mixture in which \eqn{v} and \eqn{u}
 are divided by the \emph{same} \eqn{\sqrt{V/a}}. Treating it as
-\eqn{t} noise plus an independent half-normal -- which is what \code{"tHN"}
-actually is -- gets the log density wrong by up to 1.74, so the two models
+\eqn{t} noise plus an independent half-normal (which is what \code{"tHN"}
+actually is) gets the log density wrong by up to 1.74, so the two models
 take different paths here despite looking alike.
 
 Verified two ways: against \code{\link{pcomposed}} for the half-normal case,

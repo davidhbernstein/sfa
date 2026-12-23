@@ -27,11 +27,17 @@ ivsfm(formula, endogenous, instruments, data,
 \arguments{
 \item{formula}{The structural frontier, \code{y ~ x1 + x2}, listing all
   regressors including the endogenous ones.}
-\item{endogenous}{One-sided formula naming the endogenous variables,
-  \code{~ x2}. Each must appear in \code{formula} or in \code{uhet}.}
+\item{endogenous}{One-sided formula naming the endogenous regressors,
+  \code{~ x2}. Each term must appear, written the same way, in
+  \code{formula} or in \code{uhet}: a frontier term \code{log(x2)} is
+  declared endogenous with \code{~ log(x2)}. A frontier term built from an
+  endogenous variable, such as \code{I(x2^2)} or \code{x1:x2} beside
+  \code{~ x2}, is endogenous too and must be listed as well; leaving it out
+  is an error, since it would otherwise serve as its own instrument.}
 \item{instruments}{One-sided formula of the \emph{excluded} instruments,
   \code{~ w1 + w2}. The included exogenous regressors are added automatically,
-  so only the outside instruments are listed here. There must be at least as
+  those of the frontier and the exogenous \code{uhet} variables alike, so
+  only the outside instruments are listed here. There must be at least as
   many as there are endogenous variables.}
 \item{data}{A \code{data.frame} holding every variable in the four formulas.}
 \item{model_name}{\code{"IVLIML"} (the default), \code{"IVCF"} or
@@ -39,13 +45,15 @@ ivsfm(formula, endogenous, instruments, data,
 \item{uhet}{Optional one-sided formula of environmental variables, giving
   \eqn{\sigma_{U,i} = \sigma_U \exp(q_i'\delta)}. Supplying it selects the
   2017 model; omitting it gives the 2016 one. Variables may appear in both
-  \code{uhet} and \code{endogenous}. Not available for \code{"C2SLS"},
+  \code{uhet} and \code{endogenous}. A \code{uhet} term built from an
+  endogenous variable, such as \code{I(q2^2)} beside \code{~ q2}, must be
+  listed in \code{endogenous} too; leaving it out is an error. Not available for \code{"C2SLS"},
   whose moment correction is homoskedastic; supplying it there is an error.}
 \item{inefdec}{\code{TRUE} (default) for a production frontier, where
   inefficiency is subtracted; \code{FALSE} for a cost frontier.}
 \item{maxit.bobyqa, maxit.psoptim, maxit.optim}{Iteration caps for the three
   optimizer stages. Ignored by \code{"C2SLS"}, which is closed-form.}
-\item{start_val}{Name the starting-value vector in the returned object.}
+\item{start_val}{\code{TRUE} names the starting-value vector returned as \code{$start_v}. Starting values cannot be supplied: they are built from 2SLS, and a numeric vector is an error.}
 \item{PSopt}{Run the particle-swarm stage between BOBYQA and \code{optim}.}
 \item{optHessian}{Compute the Hessian, and with it the standard errors. With \code{FALSE} the final \code{optim} stage is not run at all, so the estimates reported are the preceding stage's and can differ from the default fit's wherever that stage had not already converged.}
 \item{Method}{Method passed to \code{optim} for the final stage. Must be
@@ -54,7 +62,7 @@ and upper bounds this package uses to keep scale parameters positive, and any
 other value is refused with an error rather than quietly optimized without
 them.}
 \item{verbose}{Report optimizer progress.}
-\item{keep_objective}{Logical. Retain the likelihood closure on the fitted object as \code{$objective}, so the score-based tools can difference it: \code{vcov(type = "bhhh")} (OPG/BHHH standard errors), \code{\link{influence_sfa}}, the \pkg{sandwich} methods, \code{\link{TIC}} and \code{vuong}. New in 1.3.0, for \code{"IVLIML"} and \code{"IVCF"}. It has no effect for \code{"C2SLS"}, which is two-stage least squares with a corrected intercept rather than maximum likelihood and so has no score; that case warns. For \code{"IVCF"} the reduced-form parameters are held at their OLS values, so the resulting standard errors -- like the Hessian ones -- condition on the first stage rather than correcting for it. \code{FALSE} by default, because a closure carries its enclosing environment.}
+\item{keep_objective}{Logical. Retain the likelihood closure on the fitted object as \code{$objective}, so the score-based tools can difference it: \code{vcov(type = "bhhh")} (OPG/BHHH standard errors), \code{\link{influence_sfa}}, the \pkg{sandwich} methods, \code{\link{TIC}} and \code{vuong}. New in 1.3.0, for \code{"IVLIML"} and \code{"IVCF"}. It has no effect for \code{"C2SLS"}, which is two-stage least squares with a corrected intercept rather than maximum likelihood and so has no score; that case warns. For \code{"IVCF"} the reduced-form parameters are held at their OLS values, so the resulting standard errors (like the Hessian ones) condition on the first stage rather than correcting for it. \code{FALSE} by default, because a closure carries its enclosing environment.}
 \item{rand.psoptim}{Optional seed for the particle-swarm stage.}
 }
 \details{
@@ -92,9 +100,9 @@ which is what makes the likelihood closed-form and needs no simulation.
     its standard errors are correct as reported. It is \bold{seeded from the
     \code{"IVCF"} solution} rather than from \eqn{t = 0}, which is why fitting
     it runs a cheap control-function fit first. \eqn{t = 0} is
-    \eqn{\rho = 0} exactly -- the point where the frontier and reduced-form
+    \eqn{\rho = 0} exactly (the point where the frontier and reduced-form
     blocks are independent, so the likelihood has no gradient in \eqn{\rho}
-    there -- and it is also the centre of the search box, which put the corner
+    there) and it is also the centre of the search box, which put the corner
     \eqn{\rho = -10/\sqrt{101}} exactly as far from the start as the true
     optimum. Through version 1.2.0 the optimizer took that corner on a minority
     of samples and reported the result as an ordinary fit. Since \code{"IVCF"}
@@ -118,7 +126,7 @@ which is what makes the likelihood closed-form and needs no simulation.
     the \emph{actual} endogenous regressors, not their fitted values, which the
     paper flags explicitly. Moment-based rather than likelihood-based, so the
     fit carries no \code{$opt} and \code{\link{logLik}} returns \code{NA} with
-    a warning -- the same footing as \code{psfm}'s \code{"GTRE_SEQ1"}. It
+    a warning: the same footing as \code{psfm}'s \code{"GTRE_SEQ1"}. It
     estimates no \eqn{\rho}, since it never models the correlation it corrects
     for.}
 }
@@ -144,8 +152,7 @@ approaches to that case do not work.
 Standard errors for \eqn{\rho} arrived in 1.2.0. They were previously
 reported as \code{NA}, on the ground that \eqn{\rho = t/\sqrt{1+t't}} has a
 non-diagonal Jacobian and a delta-method value computed as though it were
-diagonal would be wrong. That much was true, but the Jacobian itself is short --
-\eqn{J = (I - \rho\rho')/s} with \eqn{s = \sqrt{1+t't}} -- so
+diagonal would be wrong. That much was true, but the Jacobian itself is short (\eqn{J = (I - \rho\rho')/s} with \eqn{s = \sqrt{1+t't}}), so
 \eqn{\mathrm{Var}(\hat\rho) = J\,\mathrm{Var}(\hat t)\,J'} is available
 exactly. Checked against a numerical Jacobian in the tests, and validated
 end-to-end by the size of \code{\link{endogeneity_test}}, which is 0.046 at a
@@ -167,7 +174,10 @@ Alongside the usual components:
   \code{"C2SLS"}.}
 \item{Sigma_xi}{Reduced-form error covariance, on the same footing as
   \code{Pi}.}
-\item{rho}{Correlation of each reduced-form error with \eqn{v}.}
+\item{rho}{Correlation of each reduced-form error with \eqn{v}, for a
+  cost frontier (\code{inefdec = FALSE}) as for a production one. The
+  \code{rho_} rows are named after the columns of the \code{endogenous}
+  design, for example \code{rho_log(x2)}.}
 \item{sigma_c}{The conditional noise standard deviation \eqn{\sigma_c}, which
   is smaller than \code{sigma_v} whenever \eqn{\rho \ne 0}.}
 \item{b_2sls}{The 2SLS coefficients, which seed the likelihood and are the
@@ -182,6 +192,10 @@ Alongside the usual components:
 \item{vcov_rho}{The full \eqn{q \times q} covariance of \eqn{\hat\rho}, which
   \code{\link{endogeneity_test}} needs for the joint Wald statistic.}
 \item{inefdec}{The orientation this fit used, as a scalar logical: \code{TRUE} for a production frontier, \code{FALSE} for a cost one. Recorded at fit time so that post-estimation functions (\code{\link{efficiency}} with \code{logDepVar = FALSE}, the robust accessors, the composed CDF) do not have to re-evaluate the \code{inefdec} argument of the recorded call, which fails when it was passed as a variable that is no longer in scope.}
+\item{used_rows}{The rows of \code{data} the fit used: those complete in
+  the frontier, \code{endogenous}, \code{instruments} and \code{uhet}
+  together. \code{fitted()}, \code{residuals()} and \code{predict()} read
+  it, so a missing value in an instrument alone no longer misaligns them.}
 \item{data}{The \code{data} argument as supplied, so that \code{fitted()}, \code{residuals()}, \code{predict()} and \code{efficiency(logDepVar = FALSE)} do not have to find it again, which fails once it is out of scope (for example, a fit made inside a function from a formula built outside it). \code{NULL} when no \code{data} was given.}
 }
 \references{

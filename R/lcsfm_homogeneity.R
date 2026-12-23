@@ -1,65 +1,9 @@
-## lcsfm_homogeneity(): how many latent classes are there? Gap L3, from Stead,
-## Wheat and Greene (2023), J Prod Anal 60:37-48.
-## See notes/code_history/lcsfm_homogeneity.md and notes/L3_mlrt_design.md.
-##
-## `lcsfm()` fits J classes and, until now, gave no way to test whether J of
-## them are needed -- which is the first question anyone asks of a latent class
-## fit. The ordinary likelihood ratio test does not answer it, for three
-## reasons that stack:
-##
-##   1. Under homogeneity the second class's parameters are UNIDENTIFIED: if
-##      p = 0 then theta_2 can be anything at all.
-##   2. The mixing proportion sits on a BOUNDARY of the parameter space.
-##   3. The classes are INTERCHANGEABLE -- swapping theta_1 with theta_2 and p
-##      with 1 - p leaves the likelihood unchanged.
-##
-## So `2 * (logLik_J - logLik_1)` compared against a chi-square on the
-## parameter-count difference is wrong twice over, and wrong in the
-## anti-conservative direction: it rejects homogeneity too often, which means
-## reporting classes that are not there.
+## lcsfm_homogeneity(): test the number of latent classes (Stead et al. 2023).
 
-## The fix is a PENALISED likelihood. Chen et al. (2001) add
-## c * log(J^J * prod_j p_j), which diverges to -Inf as any class probability
-## approaches 0 or 1 and so keeps every class occupied; `lcsfm(penalty_c = )`
-## maximises that modified likelihood. The penalty is exactly 0 at equal
-## probabilities, so the null model is recovered without a handicap.
-##
-## WHY THE PUBLISHED chi^2_{0:1} NULL IS NOT THE DEFAULT HERE.
-##
-## Stead, Wheat and Greene report the modified statistic is asymptotically
-## chi^2_{0:1} -- a 50:50 mixture of a point mass at zero and chi^2_1. That
-## result is stated for the case where a SCALAR parameter differs between
-## classes: Zhu and Zhang (2004) require theta_1 and theta_2 scalar, and the
-## paper's own application restricts every parameter except the noise scale to
-## be common across classes.
-##
-## `lcsfm()`'s "LCM" does not do that. It lets EVERY parameter vary by class --
-## sigma_v, sigma_u and the whole frontier vector, per class -- so the model
-## here is not the one the theorem covers, and the limit does not carry over.
-##
-## This was measured rather than assumed. 200 replications of a one-class DGP
-## (n = 400, y = 1 + x + v - |w|), fitted with n_class = 2:
-##
-##   nominal   10%   ->  actual rejection  82.0%
-##   nominal    5%   ->  actual rejection  63.5%
-##   nominal    1%   ->  actual rejection  40.5%
-##
-## and the sampling distribution matches chi^2_5 (KS 0.122) -- 5 being exactly
-## the parameter-count difference -- not chi^2_{0:1}, whose median is 0 against
-## an observed 4.21. In other words the penalty cannot regularise a problem
-## with nine free class-specific parameters the way it regularises one.
-##
-## So the default null is a PARAMETRIC BOOTSTRAP, which is valid whatever the
-## parameter structure: simulate from the fitted one-class model, refit both
-## models on each simulated sample, and read the p-value off the resulting
-## distribution of the same statistic. `null = "chisq01"` is still available
-## for the restricted case the theory covers, and warns.
+## The fix is a PENALISED likelihood.
 
 
-## Null distribution of the statistic when the theorem does apply: a 50:50
-## mixture of a point mass at zero and chi^2_1, so the p-value is HALF the
-## one-degree-of-freedom tail and does not depend on how many parameters the
-## two models differ by.
+## Null distribution of the statistic when the theorem does apply.
 .chi2_01_p <- function(x) {
   ifelse(x <= 0, 1, 0.5 * stats::pchisq(x, df = 1, lower.tail = FALSE))
 }
@@ -72,8 +16,10 @@
   sig <- unname(p[["sigma"]])
   su <- lam * sig / sqrt(1 + lam^2)
   sv <- sig / sqrt(1 + lam^2)
-  list(sigma_u = su, sigma_v = sv,
-       beta = p[setdiff(names(p), c("lambda", "sigma"))])
+  list(
+    sigma_u = su, sigma_v = sv,
+    beta = p[setdiff(names(p), c("lambda", "sigma"))]
+  )
 }
 
 lcsfm_homogeneity <- function(object, null = c("bootstrap", "chisq01"),
@@ -128,7 +74,11 @@ lcsfm_homogeneity <- function(object, null = c("bootstrap", "chisq01"),
   frm <- object$formula
   if (is.null(frm)) frm <- object$call$formula
   dat <- object[["data", exact = TRUE]]
-  if (is.null(dat)) dat <- tryCatch(eval(object$call$data, envir = envir), error = function(e) NULL)
+  if (is.null(dat)) {
+    dat <- tryCatch(eval(object$call$data, envir = envir),
+      error = function(e) NULL
+    )
+  }
   if (!is.data.frame(dat)) {
     stop("lcsfm_homogeneity(): the data behind this fit could not be ",
       "recovered from its call. Pass `envir`.",
@@ -137,29 +87,32 @@ lcsfm_homogeneity <- function(object, null = c("bootstrap", "chisq01"),
   }
   ## Resolve it, rather than forwarding the unevaluated call element: a fit
   ## made as lcsfm(..., inefdec = flag) passed the symbol on (gap A43).
+  dat <- .sfa_complete_rows(object, dat)
   .cost <- .is_cost_fit(object)
   if (is.na(.cost)) {
     stop(.cost_fit_unknown("lcsfm_homogeneity()"), call. = FALSE)
   }
   inefdec <- !.cost
 
-  ## One evaluation of the statistic on a given data frame: the penalised
-  ## J-class maximum against the one-class maximum. Written once so that the
-  ## observed value and every bootstrap replicate are produced by identical
-  ## code -- a bootstrap whose replicates are computed differently from the
-  ## observed statistic tests nothing.
+  ## One evaluation of the statistic on a given data frame.
   .mn <- object$model_name
   .stat_on <- function(d, f = frm) {
     fJ <- tryCatch(suppressWarnings(
-      lcsfm(f, model_name = .mn, data = d, n_class = J,
-        inefdec = inefdec, penalty_c = c)
+      lcsfm(f,
+        model_name = .mn, data = d, n_class = J,
+        inefdec = inefdec, penalty_c = c
+      )
     ), error = function(e) NULL)
     f1 <- tryCatch(suppressWarnings(
       sfm(f, model_name = "NHN", data = d, inefdec = inefdec)
     ), error = function(e) NULL)
-    if (is.null(fJ) || is.null(f1)) return(list(stat = NA_real_))
-    list(stat = 2 * (-fJ$opt$value - (-f1$opt$value)),
-         fJ = fJ, f1 = f1)
+    if (is.null(fJ) || is.null(f1)) {
+      return(list(stat = NA_real_))
+    }
+    list(
+      stat = 2 * (-fJ$opt$value - (-f1$opt$value)),
+      fJ = fJ, f1 = f1
+    )
   }
 
   obs <- .stat_on(dat)
@@ -171,19 +124,12 @@ lcsfm_homogeneity <- function(object, null = c("bootstrap", "chisq01"),
   }
   stat <- obs$stat
   fit_1 <- obs$f1
-  fit_J <- obs$fJ
+  fit_j <- obs$fJ
 
   boot <- NULL
   n_ok <- NA_integer_
   if (identical(null, "chisq01") && .restricted) {
-    ## "LCM_CN" IS the specification the limit is stated for, and restricting
-    ## to it takes the measured size from 63.5% to 8.0% at a nominal 5% -- so
-    ## no warning. It is still mildly LIBERAL in finite samples (150
-    ## replications, n = 400: 13.3% at 10%, 8.0% at 5%, 3.3% at 1%), partly
-    ## because the two-component optimizer lands below the one-component fit
-    ## on about half of null samples, piling 65% of the mass at exactly zero
-    ## against the 50% the mixture predicts. Reported through `size_note` so a
-    ## reader is not left thinking the p-value is exact.
+    ## "LCM_CN" IS the specification the limit is stated for.
     p <- .chi2_01_p(stat)
   } else if (identical(null, "chisq01")) {
     warning("lcsfm_homogeneity(null = \"chisq01\"): the chi^2_{0:1} limit is ",
@@ -196,10 +142,7 @@ lcsfm_homogeneity <- function(object, null = c("bootstrap", "chisq01"),
     )
     p <- .chi2_01_p(stat)
   } else {
-    ## Parametric bootstrap under the fitted ONE-class model, which is the
-    ## null. Valid whatever the parameter structure, because it never appeals
-    ## to an asymptotic distribution: it simulates the null the model actually
-    ## implies and re-runs the whole procedure.
+    ## Parametric bootstrap under the fitted ONE-class model, which is the null.
     if (!is.null(seed)) {
       .st <- .rng_snapshot()
       on.exit(.rng_restore(.st), add = TRUE)
@@ -256,19 +199,21 @@ lcsfm_homogeneity <- function(object, null = c("bootstrap", "chisq01"),
     null = null, B = if (identical(null, "bootstrap")) B else NA_integer_,
     boot_ok = n_ok, boot = boot,
     penalty_c = c,
-    logLik_penalised_J = -fit_J$opt$value,
-    logLik_unpenalised_J = fit_J$logLik_unpenalised,
-    penalty_at_max = fit_J$penalty,
+    logLik_penalised_J = -fit_j$opt$value,
+    logLik_unpenalised_J = fit_j$logLik_unpenalised,
+    penalty_at_max = fit_j$penalty,
     logLik_1 = -fit_1$opt$value,
     n_class = J,
-    class_prob = fit_J$class_prob,
+    class_prob = fit_j$class_prob,
     level = level,
     reject = isTRUE(p < level),
     provisional = identical(null, "chisq01") && !.restricted,
     restricted = .restricted,
     size_note = if (identical(null, "chisq01") && .restricted) {
-      paste0("measured size at n = 400: 13.3% at nominal 10%, 8.0% at 5%, ",
-        "3.3% at 1% -- mildly liberal")
+      paste0(
+        "measured size at n = 400: 13.3% at nominal 10%, 8.0% at 5%, ",
+        "3.3% at 1% (mildly liberal)"
+      )
     } else {
       NULL
     }
@@ -282,11 +227,13 @@ print.sfa_mlrt <- function(x, ...) {
   cat("data:  ", x$data.name, "\n", sep = "")
   cat(sprintf("MLR = %.4f, p-value = %.4g\n", x$statistic, x$p.value))
   cat("alternative hypothesis: ", x$alternative, "\n\n", sep = "")
-  cat(sprintf("  penalised log-likelihood (%d classes) : %.4f\n",
+  cat(sprintf(
+    "  penalised log-likelihood (%d classes) : %.4f\n",
     x$n_class, x$logLik_penalised_J
   ))
   if (!is.null(x$penalty_at_max)) {
-    cat(sprintf("    of which penalty (c = %g)           : %.4f\n",
+    cat(sprintf(
+      "    of which penalty (c = %g)           : %.4f\n",
       x$penalty_c, x$penalty_at_max
     ))
   }
@@ -298,30 +245,40 @@ print.sfa_mlrt <- function(x, ...) {
     )
   }
   if (identical(x$null, "bootstrap")) {
-    cat(sprintf("  usable bootstrap replicates           : %d of %d\n",
+    cat(sprintf(
+      "  usable bootstrap replicates           : %d of %d\n",
       x$boot_ok, x$B
     ))
   }
   cat("\n")
-  if (x$statistic < 0) {
-    cat("  WARNING: the statistic is NEGATIVE, so the ", x$n_class,
-      "-class fit landed\n  BELOW the one-class fit. That is an optimizer ",
+  ## Optimizer tolerance, not failure: under homogeneity the J-class fit
+  ## collapses onto the one-class fit and the statistic is 0 up to rounding
+  ## (-5e-10 is typical), which used to print the warning below.
+  .ll_scale <- max(1, abs(x$logLik_1))
+  if (x$statistic < -1e-6 * .ll_scale) {
+    cat("  WARNING: the statistic is negative, so the ", x$n_class,
+      "-class fit landed\n  below the one-class fit. That is an optimizer ",
       "failure, not evidence\n  for homogeneity. Refit before reading the ",
       "p-value.\n\n",
       sep = ""
     )
   } else if (x$reject) {
     cat("  Reject homogeneity at the ", 100 * x$level,
-      "% level: more than one class.\n", sep = ""
+      "% level: more than one class.\n",
+      sep = ""
     )
   } else {
     cat("  Do not reject homogeneity at the ", 100 * x$level,
-      "% level.\n", sep = ""
+      "% level.\n",
+      sep = ""
     )
   }
   if (!is.null(x$size_note)) {
-    cat("\n  NOTE: \"LCM_CN\" is the restricted case the chi^2_{0:1} limit is\n")
-    cat("  stated for, so it applies here -- but it is not exact in finite\n")
+    cat(paste0(
+      "\n  NOTE: \"LCM_CN\" is the restricted case the chi^2_{0:1} ",
+      "limit is\n"
+    ))
+    cat("  stated for, so it applies here, but it is not exact in finite\n")
     cat("  samples. ", x$size_note, ".\n", sep = "")
     cat("  Use null = \"bootstrap\" if the p-value is close to your cutoff.\n")
   }

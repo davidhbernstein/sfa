@@ -47,9 +47,9 @@ collapsing.
 }
 \details{
 The classical frontier implies a negatively skewed composed error. When the
-sample skewness comes out positive -- common at small \eqn{n} or large
+sample skewness comes out positive (common at small \eqn{n} or large
 \eqn{\sigma_v/\sigma_u}, and a small-sample accident rather than evidence
-against the model -- the MLE collapses: \eqn{\sigma_u} is exactly zero, every
+against the model), the MLE collapses: \eqn{\sigma_u} is exactly zero, every
 firm is fully efficient, and the fit is uninformative. That is the Type I
 failure \code{\link{skewness_test}} reports.
 
@@ -66,13 +66,13 @@ and \eqn{1.5936242600} for the exponential.
 
 \bold{The classical model is nested} at \eqn{\gamma > 0}, and \eqn{\gamma = 0}
 is an \emph{interior} point rather than a boundary. So the likelihood ratio
-test of \eqn{H_0: \gamma = 0} -- no inefficiency, symmetric errors -- is an
+test of \eqn{H_0: \gamma = 0} (no inefficiency, symmetric errors) is an
 ordinary \eqn{\chi^2(1)}, not the chi-bar-square mixture that
 \code{\link{inefficiency_test}} needs for the classical model.
 
 \bold{What it does on a wrongly skewed sample.} On a 50-observation draw with
 positive residual skewness, \code{sfm(model_name = "NHN")} returns
-\eqn{\sigma_u = 0.0003} and mean efficiency 0.99976 -- every firm on the
+\eqn{\sigma_u = 0.0003} and mean efficiency 0.99976: every firm on the
 frontier. \code{esfm()} returns \eqn{\hat\gamma = -0.57} with slopes still
 near their true values.
 

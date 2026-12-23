@@ -1,12 +1,10 @@
-## Greene (2010), J Prod Anal 34:15-24. Two-step: probit for the selection
-## equation, then maximum SIMULATED likelihood for the frontier on the selected
-## subsample. See notes/code_history/selsfm.md for the derivation, the sigma_v
-## typo in the paper, and why the standard errors are conditional on alpha-hat.
+## Greene (2010), J Prod Anal 34:15-24.
 selsfm <- function(selection,
                    frontier,
                    data,
                    model_name = c("greene", "kts"),
                    n_nodes = 64,
+                   integration = c("simulate", "closed"),
                    Nsim = "auto",
                    sim_type = c("halton", "sobol", "torus", "uniform"),
                    antithetics = FALSE,
@@ -24,10 +22,15 @@ selsfm <- function(selection,
                    rand.psoptim = NULL) {
   .check_optim_method(Method)
   call <- match.call()
+  sim_given <- c(
+    Nsim = !missing(Nsim), sim_type = !missing(sim_type),
+    antithetics = !missing(antithetics), seed = !missing(seed)
+  )
   data_supplied <- if (!missing(data)) data
   model_name <- match.arg(model_name)
+  integration <- match.arg(integration)
   sim_type <- match.arg(sim_type)
-  Start.Time <- Sys.time()
+  start_time <- Sys.time()
 
   if (missing(selection) || !inherits(selection, "formula")) {
     stop("selsfm(): `selection` must be a two-sided formula, e.g. d ~ z1 + z2.",
@@ -39,8 +42,11 @@ selsfm <- function(selection,
       call. = FALSE
     )
   }
+  .reject_offset(selection, "selsfm")
+  .reject_offset(frontier, "selsfm")
   if (length(selection) != 3L || length(frontier) != 3L) {
-    stop("selsfm(): both `selection` and `frontier` must have a left-hand side.",
+    stop("selsfm(): both `selection` and `frontier` must have a left-hand ",
+      "side.",
       call. = FALSE
     )
   }
@@ -53,7 +59,9 @@ selsfm <- function(selection,
   for (nm in c("maxit.bobyqa", "maxit.psoptim", "maxit.optim")) {
     v <- get(nm)
     if (length(v) != 1L || !is.numeric(v) || !is.finite(v) || v < 1) {
-      stop("selsfm(): `", nm, "` must be a single positive number.", call. = FALSE)
+      stop("selsfm(): `", nm, "` must be a single positive number.",
+        call. = FALSE
+      )
     }
   }
 
@@ -62,20 +70,51 @@ selsfm <- function(selection,
   ## something quietly ignored.
   for (nm in c("selection", "frontier")) {
     if (any(grepl("|", deparse(get(nm)), fixed = TRUE))) {
-      stop("selsfm(): `", nm, "` must not contain a `|` segment. The selection ",
+      stop("selsfm(): `", nm, "` must not contain a `|` segment. The ",
+        "selection ",
         "and frontier equations are supplied as separate arguments.",
         call. = FALSE
       )
     }
   }
 
+  ## Greene's branch builds its own starting values; a numeric start_val used
+  ## to be accepted and silently ignored.
+  if (identical(model_name, "greene") && is.numeric(start_val)) {
+    stop("selsfm(model_name = \"greene\"): starting values cannot be ",
+      "supplied; ",
+      "`start_val` takes only TRUE or FALSE here (TRUE names $start_v). A ",
+      "numeric `start_val` is used by model_name = \"kts\".",
+      call. = FALSE
+    )
+  }
+
   ## Kumbhakar, Tsionas and Sipilainen (2009) is a different model, not a
   ## variant of Greene's, so it gets its own likelihood rather than a branch
   ## inside this one. See R/selsfm_kts.R.
+  if (identical(integration, "closed")) {
+    if (identical(model_name, "kts")) {
+      stop("selsfm(): integration = \"closed\" is for model_name = ",
+        "\"greene\"; ",
+        "\"kts\" already integrates by quadrature.",
+        call. = FALSE
+      )
+    }
+    if (any(sim_given)) {
+      stop("selsfm(integration = \"closed\"): the likelihood uses no draws, ",
+        "so `",
+        paste(names(sim_given)[sim_given], collapse = "`, `"), "` does ",
+        "nothing here.",
+        call. = FALSE
+      )
+    }
+  }
   if (identical(model_name, "kts")) {
-    return(.selsfm_kts_fit(selection, frontier, data, n_nodes, inefdec,
+    return(.selsfm_kts_fit(
+      selection, frontier, data, n_nodes, inefdec,
       maxit.bobyqa, maxit.psoptim, maxit.optim, start_val, PSopt, optHessian,
-      Method, verbose, rand.psoptim, call))
+      Method, verbose, rand.psoptim, call, data_supplied
+    ))
   }
 
   ## ---- selection equation, estimated on the FULL sample -------------------
@@ -124,10 +163,8 @@ selsfm <- function(selection,
   alpha_hat <- probit$coefficients
   a_full <- as.numeric(Z %*% alpha_hat)
 
-  ## ---- frontier equation, on the SELECTED subsample only ------------------
-  ## The frontier's own rows are found by matching against the selection model
-  ## frame, so that a row dropped for a missing z is dropped here too.
-  keep_s <- as.integer(rownames(mf_s))
+  ## Frontier equation on the selected subsample only.
+  keep_s <- .kept_rows(mf_s, nrow(data))
   sel_rows <- keep_s[d_num == 1]
 
   mf_f <- stats::model.frame(frontier,
@@ -138,7 +175,7 @@ selsfm <- function(selection,
   X <- stats::model.matrix(stats::terms(mf_f), mf_f)
 
   ## Rows the frontier lost to missing x line up back to the selection index.
-  f_rows <- as.integer(rownames(mf_f))
+  f_rows <- sel_rows[.kept_rows(mf_f, length(sel_rows))]
   a_i <- a_full[match(f_rows, keep_s)]
 
   n_sel <- length(y)
@@ -161,28 +198,36 @@ selsfm <- function(selection,
   S <- if (isTRUE(inefdec)) 1 else -1
 
   ## ---- simulation draws ---------------------------------------------------
-  .auto_nsim <- function(n) max(200L, as.integer(ceiling(3 * sqrt(n))))
-  Nsim_floor <- .auto_nsim(n_sel)
-  R <- if (identical(Nsim, "auto")) {
-    Nsim_floor
-  } else {
-    if (length(Nsim) != 1L || !is.numeric(Nsim) || !is.finite(Nsim)) {
-      stop("selsfm(): `Nsim` must be \"auto\" or a single number.", call. = FALSE)
+  closed <- identical(integration, "closed")
+  if (!closed) {
+    .auto_nsim <- function(n) max(200L, as.integer(ceiling(3 * sqrt(n))))
+    Nsim_floor <- .auto_nsim(n_sel)
+    R <- if (identical(Nsim, "auto")) {
+      Nsim_floor
+    } else {
+      if (length(Nsim) != 1L || !is.numeric(Nsim) || !is.finite(Nsim)) {
+        stop("selsfm(): `Nsim` must be \"auto\" or a single number.",
+          call. = FALSE
+        )
+      }
+      max(as.integer(Nsim), 10L)
     }
-    max(as.integer(Nsim), 10L)
-  }
-  if (R < Nsim_floor) {
-    warning("selsfm(): Nsim = ", R, " is below the ", Nsim_floor,
-      " that this sample size calls for. Simulated ML is consistent only if ",
-      "the draw count grows with n.",
-      call. = FALSE
-    )
-  }
+    if (R < Nsim_floor) {
+      warning("selsfm(): Nsim = ", R, " is below the ", Nsim_floor,
+        " that this sample size calls for. Simulated ML is consistent only if ",
+        "the draw count grows with n.",
+        call. = FALSE
+      )
+    }
 
-  absU <- abs(stats::qnorm(.sml_draws(
-    n_units = n_sel, n_draws = R, dim = 1L, sim_type = sim_type,
-    antithetics = antithetics, seed = seed
-  )[[1L]]))
+    abs_u <- abs(stats::qnorm(.sml_draws(
+      n_units = n_sel, n_draws = R, dim = 1L, sim_type = sim_type,
+      antithetics = antithetics, seed = seed
+    )[[1L]]))
+  } else {
+    R <- NA_integer_
+    sim_type <- NA_character_
+  }
 
   ## ---- starting values: OLS plus Olson's moment estimators ----------------
   ols <- stats::lm.fit(x = X, y = y)
@@ -190,13 +235,12 @@ selsfm <- function(selection,
   m2 <- mean(e0^2)
   m3 <- mean(e0^3)
   ## Olson inverts the second and third central moments of the composed error.
-  ## k3 is itself negative (1 - 4/pi = -0.273), so S * m3 >= 0 is the wrong-skew
-  ## case, where the cube root has no positive solution; fall back rather than
-  ## fail, and let the fit warn.
   k3 <- sqrt(2 / pi) * (1 - 4 / pi)
   su0 <- if (S * m3 < 0) (S * m3 / k3)^(1 / 3) else 0.5 * stats::sd(e0)
-  su0 <- if (is.finite(su0)) max(su0, 1e-3) else max(0.5 * stats::sd(e0), 1e-3)
-  sv0 <- sqrt(max(m2 - (1 - 2 / pi) * su0^2, 1e-6))
+  uy <- .unit_of(stats::sd(e0))
+  .fl <- 1e-3 * min(uy, 1)
+  su0 <- if (is.finite(su0)) max(su0, .fl) else max(0.5 * stats::sd(e0), .fl)
+  sv0 <- sqrt(max(m2 - (1 - 2 / pi) * su0^2, .fl^2))
   b0 <- as.numeric(ols$coefficients)
   if (attr(stats::terms(mf_f), "intercept") == 1L) {
     b0[1L] <- b0[1L] + S * su0 * sqrt(2 / pi)
@@ -211,10 +255,8 @@ selsfm <- function(selection,
   ## in the tails long before the log-sum-exp does.
   cz <- .SFA_CONSTANTS
   ## `per_obs = TRUE` returns the vector of per-observation log-likelihood
-  ## contributions (over the SELECTED subsample) instead of the negative sum;
-  ## estfun.sfareg() differences it into the score matrix behind
-  ## vcov(type = "bhhh"). The optimizers call this with one argument.
-  like.fn <- function(theta, per_obs = FALSE) {
+  ## contributions.
+  like_fn <- function(theta, per_obs = FALSE) {
     ## A refused draw has to keep its shape under per_obs: returning the
     ## scalar barrier would hand estfun() a length-1 "score" and silently
     ## collapse the matrix.
@@ -226,14 +268,28 @@ selsfm <- function(selection,
     rho <- theta[3L]
     beta <- theta[4L:length(theta)]
 
-    if (!all(is.finite(theta))) return(.bail())
+    if (!all(is.finite(theta))) {
+      return(.bail())
+    }
     su <- max(su, cz$MIN_POSITIVE)
     sv <- max(sv, cz$MIN_POSITIVE)
-    if (abs(rho) >= 1) return(.bail())
+    if (abs(rho) >= 1) {
+      return(.bail())
+    }
 
     r0 <- as.numeric(y - X %*% beta)
+    if (closed) {
+      ll_i <- .selsfm_greene_closed_ll(r0, a_i, su, sv, rho, S)
+      if (any(!is.finite(ll_i))) {
+        return(.bail())
+      }
+      if (isTRUE(per_obs)) {
+        return(ll_i)
+      }
+      return(-sum(ll_i))
+    }
     ## v_ir, one column per draw.
-    v <- r0 + S * su * absU
+    v <- r0 + S * su * abs_u
     root <- sqrt(1 - rho^2)
 
     log_dens <- -0.5 * (v / sv)^2 - log(sv) - cz$LOG_SQRT_2PI
@@ -242,66 +298,34 @@ selsfm <- function(selection,
     log_phi <- stats::pnorm(zarg, log.p = TRUE)
 
     ll_i <- .log_row_sum_exp(log_dens + log_phi) - log(R)
-    if (any(!is.finite(ll_i))) return(.bail())
-    if (isTRUE(per_obs)) return(ll_i)
+    if (any(!is.finite(ll_i))) {
+      return(.bail())
+    }
+    if (isTRUE(per_obs)) {
+      return(ll_i)
+    }
     ## The scaffold MINIMIZES; every likelihood in this package returns the
     ## negative summed log-likelihood.
     -sum(ll_i)
   }
 
   ## ---- three-stage minimizer ----------------------------------------------
-  ## Bounds are built here rather than through lower.start(), whose layout is
+  ## Bounds are built here rather than through .lower_start(), whose layout is
   ## keyed to model_name; rho is the only parameter with a natural box.
   b_span <- pmax(10 * abs(b0), 10)
   lower1 <- c(1e-6, 1e-6, -0.995, b0 - b_span)
   upper1 <- c(max(10 * su0, 10), max(10 * sv0, 10), 0.995, b0 + b_span)
 
-  Opt.Bobyqa <- opt.bobyqa(
-    fn = like.fn, start_v = start_v, lower.bobyqa = lower1,
-    upper.bobyqa = upper1, maxit.bobyqa = maxit.bobyqa, bob.TF = TRUE,
-    rhobeg = NA, rhoend = NA, verbose = verbose
+  like_fn <- .with_units(like_fn, c(uy, uy, 1, .unit_beta(X, uy)))
+  stages <- .sfa_box_optimize(like_fn, start_v, lower1, upper1,
+    maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
+    maxit.psoptim = maxit.psoptim, PSopt = PSopt, maxit.optim = maxit.optim,
+    optHessian = optHessian, Method = Method, verbose = verbose
   )
-  start_v <- Opt.Bobyqa$start_v
-  bob1 <- Opt.Bobyqa$bob1
-
-  Opt.Psoptim <- opt.psoptim(
-    fn = like.fn, start_v, lower.psoptim = lower1,
-    rand.psoptim = rand.psoptim, upper.psoptim = upper1,
-    maxit.psoptim, psopt.TF = PSopt, rand.order = FALSE, verbose = verbose
-  )
-  start_v <- Opt.Psoptim$start_v
-  opt00 <- Opt.Psoptim$opt00
-
-  Opt.Optim <- opt.optim(
-    fn = like.fn, start_v = start_v, lower.optim = lower1,
-    upper.optim = upper1, maxit.optim = maxit.optim,
-    opt.TF = optHessian, method = Method, optHessian = TRUE, verbose = verbose
-  )
-  start_v <- Opt.Optim$start_v
-  opt <- Opt.Optim$opt
-
-  End.Time <- end.time(Start.Time)
-
-  if (optHessian == FALSE & PSopt == FALSE) {
-    opt <- .as_optim(bob1)
-    st_err <- rep(NA, length(opt$par))
-  }
-  if (optHessian == FALSE & PSopt == TRUE) {
-    opt <- opt00
-    st_err <- rep(NA, length(opt$par))
-  }
-  if (optHessian == TRUE) {
-    ## The colMeans test catches an all-zero Hessian only; a singular but
-    ## non-zero one made solve() error and discard a finished fit -- minutes of
-    ## one, this being simulated ML (A65).
-    st_err <- if (isTRUE(as.numeric(sum(colMeans(opt$hessian))) == 0)) {
-      rep(NA, length(opt$par))
-    } else {
-      tryCatch(suppressWarnings(sqrt(diag(solve(opt$hessian)))),
-        error = function(e) rep(NA_real_, length(opt$par))
-      )
-    }
-  }
+  opt <- stages$opt
+  start_v <- stages$start_v
+  end_time <- .end_time(start_time)
+  st_err <- .hessian_se(opt, optHessian)
 
   ## Both scales enter through abs(), so their sign is not identified.
   opt$par[1:2] <- abs(opt$par[1:2])
@@ -317,7 +341,8 @@ selsfm <- function(selection,
   ## only signal that a standard error had gone missing (A65). The report is
   ## conditional on alpha_hat, exactly as the stored Hessian is.
   .sm <- if (optHessian == TRUE) {
-    .se_missing_report(out["st_err", ], colnames(out), opt$hessian,
+    .se_missing_report(
+      out["st_err", ], colnames(out), opt$hessian,
       paste0("selsfm(model_name = \"", model_name, "\"): ")
     )
   } else {
@@ -325,11 +350,7 @@ selsfm <- function(selection,
   }
   if (!is.null(.sm)) warning(.sm$message, call. = FALSE)
 
-  ## ---- observation-specific inefficiency (A105) ----------------------------
-  ## E[u_i | eps_i, d_i = 1] and E[exp(-u_i) | eps_i, d_i = 1] under the model
-  ## at the fitted parameters, by quadrature rather than Greene's (21) over the
-  ## likelihood's prior draws: those put almost no draws where the posterior
-  ## lives in the tail (off by 0.68 at the default Nsim).
+  ## Observation-specific inefficiency by quadrature (A105).
   su <- abs(opt$par[1L])
   sv <- abs(opt$par[2L])
   rho <- opt$par[3L]
@@ -339,7 +360,7 @@ selsfm <- function(selection,
   jlms <- .post$u
   eff <- exp(-jlms)
   results <- list(
-    t(out), c(opt), End.Time, start_v, "SEL", frontier, selection, jlms, eff,
+    t(out), c(opt), end_time, start_v, "SEL", frontier, selection, jlms, eff,
     alpha_hat, probit, R, sim_type, n_sel, length(d_num), S, n_sel,
     out["par", ], out["st_err", ], out["t-val", ], call
   )
@@ -351,6 +372,7 @@ selsfm <- function(selection,
     "coefficients", "std.errors", "t.values", "call"
   )
   results$inefdec <- isTRUE(inefdec)
+  if (closed) results$integration <- "closed"
   ## E[exp(-u) | e] under the same posterior as jlms, for
   ## efficiency(type = "bc"); `efficiency` is exp(-jlms) (A102).
   results$exp_u_hat <- .post$bc
@@ -358,85 +380,197 @@ selsfm <- function(selection,
   ## vector to add one field is how a misalignment gets introduced.
   if (!is.null(.sm)) results$se_unresolved <- .sm
   ## Optionally retain the objective for estfun()/vcov(type = "bhhh").
-  ## CAVEAT: selsfm() is Greene's TWO-STEP estimator -- alpha_hat comes from
-  ## the first-stage probit and enters the second stage as if known. The OPG
-  ## therefore ignores first-stage estimation error, exactly as the stored
-  ## Hessian already does. It is not a correction for that; it is the same
-  ## conditional-on-alpha_hat variance computed a different way.
-  if (isTRUE(keep_objective)) results$objective <- like.fn
-  ## `nobs` is the SELECTED count, not the rows supplied. The second-stage
-  ## likelihood is a sum over the selected observations only, so that is the n
-  ## that BIC() must divide by; without this nobs.sfareg() falls through to
-  ## re-evaluating the call's `data` and reports the whole sample.
+  results$used_rows <- f_rows
+  if (isTRUE(keep_objective)) results$objective <- like_fn
+  ## `nobs` is the SELECTED count, not the rows supplied.
   .sfa_keep_data(results, data_supplied)
 }
 
 
-## Posterior of u_i ~ N+(0, su^2) in Greene's (2010) selection frontier, given
-## the residual r0 = y - x'b = v - S u and selection d_i = 1 (A105):
-##   log f(u | .) = -u^2/(2 su^2) - (r0 + S u)^2/(2 sv^2) + log Phi(x(u)) + const,
-##   x(u) = (rho (r0 + S u)/sv + a_i) / sqrt(1 - rho^2),  u >= 0.
-## The quadratic part has curvature exactly -1/s*^2, s* = su sv/sqrt(su^2+sv^2),
-## and log Phi of a linear function is concave, so the posterior is STRONGLY
-## log-concave: beyond the mode it falls at least as fast as a Gaussian of sd
-## s*. Hence: mode by damped Newton (vectorised, projected onto u >= 0), the
-## window [mode - 9 s*, mode + 9 s*] intersected with u >= 0 (mass outside
-## < e^-40), and composite Gauss-Legendre with breaks graded from the mode and
-## at the selection factor's step x(u) = 0, which near |rho| = 1 is a near-jump.
+## Posterior of u_i in Greene's (2010) selection frontier (A105).
 .selsfm_greene_posterior <- function(r0, a_i, su, sv, rho, S, n_nodes = 16L) {
   n <- length(r0)
   s2 <- su^2 + sv^2
   ss <- su * sv / sqrt(s2)
   root <- sqrt(1 - rho^2)
-  k <- rho * S / (sv * root)                       # dx/du
+  k <- rho * S / (sv * root) # the derivative of x in u
   xf <- function(u) (rho * (r0 + S * u) / sv + a_i) / root
-  lk <- function(u) -u^2 / (2 * su^2) - (r0 + S * u)^2 / (2 * sv^2) +
-    stats::pnorm(xf(u), log.p = TRUE)
+  lk <- function(u) {
+    -u^2 / (2 * su^2) - (r0 + S * u)^2 / (2 * sv^2) +
+      stats::pnorm(xf(u), log.p = TRUE)
+  }
   ## mode
-  u <- pmax(-S * r0 * su^2 / s2, 0); gu <- lk(u)
+  u <- pmax(-S * r0 * su^2 / s2, 0)
+  gu <- lk(u)
   for (it in 1:100) {
-    x <- xf(u); M <- exp(stats::dnorm(x, log = TRUE) - stats::pnorm(x, log.p = TRUE))
+    x <- xf(u)
+    M <- exp(stats::dnorm(x, log = TRUE) - stats::pnorm(x, log.p = TRUE))
     g1 <- -u / su^2 - S * (r0 + S * u) / sv^2 + k * M
-    g2 <- -1 / ss^2 - k^2 * M * (x + M)
+    g2 <- -1 / ss^2 - k^2 * .mills_curv(M, x)
     step <- -g1 / g2
     for (h in 1:60) {
-      un <- pmax(u + step, 0); gn <- lk(un)
+      un <- pmax(u + step, 0)
+      gn <- lk(un)
       bad <- !(gn >= gu - 1e-13 * abs(gu))
       if (!any(bad)) break
       step[bad] <- step[bad] / 2
     }
     done <- max(abs(un - u)) < 1e-13 * max(1, max(abs(u)))
-    u <- un; gu <- gn
+    u <- un
+    gu <- gn
     if (done) break
   }
-  ## Local scale at the mode: the curvature there, or, with the mode on the
-  ## boundary u = 0 and the density falling, the slope -- either can be far
-  ## smaller than s*, which bounds only the tail. Panels are graded
-  ## geometrically outward from the mode in units of that scale, so a
-  ## posterior of width 1e-3 and one of width s* are both resolved, out to
-  ## the window [mode - 9 s*, mode + 9 s*] intersected with u >= 0.
-  x <- xf(u); M <- exp(stats::dnorm(x, log = TRUE) - stats::pnorm(x, log.p = TRUE))
+  ## Local scale at the mode.
+  x <- xf(u)
+  M <- exp(stats::dnorm(x, log = TRUE) - stats::pnorm(x, log.p = TRUE))
   g1 <- -u / su^2 - S * (r0 + S * u) / sv^2 + k * M
-  g2 <- -1 / ss^2 - k^2 * M * (x + M)
+  g2 <- -1 / ss^2 - k^2 * .mills_curv(M, x)
   sl <- 1 / sqrt(-g2)
   sl <- ifelse(u <= 0 & g1 < 0, pmin(sl, 1 / abs(g1)), sl)
-  lo <- pmax(u - 9 * ss, 0); hi <- u + 9 * ss
+  lo <- pmax(u - 9 * ss, 0)
+  hi <- u + 9 * ss
   ust <- if (rho != 0) S * (-a_i * sv / rho - r0) else rep(NA_real_, n)
   ust <- ifelse(is.finite(ust), pmin(pmax(ust, lo), hi), u)
   off <- sl %o% 2^(0:14)
   brk <- cbind(lo, pmax(u - off, lo), u, ust, pmin(u + off, hi), hi)
   brk <- t(apply(brk, 1L, sort))
   gl <- .gauss_legendre_01(as.integer(n_nodes))
-  U <- NULL; LW <- NULL
+  U <- NULL
+  LW <- NULL
   for (j in seq_len(ncol(brk) - 1L)) {
-    A <- brk[, j]; L <- brk[, j + 1L] - A
+    A <- brk[, j]
+    L <- brk[, j + 1L] - A
     U <- cbind(U, A + outer(L, gl$nodes))
     LW <- cbind(LW, log(L) %o% rep(1, n_nodes) +
       matrix(log(gl$weights), n, n_nodes, byrow = TRUE))
   }
-  lw <- matrix(lk(as.numeric(U)), n) + LW          # lk recycles r0/a_i by row
+  lw <- matrix(lk(as.numeric(U)), n) + LW # lk recycles r0/a_i by row
   lw[!is.finite(lw)] <- -Inf
   w <- exp(lw - apply(lw, 1L, max))
   w <- w / rowSums(w)
   list(u = rowSums(w * U), bc = rowSums(w * exp(-U)))
+}
+
+
+## Greene's (2010) per-observation log-likelihood in closed skew-normal form.
+.selsfm_greene_closed_ll <- function(r0, a_i, su, sv, rho, S) {
+  sig <- sqrt(su^2 + sv^2)
+  ss <- su * sv / sig
+  root <- sqrt(1 - rho^2)
+  mu <- -S * r0 * su^2 / sig^2
+  c1 <- rho * S / (sv * root)
+  c0 <- (rho * r0 / sv + a_i) / root
+  q <- sqrt(1 + (c1 * ss)^2)
+  log(2) - log(sig) + stats::dnorm(r0 / sig, log = TRUE) +
+    .log_pbvn(mu / ss, (c0 + c1 * mu) / q, c1 * ss / q)
+}
+
+## log P(X <= h, Y <= k) for a standard bivariate normal with scalar correlation
+## r.
+.log_pbvn <- function(h, k, r) {
+  p <- .genz_bvnu(-h, -k, r)
+  out <- suppressWarnings(log(p))
+  tail <- !is.finite(out) | p < 1e-10
+  if (any(tail)) out[tail] <- .log_pbvn_quad(h[tail], k[tail], r)
+  out
+}
+
+## Genz (2004) BVNU: P(X > dh, Y > dk; r), vectorised in dh and dk.
+.genz_bvnu <- function(dh, dk, r) {
+  if (abs(r) < 0.3) {
+    w <- c(0.1713244923791705, 0.3607615730481384, 0.4679139345726904)
+    x <- c(-0.9324695142031522, -0.6612093864662647, -0.2386191860831970)
+  } else if (abs(r) < 0.75) {
+    w <- c(
+      .04717533638651177, .1069393259953183, .1600783285433464,
+      .2031674267230659, .2334925365383547, .2491470458134029
+    )
+    x <- c(
+      -.9815606342467191, -.9041172563704750, -.7699026741943050,
+      -.5873179542866171, -.3678314989981802, -.1252334085114692
+    )
+  } else {
+    w <- c(
+      .01761400713915212, .04060142980038694, .06267204833410906,
+      .08327674157670475, .1019301198172404, .1181945319615184,
+      .1316886384491766,
+      .1420961093183821, .1491729864726037, .1527533871307259
+    )
+    x <- c(
+      -.9931285991850949, -.9639719272779138, -.9122344282513259,
+      -.8391169718222188, -.7463319064601508, -.6360536807265150,
+      -.5108670019508271, -.3737060887154196, -.2277858511416451,
+      -.07652652113349733
+    )
+  }
+  h <- dh
+  k <- dk
+  hk <- h * k
+  bvn <- 0
+  if (abs(r) < 0.925) {
+    hs <- (h * h + k * k) / 2
+    asr <- asin(r)
+    for (i in seq_along(x)) {
+      for (is in c(-1, 1)) {
+        sn <- sin(asr * (is * x[i] + 1) / 2)
+        bvn <- bvn + w[i] * exp((sn * hk - hs) / (1 - sn * sn))
+      }
+    }
+    return(bvn * asr / (4 * pi) + stats::pnorm(-h) * stats::pnorm(-k))
+  }
+  if (r < 0) {
+    k <- -k
+    hk <- -hk
+  }
+  as <- (1 - r) * (1 + r)
+  a <- sqrt(as)
+  bs <- (h - k)^2
+  c <- (4 - hk) / 8
+  d <- (12 - hk) / 16
+  asr <- -(bs / as + hk) / 2
+  bvn <- ifelse(asr > -100,
+    a * exp(asr) * (1 - c * (bs - as) * (1 - d * bs / 5) / 3 + c * d * as * as /
+      5), 0
+  )
+  b <- sqrt(bs)
+  bvn <- bvn - ifelse(-hk < 100,
+    exp(-hk / 2) * sqrt(2 * pi) * stats::pnorm(-b / a) * b *
+      (1 - c * bs * (1 - d * bs / 5) / 3), 0
+  )
+  a <- a / 2
+  for (i in seq_along(x)) {
+    for (is in c(-1, 1)) {
+      xs <- (a * (is * x[i] + 1))^2
+      rs <- sqrt(1 - xs)
+      asr <- -(bs / xs + hk) / 2
+      bvn <- bvn + ifelse(asr > -100, a * w[i] * exp(asr) *
+        (exp(-hk * (1 - rs) / (2 * (1 + rs))) / rs - (1 + c * xs * (1 + d *
+          xs))), 0)
+    }
+  }
+  bvn <- -bvn / (2 * pi)
+  if (r > 0) {
+    return(bvn + stats::pnorm(-pmax(h, k)))
+  }
+  pmax(-bvn + ifelse(k > h, stats::pnorm(k) - stats::pnorm(h), 0), 0)
+}
+
+## Tail fallback in logs: integrate over the variable with the smaller bound.
+.log_pbvn_quad <- function(h, k, r, n = 16L) {
+  m <- pmin(h, k)
+  M <- pmax(h, k)
+  s <- sqrt(1 - r * r)
+  gl <- .gauss_legendre_01(n)
+  br <- c(0, 2^(-10:4))
+  lw <- NULL
+  for (j in seq_len(length(br) - 1L)) {
+    L <- br[j + 1L] - br[j]
+    X <- outer(m, br[j] + L * gl$nodes, "-")
+    lw <- cbind(lw, stats::dnorm(X, log = TRUE) + stats::pnorm((M - r * X) / s,
+      log.p = TRUE
+    ) +
+      matrix(log(L * gl$weights), length(m), n, byrow = TRUE))
+  }
+  mx <- apply(lw, 1L, max)
+  mx + log(rowSums(exp(lw - mx)))
 }

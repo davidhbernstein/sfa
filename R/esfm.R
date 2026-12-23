@@ -1,8 +1,4 @@
 ## Hafner, Manner and Simar (2018), Econometric Reviews 37(4):380-400.
-## The "wrong skewness" problem: a model that tolerates it.
-## One parameter gamma: its size is the inefficiency scale, its sign the skewness
-## direction. gamma > 0 is the classical model; gamma = 0 is interior, so the LR
-## test of no inefficiency is chi2(1). See notes/code_history/esfm.md.
 
 ## a0 solves E[u | h-] = E[u | h+]; both are quoted to ten digits in the paper
 ## for the half-normal, and derived here for the exponential from
@@ -20,6 +16,21 @@
   llo <- stats::pnorm(lo, log.p = TRUE)
   lhi <- stats::pnorm(hi, log.p = TRUE)
   llo + .log_expm1(lhi - llo)
+}
+
+## log Phi(lo + d) - log Phi(lo) for d > 0. When lo + d <= 0 it is written with
+## .log_phi_tilt() so the two -z^2/2 terms cancel in closed form; subtracting
+## two log Phi values far in the lower tail loses every digit.
+.log_phi_ratio <- function(lo, d) {
+  d <- rep_len(d, length(lo))
+  hi <- lo + d
+  out <- stats::pnorm(hi, log.p = TRUE) - stats::pnorm(lo, log.p = TRUE)
+  tl <- hi <= 0
+  if (any(tl)) {
+    out[tl] <- .log_phi_tilt(hi[tl]) - .log_phi_tilt(lo[tl]) -
+      0.5 * d[tl] * (hi[tl] + lo[tl])
+  }
+  out
 }
 
 ## Per-observation log density of w = v - u, for any real gamma.
@@ -54,17 +65,14 @@
       B <- a0 * g
       z2 <- w / sigma_v - sigma_v / g
       z1 <- z2 + B / sigma_v
-      ## f(w) = C exp(sv^2/(2 g^2) - w/g) [Phi(z1) - Phi(z2)]. For z2 <= 0 it is
-      ## written through .log_phi_tilt(z2) so the exp(-w/g) tilt never forms.
-      ## For z2 > 0 both Phi's are near 1 and log Phi(z1) - log Phi(z2)
-      ## cancels to nothing (the density came out 200 log-units too HIGH at
-      ## w = 20, A103b), so the difference is taken in the upper tails,
-      ## Phi(-z2) - Phi(-z1), where it is stable.
+      ## f(w) = C exp(sv^2/(2 g^2) - w/g) [Phi(z1) - Phi(z2)].
       C <- -log(g) - a0 - log1p(-exp(-a0))
       out <- numeric(length(w))
       lo <- z2 <= 0
+      ## z1 and z2 run to -sigma_v / g as gamma -> 0-, so log Phi(z1) -
+      ## log Phi(z2) has to be taken without cancellation.
       out[lo] <- C - w[lo]^2 / (2 * sigma_v^2) + .log_phi_tilt(z2[lo]) +
-        .log_expm1(stats::pnorm(z1[lo], log.p = TRUE) - stats::pnorm(z2[lo], log.p = TRUE))
+        .log_expm1(.log_phi_ratio(z2[lo], B / sigma_v))
       out[!lo] <- C + sigma_v^2 / (2 * g^2) - w[!lo] / g +
         .log_phi_diff(-z1[!lo], -z2[!lo])
       out
@@ -72,15 +80,7 @@
   }
 }
 
-#' Stochastic frontier tolerating the wrong skewness
-#'
-#' @param formula,data Model and data, as for [sfm()].
-#' @param dist `"halfnormal"` or `"exponential"` for the base inefficiency
-#'   density.
-#' @param inefdec `TRUE` for a production frontier, `FALSE` for a cost frontier.
-#' @param start Optional numeric start, `c(gamma, sigma_v, beta)`.
-#' @return An object of class `"esfm"` (also `"sfareg"`).
-#' @export
+## Stochastic frontier tolerating the wrong skewness.
 esfm <- function(formula, data, dist = c("halfnormal", "exponential"),
                  inefdec = TRUE, start = NULL) {
   dist <- match.arg(dist)
@@ -88,14 +88,24 @@ esfm <- function(formula, data, dist = c("halfnormal", "exponential"),
   if (length(inefdec) != 1L || !is.logical(inefdec) || is.na(inefdec)) {
     stop("esfm(): `inefdec` must be TRUE or FALSE.", call. = FALSE)
   }
+  if (!inherits(formula, "formula") || length(formula) != 3L) {
+    stop("esfm(): `formula` must be a two-sided formula, e.g. y ~ x1 + x2.",
+      call. = FALSE
+    )
+  }
+  if ("|" %in% all.names(formula)) {
+    stop("esfm(): `formula` must not contain a `|` segment; esfm() has no ",
+      "variance determinants.",
+      call. = FALSE
+    )
+  }
+  .reject_offset(formula, "esfm")
   mf <- stats::model.frame(formula, data = as.data.frame(data))
   Y <- as.numeric(stats::model.response(mf))
   X <- stats::model.matrix(formula, data = as.data.frame(data))
   n <- length(Y)
   k <- ncol(X)
   sgn <- if (isTRUE(inefdec)) 1 else -1
-  a0 <- .HMS[[dist]]$a0
-  k1 <- .HMS[[dist]]$k1
 
   ols <- stats::lm.fit(X, Y)
   b0 <- ols$coefficients
@@ -200,7 +210,7 @@ esfm <- function(formula, data, dist = c("halfnormal", "exponential"),
   dist <- fit$dist
   a0 <- .HMS[[dist]]$a0
   sgn <- if (isTRUE(fit$inefdec)) 1 else -1
-  b <- fit$out[colnames(X), "par"]
+  b <- fit$out[.frontier_index(colnames(X), rownames(fit$out)), "par"]
   w <- sgn * as.numeric(Y - X %*% b)
   if (gam == 0) {
     return(rep(1, length(w)))
@@ -230,12 +240,7 @@ esfm <- function(formula, data, dist = c("halfnormal", "exponential"),
       num / den
     }, numeric(1)))
   }
-  ## Exponential: the posterior is a normal with sd sigma_v truncated to the
-  ## support. gamma > 0: u ~ Exp(g) on [0, Inf), mean -w - sv^2/g, which is
-  ## Battese-Coelli. gamma < 0: the MIRRORED density, prop. to exp(-(B - u)/g)
-  ## = exp(+u/g) on [0, B] -- the one the likelihood uses -- so the mean is
-  ## -w + sv^2/g, truncated to [0, B] (A103a: this integrated exp(-u/g) for
-  ## both signs). Both in closed form.
+  ## Exponential.
   g <- abs(gam)
   if (gam > 0) {
     return(.te_battese_coelli(-w - sv^2 / g, sv))
@@ -243,10 +248,24 @@ esfm <- function(formula, data, dist = c("halfnormal", "exponential"),
   B <- a0 * g
   mu <- -w + sv^2 / g
   ## E[exp(-u)] for u ~ N(mu, sv^2) on [0, B]:
-  ## exp(-mu + sv^2/2) [Phi((B-mu)/sv + sv) - Phi(-mu/sv + sv)] / [Phi((B-mu)/sv) - Phi(-mu/sv)]
+  ## exp(-mu + sv^2/2) [Phi((B-mu)/sv + sv) - Phi(-mu/sv + sv)] /
+  ## [Phi((B-mu)/sv) - Phi(-mu/sv)]
   num <- .log_phi_diff2(-mu / sv + sv, (B - mu) / sv + sv)
   den <- .log_phi_diff2(-mu / sv, (B - mu) / sv)
-  pmin(pmax(exp(-mu + sv^2 / 2 + num - den), 0), 1)
+  lte <- -mu + sv^2 / 2 + num - den
+  ## mu runs to +Inf as gamma -> 0-, and -mu cancels against num - den. With
+  ## both lower limits <= 0, log Phi(l) = tilt(l) - l^2/2 takes the cancellation
+  ## out in closed form: -mu + sv^2/2 + log Phi(l + sv) - log Phi(l) =
+  ## tilt(l + sv) - tilt(l), with l = -mu/sv.
+  l <- -mu / sv
+  tl <- l + sv <= 0
+  if (any(tl)) {
+    lt <- l[tl]
+    lte[tl] <- .log_phi_tilt(lt + sv) - .log_phi_tilt(lt) +
+      .log_expm1(.log_phi_ratio(lt + sv, B / sv)) -
+      .log_expm1(.log_phi_ratio(lt, B / sv))
+  }
+  pmin(pmax(exp(lte), 0), 1)
 }
 
 ## log[Phi(hi) - Phi(lo)], hi > lo, stable in EITHER tail: reflected into the
@@ -259,11 +278,7 @@ esfm <- function(formula, data, dist = c("halfnormal", "exponential"),
   out
 }
 
-#' Likelihood ratio test that the composed error is symmetric
-#'
-#' @param object An `"esfm"` fit.
-#' @return A one-row data frame.
-#' @export
+## Likelihood ratio test that the composed error is symmetric.
 symmetry_test <- function(object) {
   if (!inherits(object, "esfm")) {
     stop("`object` must come from esfm().", call. = FALSE)
@@ -281,7 +296,12 @@ print.esfm <- function(x, ...) {
   cat("Extended stochastic frontier (Hafner, Manner and Simar 2018)\n")
   cat("  base density: ", x$dist, "   n = ", x$nobs, "\n", sep = "")
   cat("  gamma = ", format(x$gamma, digits = 5),
-    if (x$gamma < 0) "  (negative: the sample's skewness is the 'wrong' way)" else "",
+    if (x$gamma <
+      0) {
+      "  (negative: the sample's skewness is the 'wrong' way)"
+    } else {
+      ""
+    },
     "\n",
     sep = ""
   )

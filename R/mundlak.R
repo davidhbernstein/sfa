@@ -1,40 +1,4 @@
-## Mundlak / Mundlak-Maddala adjustment terms for the true effects panel
-## models. Gap L10, from Karagiannis and Kellermann (2019), J Prod Anal
-## 51:175-187. See notes/code_history/mundlak.md.
-##
-## The true random effects model of Greene (2005) assumes the firm effect is
-## INDEPENDENT of the regressors. When it is not -- and in production data it
-## usually is not, because more capable managers choose different input levels
-## -- the effect is partly absorbed into the slopes and partly into
-## inefficiency, so the technology parameters are biased and inefficiency is
-## understated.
-##
-## Mundlak's (1978) device is to admit the correlation and model it rather than
-## assume it away:
-##
-##   alpha_i = pi' xbar_i + delta_i
-##
-## with xbar_i the firm's own mean of the regressors. Substituting into the
-## frontier leaves a model that is ALGEBRAICALLY the same likelihood with a
-## wider design matrix -- which is why this is a covariate-block change and not
-## a new model_name.
-##
-## Karagiannis and Kellermann widen it further. Their Mundlak-Maddala form
-##
-##   alpha_i = pi' xbar*_i + gamma' z_i + delta_i,   x*_it = (x_it, z_it)
-##
-## adds ENVIRONMENTAL variables: things outside the producer's control that
-## shape the conditions it works in -- agro-ecological conditions, topography,
-## population density, the geography an airline serves. Those enter as
-## ordinary time-invariant regressors, so `mundlak` here covers the piece a
-## user cannot easily build by hand: the within-firm means, computed against
-## the same panel index the fit uses.
-##
-## Their third variant (Hausman-Taylor) lets only a SUBSET of the regressors
-## correlate with the effect, on the argument that the effect is plausibly
-## uncorrelated with, say, a neutral time trend. That is why `mundlak` takes a
-## formula naming variables rather than a single TRUE/FALSE: `~ .` gives the
-## Mundlak-Maddala case, and naming a subset gives the Hausman-Taylor one.
+## Mundlak / Mundlak-Maddala adjustment terms for the true effects panel models.
 
 ## Frontier regressors, i.e. the variables in the first pipe segment. The later
 ## segments parameterize variances and are not part of f(x), so averaging them
@@ -47,11 +11,11 @@
 }
 
 ## Insert new terms into the FIRST pipe segment, leaving any variance segments
-## untouched. Done on the deparsed string because `Formula` has no insertion
-## operator and rebuilding a multi-part formula term by term loses the
-## environment; the string form keeps the pipes exactly where they were.
+## untouched.
 .add_to_frontier <- function(formula, new_terms) {
-  if (!length(new_terms)) return(formula)
+  if (!length(new_terms)) {
+    return(formula)
+  }
   s <- paste(deparse(formula), collapse = " ")
   lhs <- sub("~.*$", "", s)
   rhs <- sub("^[^~]*~", "", s)
@@ -64,32 +28,66 @@
   out
 }
 
-## Group means of `vars` within `id`, appended to `data` under a prefix.
-##
-## A variable that is ALREADY constant within firm gets no mean column: its
-## own mean is itself, so including both would be exactly collinear and the
-## design matrix would drop rank. Karagiannis and Kellermann's environmental
-## z_i are exactly this case -- they enter the auxiliary equation directly, not
-## through a mean -- so this is the specification, not a convenience.
-.mundlak_augment <- function(data, id, vars, prefix = "mbar_") {
+## Group means of `vars` within `id`, appended to `data` under a prefix. With
+## `X` (a design matrix, one row per row of `data`) the means are of its
+## columns, so log(x1) or a factor's dummies are averaged as the frontier
+## uses them, not the raw variables; `vars` is then colnames(X).
+## `rows` (logical, one per row of `data`) restricts the means to the rows the
+## fit will keep; the other rows get NA and are dropped with the rest of their
+## row.
+.mundlak_augment <- function(
+  data, id, vars, prefix = "mbar_", X = NULL,
+  rows = NULL
+) {
   keep <- character(0)
   dropped <- character(0)
+  if (is.null(rows)) rows <- rep(TRUE, nrow(data))
   for (v in vars) {
-    x <- data[[v]]
+    x <- if (is.null(X)) data[[v]] else X[, v]
     if (is.null(x) || !is.numeric(x)) {
       dropped <- c(dropped, v)
       next
     }
-    m <- stats::ave(x, id, FUN = function(z) mean(z, na.rm = TRUE))
-    if (isTRUE(all.equal(as.numeric(m), as.numeric(x)))) {
+    x <- as.numeric(x)
+    m <- rep(NA_real_, length(x))
+    m[rows] <- stats::ave(x[rows], id[rows], FUN = function(z) {
+      mean(z,
+        na.rm = TRUE
+      )
+    })
+    if (isTRUE(all.equal(m[rows], x[rows]))) {
       dropped <- c(dropped, v)
       next
     }
-    nm <- paste0(prefix, v)
+    nm <- paste0(prefix, make.names(v))
     data[[nm]] <- m
     keep <- c(keep, nm)
   }
   list(data = data, added = keep, dropped = dropped)
+}
+
+## The rows complete in every segment of `formula`, as data_proc() keeps them;
+## NULL (all rows) if that cannot be worked out here.
+.mundlak_sample <- function(formula, data) {
+  tryCatch(
+    {
+      pf <- .parse_pipe_formula(formula)
+      fx <- .expand_dot(pf$formula_x, data)
+      dd <- .add_response_column(fx, data, pf$y_var)
+      segs <- c(
+        list(fx), if (!is.null(pf$formula_z)) list(pf$formula_z),
+        if (!is.null(pf$formula_zp)) list(pf$formula_zp)
+      )
+      ok <- Reduce(`&`, lapply(segs, function(f) {
+        stats::complete.cases(stats::model.frame(f,
+          data = dd,
+          na.action = stats::na.pass
+        ))
+      }))
+      if (length(ok) == nrow(data) && any(ok)) ok else NULL
+    },
+    error = function(e) NULL
+  )
 }
 
 ## The whole transform: returns the widened formula and data, or the originals
@@ -106,7 +104,8 @@
   }
   fv <- .frontier_vars(formula)
   rhs <- paste(deparse(mundlak[[length(mundlak)]]), collapse = " ")
-  vars <- if (identical(trimws(rhs), ".")) fv else all.vars(mundlak)
+  all_frontier <- identical(trimws(rhs), ".")
+  vars <- if (all_frontier) fv else all.vars(mundlak)
 
   unknown <- setdiff(vars, names(data))
   if (length(unknown)) {
@@ -125,7 +124,24 @@
     )
   }
 
-  aug <- .mundlak_augment(data, id, vars)
+  ## Average the columns of the design matrix the terms build (the frontier's
+  ## own for ~ .), so a transformed or factor regressor gets the mean of what
+  ## enters the frontier, as SSCRE does. The intercept carries no mean.
+  if (all_frontier) {
+    s <- paste(deparse(formula), collapse = " ")
+    rhs <- strsplit(sub("^[^~]*~", "", s), "|", fixed = TRUE)[[1L]][1L]
+  }
+  tt <- stats::terms(stats::as.formula(paste("~", rhs),
+    env = environment(formula)
+  ))
+  attr(tt, "intercept") <- 1L
+  mf <- stats::model.frame(tt, as.data.frame(data), na.action = stats::na.pass)
+  X <- stats::model.matrix(tt, mf)
+  X <- X[, colnames(X) != "(Intercept)", drop = FALSE]
+  ## Averaged over the estimation sample: a row that the fit drops for a
+  ## missing value elsewhere in the formula used to enter its firm's mean.
+  rows <- .mundlak_sample(formula, data)
+  aug <- .mundlak_augment(data, id, colnames(X), X = X, rows = rows)
   if (!length(aug$added)) {
     stop("`mundlak`: none of the named variables vary within firm, so their ",
       "group means are the variables themselves and would be exactly ",
@@ -134,15 +150,86 @@
       call. = FALSE
     )
   }
+  ## A mean that is the same for every firm (a period dummy on a balanced
+  ## panel, a regressor already demeaned within firm) is collinear with the
+  ## intercept, and one that is a combination of the frontier's columns and
+  ## the means already kept adds nothing to the design. Kept, either made the
+  ## likelihood flat in a direction: "TRE" stopped in plm's starting step or
+  ## reported standard errors in the thousands, and "SSRE" failed in plm.
+  ## Dropping it leaves the model's column space as it was.
+  coll <- .mundlak_collinear(formula, data, aug, rows, X)
+  if (length(coll)) {
+    aug$data[coll] <- NULL
+    aug$added <- setdiff(aug$added, coll)
+  }
+  if (!length(aug$added)) {
+    stop("`mundlak`: every within-firm mean is collinear with the frontier's ",
+      "own columns (for example a mean that is the same for every firm), so ",
+      "the Mundlak terms add nothing to the model.",
+      call. = FALSE
+    )
+  }
   if (length(aug$dropped) && isTRUE(verbose)) {
-    message("mundlak: no mean added for ", paste(aug$dropped, collapse = ", "),
+    message(
+      "mundlak: no mean added for ", paste(aug$dropped, collapse = ", "),
       " (constant within firm, or not numeric)."
+    )
+  }
+  if (length(coll) && isTRUE(verbose)) {
+    message(
+      "mundlak: no mean added for ", paste(coll, collapse = ", "),
+      " (collinear with the intercept, the frontier's regressors, or the ",
+      "other means)."
     )
   }
   list(
     formula = .add_to_frontier(formula, aug$added),
     data = aug$data,
     added = aug$added,
-    dropped = aug$dropped
+    dropped = c(aug$dropped, coll)
   )
+}
+
+## The `mbar_` columns of `aug` that are linear combinations of an intercept,
+## the frontier's columns and the means before them, over the rows the fit
+## keeps. A mean is kept when what the earlier columns leave of it is not
+## negligible against the spread of the regressor it averages (`X`): judged
+## against its own length, as qr()'s tolerance is, a mean that is zero up to
+## rounding (a regressor demeaned within firm) would pass as independent.
+.mundlak_collinear <- function(formula, data, aug, rows, X) {
+  s <- paste(deparse(formula), collapse = " ")
+  rhs1 <- strsplit(sub("^[^~]*~", "", s), "|", fixed = TRUE)[[1L]][1L]
+  tf <- stats::terms(stats::as.formula(paste("~", rhs1),
+    env = environment(formula)
+  ))
+  attr(tf, "intercept") <- 1L
+  Xf <- tryCatch(
+    stats::model.matrix(tf, stats::model.frame(tf, as.data.frame(data),
+      na.action = stats::na.pass
+    )),
+    error = function(e) NULL
+  )
+  if (is.null(Xf) || nrow(Xf) != nrow(data)) {
+    return(character(0))
+  }
+  M <- as.matrix(as.data.frame(aug$data)[, aug$added, drop = FALSE])
+  ok <- stats::complete.cases(Xf) & stats::complete.cases(M)
+  if (!is.null(rows)) ok <- ok & rows
+  if (!any(ok)) {
+    return(character(0))
+  }
+  src <- stats::setNames(colnames(X), paste0("mbar_", make.names(colnames(X))))
+  base <- Xf[ok, , drop = FALSE]
+  coll <- character(0)
+  for (nm in aug$added) {
+    x <- as.numeric(X[ok, src[[nm]]])
+    sc <- sqrt(sum((x - mean(x))^2))
+    r <- qr.resid(qr(base), M[ok, nm])
+    if (is.finite(sc) && sc > 0 && sqrt(sum(r^2)) > 1e-7 * sc) {
+      base <- cbind(base, M[ok, nm])
+    } else {
+      coll <- c(coll, nm)
+    }
+  }
+  coll
 }

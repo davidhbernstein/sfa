@@ -2,6 +2,7 @@
 \alias{npsfm}
 \alias{print.npsfareg}
 \alias{summary.npsfareg}
+\alias{plot.npsfareg}
 \title{Nonparametric Stochastic Frontier Models}
 \description{Fits a stochastic frontier \eqn{y = m(x) + v - u} whose frontier \eqn{m(x)} is estimated by kernel methods rather than assumed linear. Five methods are available:
 \itemize{
@@ -18,14 +19,15 @@ Only \code{"FLW"} offers inefficiency distributions other than the half-normal. 
       bw = NULL, cost = FALSE, eff = TRUE,
       maxit = 5000, tol = 1e-3, iter = 25,
       rts = c("vrs", "crs", "drs", "irs"),
-      prior.fit = NULL, log.form = TRUE, verbose = FALSE)}
+      prior.fit = NULL, log.form = TRUE, verbose = FALSE,
+      cores = 1L)}
 \arguments{
-\item{formula}{A single-part symbolic description of the frontier, \code{y ~ x1 + x2}. Unlike the package's parametric entry points \code{npsfm()} takes no \code{| z} segment: heteroskedasticity is handled nonparametrically through the covariates themselves under \code{method = "SVKZ"} and \code{"PSZ"}, and a pipe is an error rather than something silently ignored.}
+\item{formula}{A single-part symbolic description of the frontier, \code{y ~ x1 + x2}. Under \code{"PSZ"}, \code{"MY"} and \code{"SZ"} every covariate must be numeric: their local-linear expansions and the DEA step have no meaning for a factor, which is refused with an error. Unlike the package's parametric entry points \code{npsfm()} takes no \code{| z} segment: heteroskedasticity is handled nonparametrically through the covariates themselves under \code{method = "SVKZ"} and \code{"PSZ"}, and a pipe is an error rather than something silently ignored.}
 \item{data}{A data frame containing the variables named in \code{formula}.}
 \item{method}{Which estimator to use.
 \describe{
-  \item{\code{"FLW"}}{Fan, Li and Weersink (1996). Estimates \eqn{E[y|x]} by kernel regression, then recovers the scale parameters from the residuals -- by maximizing their concentrated likelihood in \eqn{\lambda} when \code{dist = "hn"}, and by inverting central moments otherwise. \eqn{\sigma_u} and \eqn{\sigma_v} are constants; only the frontier is smooth.}
-  \item{\code{"SVKZ"}}{Simar, Van Keilegom and Zelenyuk (2017). Runs three local-linear regressions -- \eqn{y} on \eqn{x}, then the squared and cubed residuals on \eqn{x} -- and inverts the local moments, so \eqn{\sigma_u(x)} and \eqn{\sigma_v(x)} both vary with the covariates. No optimizer runs. Normal-half-normal only.}
+  \item{\code{"FLW"}}{Fan, Li and Weersink (1996). Estimates \eqn{E[y|x]} by kernel regression, then recovers the scale parameters from the residuals: by maximizing their concentrated likelihood in \eqn{\lambda} when \code{dist = "hn"}, and by inverting central moments otherwise. \eqn{\sigma_u} and \eqn{\sigma_v} are constants; only the frontier is smooth.}
+  \item{\code{"SVKZ"}}{Simar, Van Keilegom and Zelenyuk (2017). Runs three local-linear regressions (\eqn{y} on \eqn{x}, then the squared and cubed residuals on \eqn{x}) and inverts the local moments, so \eqn{\sigma_u(x)} and \eqn{\sigma_v(x)} both vary with the covariates. No optimizer runs. Normal-half-normal only.}
   \item{\code{"PSZ"} (or \code{"KPST"})}{The local maximum likelihood estimator of Kumbhakar, Park, Simar and Tsionas (2007), in the form of Park, Simar and Zelenyuk (2015); hence the two names. Local \emph{maximum likelihood}: at every evaluation point the frontier and both log variance components are given local-linear expansions and the kernel-weighted normal-half-normal likelihood is maximized in those \eqn{3(k+1)} parameters. One optimization per observation, so it is much slower than the two above. \eqn{\sigma_u(x)} and \eqn{\sigma_v(x)} vary with the covariates.}
   \item{\code{"MY"}}{Martins-Filho and Yao (2015). Iterative local likelihood: alternates a local-linear fit of the frontier at every evaluation point, holding \eqn{(\lambda,\sigma)} fixed, with a global update of \eqn{(\lambda,\sigma)} from the resulting composed residuals, until the scale parameters stop moving. Cost is (observations \eqn{\times} iterations) optimizations. \eqn{\sigma_u} and \eqn{\sigma_v} are constants; only the frontier is local.}
   \item{\code{"SZ"}}{Simar and Zelenyuk (2011). Not an estimator in its own right: it takes an already-estimated smooth frontier and passes its fitted values through an output-oriented DEA, imposing the monotonicity and (under \code{rts = "vrs"}/\code{"crs"}) convexity that a kernel fit does not guarantee. Supply the prior fit through \code{prior.fit}, or leave it \code{NULL} to fit \code{"SVKZ"} first. The DEA step is solved by the \pkg{DEA} package, which must be installed; it is implemented for production frontiers only.}
@@ -33,7 +35,7 @@ Only \code{"FLW"} offers inefficiency distributions other than the half-normal. 
 \item{dist}{Distribution of the one-sided inefficiency term, for \code{method = "FLW"} only: \code{"hn"} (half-normal, the default), \code{"exp"} (exponential), \code{"gamma"}, or \code{"unif"} (uniform on \eqn{[0,b]}). Every other method is derived for the half-normal case and errors for anything else.}
 \item{regtype}{Kernel regression type passed to \code{np::npregbw}: \code{"lc"} (local constant, the default) or \code{"ll"} (local linear). Applies to \code{"FLW"}; \code{"SVKZ"} is local linear throughout by construction.}
 \item{bw.sel}{Bandwidth selection method: \code{"cv.ls"} (least-squares cross-validation, the default) or \code{"cv.aic"}. Ignored when \code{bw} is supplied.}
-\item{bw}{Optional numeric vector of bandwidths, one per covariate. When supplied, cross-validation is skipped and these are used directly -- useful for undersmoothing, for sensitivity analysis, or simply to avoid paying for bandwidth selection repeatedly in a simulation.}
+\item{bw}{Optional numeric vector of bandwidths, one per covariate. When supplied, cross-validation is skipped and these are used directly. Under \code{"SVKZ"}, and the \code{"SVKZ"} prior fit of \code{"SZ"}, the same bandwidths serve all three local-linear regressions; before 1.3.0 those methods ignored \code{bw} and cross-validated regardless. This is useful for undersmoothing, for sensitivity analysis, or simply to avoid paying for bandwidth selection repeatedly in a simulation.}
 \item{cost}{Logical. \code{FALSE} (the default) fits a production frontier, in which inefficiency is subtracted; \code{TRUE} fits a cost frontier.}
 \item{eff}{Logical. Compute observation-level inefficiency predictions (\code{u_hat}, \code{exp_u_hat}). Available for \code{dist = "hn"} and \code{dist = "exp"}; the gamma and uniform cases return moment estimates only. Defaults to \code{TRUE}.}
 \item{maxit}{Maximum function evaluations for each local optimization under \code{"PSZ"} (passed to \code{minqa::bobyqa}) and maximum iterations for each local fit under \code{"MY"} (passed to \code{optim}). Ignored by the other methods. Defaults to \code{5000}. Raise it if \code{convergence} reports many non-zero codes.}
@@ -43,6 +45,7 @@ Only \code{"FLW"} offers inefficiency distributions other than the half-normal. 
 \item{prior.fit}{For \code{"SZ"}: a numeric vector of already-estimated frontier values, one per observation, to be monotonized. If \code{NULL} (the default) an \code{"SVKZ"} fit is computed first and used.}
 \item{log.form}{For \code{"SZ"}: whether the data are in logs, as is conventional in this literature. When \code{TRUE} (the default) the frontier and covariates are exponentiated before the DEA step and the result is returned to the log scale.}
 \item{verbose}{Logical. Report progress through the per-observation loops of \code{"PSZ"} and the outer iterations of \code{"MY"}. Defaults to \code{FALSE}.}
+\item{cores}{Number of processes for the per-observation local fits of \code{"PSZ"} and \code{"MY"}, through \code{parallel::mclapply()}. The local fits are deterministic, so the result is the same for every value. Ignored on Windows, where forking is unavailable, and by the other methods. Defaults to \code{1L}.}
 }
 \details{
 All five methods keep the composed-error structure \eqn{y = m(x) + v - u} of \code{\link{sfm}} and relax only the linear frontier.
@@ -81,10 +84,11 @@ An object of class \code{"npsfareg"}. This is deliberately \emph{not} an \code{"
 \item{convergence}{Returned by \code{"PSZ"}: the \code{minqa::bobyqa} status code from each observation's local optimization, \code{0} for success. A large share of non-zero codes means \code{maxit} is too low and the local fits should not be trusted.}
 \item{iterations, converged, tol.reached}{Returned by \code{"MY"}: how many outer iterations ran, whether the tolerance was met, and the final squared change in \eqn{(\lambda,\sigma)}.}
 \item{prior.fit, dea.efficiency, rts}{Returned by \code{"SZ"}: the smooth frontier that was monotonized, the DEA efficiency scores, and the returns-to-scale assumption used.}
-\item{u_hat, exp_u_hat}{Jondrow et al. (1982) inefficiency predictions \eqn{E[u|\varepsilon]} and Battese-Coelli (1988) efficiency predictions \eqn{E[\exp(-u)|\varepsilon]}. Returned when \code{eff = TRUE} and \code{dist} is \code{"hn"} or \code{"exp"}, and only when every \eqn{\sigma_v} is positive and finite. Under \code{"SVKZ"} (and \code{"SZ"} built on it) \eqn{\sigma_v(x)} is floored at zero wherever the local variance estimate is negative, and one such point is enough for both to be omitted for every observation.}
+\item{u_hat, exp_u_hat}{Jondrow et al. (1982) inefficiency predictions \eqn{E[u|\varepsilon]} and Battese-Coelli (1988) efficiency predictions \eqn{E[\exp(-u)|\varepsilon]}. Returned when \code{eff = TRUE} and \code{dist} is \code{"hn"} or \code{"exp"}, and only when every scale is finite (and, for \code{dist = "exp"}, \eqn{\sigma_v > 0}). Under \code{"SVKZ"} (and \code{"SZ"} built on it) \eqn{\sigma_v(x)} is floored at zero wherever the local variance estimate is negative. At such a point the scores are the \eqn{\sigma_v \to 0} limit, with the residual treated as all inefficiency: \code{u_hat} is \eqn{\max(-\varepsilon, 0)} (\eqn{\max(\varepsilon, 0)} for a cost frontier), or 0 if \eqn{\sigma_u(x)} is floored too, and \code{exp_u_hat} is \eqn{\exp(-}\code{u_hat}\eqn{)}. These points are the ones with \code{sigma.v == 0}. They can be a large share of the sample, and their scores carry no allowance for noise.}
 \item{bws}{The bandwidth object(s) used: one for \code{"FLW"}, and for \code{"PSZ"} and \code{"MY"} that of the \code{"FLW"} fit they start from; a list of three (\code{r1}, \code{r2}, \code{r3}) for \code{"SVKZ"} and for \code{"SZ"} without \code{prior.fit}.}
 \item{method, dist, formula, call, cost, regtype, bw.sel, nobs, total_time, data}{Settings and bookkeeping.}
 }
+\section{Methods}{\code{print()}, \code{summary()}, \code{fitted()}, \code{residuals()} and \code{nobs()} work as for other fits. \code{plot()} draws the observed response against the fitted frontier, and a histogram of \code{exp_u_hat} (of the residuals where the fit has none). \code{\link{efficiency}()} returns the stored scores. \code{plot()} and \code{efficiency()} are new in 1.3.0.}
 \references{
 Fan, Y., Li, Q. and Weersink, A. (1996) 'Semiparametric estimation of stochastic production frontier models', \emph{Journal of Business & Economic Statistics}, 14(4), pp. 460-468.
 

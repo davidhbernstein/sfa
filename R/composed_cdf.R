@@ -1,17 +1,19 @@
-## Composed-error CDF for every cross-sectional model: a registry of the u-density
-## behind each model_name, and one quadrature over u with the noise CDF in closed
-## form. See notes/code_history/composed_cdf.md.
+## Composed-error CDF for every cross-sectional model: a registry of the
+## u-density behind each model_name, and one quadrature over u with the noise
+## CDF in closed form. See notes/code_history/composed_cdf.md.
 
 ## Half-normal scale from the (lambda, sigma) pair NHN and NTN report.
 .lam_sig_to_u <- function(lambda, sigma) sigma * lambda / sqrt(1 + lambda^2)
 .lam_sig_to_v <- function(lambda, sigma) sigma / sqrt(1 + lambda^2)
 
-## The u-density registry; `par` is the named fit$out[, "par"]. THT, NG, NNAK and
-## NLN name their parameters unexpectedly -- see the note before relying on a name.
+## The u-density registry; `par` is the named fit$out[, "par"]. THT, NG, NNAK
+## and NLN name their parameters unexpectedly -- see the note before relying on
+## a name.
 .composed_u_spec <- function(model_name, par) {
   g <- function(nm) {
     if (!nm %in% names(par)) {
-      stop(".composed_u_spec(): parameter ", dQuote(nm), " not found on this fit for ",
+      stop(".composed_u_spec(): parameter ", dQuote(nm), " not found on this ",
+        "fit for ",
         "model_name = ", dQuote(model_name), ".",
         call. = FALSE
       )
@@ -23,71 +25,122 @@
 
   switch(model_name,
     "NHN" = {
-      lam <- g("lambda"); sg <- g("sigma")
-      su <- .lam_sig_to_u(lam, sg)
-      list(ldens = function(u) log(2) + stats::dnorm(u, 0, su, log = TRUE),
-        scale = su, upper = Inf, noise = norm(.lam_sig_to_v(lam, sg)))
+      ## The ML fit reports (lambda, sigma); estimator = "cols" reports the
+      ## scales themselves.
+      if (all(c("sigu", "sigv") %in% names(par))) {
+        su <- g("sigu")
+        sv <- g("sigv")
+      } else {
+        lam <- g("lambda")
+        sg <- g("sigma")
+        su <- .lam_sig_to_u(lam, sg)
+        sv <- .lam_sig_to_v(lam, sg)
+      }
+      list(
+        ldens = function(u) log(2) + stats::dnorm(u, 0, su, log = TRUE),
+        scale = su, upper = Inf, noise = norm(sv)
+      )
     },
     "NTN" = {
-      lam <- g("lambda"); sg <- g("sigma"); mu <- g("mu")
+      lam <- g("lambda")
+      sg <- g("sigma")
+      mu <- g("mu")
       su <- .lam_sig_to_u(lam, sg)
       ## u ~ N(mu, su^2) truncated to u >= 0 (Stevenson 1980).
       lden <- stats::pnorm(mu / su, log.p = TRUE)
-      list(ldens = function(u) stats::dnorm(u, mu, su, log = TRUE) - lden,
-        scale = max(su, abs(mu)), upper = Inf, noise = norm(.lam_sig_to_v(lam, sg)))
+      list(
+        ldens = function(u) stats::dnorm(u, mu, su, log = TRUE) - lden,
+        scale = max(su, abs(mu)), upper = Inf, noise = norm(.lam_sig_to_v(
+          lam,
+          sg
+        ))
+      )
     },
     "NE" = {
       su <- g("sigu")
-      list(ldens = function(u) stats::dexp(u, rate = 1 / su, log = TRUE),
-        scale = su, upper = Inf, noise = norm(g("sigv")))
+      list(
+        ldens = function(u) stats::dexp(u, rate = 1 / su, log = TRUE),
+        scale = su, upper = Inf, noise = norm(g("sigv"))
+      )
     },
     "NR" = {
       ## Rayleigh with scale sigu/sqrt(2), so E[u^2] = sigu^2.
       b <- g("sigu") / sqrt(2)
-      list(ldens = function(u) log(u) - 2 * log(b) - u^2 / (2 * b^2),
-        scale = b, upper = Inf, noise = norm(g("sigv")))
+      list(
+        ldens = function(u) log(u) - 2 * log(b) - u^2 / (2 * b^2),
+        scale = b, upper = Inf, noise = norm(g("sigv"))
+      )
     },
     "NU" = {
       th <- g("theta")
-      list(ldens = function(u) ifelse(u >= 0 & u <= th, -log(th), -Inf),
-        scale = th, upper = th, noise = norm(g("sigv")))
+      list(
+        ldens = function(u) ifelse(u >= 0 & u <= th, -log(th), -Inf),
+        scale = th, upper = th, noise = norm(g("sigv"))
+      )
     },
     "NGE" = {
       ## Generalized exponential GE(2, 1/sigu): F(u) = (1 - exp(-u/sigu))^2.
       su <- g("sigu")
-      list(ldens = function(u) log(2) - log(su) - u / su +
-             log(-expm1(-u / su)), scale = su, upper = Inf,
-        noise = norm(g("sigv")))
+      list(
+        ldens = function(u) {
+          log(2) - log(su) - u / su +
+            log(-expm1(-u / su))
+        }, scale = su, upper = Inf,
+        noise = norm(g("sigv"))
+      )
     },
     "NLN" = {
-      list(ldens = function(u) stats::dlnorm(u, meanlog = g("mu"),
-             sdlog = g("sigu"), log = TRUE),
-        scale = exp(g("mu")), upper = Inf, noise = norm(g("sigv")))
+      list(
+        ldens = function(u) {
+          stats::dlnorm(u,
+            meanlog = g("mu"),
+            sdlog = g("sigu"), log = TRUE
+          )
+        },
+        scale = exp(g("mu")), upper = Inf, noise = norm(g("sigv"))
+      )
     },
     "NW" = {
-      list(ldens = function(u) stats::dweibull(u, shape = g("k"),
-             scale = g("sigu"), log = TRUE),
-        scale = g("sigu"), upper = Inf, noise = norm(g("sigv")))
+      list(
+        ldens = function(u) {
+          stats::dweibull(u,
+            shape = g("k"),
+            scale = g("sigu"), log = TRUE
+          )
+        },
+        scale = g("sigu"), upper = Inf, noise = norm(g("sigv"))
+      )
     },
     "NG" = {
       ## `sigu` is the gamma SCALE and `mu` the SHAPE.
-      sh <- g("mu"); sc <- g("sigu")
-      list(ldens = function(u) stats::dgamma(u, shape = sh, scale = sc, log = TRUE),
-        scale = sh * sc, upper = Inf, noise = norm(g("sigv")))
+      sh <- g("mu")
+      sc <- g("sigu")
+      list(
+        ldens = function(u) {
+          stats::dgamma(u,
+            shape = sh, scale = sc,
+            log = TRUE
+          )
+        },
+        scale = sh * sc, upper = Inf, noise = norm(g("sigv"))
+      )
     },
     "NNAK" = {
       ## u = sqrt(G), G ~ Gamma(shape = m, scale = Omega/m), Omega = sigu^2.
-      m <- g("mu"); Om <- g("sigu")^2
-      list(ldens = function(u) log(2) + m * log(m) - lgamma(m) - m * log(Om) +
-             (2 * m - 1) * log(u) - m * u^2 / Om,
-        scale = g("sigu"), upper = Inf, noise = norm(g("sigv")))
+      m <- g("mu")
+      Om <- g("sigu")^2
+      list(
+        ldens = function(u) {
+          log(2) + m * log(m) - lgamma(m) - m * log(Om) +
+            (2 * m - 1) * log(u) - m * u^2 / Om
+        },
+        scale = g("sigu"), upper = Inf, noise = norm(g("sigv"))
+      )
     },
     "TSL" = {
-      ## Truncated skew-Laplace (Wang 2012). Read off the log-likelihood's own
-      ## normalising constant: f(u) = ((1+l)/(2l+1))(1/s)[2e^{-u/s} -
-      ## e^{-(1+l)u/s}], which integrates to 1 because 2 - 1/(1+l) =
-      ## (2l+1)/(1+l).
-      s <- g("sigu"); l <- g("lambda")
+      ## Truncated skew-Laplace (Wang 2012).
+      s <- g("sigu")
+      l <- g("lambda")
       list(ldens = function(u) {
         a <- log(2) - u / s
         b <- -(1 + l) * u / s
@@ -97,15 +150,20 @@
     },
     "THT" = {
       ## Tancredi (2002): skew-t, a scale mixture (v and u share one chi-square
-      ## divisor), not tHN's t noise plus half-normal; `mix_df` adds a quadrature over W.
+      ## divisor), not tHN's t noise plus half-normal; `mix_df` adds a
+      ## quadrature over W.
       su <- g("sigu")
-      list(ldens = function(u) log(2) + stats::dnorm(u, 0, su, log = TRUE),
-        scale = su, upper = Inf, noise = norm(g("sigv")), mix_df = g("a"))
+      list(
+        ldens = function(u) log(2) + stats::dnorm(u, 0, su, log = TRUE),
+        scale = su, upper = Inf, noise = norm(g("sigv")), mix_df = g("a")
+      )
     },
     "tHN" = {
       su <- g("sigu")
-      list(ldens = function(u) log(2) + stats::dnorm(u, 0, su, log = TRUE),
-        scale = su, upper = Inf, noise = tnoise(g("sigv"), g("nu")))
+      list(
+        ldens = function(u) log(2) + stats::dnorm(u, 0, su, log = TRUE),
+        scale = su, upper = Inf, noise = tnoise(g("sigv"), g("nu"))
+      )
     },
     stop("pcomposed_model(): no composed-error CDF for model_name = ",
       dQuote(model_name), ". Supported: NHN, NTN, NE, NR, NU, NGE, NLN, NW, ",
@@ -124,16 +182,7 @@
   }
 }
 
-#' Composed-error distribution function for any cross-sectional model
-#'
-#' @param q Numeric vector of quantiles.
-#' @param model_name The model whose composed error is wanted.
-#' @param par A named parameter vector, as in `fit$out[, "par"]`.
-#' @param inefdec `TRUE` for a production frontier, `FALSE` for a cost frontier.
-#' @param lower.tail,log.p As elsewhere in R.
-#' @param n_nodes Quadrature nodes over the inefficiency term.
-#' @return A numeric vector, `P(eps <= q)` (or its log / upper tail).
-#' @export
+## Composed-error distribution function for any cross-sectional model.
 pcomposed_model <- function(q, model_name, par, inefdec = TRUE,
                             lower.tail = TRUE, log.p = FALSE, n_nodes = 128) {
   if (!is.numeric(q)) stop("`q` must be numeric.", call. = FALSE)
@@ -143,25 +192,28 @@ pcomposed_model <- function(q, model_name, par, inefdec = TRUE,
     )
   }
   if (length(n_nodes) != 1L || !is.finite(n_nodes) || n_nodes < 16) {
-    stop("pcomposed_model(): `n_nodes` must be a single number >= 16.", call. = FALSE)
+    stop("pcomposed_model(): `n_nodes` must be a single number >= 16.",
+      call. = FALSE
+    )
   }
   sp <- .composed_u_spec(model_name, par)
   sv <- sp$noise$sigma_v
   if (!is.finite(sv) || sv <= 0) {
-    stop("pcomposed_model(): the noise scale is not positive on this fit.", call. = FALSE)
+    stop("pcomposed_model(): the noise scale is not positive on this fit.",
+      call. = FALSE
+    )
   }
   s <- if (isTRUE(inefdec)) 1 else -1
   sgn <- if (isTRUE(lower.tail)) 1 else -1
 
   nd <- .composed_u_nodes(sp, n_nodes)
-  uu <- nd$u
-  lw <- nd$lw
-  ltot <- nd$ltot
 
+  ## NA stays NA: .logsumexp() drops non-finite terms, which would turn NA
+  ## into 0.
   base <- function(qq) {
-    vapply(qq, function(qi) {
-      .logsumexp(lw + .noise_lcdf(sgn * (qi + s * uu) / sv, sp$noise, TRUE)) - ltot
-    }, numeric(1))
+    r <- .composed_lcdf(as.numeric(qq), sp, s, sgn, n_nodes, nd)
+    names(r) <- names(qq)
+    r
   }
 
   out <- if (is.null(sp$mix_df)) {
@@ -180,24 +232,32 @@ pcomposed_model <- function(q, model_name, par, inefdec = TRUE,
     ww <- ww[kw]
     lwtot <- .logsumexp(lww)
     sq <- sqrt(ww)
-    vapply(q, function(qi) .logsumexp(lww + base(qi * sq)) - lwtot, numeric(1))
+    vapply(q, function(qi) {
+      if (is.na(qi)) {
+        return(as.numeric(qi))
+      }
+      .logsumexp(lww + base(qi * sq)) - lwtot
+    }, numeric(1))
   }
   if (isTRUE(log.p)) out else exp(out)
 }
 
-#' Composed-error CDF evaluated from a fitted model
-#'
-#' @param object An `"sfareg"` fit from [sfm()].
-#' @param q Quantiles. Defaults to the fit's own composed-error residuals,
-#'   which requires `data`.
-#' @param data The data frame the model was fitted to, needed whenever `q` is
-#'   not given. Defaults to the data stored on the fit, else the fit's `call`.
-#' @param ... Passed to [pcomposed_model()].
-#' @return A numeric vector of probabilities.
-#' @export
+## Composed-error CDF evaluated from a fitted model.
 composed_cdf <- function(object, q = NULL, data = NULL, ...) {
   if (!inherits(object, "sfareg")) {
     stop("`object` must be an \"sfareg\" fit.", call. = FALSE)
+  }
+  ## One distribution of the composed error per fit: a scale or shape that
+  ## varies with covariates gives every observation its own.
+  if (!is.null(object$het) || !is.null(object$z_spec) ||
+    isTRUE(object$model_name %in% c("NHN_Z", "NE_Z")) ||
+    any(startsWith(names(object$out[, "par"]), "shape."))) {
+    stop("composed_cdf(): not supported for covariate-dependent scales or ",
+      "shapes (the `| z` segment, the _Z models, vhet, uhet, muhet, scaling ",
+      "or shapehet), where each observation has its own composed-error ",
+      "distribution.",
+      call. = FALSE
+    )
   }
   if (is.null(q)) {
     q <- .sfa_eps_hat(object, data, parent.frame())
@@ -207,12 +267,24 @@ composed_cdf <- function(object, q = NULL, data = NULL, ...) {
   )
 }
 
-## The fitted composed error y - x'beta with the ML (not OLS) coefficients, production
-## orientation. Uses the fit's stored `data`, else the call's, if not given.
+## The fitted composed error y - x'beta with the ML (not OLS) coefficients,
+## production orientation. Uses the fit's stored `data`, else the call's, if not
+## given.
 .sfa_eps_hat <- function(object, data = NULL, env = parent.frame()) {
+  ## Without this, a latent class fit fell through to the column match below
+  ## and stopped with "missing (Intercept), x1, ...", which reads as a bug.
+  if (is.character(object$model_name) && startsWith(object$model_name, "LCM")) {
+    stop("A latent class fit has one frontier per class, so there is no ",
+      "single composed-error residual to test or evaluate. Run the test on ",
+      "a single-class sfm() fit of the same data instead.",
+      call. = FALSE
+    )
+  }
   if (is.null(data)) data <- object[["data", exact = TRUE]]
   if (is.null(data)) {
-    data <- tryCatch(eval(object$call$data, envir = env), error = function(e) NULL)
+    data <- tryCatch(eval(object$call$data, envir = env),
+      error = function(e) NULL
+    )
   }
   if (is.null(data)) {
     stop("This needs the data the model was fitted to, and it could not be ",
@@ -226,7 +298,8 @@ composed_cdf <- function(object, q = NULL, data = NULL, ...) {
   y <- as.numeric(stats::model.response(mf))
   X <- stats::model.matrix(fx, data = data)
   cf <- object$out[, "par"]
-  bn <- intersect(colnames(X), names(cf))
+  ix <- .frontier_index(colnames(X), names(cf))
+  bn <- names(ix)
   if (length(bn) != ncol(X)) {
     stop(".sfa_eps_hat(): could not match every design column to a fitted ",
       "coefficient; missing ",
@@ -234,17 +307,22 @@ composed_cdf <- function(object, q = NULL, data = NULL, ...) {
       call. = FALSE
     )
   }
-  as.numeric(y - X[, bn, drop = FALSE] %*% cf[bn])
+  as.numeric(y - X[, bn, drop = FALSE] %*% cf[ix])
 }
 
 
-## Draw n composed errors, production orientation, exactly as the model states them --
-## for gof_test()'s parametric bootstrap.
+## Draw n composed errors, production orientation, exactly as the model states
+## them -- for gof_test()'s parametric bootstrap.
 .composed_rgen <- function(n, model_name, par) {
   g <- function(nm) unname(par[[nm]])
   ## u first, then the noise, because two models make the noise depend on it.
   u <- switch(model_name,
-    "NHN" = abs(stats::rnorm(n, 0, .lam_sig_to_u(g("lambda"), g("sigma")))),
+    ## estimator = "cols"/"acols"/"cmle" report the scales themselves.
+    "NHN" = abs(stats::rnorm(n, 0, if ("sigu" %in% names(par)) {
+      g("sigu")
+    } else {
+      .lam_sig_to_u(g("lambda"), g("sigma"))
+    })),
     "NTN" = {
       su <- .lam_sig_to_u(g("lambda"), g("sigma"))
       mu <- g("mu")
@@ -260,11 +338,15 @@ composed_cdf <- function(object, q = NULL, data = NULL, ...) {
     "NLN" = stats::rlnorm(n, meanlog = g("mu"), sdlog = g("sigu")),
     "NW" = stats::rweibull(n, shape = g("k"), scale = g("sigu")),
     "NG" = stats::rgamma(n, shape = g("mu"), scale = g("sigu")),
-    "NNAK" = sqrt(stats::rgamma(n, shape = g("mu"), scale = g("sigu")^2 / g("mu"))),
+    "NNAK" = sqrt(stats::rgamma(n,
+      shape = g("mu"),
+      scale = g("sigu")^2 / g("mu")
+    )),
     "TSL" = {
       ## F(u) is closed form; invert it on a grid and interpolate, which is
       ## cheaper and steadier than n calls to uniroot().
-      s <- g("sigu"); l <- g("lambda")
+      s <- g("sigu")
+      l <- g("lambda")
       Fu <- function(x) {
         ((1 + l) / (2 * l + 1)) *
           (2 * (1 - exp(-x / s)) - (1 - exp(-(1 + l) * x / s)) / (1 + l))
@@ -280,7 +362,9 @@ composed_cdf <- function(object, q = NULL, data = NULL, ...) {
     "THT" = abs(stats::rnorm(n, 0, g("sigu"))),
     "tHN" = abs(stats::rnorm(n, 0, g("sigu"))),
     stop(".composed_rgen(): no sampler for model_name = ", dQuote(model_name),
-      ".", call. = FALSE)
+      ".",
+      call. = FALSE
+    )
   )
   sp <- .composed_u_spec(model_name, par)
   sv <- sp$noise$sigma_v
@@ -292,7 +376,10 @@ composed_cdf <- function(object, q = NULL, data = NULL, ...) {
   if (!is.null(sp$mix_df)) {
     ## THT: v and u share ONE chi-square scale factor. Dividing the already
     ## formed difference is what makes it skew-t rather than a convolution.
-    eps <- eps / sqrt(stats::rgamma(n, shape = sp$mix_df / 2, rate = sp$mix_df / 2))
+    eps <- eps / sqrt(stats::rgamma(n,
+      shape = sp$mix_df / 2,
+      rate = sp$mix_df / 2
+    ))
   }
   eps
 }
@@ -339,4 +426,112 @@ composed_cdf <- function(object, q = NULL, data = NULL, ...) {
   ## Renormalise on the quadrature's own total mass rather than assuming 1, so
   ## a slightly under-resolved density cannot bias the result either way.
   list(u = uu, lw = lw, ltot = .logsumexp(lw), w = exp(lw - .logsumexp(lw)))
+}
+
+
+## Composite quadrature, for when the noise CDF is sharper than u's own scale.
+## The single mapped rule above places its nodes on u's scale; when sigma_v is
+## far smaller (lambda well above 1), Phi((q + s u)/sigma_v) is a near-step at
+## u* = -s q, or a fast decay off u = 0, that falls between those nodes, and
+## the result was off by tens of percent in the tails (lambda = 30, q = -3:
+## 5%; lambda = 10, q = -8: 80%). Here [0, upper) is cut into panels at u*,
+## at multiples of sigma_v around it, at the decay scale h0 near 0 (and hU
+## below a finite bound) and at multiples of u's scale, each with its own
+## Gauss-Legendre rule; the last panel, if unbounded, keeps the t/(1-t) map.
+## Vectorised over q: every q gets the same number of breakpoints, clamped to
+## the support, so a duplicate becomes a zero-width panel whose nodes carry
+## log-weight -Inf and drop out of the log-sum-exp.
+
+## Row-wise log(sum(exp(.))) of a matrix, ignoring non-finite entries.
+.rowlse <- function(M) {
+  M[!is.finite(M)] <- -Inf
+  mx <- apply(M, 1L, max)
+  out <- mx + log(rowSums(exp(M - ifelse(is.finite(mx), mx, 0))))
+  out[!is.finite(mx)] <- -Inf
+  out
+}
+
+## log P(sgn (v + s u) <= sgn q) for a vector of q: the base nodes `nd` where
+## they resolve the noise, the panels above where they do not. `normalise`
+## divides by the rule's own mass (pcomposed_model()) or not (pcomposed()).
+.composed_lcdf <- function(q, sp, s, sgn, n_nodes, nd, normalise = TRUE) {
+  ## In blocks, so the node matrices stay a few megabytes whatever length(q).
+  if (length(q) > 1000L) {
+    blk <- split(seq_along(q), ceiling(seq_along(q) / 1000L))
+    out <- numeric(length(q))
+    for (b in blk) {
+      out[b] <- .composed_lcdf(
+        q[b], sp, s, sgn, n_nodes, nd,
+        normalise
+      )
+    }
+    return(out)
+  }
+  out <- rep(NA_real_, length(q))
+  ok <- !is.na(q)
+  out[!ok] <- q[!ok]
+  sv <- sp$noise$sigma_v
+  h0 <- sv / pmax(1, -sgn * q / sv)
+  pan <- ok & is.finite(q) & h0 < sp$scale
+  base <- ok & !pan
+  if (any(base)) {
+    qb <- q[base]
+    L <- .noise_lcdf(sgn * outer(qb, s * nd$u, "+") / sv, sp$noise, TRUE)
+    L <- matrix(L, nrow = length(qb)) + rep(nd$lw, each = length(qb))
+    num <- .rowlse(L)
+    out[base] <- if (normalise) num - nd$ltot else num
+  }
+  if (any(pan)) {
+    qp <- q[pan]
+    m <- length(qp)
+    U <- sp$upper
+    sc <- sp$scale
+    h_u <- if (is.finite(U)) {
+      sv / pmax(1, -sgn * (qp + s * U) / sv)
+    } else {
+      rep(
+        0,
+        m
+      )
+    }
+    br <- cbind(
+      0, matrix(sc * 4^(-2:2), m, 5L, byrow = TRUE),
+      outer(h0[pan], 4^(0:3)),
+      outer(-s * qp, rep(1, 9L)) + matrix(sv * c(-(4^(3:0)), 0, 4^(0:3)), m, 9L,
+        byrow = TRUE
+      ),
+      if (is.finite(U)) cbind(U - outer(h_u, 4^(0:3)), U)
+    )
+    br[!is.finite(br)] <- 0
+    br <- pmin(pmax(br, 0), if (is.finite(U)) U else Inf)
+    br <- t(apply(br, 1L, sort))
+    K <- ncol(br)
+    mp <- max(16L, as.integer(n_nodes) %/% 4L)
+    gm <- .gauss_legendre_01(mp)
+    a <- br[, -K, drop = FALSE]
+    w <- br[, -1L, drop = FALSE] - a
+    ## m x ((K - 1) * mp): panel j's nodes in columns (j - 1) * mp + 1:mp.
+    uu <- a[, rep(seq_len(K - 1L), each = mp), drop = FALSE] +
+      w[, rep(seq_len(K - 1L), each = mp), drop = FALSE] *
+        rep(rep(gm$nodes, K - 1L), each = m)
+    lj <- log(w[, rep(seq_len(K - 1L), each = mp), drop = FALSE]) +
+      rep(rep(log(gm$weights), K - 1L), each = m)
+    if (!is.finite(U)) {
+      gl <- .gauss_legendre_01(as.integer(n_nodes))
+      zz <- gl$nodes / (1 - gl$nodes)
+      uu <- cbind(uu, br[, K] + outer(rep(sc, m), zz))
+      lj <- cbind(lj, matrix(log(gl$weights) + log(sc) - 2 * log1p(-gl$nodes),
+        m, length(zz),
+        byrow = TRUE
+      ))
+    }
+    lw <- lj + matrix(sp$ldens(as.numeric(uu)), nrow = m)
+    lw[!is.finite(lw)] <- -Inf
+    L <- lw + matrix(.noise_lcdf(sgn * (qp + s * uu) / sv, sp$noise, TRUE),
+      nrow = m
+    )
+    num <- .rowlse(L)
+    out[pan] <- if (normalise) num - .rowlse(lw) else num
+  }
+  out
 }

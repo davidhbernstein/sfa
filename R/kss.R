@@ -1,23 +1,11 @@
-## Kneip, Sickles and Song (2012): the firm effect is a smooth function of
-## time lying in an L-dimensional space whose basis is estimated FROM THE DATA
-## rather than assumed. See notes/code_history/kss.md.
-##
-## This nests the two estimators in panel_classical.R. Writing the effect as
-## alpha_it = sum_r theta_ir g_r(t):
-##
-##   SSFE  L = 1 with g_1(t) constant           -- effects fixed over time
-##   LS    L = 1 with g_1 free                  -- one common shape, free
-##   CSS   L = 3 with g fixed to {1, t, t^2}    -- basis assumed, not estimated
-##   KSS   L and g both estimated               -- neither assumed
-##
-## What is bought is that no functional form is imposed on the temporal
-## pattern. What is paid is two tuning choices (the rank L and the smoothing)
-## and a balanced panel.
+## KSS: firm effects in a data-estimated L-dimensional basis over time (Kneip et
+## al. 2012).
 
-## Discrete penalized smoother over the time grid. A second-difference penalty
-## rather than a full B-spline basis: T is typically 6-20 in a productivity
-## panel, and at that length the two coincide for practical purposes while this
-## one is exact, needs no knot placement, and stays defined at T = 3.
+## Fewest periods at which kss_smooth = "auto" smooths by GCV; below it the
+## default is no smoothing (see .fit_kss()).
+.KSS_SMOOTH_MIN_T <- 40L
+
+## Discrete penalized smoother over the time grid.
 .kss_smoother <- function(Tn, kappa) {
   if (Tn < 3L || kappa <= 0) {
     return(diag(Tn))
@@ -46,13 +34,8 @@
   kappa_grid[which.min(sc)]
 }
 
-## Bai and Ng (2002) IC_p2 for the number of factors, evaluated on the raw
-## residual matrix against a basis estimated from the smoothed one. Not KSS's own selection
-## rule -- theirs is a threshold on the eigenvalue sequence -- but it is the
-## standard criterion for exactly this problem, and the book that motivates
-## this entry cites Bai and Ng (2002) and Bai (2009) as the comparable
-## estimators. `kss_L` overrides it.
-.kss_select_L <- function(R, G_full, L_max) {
+## Bai and Ng (2002) IC_p2 for the number of factors.
+.kss_select_l <- function(R, G_full, L_max) {
   n <- nrow(R)
   Tn <- ncol(R)
   nt <- n * Tn
@@ -80,7 +63,7 @@
   ## implementation. Silently unbalancing it would change the estimator, so
   ## this refuses instead.
   if (length(y) != n * Tn || any(table(idf, tf) != 1L)) {
-    stop("psfm(model_name = \"KSS\"): needs a BALANCED panel -- every firm ",
+    stop("psfm(model_name = \"KSS\"): needs a balanced panel, with every firm ",
       "observed in every period. Found ", length(y), " rows against ",
       n, " firms x ", Tn, " periods. Use CSS or LS, which do not require it.",
       call. = FALSE
@@ -92,15 +75,7 @@
       call. = FALSE
     )
   }
-  ## Two caps, because they answer different questions. L_hard is what the
-  ## algebra permits; L_auto_cap is what the SELECTION CRITERION can be trusted
-  ## with. Bai-Ng needs T large relative to L: allowing the criterion up to
-  ## T - 1 lets the factors span nearly the whole time dimension, V(L)
-  ## collapses toward zero, and no penalty can compete. Measured at n = 100
-  ## over 5 seeds and two true ranks: with the cap at T - 1 the criterion
-  ## returned the cap on 10 of 10 designs at T = 6 and again at T = 8; with
-  ## floor(T/2) it recovers the true rank exactly from T = 8 upward. An
-  ## explicit `kss_L` is the user's own call and is allowed up to L_hard.
+  ## Two caps, because they answer different questions.
   L_hard <- max(1L, min(as.integer(kss_L_max), Tn - 1L, n - 1L))
   L_auto_cap <- max(1L, min(L_hard, Tn %/% 2L))
 
@@ -124,7 +99,45 @@
   b <- stats::lm.fit(Xflat, yflat)$coefficients
   b[!is.finite(b)] <- 0
   kappa_grid <- c(0, 10^seq(-3, 2, length.out = 40))
-  kappa <- if (identical(kss_smooth, "auto")) NA_real_ else as.numeric(kss_smooth)
+  ## "auto" chooses the penalty by GCV only from .KSS_SMOOTH_MIN_T periods,
+  ## and does not smooth below that; "gcv" always chooses it by GCV. On short
+  ## panels the GCV-chosen penalty flattens the basis, and the part of the firm
+  ## effects it misses stays in the residual, correlated with x: in simulation
+  ## (n = 100, one factor a sine over the panel, x correlated with the effects)
+  ## the slope was biased by 0.1 to 0.3 for a true 0.5 at T = 6 to 16, and 95%
+  ## intervals covered 0% to 36%; at T = 30 coverage was 0.82 to 0.95 and at
+  ## T = 40 0.94 to 0.99. Without smoothing the slope was unbiased at every T
+  ## tried, with a similar spread.
+  ## L is chosen on the unsmoothed fit too. Choosing it on the smoothed fit and
+  ## then fitting unsmoothed was tried: with a noisy panel (unit noise and
+  ## loadings, n = 40, true rank 2 or 3, T = 8 to 20) the smoothed criterion
+  ## chose too few factors in 32% to 95% of draws (mean slope 0.60 to 0.98 for
+  ## 0.5), the unsmoothed one in 0% to 51% (0.51 to 0.78). Unsmoothed it chose
+  ## too many more often, and too many factors leave the slope unbiased (Moon
+  ## and Weidner 2015). It also gave scores closer to the truth in every noisy
+  ## design tried.
+  if (!(identical(kss_smooth, "auto") || identical(kss_smooth, "gcv") ||
+    (is.numeric(kss_smooth) && length(kss_smooth) == 1L &&
+      is.finite(kss_smooth) && kss_smooth >= 0))) {
+    stop("psfm(model_name = \"KSS\"): kss_smooth must be \"auto\", \"gcv\" ",
+      "or a single non-negative number.",
+      call. = FALSE
+    )
+  }
+  if (identical(kss_smooth, "auto")) {
+    smooth_auto_off <- Tn < .KSS_SMOOTH_MIN_T
+    kss_smooth <- if (smooth_auto_off) 0 else "gcv"
+  } else {
+    smooth_auto_off <- FALSE
+  }
+  kappa <- if (identical(
+    kss_smooth,
+    "gcv"
+  )) {
+    NA_real_
+  } else {
+    as.numeric(kss_smooth)
+  }
   L <- if (identical(kss_L, "auto")) NA_integer_ else as.integer(kss_L)
   alpha <- matrix(0, n, Tn)
   ssr_old <- Inf
@@ -133,25 +146,16 @@
   for (it in seq_len(maxit)) {
     R <- yc - matrix(Xflat %*% b, n, Tn)
 
-    ## Step 2: smooth the firm curves, then take the eigenfunctions of their
-    ## empirical covariance. Smoothing FIRST is what makes the estimated basis
-    ## a set of smooth functions rather than T arbitrary period effects -- it
-    ## is the whole difference between this and an unrestricted factor model.
-    if (identical(kss_smooth, "auto")) kappa <- .kss_gcv(R, kappa_grid)
+    ## Step 2 of KSS.
+    if (identical(kss_smooth, "gcv")) kappa <- .kss_gcv(R, kappa_grid)
     S <- .kss_smoother(Tn, kappa)
     Rs <- R %*% t(S)
 
     ev <- eigen(crossprod(Rs) / n, symmetric = TRUE)
     G_full <- ev$vectors[, seq_len(L_hard), drop = FALSE]
 
-    ## Score the criterion on the RAW residuals, not the smoothed ones, even
-    ## though the basis comes from the smoothed. Bai-Ng works because V(L)
-    ## flattens out at the noise variance once the real factors are in; the
-    ## smoother has already removed most of that noise, so scoring on Rs makes
-    ## every extra factor keep paying and the rank runs to L_max. Measured on a
-    ## 2-factor design with eigenvalues 3.23, 0.50, 0.045, ...: scoring on Rs
-    ## selected 7, scoring on R selects 2.
-    if (identical(kss_L, "auto")) L <- .kss_select_L(R, G_full, L_auto_cap)
+    ## Score the criterion on the RAW residuals.
+    if (identical(kss_L, "auto")) L <- .kss_select_l(R, G_full, L_auto_cap)
     L <- max(1L, min(as.integer(L), L_hard))
     G <- G_full[, seq_len(L), drop = FALSE]
 
@@ -181,6 +185,15 @@
       " (floor(T/2)). The factor space may be richer than this fit reports. ",
       "Inspect $kss$eigenvalues, and set kss_L explicitly if a larger ",
       "dimension is warranted; a longer panel is the real remedy.",
+      if (smooth_auto_off) {
+        paste0(
+          " Without smoothing (kss_smooth = \"auto\" does not smooth below ",
+          .KSS_SMOOTH_MIN_T, " periods) the criterion often reaches the cap ",
+          "on a short panel. Too many factors leave the slope unbiased but ",
+          "make the scores noisier; kss_smooth = \"gcv\" tends to choose ",
+          "fewer, at the risk of biasing the slope."
+        )
+      },
       call. = FALSE
     )
   }
@@ -200,16 +213,34 @@
   ## less L^2 for the orthonormality normalization.
   df <- n * Tn - K - (n * L + Tn * L - L^2)
   s2 <- sum(resid^2) / max(df, 1L)
-  vc <- tryCatch(s2 * solve(crossprod(Xflat)), error = function(e) NULL)
+  ## The fixed point of the alternation is beta = (sum X_i' M_G X_i)^-1 sum
+  ## X_i' M_G y_i, so the regressors that identify beta are the ones left after
+  ## projecting off the estimated basis -- and, since the loadings are
+  ## estimated too, off the loadings in the cross-section: Bai (2009,
+  ## Econometrica 77, Theorem 3), Z_i = M_G X_i - (1/n) sum_k a_ik M_G X_k.
+  ## Using X'X here understated the standard errors whenever x moves with the
+  ## effects.
+  PG <- G %*% t(G)
+  tq <- tryCatch(qr(theta), error = function(e) NULL)
+  Zflat <- Xflat
+  for (k in seq_len(K)) {
+    Mk <- Xc[, , k] - Xc[, , k] %*% PG
+    if (!is.null(tq)) Mk <- Mk - qr.fitted(tq, Mk)
+    Zflat[, k] <- as.numeric(Mk)
+  }
+  vc <- tryCatch(s2 * solve(crossprod(Zflat)), error = function(e) NULL)
   se <- if (is.null(vc)) rep(NA_real_, K) else .sfa_se_from_var(diag(vc))
 
   ## Back to the original row order.
   ## Everything above works on the (firm x period) matrix; `ord` maps it back
   ## to the order the rows arrived in.
   ord <- cbind(as.integer(idf), as.integer(tf))
-  list(beta = b, se = se, df = df, sigma2 = s2,
-       alpha_it = alpha[ord],
-       residuals = matrix(resid, n, Tn)[ord],
-       basis = G, loadings = theta, L = L, kappa = kappa,
-       eigenvalues = ev$values, iterations = it, converged = converged)
+  list(
+    beta = b, se = se, df = df, sigma2 = s2,
+    alpha_it = alpha[ord],
+    residuals = matrix(resid, n, Tn)[ord],
+    basis = G, loadings = theta, L = L, kappa = kappa,
+    smooth_auto_off = smooth_auto_off,
+    eigenvalues = ev$values, iterations = it, converged = converged
+  )
 }

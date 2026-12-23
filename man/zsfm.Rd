@@ -14,7 +14,7 @@ REPORT = 1, trace = 0, pgtol = 0,start_val = FALSE,PSopt = FALSE,
 optHessian = TRUE, inefdec = TRUE, upper = NA, 
 Method = "L-BFGS-B",logit = TRUE,verbose=FALSE,
 keep_objective = FALSE,rand.psoptim = NULL, ghet = NULL,
-                   vhet = NULL)}
+                   vhet = NULL, ...)}
 \arguments{
 \item{formula}{A symbolic description of the frontier, \code{y ~ x1 + x2}. For \code{"ZISF_Z"} a second part gives the covariates of the probability of full efficiency: \code{y ~ x1 + x2 | z1}.}
 \item{model_name}{\code{"ZISF"} or \code{"ZISF_Z"}; see \sQuote{Description}. Matching ignores case, so \code{"zisf"} and \code{"ZISF"} are the same choice.}
@@ -38,6 +38,7 @@ them.}
 \item{rand.psoptim}{Integer. Seed for replication of psoptim. Defaults to \code{NULL}.}
 \item{ghet}{Optional one-sided formula for the determinants of the mixing probability's linear predictor \eqn{z'\gamma}, for \code{model_name = "ZISF_Z"}, as in \code{ghet = ~ z1}. The same block as the formula's pipe segment, writing the same model; give it one way or the other, not both. Named for \eqn{\gamma} rather than for a variance, because what \eqn{z} parameterizes here is the probability of full efficiency and not a scale. New in 1.3.0; see \sQuote{Pipes or named arguments}.}
 \item{vhet}{Optional one-sided formula for the determinants of \eqn{\sigma_v}, the NOISE scale, as in \code{vhet = ~ zv}, for both \code{model_name}s. A different block from \code{ghet} and usable beside it: \code{ghet} parameterizes the PROBABILITY of full efficiency and \code{vhet} the noise scale within the frontier regime. The predictor is on the log standard-deviation scale, \eqn{\sigma_{v,i} = \exp(z_v'\delta_v)}. With \code{vhet} given the single \code{sigv} row becomes coefficients named \code{Zv.}, and the fitted per-observation scale is returned as \code{$sigma_v}. New in 1.3.0.}
+\item{\dots}{Not used. An argument that belongs to another R frontier package is rejected with its \pkg{sfa} equivalent: \pkg{sfaR}'s \code{udist} and \code{S} become \code{model_name} and \code{inefdec}, \pkg{frontier}'s \code{ineffDecrease}, \code{truncNorm} and \code{timeEffect} become \code{inefdec} and \code{model_name}, and so on. Any other unrecognised argument is an error, as it would be without \code{...}. New in 1.3.0.}
 }
 \details{
 \subsection{The model}{
@@ -54,7 +55,7 @@ Under \code{"ZISF_Z"}, \eqn{p} varies with the covariates \eqn{z} through the li
 
 }
 
-\bold{Row names.} The \eqn{z} block carries its own intercept, so its rows are prefixed \code{Zgamma.} -- naming the \eqn{\gamma} equation, since what \eqn{z} parameterizes here is the mixing probability and not a variance. Before 1.3.0 they took the raw column names, so a single-intercept \code{| z} segment produced \emph{two} rows both called \code{(Intercept)}, one from the frontier and one from the \eqn{\gamma} equation, with nothing to tell them apart.
+\bold{Row names.} The \eqn{z} block carries its own intercept, so its rows are prefixed \code{Zgamma.}, naming the \eqn{\gamma} equation, since what \eqn{z} parameterizes here is the mixing probability and not a variance. Before 1.3.0 they took the raw column names, so a single-intercept \code{| z} segment produced \emph{two} rows both called \code{(Intercept)}, one from the frontier and one from the \eqn{\gamma} equation, with nothing to tell them apart.
 }
 
 \subsection{Efficiency predictions}{
@@ -107,11 +108,11 @@ An object of class \code{"sfareg"} containing the following components:
 \item{out}{A matrix with parameter estimates, standard errors, and t-values. Rows are \code{gamma}, \code{sigv}, \code{sigu} and the frontier coefficients for \code{"ZISF"}; \code{sigv}, \code{sigu}, the frontier coefficients and then the \eqn{\gamma} coefficients for \code{"ZISF_Z"}.}
 \item{opt}{A list containing the optimization results from the final optimization procedure.}
 \item{total_time}{The total computation time for model estimation.}
-\item{start_v}{The starting values used in the optimization.}
+\item{start_v}{The parameter vector at the end of the optimization, which for most models equals the first column of \code{out}. The name is historical: it is not the vector the optimization started from.}
 \item{model_name}{\code{"ZISF"} or \code{"ZISF_Z"}.}
 \item{formula}{The formula used in the model specification.}
-\item{jlms}{The Jondrow et al. (1982) inefficiency prediction \eqn{E[u \mid \varepsilon]} within the inefficient regime; see \sQuote{Efficiency predictions}.}
-\item{post.prob}{Posterior probability that each observation is fully efficient.}
+\item{jlms}{The Jondrow et al. (1982) inefficiency prediction \eqn{E[u \mid \varepsilon]} within the inefficient regime, a numeric vector; see \sQuote{Efficiency predictions}.}
+\item{post.prob}{Posterior probability that each observation is fully efficient, a numeric vector.}
 \item{u_hat}{\eqn{E[u \mid \varepsilon]} over both regimes, \code{(1 - post.prob) * jlms}; see \sQuote{Efficiency predictions}.}
 \item{exp_u_hat}{\eqn{E[\exp(-u) \mid \varepsilon]} over both regimes; see \sQuote{Efficiency predictions}.}
 \item{coefficients}{A vector of estimated parameters.}

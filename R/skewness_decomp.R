@@ -1,33 +1,16 @@
-## Bonanno, De Giovanni and Domma (2017), "The 'wrong skewness' problem: a
-## re-specification of stochastic frontiers", Journal of Productivity Analysis
-## 47:49-64.  Gap L31.
-##
-## Their argument, and the reason this function exists: the composed error
-## eps = v - u has a third central moment that splits into three additive
-## pieces, and the classic model forces TWO of them to zero. Write
-## Utilde = u - E u and Vtilde = v - E v; then
-##
-##   E[(eps - E eps)^3] = E[Vtilde^3] - E[Utilde^3] - 3E[Vtilde^2 Utilde]
-##                                                  + 3E[Vtilde Utilde^2]
-##
-## and the last two vanish under independence. A normal v kills the first as
-## well, leaving nothing but the inefficiency term -- which is why, under the
-## textbook specification, a positively skewed residual has nowhere to go but
-## sigma_u = 0. Skew in the noise, or dependence between the two components,
-## are perfectly ordinary explanations that the textbook model cannot express.
-## That is the sense in which the wrong-skewness anomaly is, in their phrase,
-## an ill-posed problem.
-##
-## For an exponential u, a generalized-logistic v and an FGM copula the three
-## pieces have the closed form of their Eq. (11); this function computes the
-## dependence piece by quadrature instead, which agrees with that closed form
-## (see tests/testthat/test-skewdecomp.R) and also covers the marginals and
-## copulas Eq. (11) does not.
+## Wrong-skewness decomposition (Bonanno, De Giovanni and Domma 2017).
 
 ## Quantile functions on the (0,1) scale, so the cross moments become an
 ## integral over the unit square against the copula density.
 .sd_qu <- function(a, su, udist) {
-  if (identical(udist, "exponential")) -su * log1p(-a) else su * stats::qnorm((1 + a) / 2)
+  if (identical(
+    udist,
+    "exponential"
+  )) {
+    -su * log1p(-a)
+  } else {
+    su * stats::qnorm((1 + a) / 2)
+  }
 }
 .sd_qv <- function(b, sv, av, vdist) {
   switch(vdist,
@@ -42,12 +25,15 @@
 ## copsfm.R as .cop_u_k3() and .cop_v_v2() etc., and are reused so the two
 ## files cannot drift apart.
 .sd_u_moments <- function(su, udist) {
-  list(mean = .cop_u_m1(udist) * su, var = .cop_u_v2(udist) * su^2,
+  list(
+    mean = .cop_u_m1(udist) * su, var = .cop_u_v2(udist) * su^2,
     m3 = -.cop_u_k3(udist) * su^3
   )
 }
 .sd_v_moments <- function(sv, av, vdist) {
-  m3 <- if (vdist %in% c("normal", "laplace", "t")) 0 else {
+  m3 <- if (vdist %in% c("normal", "laplace", "t")) {
+    0
+  } else {
     sv^3 * (psigamma(av, 2L) - psigamma(1, 2L))
   }
   ## NOT .cop_v_v2(), which is the ORDINARY logistic constant pi^2/3 and holds
@@ -62,11 +48,7 @@
   list(mean = 0, var = vr, m3 = m3)
 }
 
-## Gauss-Legendre on (0,1)^2. The copula density's FIRST argument is the noise
-## margin and its second the inefficiency margin, matching copsfm(); the
-## rotated families are not symmetric in their arguments, so the order is not
-## a free choice. 160 nodes per side is where the FGM case stops moving in the
-## ninth digit.
+## Gauss-Legendre on (0,1)^2.
 .sd_grid <- function(su, sv, av, udist, vdist, copula, cpar, nodes) {
   gl <- .gauss_legendre_01(as.integer(nodes))
   a <- gl$nodes
@@ -76,7 +58,8 @@
   if (identical(copula, "independent") || !is.finite(cpar)) {
     D <- outer(w, w)
   } else {
-    C <- matrix(.cop_logc_rot(rep(a, times = nodes), rep(a, each = nodes),
+    C <- matrix(.cop_logc_rot(
+      rep(a, times = nodes), rep(a, each = nodes),
       cpar, copula
     ), nrow = nodes)
     C[!is.finite(C)] <- -Inf
@@ -86,16 +69,14 @@
 }
 
 .sd_cross <- function(g) {
-  c(v2u = sum(outer(g$Vt^2, g$Ut) * g$D),
+  c(
+    v2u = sum(outer(g$Vt^2, g$Ut) * g$D),
     vu2 = sum(outer(g$Vt, g$Ut^2) * g$D),
-    vu  = sum(outer(g$Vt, g$Ut) * g$D)
+    vu = sum(outer(g$Vt, g$Ut) * g$D)
   )
 }
 
-## The median of eps = v - u. No closed form exists for any of these pairs.
-## P(eps <= q) = int_0^1 int_0^{G_V(q + Q_U(a))} c(b, a) db da: the inner
-## integral is the copula density over the noise margin at fixed inefficiency,
-## so no copula CDF is needed.
+## The median of eps = v - u.
 .sd_median <- function(su, sv, av, udist, vdist, copula, cpar, nodes) {
   gl <- .gauss_legendre_01(as.integer(nodes))
   a <- gl$nodes
@@ -106,10 +87,13 @@
   Fe <- function(q) {
     B <- .cop_v_p(q + U, sv, av, vdist)
     B <- pmin(pmax(B, 0), 1)
-    if (!hascop) return(sum(w * B))
+    if (!hascop) {
+      return(sum(w * B))
+    }
     ## inner node b = B[j] * gi$nodes[i], weight B[j] * gi$weights[i]
     bb <- outer(gi$nodes, B)
-    lc <- .cop_logc_rot(as.numeric(bb), rep(a, each = length(gi$nodes)),
+    lc <- .cop_logc_rot(
+      as.numeric(bb), rep(a, each = length(gi$nodes)),
       cpar, copula
     )
     M <- matrix(lc, nrow = length(gi$nodes))
@@ -167,7 +151,19 @@ skewness_decomp <- function(object, nodes = 160L) {
   } else {
     stop("skewness_decomp() needs a model whose two error components have ",
       "separately identified third moments. That means a copsfm() fit, or an ",
-      "sfm() fit with model_name \"NHN\" or \"NE\". Got model_name \"", mn, "\".",
+      "sfm() fit with model_name \"NHN\" or \"NE\". Got model_name \"", mn,
+      "\".",
+      call. = FALSE
+    )
+  }
+
+  ## A cost fit's composed error is v + u. With v normal and independent of u
+  ## that is -(v - u) in distribution, so every odd quantity changes sign
+  ## below; a copula fit has no such symmetry to lean on.
+  cost <- !.sfa_inefdec(object)
+  if (cost && identical(mn, "COP")) {
+    stop("skewness_decomp(): not implemented for a cost copsfm() fit ",
+      "(inefdec = FALSE), whose composed error is v + u.",
       call. = FALSE
     )
   }
@@ -177,10 +173,7 @@ skewness_decomp <- function(object, nodes = 160L) {
   gg <- .sd_grid(su, sv, av, udist, vdist, cop, cpar, nodes)
   cr <- .sd_cross(gg)
 
-  ## Under independence the two cross terms are exactly zero -- E[Vtilde] and
-  ## E[Utilde] are both zero and the expectations factor -- so they are set,
-  ## not integrated. Quadrature would put 1e-6 of its own noise on a quantity
-  ## that is analytically nil, and readers would reasonably wonder what it was.
+  ## Under independence the two cross terms are exactly zero.
   indep <- identical(cop, "independent") || !is.finite(cpar)
   comp <- c(
     inefficiency = -um$m3,
@@ -189,14 +182,18 @@ skewness_decomp <- function(object, nodes = 160L) {
   )
   tot <- sum(comp)
 
-  ## Zenga's median-based measure, their Eq. (13). It is the quantity whose
-  ## SIGN says which way the density actually leans; the third central moment
-  ## can disagree with it, and when it does the "wrong skewness" reading of a
-  ## positive m3 is the wrong reading.
+  ## Zenga's median-based skewness, their Eq. (13).
   e_mean <- vm$mean - um$mean
   e_var <- vm$var + um$var - if (indep) 0 else 2 * cr[["vu"]]
   e_med <- .sd_median(su, sv, av, udist, vdist, cop, cpar, nodes)
   med3 <- tot + (e_mean - e_med)^3 + 3 * (e_mean - e_med) * e_var
+  if (cost) {
+    comp <- -comp
+    tot <- -tot
+    e_mean <- -e_mean
+    e_med <- -e_med
+    med3 <- -med3
+  }
 
   res <- list(
     components = comp, total = tot, share = comp / tot,
@@ -211,20 +208,28 @@ skewness_decomp <- function(object, nodes = 160L) {
 print.sfa_skew_decomp <- function(x, ...) {
   cat("Third-moment decomposition of the composed error\n")
   cat("Bonanno, De Giovanni and Domma (2017), Eq. (11)\n\n")
-  cat("  inefficiency: ", format(x$components[["inefficiency"]], digits = 5), "\n")
+  cat(
+    "  inefficiency: ", format(x$components[["inefficiency"]], digits = 5),
+    "\n"
+  )
   cat("  noise:        ", format(x$components[["noise"]], digits = 5), "\n")
-  cat("  dependence:   ", format(x$components[["dependence"]], digits = 5), "\n")
+  cat(
+    "  dependence:   ", format(x$components[["dependence"]], digits = 5),
+    "\n"
+  )
   cat("  ------------------------------\n")
   cat("  total m3:     ", format(x$total, digits = 5), "\n\n")
   cat("  median-based (Eq. 13): ", format(x$median_based, digits = 5), "\n")
   cat("  E[eps] ", format(x$mean, digits = 5),
     "  Me[eps] ", format(x$median, digits = 5),
-    "  Var[eps] ", format(x$variance, digits = 5), "\n", sep = ""
+    "  Var[eps] ", format(x$variance, digits = 5), "\n",
+    sep = ""
   )
   if (sign(x$total) != sign(x$median_based)) {
     cat("\n  NOTE: the third central moment and the median-based measure ",
-      "DISAGREE in\n  sign. The mean-based measure is the misleading one ",
-      "here; see the paper.\n", sep = ""
+      "disagree in\n  sign. The mean-based measure is the misleading one ",
+      "here; see the paper.\n",
+      sep = ""
     )
   }
   invisible(x)

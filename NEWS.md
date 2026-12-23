@@ -9,353 +9,420 @@ results**.
 ## Breaking changes
 
 * **`ttsfm()` reports `sigma_v`, `sigma_u` and `sigma_w` on their natural
-  scale, under those names.** `$out` and `coef()` used to hold the optimizer's
-  log-scale values, and in the homoskedastic case both one-sided scales were
-  labelled `(Intercept)`. Code that exponentiated these rows must stop doing so.
-  When a scale has determinants, its rows stay link coefficients, now prefixed
-  `Zu.` and `Zw.`.
+  scale, under those names.** `$out` and `coef()` held the optimizer's
+  log-scale values, and both one-sided scales were labelled `(Intercept)`.
+  Code that exponentiated these rows must stop. Scales with determinants stay
+  link coefficients, now prefixed `Zu.` and `Zw.`.
 
-* **`sfm("NHN_Z")`, `sfm("NE_Z")` and `zsfm("ZISF_Z")` prefix their
-  variance-determinant rows, so no two reported parameters share a name.** The
-  `| z` segment carries its own intercept, so a homoskedastic segment gave two
-  rows both called `(Intercept)` -- one from the frontier, one from the
-  determinant equation -- which `print()`, `summary()` and a `texreg` table
-  could not tell apart, and which made any name-based lookup on `$out`
-  self-match silently. The determinant rows are now `Zu.`-prefixed for
-  `NHN_Z`/`NE_Z` and `Zgamma.`-prefixed for `ZISF_Z`, whose `z` block
-  parameterises the mixing rather than a variance. This is the same convention
-  `ttsfm()` adopted above and that `vhet`/`uhet` already use -- it prefixes the
-  whole block, not just the colliding intercept, because a covariate may appear
-  in both the frontier and the determinant equation.
-  **Every determinant row is renamed, not only the intercept.** Code that read
-  `coef(fit)[["(Intercept)"]]` for the determinant intercept was in fact
-  getting the FRONTIER intercept; code that read a determinant slope as
-  `coef(fit)[["z"]]` was correct and now needs `coef(fit)[["Zu.z"]]`. `$out`,
-  `coef()`, `vcov()`, `std.errors` and `t.values` all move together, and
-  positional indexing is unaffected. The package's own `$z_spec$delta` keeps
-  the raw covariate names, so `marginal_effects()` and anything reading that
-  vector are untouched.
+* **`sfm("NHN_Z")`, `sfm("NE_Z")` and `zsfm("ZISF_Z")` prefix every
+  determinant row**: `Zu.` for the two `sfm()` models and `Zgamma.` for
+  `"ZISF_Z"`, as `vhet` and `uhet` already did. Two rows used to share the
+  name `(Intercept)`, so `coef(fit)[["(Intercept)"]]` returned the frontier
+  intercept. A determinant slope is now `coef(fit)[["Zu.z"]]`. Positional
+  indexing and `$z_spec$delta` are unchanged.
 
 * **`inefficiency_test()` computes only the one-sided LR test by default**
-  (Coelli 1995). The Wald test used to be reported alongside it, and it rejects
-  about 20% of the time at a nominal 5%. Pass
-  `test = c("lr_1sided", "lr", "wald", "m3t")` for all four.
+  (Coelli 1995). The Wald test it also reported rejects about 20% of the time
+  at a nominal 5%. Pass `test = c("lr_1sided", "lr", "wald", "m3t")` for all
+  four.
 
 * **Some invalid arguments are now refused instead of silently
   reinterpreted:**
-  - `Method` accepts only `"L-BFGS-B"`, in every entry point. With any other
-    method, `optim()` dropped the bounds that keep the scales positive.
-  - `psfm()` and `esfm()` accept only `TRUE` or `FALSE` for `inefdec`. Any other
-    value used to fit a cost frontier.
-  - `ivsfm(model_name = "C2SLS")` refuses `uhet`. It used to ignore it.
+  - `Method` accepts only `"L-BFGS-B"`, in every entry point. Other methods
+    dropped the bounds that keep the scales positive.
+  - `psfm()` and `esfm()` accept only `TRUE` or `FALSE` for `inefdec`. Any
+    other value fitted a cost frontier.
+  - `psfm()` refuses an `individual` or `time` that is not the name of a
+    column of a `plm::pdata.frame`, as it did for a data frame. A misspelled
+    `time` returned the starting values as a fit.
+  - `ivsfm(model_name = "C2SLS")` refuses `uhet`, which it ignored.
+  - `selsfm(model_name = "greene")` and `ivsfm()` refuse a numeric
+    `start_val`, which they ignored. `TRUE` still names `$start_v`.
+  - `ivsfm()` refuses a frontier or `uhet` term built from an endogenous
+    variable but not listed in `endogenous`, such as `I(x2^2)` or `x1:x2`
+    beside `endogenous = ~ x2`. It was used as its own instrument, which makes
+    the estimates inconsistent.
+  - `offset()` terms, and `weights` with `estimator = "cols"`, are refused.
+    Both were ignored. A data column named `offset` is still a regressor.
 
-* **`logLik()` returns `NA` with a warning for robust fits**
-  (`robust = "mlqe"`, `"psi"` or `"mdpd"`). Their objective is a divergence, not
-  a log-likelihood, so `AIC()` and `BIC()` now propagate `NA` instead of a
-  number that cannot be compared with an ML fit. `print()` and `summary()` now
-  name the objective they show.
+* **`logLik()` returns `NA` with a warning for robust fits** (`robust =
+  "mlqe"`, `"psi"` or `"mdpd"`), whose objective is a divergence, so `AIC()`
+  and `BIC()` are `NA` too. `print()` and `summary()` name the objective.
 
-* **`bread()` is now on the estimation scale, matching `estfun()`.** As a
-  result, `sandwich::sandwich()` and `sandwich::vcovCL()` return a consistent
-  covariance on the estimation scale. For the scale `coef()` reports, use
-  `vcov(type = "sandwich")` or `vcov(type = "clustered")`.
+* **`bread()` is on the estimation scale, matching `estfun()`**, so
+  `sandwich::sandwich()` and `sandwich::vcovCL()` are consistent there. For
+  the scale `coef()` reports, use `vcov(type = "sandwich")` or
+  `vcov(type = "clustered")`.
 
-* **`data_gen_p()`'s `y_pl_mvtn` column differs from earlier versions for the
-  same seed**, because `tmvtnorm` is no longer used. Every other column is
-  unchanged.
+* **`data_gen_p()`'s `y_pl_mvtn` column differs for the same seed**, because
+  `tmvtnorm` is no longer used. Every other column is unchanged.
+
+* **`zsfm()` returns `post.prob` and `jlms` as numeric vectors**, not
+  one-column matrices named after the response. Code that indexed
+  `fit$post.prob[, 1]` must drop the `, 1`. `lcsfm()`'s `post.prob` is still
+  a matrix with one column per class.
 
 ## Changes that alter results
+
+* **Fits no longer depend on the units of the data.** Starting values,
+  optimizer boxes, the Hessian step and the at-bound rule were sized for
+  residuals with a standard deviation near 1. With `y` in thousands,
+  `sfm("NHN")` stopped short of the maximum in 8 of 10 samples, and in
+  thousandths most models lost their standard errors. Each parameter is now
+  measured in units read off the data, in powers of ten. Fits on data whose
+  spreads lie between 0.1 and 10 are unchanged, bit for bit.
+
+* **A fit whose `sigma_v` collapses to zero now reaches the best point at that
+  corner.** `sfm()`'s `"THT"`, `"TSL"`, `"NU"`, `"NHN"`, `"NE"` and the `_Z`
+  models stopped where they first met `sigma_v = 0`, up to 7.9 log-likelihood
+  units short. Fits away from the corner are untouched.
+
+* **Several likelihoods were wrong far from the optimum.** `sfm("NE_Z")` and
+  `ttsfm("TTNE")` could return log-likelihoods near 1e208; `sfm("NU")`
+  rewarded `theta -> 0`; `selsfm(model_name = "kts")` and `psfm()`'s simulated
+  `"GTRE"`, `"GTRE_Z"` and `"TRE_Z"` floored a density in levels; and
+  `psfm()`'s `"PL80"`, `"BC92"`, `"K1990"`, `"K1990modified"` and `"GTRE_Z"`
+  dropped a firm with a non-finite contribution instead of penalising it.
+
+* **`zsfm()` and `lcsfm()` continue a fit that stopped short of a maximum**,
+  as `sfm()` does. A fit already at a maximum is unchanged.
+
+* **`psfm_bootstrap()` gave wrong standard errors, without a warning:**
+  - A `"GTRE"` fit by `estimator = "sml"` was refitted by `"fiml"` and read in
+    the wrong parameter order. Refits now use the fit's estimator and its
+    simulation, `gamma`, `tfe_lambda_max` and `Method` settings.
+  - `maxit.bobyqa` and `maxit.optim` defaulted to 1, so `"TFE_WMLE"` standard
+    errors were exactly 0 and `"TFE"` draws were truncated. Both now default to
+    `NULL`, `psfm()`'s own budgets.
+  - Refits on a degenerate boundary counted as draws. The check now tests
+    each scale relative to the total, covers `"GTRE_FML"`'s `sigu` and `sigh`,
+    and treats `"TFE"`'s lambda at `tfe_lambda_max` as a boundary.
+  - `"GTRE_Z"`'s persistent inefficiency is drawn with the likelihood's
+    firm-mean scale, not the first row's.
+  - `seed_offset = k` reused all but one seed of the run at `k - 1`.
+  - The `"loglik"` column held the negative log-likelihood.
+
+  Bootstrap standard errors now track the Monte Carlo spread for every
+  supported model. A simulated-ML `"GTRE"` bootstrap takes about 5 times as
+  long.
 
 Each fix below changes estimates on at least some data. Before the fix, the
 wrong result came without an error or a warning.
 
+* **`lcsfm("LCM")` and `lcsfm("LCM_Z")` could stop at a worse optimum with one
+  class's `sigma_u` at zero** (4 of 1,200 simulated fits). Such a fit is now
+  rerun from three restarts of that class and the best kept. A `start_val` you
+  supply is used as given.
+
+* **`spec_test()`'s bootstrap p-value is equal-tailed**,
+  2 min(P(z* >= z), P(z* <= z)). The old |z*| >= |z| rule assumed a symmetric
+  null, and its power could fall below size.
+
+* **`selsfm()` and `ivsfm()` read row names as row positions**, so on subset
+  or reordered data they paired the response with the wrong rows. `ivsfm()`
+  also read `~ I(w^2)` in `instruments` and `uhet` as `~ w`. Rows missing an
+  instrument are now dropped.
+
+* **`predict(newdata = )` takes factor levels, and the constants behind
+  `poly()` and `scale()`, from the estimation sample**, not from `newdata`.
+
+* **`fitted()`, `residuals()` and `predict()` use the right coefficients.** A
+  regressor named like a scale parameter (`sigma`, `lambda`, `gamma`) got that
+  parameter's value, `psfm("TRE_Z")` and `"GTRE_Z"` lost their intercept, and
+  `selsfm()` returned unselected rows.
+
+* **Missing values in a transformed or factor term** (`log(x)`, `I(z^2)`)
+  could drop different rows from the frontier and the `| z` segment.
+
+* **`shapehet` efficiency scores** used the shape coefficients as frontier
+  slopes and one shape for every observation.
+
+* **`moment_range()` used sign-flipped residuals for cost frontiers.**
+
+* **`psfm("TFE_WMLE")` evaluates its likelihood accurately when lambda is
+  large relative to sqrt(T).** Its rank-one normal CDF used a fixed 64-node
+  Gauss-Hermite rule, which lost up to 0.17 log-likelihood per firm there. It
+  now uses adaptive Gauss-Legendre panels. Ordinary fits move by about 1e-6,
+  and fits take about three times as long.
+
+* **`vcov()` on a `selsfm("kts")` fit** returned the scales' variances on the
+  log scale.
+
+* **`logLik()`, `AIC()` and `BIC()` are `NA` for `ttsfm("TTNLS")`**, which has
+  no likelihood.
+
+* **`marginal_effects()` reports a discrete change for a dummy
+  determinant**, E[u | z_k = 1] - E[u | z_k = 0] (and the same for Var[u]), in
+  columns named `DeltaE_u.<z>`. A factor's dummies, including a `scaling`
+  factor's, are switched as a group against the reference level. The new
+  `discrete` argument controls this; `discrete = NULL` restores the
+  all-derivative output.
+
+* **`psfm("GTRE_FML")` no longer overstates the likelihood when `sigma_v` is
+  small** (#213). Its fixed 64-node rule did, and could stop a fit at a false
+  `sigma_v = 0` boundary. The rule is kept wherever a 48-node check agrees
+  with it, so ordinary fits are unchanged or move by less than 1e-6.
+
+* **Efficiency and inefficiency scores are accurate far in the left tail.**
+  `efficiency()`/`exp_u_hat` and `u_hat` lost precision when a residual lay
+  far above the frontier relative to `sigma*` (z = mu*/sigma* below -40), as
+  for a new observation when `sigma_v` is near zero: the efficiency score was
+  off by up to 3%, and `u_hat` could come back as 0 or as 6e18. Below
+  z = -40 both now use the Mills-ratio series. Scores above that point are
+  unchanged.
+
 ### Panel efficiency scores
 
-* **Panel efficiency scores that disagreed with their own model.** The GTRE
-  family (`"sml"`, `"fiml"`, `GTRE_Z`) and `TFE_WMLE`
-  no longer clamp the residual at zero before the posterior (`U` was off by up
-  to 0.38); `psfm("FD")`'s `exp_u_hat` is now E[exp(-u)|e], not exp(-E[u|e]);
-  and `psfm("GTRE", inefdec = FALSE)` by `"fiml"` reports the cost frontier's
-  intercept with its own sign and scores the correctly oriented residual.
+* **Some panel scores disagreed with their own model.** The GTRE family and
+  `"TFE_WMLE"` clamped the residual at zero before the posterior (`U` off by up
+  to 0.38); `"TFE_WMLE"` with `gamma = TRUE` used gamma in place of lambda;
+  `"FD"`'s `exp_u_hat` was exp(-E[u|e]); and a `"GTRE"` cost fit by `"fiml"`
+  gave its intercept the wrong sign and scored the wrongly oriented residual.
 
-* **`psfm("PL80_MVTN")`: exact likelihood and exact scores.** Every
-  covariance in the likelihood is equicorrelated, so for rho >= 0 each orthant
-  probability is a one-dimensional integral over a common factor, now
-  computed by adaptive Gauss-Hermite quadrature to about twelve digits. It was
-  `mnormt::sadmvn()` at its defaults, which at T = 10 does not reach its
-  tolerance and whose status was discarded: `logLik` was off by 0.039 at
-  N = 40, and by more in the tail. rho < 0 uses `mvtnorm`'s deterministic
-  Miwa rule. `u_hat` is now E[u | e] (Tallis 1961) and `exp_u_hat`
-  E[exp(-u) | e] (the truncated normal's moment generating function); `u_hat`
-  was a documented approximation, off by up to 0.145, and `exp_u_hat` was
-  `exp(-u_hat)`. Fits are also much faster: 7 s instead of 503 s on a
-  T = 6, N = 100 panel.
+* **`psfm("GTRE")` by the default `"fiml"` scored the wrong quantity as
+  transient efficiency**, charging persistent inefficiency to it. It now uses
+  the closed-skew-normal posterior of Colombi et al. (2014), as
+  `estimator = "sml"` did. **Re-run any `"fiml"` efficiency prediction made
+  with 1.2.0.** Estimates are unaffected.
 
-* **`psfm("TRE")` and `psfm("TRE_Z")` now score the posterior of the model
-  they fit.** `U` is E[exp(-u_it) | e_i], integrating over the
-  firm effect alpha_i by adaptive Gauss-Hermite quadrature. `"TRE"` used a
-  plug-in -- the firm-mean residual plus sqrt(2/pi) sigma_u, then a clamp at
-  zero -- and was off by up to 0.16; `"TRE_Z"` left alpha_i out of the residual
-  altogether, charging the firm effect to inefficiency (off by up to 0.11).
-  Both now also store `u_hat`, E[u_it | e_i] under the same posterior, so
-  `efficiency(type = "jlms")` answers for them instead of refusing.
+* **`psfm("FD")` reported wrong efficiency scores**: it read a frontier slope
+  as a scaling coefficient and applied `z'delta` instead of `exp(z'delta)`.
+  Mean `exp_u_hat` moved from 0.413 to 0.303 in one design. The fit itself is
+  unchanged.
 
-* **`psfm("GTRE_Z")`'s scores use the likelihood's own sigma_h,i.**
-  The likelihood sets each firm's persistent scale to the firm mean of
-  sqrt(exp(zp_it'delta_h)); `U` and `H` read `zp` at the firm's first row
-  instead. The two agree when `zp` is constant within firm. When it is not,
-  `H` was off by up to 0.14 on a test panel; it now uses the firm mean.
+* **`psfm("PL80_MVTN")` has an exact likelihood and exact scores.** It was
+  `mnormt::sadmvn()` at defaults (`logLik` off by 0.039 at N = 40), negative
+  rho could hang the fit, and `u_hat` was an approximation and `exp_u_hat`
+  `exp(-u_hat)`. Fits are also far faster (7 s instead of 503 s on one panel).
 
-* **`psfm("FD")` reported the wrong efficiency scores.** The fit itself --
-  coefficients, standard errors, log-likelihood -- was correct and is
-  unchanged; `u_hat` and `exp_u_hat` were not, because the loop that builds
-  them re-derived the composed residual with its own indices instead of
-  reusing the ones the likelihood had already resolved. Two things were wrong
-  in it, and nothing fed back into the optimisation, so neither could show up
-  as a convergence problem.
+* **`psfm("TRE")` and `"TRE_Z"` score the posterior of the model they fit**,
+  integrating over the firm effect. `"TRE"` used a plug-in (off by up to
+  0.16) and `"TRE_Z"` left the firm effect out (off by up to 0.11). Both now
+  store `u_hat`, so `efficiency(type = "jlms")` works.
 
-  First, the scaling function's coefficients were read from
-  `opt$par[3 + length(n_x_vars) + qq]`. `n_x_vars` is a *count*, so
-  `length(n_x_vars)` is `1` whatever the model: with two or more regressors
-  the loop read a frontier slope where a scaling coefficient belongs. The
-  likelihood uses `n_x_vars + 3 + qq` and was right; the two sites disagreed.
-  Second, the scaling function was applied as `diff(z'delta)` rather than
-  `diff(exp(z'delta))`, although `h = exp(z'delta)` is the Wang and Ho (2010)
-  scaling function that the same function's `h_hat` forms correctly.
+* **`psfm("GTRE_Z")`'s scores use the likelihood's firm-mean `sigma_h`**,
+  not the firm's first row. `H` was off by up to 0.14 when `zp` varies within
+  firm.
 
-  Both are fixed by forming the quantity exactly as the likelihood forms it,
-  from the same `beta` and `delta` vectors `h_hat` uses, so the two cannot
-  drift apart again. On a 80-firm, 6-period design with two regressors this
-  moves mean `exp_u_hat` from 0.413 to 0.303 and the standard deviation of
-  `u_hat` from 0.36 to 0.89. The new values agree with an independent
-  computation of the Wang and Ho posterior mean to 2.7e-15; the old ones
-  differed from it by up to 5.4.
+* **`psfm("SSFE")` reports efficiency per observation.** One value per firm
+  was recycled against the rows, so most rows got another firm's score.
+
+* **`psfm()` sorts a `pdata.frame` whose rows are not in panel order**, as it
+  did a data frame. `"FD"` and `"TFE_WMLE"` attached scores to other firms'
+  rows. Estimates were not affected.
+
+* **`"PL80"`-family scores could exceed 1 for a firm far from the frontier.**
+  They are now computed in logs.
 
 ### Cost frontiers
 
-* **`psfm()`'s random-effects cost fits now mirror the production fits
-  exactly.** A cost fit of -y should be the production fit of y with
-  the frontier negated. Two things broke that for `"TRE"`, `"TRE_Z"` and
-  `"GTRE_Z"`. The starting values decomposed the residuals as if every
-  frontier were a production one, so on a cost frontier sigma_u collapsed and
-  the intercept moved the wrong way: `"GTRE_Z"` stopped 2.0 log-likelihood
-  units short. And the simulated firm-effect draws entered with a fixed sign,
-  so the cost objective at mirrored parameters was not the production
-  objective -- the same model, but a different finite set of draws. Both now
-  follow the orientation. The three cost fits now match their mirrors to
-  1e-7 in log-likelihood (they were off by 2.0, 0.39 and 0.08). Production
-  fits are unchanged.
+* **`sfm()` cost fits.** `estimator = "cols"` returned the frontier with the
+  wrong sign, and it and `"cmle"` scored the wrongly oriented residual
+  (`exp_u_hat` off by up to 0.9). **Re-run any COLS cost fit made with
+  1.2.0.** `"NR"`, `"NE"`, `"NG"`, `"NNAK"`, `"NW"`, `"NTN"` and `"TSL"` now
+  start a cost fit from the mirrored production start, so it reaches the same
+  maximum as the production fit of `-y`. Production fits are unchanged.
 
-* **`sfm(estimator = "cols")` and `"cmle"` scored a cost frontier on the wrongly
-  oriented residual.** The estimates were right; `exp_u_hat` was off by
-  up to 0.9.
+* **`psfm()` cost fits mirror the production fits.** `"TRE"`, `"TRE_Z"` and
+  `"GTRE_Z"` started as if production and drew the firm effect with a fixed
+  sign; `"TFE"`, `"TFE_WMLE"` and `"FD"` started from a production fit; and
+  `"GTRE"`'s `"seq2"` moment inversion read a cost frontier as having no
+  inefficiency. Each now follows the orientation, and a cost fit of `-y`
+  matches the production fit of `y`. Production fits are unchanged.
 
 * **`copsfm(inefdec = FALSE)` maximised the density of `v - u` instead of
-  `v + u`.** The scales and intercept were wrong: on clean data with a true
-  `sigma_u` of 1, it reported 0.031. Production fits were unaffected. **Re-run
-  any `copsfm()` cost fit made with 1.2.0.**
+  `v + u`**, so its scales and intercept were wrong. **Re-run any `copsfm()`
+  cost fit made with 1.2.0.**
 
-* **`sfm(estimator = "cols", inefdec = FALSE)` returned the frontier
-  coefficients with the wrong sign.** **Re-run any COLS cost fit made with
-  1.2.0.**
+* **`ivsfm(inefdec = FALSE)` reported `rho` with the wrong sign.** Other
+  results move only within optimizer tolerance.
 
-* **`efficiency(logDepVar = FALSE)` applied the production formula `1 - u/f`
-  to cost frontiers.** It now reports `f / (f + u)` (issue #2).
+* **`efficiency(logDepVar = FALSE)` applied `1 - u/f` to cost frontiers.** It
+  now reports `f / (f + u)` (issue #2).
 
-* **Methods could read a cost fit as a production fit.** This happened when
-  `inefdec` was passed as a variable, or when the fit was made inside a
-  function. Orientation is now recorded on the fit as `$inefdec` and read from
-  there. `composed_cdf()`, `lcsfm_homogeneity()`, the robust residuals and
-  `predict(type = "response")` stop if the orientation cannot be determined.
-  They no longer assume one.
+* **Methods could read a cost fit as a production fit** when `inefdec` was
+  passed as a variable or the fit was made inside a function. The orientation
+  is recorded as `$inefdec`, and methods that need it stop if it is unknown.
+
+* **`cw_test()` accepts a correctly skewed cost frontier**, which it refused
+  as wrong skew.
 
 ### Every formula-based entry point
 
-* **`predict(type = "response")` shifts the frontier by E[u | e], the same u
-  that `efficiency(type = "jlms")` reports.** A fit without a stored `u_hat`
-  (`"NHN"`, `"NHN_Z"` and others) used `-log(exp_u_hat)`, which is smaller than
-  E[u | e] by Jensen's inequality; those fits now use the JLMS predictor rebuilt
-  from their posterior. A fit that stores only the Battese-Coelli score
-  (`sfm()`'s `"NR"`, `"NG"` and `"NNAK"`, or any other fit with only
-  `exp_u_hat`) is now refused rather than approximated.
+* **`predict(type = "response")` shifts the frontier by E[u | e]**, the value
+  `efficiency(type = "jlms")` reports, not `-log(exp_u_hat)`. A fit that
+  stores only the Battese-Coelli score (`sfm()`'s `"NR"`, `"NG"`, `"NNAK"`) is
+  refused.
 
-* **A transformed response was fitted untransformed.** With
-  `log(q) ~ log(K)`, `sfm()`, `zsfm()`, `lcsfm()`, `ttsfm()` and `psfm()`
-  fitted `q` in levels. The left-hand side is now evaluated as written, and the
+* **A transformed response was fitted untransformed.** With `log(q) ~ log(K)`,
+  `sfm()`, `zsfm()`, `lcsfm()`, `ttsfm()` and `psfm()` fitted `q` (#78). The
   bootstraps in `gof_test()`, `lcsfm_homogeneity()` and `psfm_bootstrap()` are
-  fixed with it (#78).
+  fixed with it.
+
+* **`y ~ .` formulas.** `log(y) ~ .` put `log(y)` on its own right-hand side;
+  `psfm(y ~ .)` took the panel index as regressors; the fitters behind
+  `data_proc()` failed outright; and `predict(newdata = )`, `residuals()` and
+  `fitted()` mishandled the `.`. It now means every other column, as in
+  `lm()`.
+
+* **`fitted()`, `residuals()` and `predict()` drop the rows the fit dropped**
+  for a missing determinant (`uhet`, `vhet`, `muhet`, `scaling`, ...) or
+  `ivsfm()` instrument. They returned more values than `nobs()`. `gof_test()`
+  and the `texreg` method use the same rows.
 
 ### `sfm()`
 
-* **`"NW"` often stopped at the least-squares point**, with `sigu` near 0,
-  below a finite interior maximum: on one reported sample 31.67 against 38.03.
-  It now starts from a grid over the Weibull shape and the noise share and
-  keeps the best, as `"NG"` and `"NNAK"` do. The shape is capped at 20: on
-  some samples the likelihood rises forever as `k` grows, with `sigu` and the
-  intercept growing together and no finite maximum, and a fit that reaches
-  the cap now says so in a warning and in `$nw_on_ridge`.
-
-* **`"NGE"` and `"TSL"` overstated their log-likelihood as `sigma_v` -> 0**,
-  by up to 0.03, and `"NGE"` stopped up to 0.74 short of the maximum there.
-  The term `-eps^2/(2 sigma_v^2) + log Phi(z) + z^2/2` was formed by
-  subtracting two numbers of size `eps^2/(2 sigma_v^2)`, ~7e12 at
-  `sigma_v = 4e-7`. `"NE"` already avoided this; the same fix now covers
-  `"NGE"`, `"TSL"`, `"NE"` with `vhet`/`uhet`, `esfm()`, and the
-  `"NGE"`/`"TSL"` efficiency scores. Fits away from that boundary are unchanged.
-
-* **`"NE_Z"` now returns `exp_u_hat`, `u_hat` and `u_posterior`**, so
-  `efficiency()`, `efficiency_ci()` and `predict(type = "efficiency")` work on it,
-  as they already did for `"NE"` with `uhet`. It used to store no efficiency
-  score at all.
-
-* **`"NW"` and `"NLN"` are now fitted by quadrature instead of simulation.**
-  At the default number of draws, the simulated log-likelihood was off by 0.3
-  to 0.5 at n = 500. That was enough for `sigu` and the shape parameter to
-  change with `Nsim`. The new estimates are the exact maximum likelihood
-  estimates. They can differ substantially from the old ones where the
-  likelihood is flat. `integration = "simulate"` restores the old estimator
-  (#65).
-
-* **`"NHN_Z"` and `"NE_Z"` could stop far short of the maximum.** They now
-  start from an unconstrained log-scale fit and polish with `nlminb()`. On
-  `panel89`, the old start ended at a log-likelihood of 773.2 after more than
-  100 s. The new start reaches 879.85 in a few seconds.
-
 * **A fit can no longer be reported as converged at a point that is not a
-  maximum.** Before reporting standard errors, `sfm()` computes the Newton
-  decrement. If it exceeds 1e-4, `sfm()` polishes with `nlminb()`, and warns
-  if the point is still not a maximum. The result is recorded in
-  `$stationarity`.
+  maximum.** If the Newton decrement exceeds 1e-4, `sfm()` polishes with
+  `nlminb()` and warns if still short. See `$stationarity`.
 
-* **`"NR"`, `"NTN"` and `"NHN_Z"` handle the `sigma_v -> 0` corner.** On some
-  samples the likelihood is highest where the noise vanishes. `"NR"` and
-  `"NTN"` now probe that corner and move there only when the likelihood is
-  higher by more than 1e-4. `"NTN"`'s probe also starts from the fit moved
-  onto the frontier, so it does not depend on where the interior fit stopped. A fit on the corner is flagged
-  (`$sigma_v_at_bound`, or `$ntn_sigma_v_at_bound` for `"NTN"`), reports `NA`
-  standard errors and gives a warning. Interior fits are unchanged.
+* **`"NW"` and `"NLN"` are fitted by quadrature instead of simulation**, so
+  estimates no longer change with `Nsim` and may move where the likelihood is
+  flat. `integration = "simulate"` restores the old estimator (#65).
 
-* **`"NTN"` had two more defects.** Near the lower bound of `lambda`, its
-  log-likelihood lost all precision and could exceed OLS's, which is
-  impossible there. It could also end below the `"NHN"` fit it nests, on 200 of
-  2,700 test fits. The likelihood is now computed exactly, and each fit is
+* **`"NW"` often stopped at the least-squares point.** It now starts from a
+  grid, as `"NG"` does. The shape is capped at 20, where some samples have no
+  finite maximum; a fit at the cap warns and sets `$nw_on_ridge`.
+
+* **`"NR"`, `"NTN"` and `"NHN_Z"` handle the `sigma_v -> 0` corner.** They
+  move there only when the likelihood is higher by more than 1e-4, `"NR"`
+  after trying five noise shares first. A corner fit warns, reports `NA`
+  standard errors and sets `$sigma_v_at_bound` (`$ntn_sigma_v_at_bound` for
+  `"NTN"`).
+
+* **`"NTN"` lost precision near the lower bound of `lambda`** and could end
+  below the `"NHN"` fit it nests. Its likelihood is now exact and each fit is
   checked against `mu = 0` (#55).
 
-* **The `"NG"` and `"NNAK"` likelihoods were wrong far from the frontier.** The
-  parabolic cylinder function they use was clipped below an argument of -37.4,
-  wrong there by hundreds of log units. The far-tail terms also cancelled, and
-  NG's log-likelihood read exactly 0 near a collapsed scale. All three are now
-  exact. NNAK now uses NG's multistart. NG is checked against the NE model it
-  nests (issue #45), and neither model can end below its own best start (#30).
+* **`"NHN_Z"` and `"NE_Z"` could stop far short of the maximum**, and
+  `"NE_Z"` stored no efficiency scores. Both are fixed.
 
-* **`"TSL"` and `"NR"` could report log-likelihoods far above the true
-  maximum** as a scale collapsed (`"TSL"` reported +2.55e40; issue #28). Both
-  are now computed without the cancellation that caused it.
+* **Likelihoods that were wrong near a boundary or far from the frontier are
+  now exact:** `"NG"` and `"NNAK"` (clipped parabolic cylinder function; issue
+  #45), `"TSL"` and `"NR"` (log-likelihoods up to +2.55e40; issue #28),
+  `"NGE"` and `"TSL"` as `sigma_v -> 0`, and `"NU"`, `"NHN"` and `"NHN_Z"`
+  (floored at -708). `"NNAK"` uses `"NG"`'s multistart and neither ends below
+  its best start (#30).
 
-* **The `"NU"`, `"NHN"` and `"NHN_Z"` log-densities were floored at -708.**
-  They are now computed in logs.
+* **`vcov()` and `confint()` on a robust fit agree with its reported sandwich
+  standard errors**, stored as `$vcov_robust`.
+
+* **`estimator = "cols"` moves a cell-means frontier (`y ~ 0 + f + x`) up by
+  E[u]**, so it equals the `y ~ f + x` fit. The shifted coefficients' standard
+  errors are `NA`.
+
+* **`estimator = "cols"` no longer reports placeholders when the moment
+  equations have no admissible solution.** `"NG"`'s `mu` is `NA` with a
+  warning, and `"NHN"`/`"NE"` warn on a Type II failure. See
+  `$moments_inadmissible`.
 
 ### `psfm()`
 
-* **`"GTRE"` with the default `estimator = "fiml"` predicted the wrong
-  quantity as transient efficiency.** It applied the two-component
-  normal--half normal posterior to the raw residual, which in this model still
-  carries the individual effect and the persistent inefficiency, so persistent
-  inefficiency was charged to the transient term; `sigma_r` and `sigma_h` did
-  not enter the calculation at all. Both routes to the four-component model
-  now use the closed-skew-normal posterior of Colombi, Kumbhakar, Martini and
-  Vittadini (2014), which `estimator = "sml"` already used, so the two report
-  the same quantity. On a benchmark design the default's efficiency RMSE was
-  0.237 against the simulated route's 0.156 at near-identical parameter
-  estimates. **Re-run any `estimator = "fiml"` efficiency prediction made with
-  1.2.0.** Parameter estimates, standard errors and log-likelihoods are
-  unaffected; `estimator = "sml"` is unchanged to the last bit.
+* **`"TRE"` and `"TRE_Z"` are fitted by their exact likelihood**, by adaptive
+  Gauss-Hermite quadrature (new argument `integration`, default
+  `"quadrature"`). It is deterministic and three to four times faster. Fits
+  move by the simulation error they carried, which is large on long panels.
+  `halton_num` and the `sim_*` arguments no longer affect them;
+  `integration = "simulate"` reproduces earlier results. `simulation_se()`
+  refuses a quadrature fit, which has no simulation variance.
 
-* **`"GTRE"` (default `estimator = "fiml"`) gave platform-dependent
-  estimates.** The final stage could stop just short of the maximum on a flat
-  ridge. On `USUtilities`, Windows stopped at a log-likelihood of 575.9013 and
-  macOS reached 575.9059. The fit now runs the same stationarity check and
-  polish as `sfm()`, records it in `$stationarity`, and both platforms reach
-  575.9059.
+* **`"TRE"` and `"TRE_Z"` could stop at `sigr` = 0 below an interior
+  maximum**, with an `NA` standard error; `"TRE_Z"` could report a negative
+  `sigma_r`. Fits near zero now rerun from three interior values.
 
-* **`"GTRE"` by simulated ML averaged its antithetic draws on the log scale.**
-  That is a geometric mean, so the log-likelihood was biased down: by 0.23 on a
-  60x5 panel at the default number of draws. Raised by Chris Parmeter.
+* **`"GTRE"` fixes.** The default `"fiml"` could stop short on a flat ridge
+  (results differed by platform), and now runs `sfm()`'s stationarity check;
+  it now respects `- 1`; and its balance check counts only the rows kept, so
+  an unbalanced panel falls back to `"sml"`. `"sml"` averaged antithetic draws
+  on the log scale, biasing the log-likelihood down (raised by Chris
+  Parmeter).
 
-* **`"TRE_Z"` could report a negative `sigma_r`**, on about 7% of samples.
-  `sigma_r` is now held positive from the first optimizer stage.
+* **`"GTRE_Z"`** treated a variance segment with one covariate and no
+  intercept, `| -1 + z`, as a constant. Two intercepts are now named
+  `"(Intercept x)"` and `"(Intercept h)"`.
 
-* **`"PL80_MVTN"` could stop short of a maximum, or fail to start.** It now
-  runs a derivative-free stage between two L-BFGS-B runs, as the other models
-  do.
+* **`"LS"` standard errors were far too small** (95% intervals covered 56%).
+  **Re-run any inference on a `"LS"` fit.** Estimates are unchanged.
 
-* **`"FD"`, `"TFE"` and `"TFE_WMLE"` were not reproducible.** Their starting
-  values were drawn without a seed, so repeated fits differed by up to 3e-4 in
-  relative terms, and each fit advanced the caller's random-number stream.
-  Both problems are fixed.
+* **`"KSS"`.** Standard errors were too small when a regressor moves with the
+  firm effects; they now follow Bai (2009). The default no longer smooths on
+  panels shorter than 40 periods, where smoothing biased the slope;
+  `kss_smooth = "gcv"` (new) or a number smooths anyway, and
+  `$kss$smooth_auto_off` says when it was skipped.
 
-* **`"LS"` reported standard errors that were far too small.** `beta` is
-  estimated from `y - delta_t * alpha_i`, so its variance must be built on `X`
-  orthogonalized against the factor's own derivatives (`delta_t` for
-  `alpha_i`, `alpha_i` for `delta_t`). It was built on the raw `X` instead, as
-  though the factor were not in the model, which understates it whenever `X`
-  and the factor share any variation. On the convergence design the average
-  reported standard error was 0.40 of the actual spread of the estimates, so a
-  nominal 95% confidence interval covered 56% of the time. It is now 1.01 and
-  95%. Coefficients, `delta`, the firm effects and the inefficiency scores are
-  unchanged to the last bit; only the standard errors, the t-values and
-  anything derived from them move. **Re-run any inference on a `"LS"` fit.**
-  `"CSS"` was never affected -- it already residualized on each firm's
-  `(1, t, t^2)`.
+* **`"CSS"` standard errors were too large** when a firm has fewer than three
+  periods.
+
+* **Panel time is read correctly.** A `pdata.frame`'s own index is used when
+  `time` is not given (it was row order within unit); `"K1990"` counts periods
+  from 1, so calendar years no longer saturate its path; and period labels
+  that are not numbers (`"t2"`, `"2001Q1"`, dates, ordered factors) are put in
+  time order instead of becoming `NA`. This affects `"BC92"`, `"K1990"`,
+  `"K1990modified"`, `"CSS"`, `"LS"` and `"FD"`. Labels with no digits are
+  refused.
+
+* **`mundlak` averages the regressors as the frontier uses them** (`log(x1)`,
+  factor dummies), over the rows the fit uses, and leaves out a mean collinear
+  with the frontier. `psfm("SSRE", mundlak = )` fits an unbalanced panel.
+
+* **`collinear_action = "warn_drop"` dropped every variance segment** along
+  with the collinear regressor. Only the collinear terms go now.
+
+* **`"PL80_MVTN"` could stop short of a maximum or fail to start**, and
+  `"FD"`, `"TFE"` and `"TFE_WMLE"` drew their starting values without a seed,
+  so fits were not reproducible and advanced the caller's random stream.
 
 ### Other entry points
 
-* **`ivsfm(model_name = "IVLIML")`, the default estimator, could converge to
-  a corner of its parameter box** at `rho = -0.995`. This happened on 27 of
-  300 draws at `rho = 0.8`. It now starts from the `"IVCF"` solution, and runs
-  about twice as fast.
+* **`ivsfm(model_name = "IVLIML")` could converge to `rho = -0.995`.** It now
+  starts from the `"IVCF"` solution, and runs about twice as fast.
 
-* **`zsfm(model_name = "ZISF_Z")` often stopped in a spurious local
-  optimum**, on 7 of 50 test samples. It now starts from several points, as
-  `"ZISF"` does.
+* **`ivsfm()` with `uhet` left the exogenous `uhet` variables out of the
+  reduced form**, biasing `delta`, `sigma_u` and `rho`.
 
-* **`ttsfm(model_name = "TTNE")` clipped the exponents in its
-  log-likelihood.** It is now computed exactly.
+* **`zsfm()` could stop at a spurious optimum**: `"ZISF_Z"` on 7 of 50
+  samples, and any model on the edge of its last search stage.
 
-* **`ttsfm(model_name = "TTHN")` could replace `optim()`'s result** with
-  another stage's on a tie at rounding level.
+* **`ttsfm()`:** `"TTNE"` clipped the exponents in its log-likelihood, and
+  `"TTHN"` could take another stage's result on a tie.
 
-* **`psfm_bootstrap(seed_offset = k)` reused all but one seed of the run at
-  `k - 1`.** The default `seed_offset = 0` seeds as before.
+* **`copsfm()`'s integral missed the spike a tail-dependent copula puts in the
+  tails**, by up to 30 log units per observation, and its `sigma_v` start fell
+  to 0.001 under positive dependence (11 of 25 simulated fits). Fits of the
+  tail-dependent families change and take three to five times as long.
 
-* **`copsfm()`'s integral over `u` missed the spike a tail-dependent copula
-  puts in the tails of `eps`**, by up to 30 log units per observation. Nodes
-  are now placed per observation, to about 1e-10. Estimates change for the
-  tail-dependent families, most on data with observations in the tails; fits
-  take three to five times as long.
+* **`efficiency()` on a `zsfm()` fit** reported inefficiency for observations
+  that are probably fully efficient. Fits now store `u_hat` and `exp_u_hat`
+  over both regimes.
 
-* **`copsfm()` often stopped at a spurious optimum with `sigma_v` near 0**
-  when the data had real dependence between `v` and `u`. Its starting value
-  for `sigma_v` assumed independence and, under positive dependence, fell to a
-  floor of 0.001. In simulations at n = 400, 11 of 25 fits did this (Clayton
-  5 of 5, Frank 4 of 5, Gaussian 1 of 5), each 11 to 129 log-likelihood units
-  below the true parameters. The start no longer falls to that floor, and all
-  11 now reach the maximum. Fits that started elsewhere are unchanged.
+* **`npsfm()` with `method = "SVKZ"` or `"SZ"` always returns efficiency
+  scores**; one floored `sigma_v(x)` used to drop them all.
 
-* **`efficiency()` on a `zsfm()` fit reported inefficiency for observations
-  that are probably fully efficient.** `type = "jlms"` read the fit's `jlms`,
-  which is E[u | e] within the inefficient regime, as E[u | e] over both;
-  an observation with a 0.97 posterior probability of full efficiency came
-  back at 0.84. `type = "bc"`, the default, refused. Fits now also store
-  `u_hat` and `exp_u_hat` over both regimes, which `efficiency()` and
-  `predict(type = "efficiency")` use. `jlms` and `post.prob` are unchanged.
+* **`meanefficiency()`** used twice the variance for `"NR"`, the baseline
+  shape for `"NG"` with `shapehet` (`"NNAK"` with `shapehet` is now refused),
+  and could return 0 for `"NLN"`, `"NW"` and `"NNAK"`.
+
+* **`esfm(dist = "exponential")` could return a spurious fit with gamma just
+  below 0.** Refit exponential fits with gamma within about 1e-3 of 0 from
+  below.
+
+* **`gof_test()`'s bootstrap refits with the fit's own `estimator`, `robust`
+  and `weights`**, not plain maximum likelihood.
+
+* **`pcomposed()`, `pcomposed_model()` and `composed_cdf()` are accurate when
+  the noise is much narrower than the inefficiency** (they were off by 5% at
+  lambda = 30). `gof_test()` uses the same code.
+
+* `uhet_test()`: the corrected two-step test no longer under-rejects. Its
+  first-step term now uses the part of the Jacobian explained by the frontier
+  design. On the Kim and Schmidt base case, size at 5% moves from 0.017 to
+  0.050 at N = 200.
 
 ## New features
 
 ### Heteroskedastic noise beyond `sfm()`
 
-* **`vhet` now exists in `ttsfm()`, `zsfm()` and `psfm("FD")`**, so the noise
-  variance can depend on covariates in those families as it already could in
+* **`vhet` now exists in `ttsfm()`, `zsfm()` and `psfm("FD")`**, as in
   `sfm()`:
 
   ```r
@@ -364,415 +431,411 @@ wrong result came without an error or a warning.
   psfm(y ~ x | z, "FD", data = d, individual = "id", vhet = ~ zv)
   ```
 
-  As in `sfm()` this is a named argument and not a further pipe segment: a
-  fourth segment would give one character a third meaning in one formula.
+  Without `vhet` nothing moves. `"TTNLS"` and the other `psfm()` models refuse
+  it. With `vhet` the noise rows are coefficients named `Zv.`, and the fitted
+  scale is `$sigma_v`.
 
-  **Nothing moves when `vhet` is absent.** Every model above reproduces its
-  parameters, standard errors, log-likelihood and efficiency scores exactly,
-  bit for bit, against the previous code.
-
-  Where it is implemented is decided by where `sigma_v` actually appears in an
-  objective. `"TTNLS"` is refused, because nonlinear least squares targets
-  `E[e] = sigma_u - sigma_w` and `sigma_v` never enters it -- the package
-  already reports the scales as `NA` there. Every `psfm()` model other than
-  `"FD"` is refused: the simulated-ML families have no closed form once the
-  noise varies within a firm, and the moment-based and fixed-effects
-  estimators have no `sigma_v` in an objective at all.
-
-  `psfm("FD")` needed a genuine generalisation rather than a substitution.
-  First-differencing turns the noise into `Var(D v_i) = D diag(sigma_v,it^2) D'`,
-  a tridiagonal matrix, where the homoskedastic case is `sigma_v^2` times a
-  fixed matrix and its determinant factorises. With `sigma_v` constant the new
-  construction returns the old matrix exactly.
-
-  Each block sits on the scale its own neighbours use: log standard deviation
-  in `ttsfm()` and `zsfm()`, whose slots hold standard deviations, and log
-  variance in `psfm("FD")`, whose slot is `sig_v2`. With `vhet` given there is
-  no single `sigma_v` to report, so those rows become coefficients named
-  `Zv.`, and the fitted per-observation scale is returned as `$sigma_v`.
+* **`psfm("TRE")` and `psfm("TRE_Z")` accept `vhet`** under the default
+  `integration = "quadrature"`, and the efficiency scores use each
+  observation's own sigma_v. TRE's layout becomes `(sigu, Zv.*, sigr,
+  frontier)`; in TRE_Z the `Zv.` block takes the `sigv` slot. Refused under
+  `integration = "simulate"` and by `psfm_bootstrap()`.
 
 ### Formula syntax: pipes or named arguments
 
-* **A variance-determinant block may now be written either as a pipe segment
-  or as its own named argument, in every entry point that has one.** `psfm()`
-  gains `uhet`, `hhet` and `scaling`; `ttsfm()` gains `uhet` and `whet`;
-  `zsfm()` gains `ghet`; `lcsfm()` gains `classhet`. `sfm()` has offered this
-  for `sigma_u` since `uhet` landed, and `ivsfm()` has only ever taken the
-  named form.
-
-  **Pipes are unchanged and nothing has to be rewritten.** The two routes write
-  the *same* model: the named form is spliced into its pipe position before
-  anything else runs, so both are one code path and give bit-identical fits.
-  With no named argument supplied the formula is passed through untouched.
-
-  The named form exists because pipe POSITION means different things in
-  different families. The second right-hand-side part is `sigma_u` throughout,
-  but the third is `sigma_w` in `ttsfm()` and `sigma_h` in `psfm()`'s
-  `"GTRE_Z"`, and in `zsfm()`'s `"ZISF_Z"` the second part is not a variance at
-  all -- it is the mixing probability's linear predictor, which is why that
-  argument is named for `gamma` rather than for a scale. So `y ~ x | z | zp`
-  cannot be read without knowing which family it belongs to, while
-  `uhet = ~z, whet = ~zp` says it. `psfm("FD")`'s segment is the scaling
-  function of Wang and Ho (2010), so it takes the name `sfm()` already uses for
-  a scaling specification.
-
-  Giving one block both ways is an error rather than a silently resolved
-  conflict, since the formula a reader sees would otherwise differ from the
-  model that was fitted. A named argument is accepted exactly where its pipe
-  segment is: it is another spelling, not a way to add a determinant block to a
-  model that has none.
+* **A variance-determinant block may be written as a pipe segment or as a
+  named argument.** `psfm()` gains `uhet`, `hhet` and `scaling`; `ttsfm()`
+  gains `uhet` and `whet`; `zsfm()` gains `ghet`; `lcsfm()` gains `classhet`.
+  Pipes are unchanged, and both forms give bit-identical fits. The names say
+  which block is meant where pipe position differs between families. Giving
+  one block both ways is an error.
 
 ### Estimators and distributions
 
-* **`sfm(estimator = "acols")`** is the alternative corrected OLS of Parmeter
-  and Zhao (2023), for `"NHN"` and `"NE"`. It replicates the paper's Monte
-  Carlo results.
+* **`sfm(estimator = "acols")`** (Parmeter and Zhao 2023) and **`sfm(estimator
+  = "cmle")`** (Zhao and Parmeter 2022), for `"NHN"` and `"NE"`. A CMLE fit
+  clamped at the edge is flagged in `$boundary`.
 
-* **`sfm(estimator = "cmle")`** is the moment-constrained maximum likelihood
-  estimator of Zhao and Parmeter (2022), for `"NHN"` and `"NE"`. A fit clamped
-  at the edge of the admissible set is flagged in `$boundary`.
+* **`skewness_decomp()`** splits the composed error's third moment into the
+  parts due to `u`, `v` and their dependence (Bonanno, De Giovanni and Domma
+  2017). `?sfa-wrongskew` says when to use it, `acols`, `cmle` and `esfm()`.
 
-* **`skewness_decomp()`** implements the decomposition of Bonanno, De Giovanni
-  and Domma (2017). It splits the composed error's third moment into the parts
-  due to `u`, to `v` and to their dependence, and also reports Zenga's measure.
-  The new help page `?sfa-wrongskew` covers it, `acols`, `cmle` and `esfm()`,
-  and says when to use each.
+* **`sfm(model_name = "NGB2")`**, generalized beta of the second kind
+  inefficiency (Makiela and Mazur 2022).
 
-* **`sfm(model_name = "NGB2")`** fits a generalized beta of the second kind
-  inefficiency (Makiela and Mazur 2022). It nests the half-normal, exponential,
-  gamma, Weibull and half-t models.
+* **`sfm(model_name = "NB", estimator = "cols")`**, Carree's (2002) binomial
+  inefficiency, which can be skewed either way.
 
-* **`sfm(model_name = "NB", estimator = "cols")`** fits Carree's (2002)
-  binomial inefficiency, the one inefficiency distribution here that can be
-  skewed either way.
+* **`copsfm()` gains `vdist`** (`"logistic"`, `"glogistic"`, `"laplace"`),
+  `udist = "exponential"` and `copula = "independent"` (Bonanno and Domma
+  2022).
 
-* **`copsfm()` gains a `vdist` argument for the noise distribution**:
-  `"logistic"`, `"glogistic"` (skewed) and `"laplace"`, as well as `"normal"`.
-  It also gains `udist = "exponential"` and `copula = "independent"`.
-  Bonanno and Domma (2022) give the density in closed form, and `copsfm()`'s
-  quadrature matches it to about 1e-14. `?copsfm` corrects two of the paper's
-  moment formulas.
+* **`npsfm()` gains `cores`** for `method = "PSZ"` and `"MY"`, with identical
+  estimates. `"MY"` no longer stores n^2 kernel weights.
 
-* **`copsfm(vdist = "t")`**: Student-t noise with its degrees of freedom
-  estimated (`nu_v`, bounded to [2.05, 200]), under any copula.
+* `sfm()` gains `corner = c("collapsed", "always")`. With `"always"`, an
+  interior NHN, NE, NU, NGE, TSL, tHN, THT, NHN_Z or NE_Z fit is also compared
+  with the sigma_v -> 0 corner, which replaces it when its log-likelihood is
+  higher; `$corner` records the outcome. A higher point the walk finds away
+  from the corner is kept as an interior fit, with its standard errors
+  (`$corner$improved`). The default is unchanged.
+
+* `selsfm(model_name = "greene", integration = "closed")` maximises Greene's
+  selection likelihood in closed skew-normal form (Lai 2015): exact, with no
+  draws, and about 30 times faster at n = 800. The simulated default is
+  unchanged.
+
+* Faster NGB2 likelihood and log-sum-exp step (NGB2, NLN, NW, `lcsfm()`,
+  `selsfm()`); estimates are unchanged to the last digit.
 
 ### Inference and diagnostics
 
-* **`vcov()` gains `type = "sandwich"` and `type = "clustered"`**, and a
-  `cluster` argument, alongside `"hessian"` and `"bhhh"`. All four are on the
-  scale `coef()` reports.
+* **`vcov()` gains `type = "sandwich"` and `type = "clustered"`**, with a
+  `cluster` argument. All four types are on the scale `coef()` reports.
 
-* **`keep_objective = TRUE` now works wherever a likelihood is maximised:**
-  in `zsfm()`, `lcsfm()`, `ttsfm()`, `copsfm()`, `ivsfm()` and `selsfm()`, and
-  in every likelihood-based `psfm()` model. `vcov(type = "bhhh")`,
-  `influence_sfa()`, the `sandwich` methods, `TIC()` and `vuong()` follow from
-  it. For `psfm()` models the scores are per firm. Estimators without a
-  likelihood warn that the argument has no effect.
+* **`keep_objective = TRUE` works wherever a likelihood is maximised**,
+  including `zsfm()`, `lcsfm()`, `ttsfm()`, `copsfm()`, `ivsfm()`, `selsfm()`
+  and every likelihood-based `psfm()` model (scores per firm). Estimators
+  without a likelihood warn.
 
-* **A missing standard error is now explained.** `$se_unresolved` names the
-  parameters and gives the Hessian's extreme eigenvalues, and `print()` and
-  `summary()` show it. This covers `ttsfm()`, `zsfm()`, `lcsfm()`, `copsfm()`,
-  `ivsfm()`, `selsfm()` and `psfm()`.
+* **A missing standard error is explained** in `$se_unresolved`, shown by
+  `print()` and `summary()`.
 
-* **`tt_boundary_report()`** refits a two-tier model from several starting
-  values of `sigma_v` and reports which solution has the highest likelihood.
-  It compares likelihoods; it is not a test.
+* **`lr_test(fit0, fit1, boundary =)`** compares two nested fits, with the
+  chi-bar-square mixture or Kodde and Palm (1986) bounds when restrictions sit
+  on the boundary.
 
-* **`marginal_effects()` now covers `"NTN"`** with `uhet` and `muhet`, and
-  fits with the `scaling` property.
+* **`skewness_test(test = "robust")`**, the Bai and Ng (2005) test, keeps its
+  size under fat-tailed or heteroskedastic noise.
 
-* **`simulation_se()` reports each refit's log-likelihood**, in
-  `attr(, "loglik")`.
+* **`tt_boundary_report()`** refits a two-tier model from several `sigma_v`
+  starts and reports the best solution.
 
-* **`density_weights(log = TRUE)`** returns log weights. Rank weights on this
-  scale.
+* **`marginal_effects()` covers `"NTN"`** with `uhet` and `muhet`, and the
+  `scaling` property.
+
+* **`simulation_se()` reports each refit's log-likelihood**
+  (`attr(, "loglik")`), and **`density_weights(log = TRUE)`** returns log
+  weights.
+
+* **`efficiency()` works on every `lcsfm()` fit**, which now store
+  `exp_u_hat` averaged over classes. `"LCM_CN"` stores `jlms` too.
+
+* `efficiency(type = "mode")` works for `"NNAK"` fits, in closed form when the
+  Nakagami shape is at least 1/2. Below 1/2 the posterior is unbounded at zero
+  and the mode is refused.
+
+* `marginal_effects()` gains `se = "delta"` and `level`: delta-method standard
+  errors and Wald intervals for the effects on E(u) and Var(u). The default
+  `se = "none"` is unchanged; fits without a covariance for the variance
+  parameters are refused with the reason.
 
 ### Panel models and data
 
-* **`psfm()` gains the simulated-ML draw controls `sfm()` has**: `sim_type`,
+* **`psfm()` gains `sfm()`'s simulation controls**: `sim_type`,
   `antithetics`, `sim_burn`, `sim_scrambling` and `sim_prime`. The defaults
-  reproduce 1.2.0's draws exactly.
+  reproduce 1.2.0's draws.
 
-* **`psfm()` can evaluate its simulated likelihood on a GPU**, through the
-  optional `torch` package: `sim_backend = "torch"`, with `sim_device`
-  (`"cuda"`, `"mps"` or `"cpu"`) and `sim_dtype` (`"float64"` or `"float32"`).
-  It covers `"GTRE"` with `estimator = "sml"` and `"TRE"`. The draws, optimizer
-  and standard errors are unchanged; only the arithmetic inside each likelihood
-  evaluation moves. In double precision the per-firm log-likelihoods agree with
-  the default backend to rounding error. Apple's GPU (`"mps"`) has only single
-  precision, where each firm's log-likelihood is off by about 1e-6; there the
-  reported log-likelihood and the Hessian behind the standard errors are
-  recomputed in double precision at the optimum, since the finite-difference
-  Hessian magnifies that error (standard errors moved by up to 16%). The default
-  `sim_backend = "R"` changes nothing, and the fit records which evaluator it
-  used in `$sim_backend`. Whether it is faster depends on the problem size and
-  the hardware: on an Apple M4 GPU one evaluation was 4 to 6 times faster than
-  the default at 1 to 2 million observation-by-draw cells and slower below
-  about 100,000, and `torch` on the CPU in double precision was about twice as
-  fast from 1 million cells up. The array is evaluated in blocks of about a
-  million cells (`options(sfa.torch_chunk_cells)`) to bound device memory.
-  Building this found that the opt-in vectorized likelihood
-  (`options(sfa.gtre_vectorized = TRUE)`) evaluated a different simulated
-  likelihood from the default for cost-frontier `"TRE"` fits. That path had
-  missed the fix to the orientation of the TRE draw term (under "Cost
-  frontiers"). It now agrees with the default to rounding error.
+* **`psfm()` is faster and lighter, with unchanged results.** The simulated
+  likelihoods are about twice as fast and no longer hold T x R copies of the
+  data (146 MB to 49 MB at n = 20,000), `"GTRE"` by `"fiml"` is about 30%
+  faster, and `"FD"` about four times faster.
 
-* **`data_gen_p()` gains `fd_draw` and `delta_fd`**, to generate a
-  first-difference design whose null is genuinely false.
+* **`psfm()` can evaluate its simulated likelihood on a GPU** through the
+  optional `torch` package: `sim_backend = "torch"`, `sim_device` and
+  `sim_dtype`, for `"GTRE"` by `"sml"` and `"TRE"` by `"simulate"`. Double
+  precision agrees with the default to rounding; on `"mps"` the reported
+  log-likelihood and Hessian are recomputed in double precision. The fit
+  records `$sim_backend`. `derivatives = "autograd"` gives exact gradients and
+  Hessians, and `optimizer = "newton"` a multistart Newton fit. All are
+  opt-in.
 
-* **Fits keep their `data`.** `fitted()`, `residuals()`, `predict()` and
-  `efficiency()` therefore work after the data have gone out of scope.
+* **`data_gen_p()` gains `fd_draw` and `delta_fd`**, for a first-difference
+  design whose null is false.
+
+* **Fits keep their `data`**, so methods work after the data go out of scope.
+
+* **`psfm("BC92")` fits carry `eta`**, the `time` row of `$out`, which
+  `print()` and `summary()` now name.
+
+* `psfm("FD", multistart = TRUE)` (or a number of refits) searches the flat
+  (sig_u2, mu, delta) ridge from a grid of starts around the fit and keeps the
+  best optimum; `$multistart` records the starts. Off by default.
 
 ## Bug fixes
 
+* **`start_val` is used or refused, never silently ignored.** `psfm()`'s
+  `"PL80"`, `"BC92"`, `"K1990"` and `"K1990modified"`, `copsfm()`, and
+  `sfm()` with `vhet`, `uhet`, `muhet`, `scaling` or `shapehet` ignored it;
+  they now use it (for `copsfm()`, in the order of `$out`). `psfm()` warns for the models that never read it. A vector
+  of the wrong length is an error naming the expected parameters in `sfm()`,
+  `psfm()`, `ttsfm()`, `zsfm()`, `lcsfm()` and `selsfm("kts")`. `start_from`
+  is refused with the four variance-determinant options.
+
+* **`psfm("TRE_Z")`, `"TFE_WMLE"` and `"FD"` penalise a failed firm** instead
+  of dropping it from the likelihood, and give no standard error to a
+  parameter at its lower bound (`$se_at_bound`).
+
+* **`psfm("FD")` warns when inefficiency is not identified**, because no
+  scaling variable varies within a firm. It returned the starting values.
+
+* **`psfm_bootstrap(write_back = TRUE)`** left the Hessian standard errors in
+  `$std.errors` and `vcov()`; all now follow the bootstrap. It also passes the
+  fit's `time` to every refit and checks `BOOT` and `inefdec`.
+
+* **`meanefficiency()` works for fits whose inefficiency depends on
+  covariates** (`"NHN_Z"`, `"NE_Z"`, and `uhet`, `vhet`, `muhet` or `scaling`
+  fits), reporting the mean over the sample's mixture.
+
+* **`ivsfm()` accepts a transformed endogenous regressor**, `endogenous =
+  ~ log(x2)`. Its row is `rho_log(x2)`.
+
+* **`selsfm(model_name = "kts")` returns `$data` and `used_rows`**, as
+  documented. Methods that need one frontier now say the fit has two.
+
+* **`lcsfm(model_name = "LCM_CN")` works with `fitted()`, `residuals()`,
+  `predict()` and `efficiency(logDepVar = FALSE)`**, since its classes share
+  one frontier. `"LCM"` and `"LCM_Z"` are refused with that reason.
+
+* **`npsfm(method = "SVKZ")` and `"SZ"` use a supplied `bw`**; they
+  cross-validated anyway.
+
+* **`npsfm(method = "FLW", dist = "gamma")` no longer returns a negative
+  `sigma.u` under wrong skew**; it warns and returns `NA`.
+
+* **`vuong()`** computes the variance of the differences stably, and
+  `correction = "aic"` counts estimated parameters. Fits with `vhet`, `uhet`,
+  `muhet` or `scaling` work with `vuong()`, `vcov(type = "bhhh")` and the
+  sandwich methods.
+
+* **Smaller fixes:**
+  - `psfm()`: one-regressor `"CSS"`, `"LS"`, `"KSS"` and `"SSRE"` fits keep
+    the coefficient's name; an unbalanced tibble falls back from `"fiml"`; a
+    unit with no usable row no longer stops the fit; and a message says when
+    rows were sorted.
+  - `ttsfm()` and `psfm("GTRE_Z")` accept a transformed or factor term in the
+    third segment, and a variable local to the calling function.
+  - `texreg` with `include.scales = FALSE` keeps regressors named `k`, `mu`
+    or `b`.
+  - `esfm()` refuses a `|` segment.
+  - A factor level present only in dropped rows no longer stops the fit, and
+    `sfm(y ~ 1)` runs on one-column data.
+  - `gof_test()` and `lcsfm_homogeneity()` accept missing values;
+    `uhet_test()`, `simulation_se()` and `hscore_select()` use the data
+    stored on the fit.
+  - `psfm("FD")`, `sfm("NG")` and `sfm("NNAK")` no longer leak "NaNs produced"
+    warnings at a bound.
+  - `logLik()` and `TIC()` name the estimator that made a fit with no
+    likelihood.
+
 ### Standard errors and covariances
 
-* **A negative variance estimate was reported as a standard error of 0**,
-  with a t-value of `Inf`. It is now `NA`.
+* **A negative variance estimate is `NA`**, not a standard error of 0 with a
+  t-value of `Inf`. `NaN` standard errors, and a singular Hessian that
+  discarded a finished fit, are now reported in `$se_unresolved`.
 
-* **`sfm()`, `zsfm()`, `lcsfm()`, `copsfm()`, `ivsfm()`, `selsfm()`,
-  `ttsfm()` and `psfm()` could report `NaN` standard errors without a
-  warning**, and a singular Hessian discarded a finished fit. Both cases are
-  now caught and reported in `$se_unresolved`, unless a boundary flag already
-  explains the missing standard errors.
+* **`vcov()` returned estimation-scale matrices under reported names** for
+  `ttsfm()`, `copsfm()`, `ivsfm()` and `psfm()`'s `"PL80"`, `"BC92"`,
+  `"K1990"` and `"K1990modified"`, and failed for `ivsfm("IVLIML")`. It now
+  applies the Jacobian, and `influence_sfa()` with it. `vcov()` also reports
+  `NA` wherever the fit's standard error is `NA`, and `confint()` and the
+  `sandwich` methods follow.
 
-* **`vcov()` returned matrices on the estimation scale under reported
-  names.** This affected `ttsfm()`, `copsfm()`, `ivsfm()` and `psfm()`'s
-  `"PL80"`, `"BC92"`, `"K1990"` and `"K1990modified"`. Standard errors were off
-  by a factor of `1/sigma`, or permuted, and `ivsfm("IVLIML")` failed
-  outright. `vcov()` now applies the fit's Jacobian, and `influence_sfa()` is
-  fixed with it.
+* **Standard errors lost at a bound.** `sfm()` lost all of them when a
+  parameter sat on its lower bound (common for `"NG"` and `"NNAK"`); that
+  parameter now has none and `$se_at_bound` names it. `"tHN"` lost all on
+  about a third of fits, `copsfm()` at a bound, and `psfm()` whenever one
+  Hessian entry was exactly zero.
 
-* **`vcov()` handed back standard errors the fit had refused to report.**
-  Where `sfm()` nulls every standard error because `sigma_v` sits on its lower
-  bound (`$sigma_v_at_bound`, `$ntn_sigma_v_at_bound`), the Hessian stored at
-  that point still inverts, so `vcov()` re-derived the withheld numbers and
-  `lmtest::coeftest()` reported a z-value of 1.97e6 on a fit whose own
-  `summary()` printed `NA`. `vcov()` now reports `NA` wherever the fit does:
-  the whole matrix at those two boundaries, and otherwise the row and column
-  of any parameter whose standard error is `NA`, including the
-  `$se_unresolved` and `$se_at_bound` cases. `confint()`, `bread()` and
-  `sandwich::sandwich()` inherit the correction. `vcov(type = "bhhh")`,
-  `"sandwich"` and `"clustered"` are unchanged: they are alternative
-  estimators asked for by name.
-
-* **`ttsfm(model_name = "TTNLS")` standard errors omitted the residual
-  variance.** Without determinants they now equal `lm()`'s.
-
-* **`psfm()` dropped every standard error when one Hessian entry was exactly
-  zero**, as happens when a scale is flat at its bound. Only a Hessian that is
-  missing, non-finite or entirely zero now does that.
-
-* **`ttsfm(model_name = "TTHN")` standard errors depended on which optimizer
-  stage won a tie.** A substituted stage now takes its Hessian from
-  `optim()`'s own estimator, or `optim()`'s Hessian itself when the points
-  coincide. The same rule covers the final-stage substitution in every model.
-
-* **`sfm()` lost every standard error when a parameter sat on its lower
-  bound**, as `"NG"` and `"NNAK"` fits often do: the Hessian stepped into the
-  out-of-range penalty. That parameter now has no standard error, the others
-  are conditional on it, and `$se_at_bound` names it. Estimates are unchanged.
+* **`ttsfm()`:** `"TTNLS"` standard errors omitted the residual variance (they
+  now equal `lm()`'s without determinants), and `"TTHN"`'s depended on which
+  optimizer stage won a tie.
 
 * **A badly scaled Hessian no longer stops `vcov()` or the `sandwich`
-  methods.** The Hessian is equilibrated before inversion. When no inverse
-  exists, the error names the parameter responsible.
+  methods**, and `estfun()` no longer returns scores of order 1e150 near a
+  bound.
 
-* **`sfm(model_name = "tHN")` lost every standard error on about a third of
-  fits**, because the gradient was differenced across the domain penalty. On
-  84 test fits, the number losing every standard error falls from 25 to 2.
+* **`vcov(type = "bhhh")` understated standard errors for a weighted `sfm()`
+  fit.** Frequency weights now match replicated rows. Fits store `$weights`.
 
-* **`copsfm()` lost every standard error when a parameter sat on its bound.**
-
-* **`estfun()` returned scores of order 1e150 near a bound.** It now uses a
-  one-sided difference there and warns.
-
-* **`AIC()`, `BIC()` and `TIC()` counted 6 parameters for
-  `ivsfm("IVLIML")`, which estimates 11.** The difference was enough to
-  reverse a model choice.
-
-* **`logLik()` for `lcsfm()` with `penalty_c > 0` was off by twice the
-  penalty.**
-
-* **`TIC()` refuses a fit whose Hessian is not positive definite.**
-  `sfma(weights = "tic")` gives such a fit no weight, and `vuong()` refuses it.
+* **Model selection.** `AIC()`, `BIC()` and `TIC()` counted 6 parameters for
+  `ivsfm("IVLIML")`, which estimates 11; `logLik()` for `lcsfm()` with
+  `penalty_c > 0` was off by twice the penalty; and `TIC()` refuses a fit whose
+  Hessian is not positive definite, which `sfma(weights = "tic")` and
+  `vuong()` follow.
 
 ### Efficiency prediction
 
-* **`selsfm(model_name = "kts")`'s `jlms` weighted the two regimes
-  equally.** It now uses the mixture weight phi_i the likelihood uses, so it is
-  E[u | y, I]; it had been off by up to 0.07.
+* **`predict(type = "efficiency", newdata =)` works for cross-section `sfm()`
+  fits**, building the residual from the response in `newdata`. Other panels,
+  `*het` fits, moment estimators and simulated NLN/NW are refused.
 
-* **`selsfm(model_name = "greene")`'s scores carried simulation error.**
-  `jlms` and `exp_u_hat` weighted the likelihood's draws from the PRIOR of u,
-  which put almost none where the posterior lives for a firm in the tail: at
-  the default `Nsim` `jlms` was off by up to 0.68, and by 0.03 on an ordinary
-  sample. Both are now computed by quadrature on the exact one-dimensional
-  posterior at the fitted parameters, to about 1e-10. The likelihood is
-  unchanged.
+* **`predict(type = "efficiency", newdata =)` works for `psfm()` PL80, BC92,
+  K1990 and K1990modified fits**, firm by firm at the fitted parameters. Firms
+  outside the estimation sample, and periods a label-ordered fit never saw, are
+  refused.
 
-* **`esfm(dist = "exponential")` with gamma < 0.** The score
-  integrated exp(-u/|gamma|) for both signs, but for gamma < 0 the documented
-  density -- and the one the likelihood uses -- is the mirror, proportional to
-  exp(-(B - u)/|gamma|) on [0, B]; `Efficiency` was off by up to 0.076. It is
-  now the closed-form E[exp(-u) | w] of a normal truncated to [0, B], and the
-  gamma > 0 branch is closed-form Battese-Coelli instead of numerical
-  integration. Separately, the gamma < 0 log density lost all precision for a
-  residual more than about seven sigma_v above zero, where it came out far
-  too HIGH (-54.0 against an exact -252.5 at w = 20), giving an outlier more
-  likelihood than the model allows. It is now exact there.
+* **`efficiency()` answers for the `psfm()` GTRE/TRE family and `esfm()`**,
+  as `predict()` did. A new `component` argument selects the transient
+  (default) or persistent score.
 
-* **`predict(type = "efficiency")` now reads the same slots as
-  `efficiency(type = "bc")`**, so it answers for `esfm()` fits (which store
-  `$Efficiency`) instead of refusing them.
+* **`efficiency(type = "jlms")`, `type = "mode"` and `efficiency_ci()` work
+  on `sfm()` moment fits** (`"cols"`, `"mols"`) of `"NHN"` and `"NE"`.
 
-* **`efficiency(type = "bc")` returned exp(-E[u|e]) for `ivsfm()` and `selsfm()`
-  fits.** They now store E[exp(-u)|e] as `exp_u_hat`; the
-  `efficiency` slot is unchanged.
+* **`efficiency()` and `plot()` accept an `npsfm()` fit.**
 
-* **`sfma()` averaged -log E[exp(-u)|e] for `"NR"`.** `sfm("NR")` now
-  stores E[u|e] as `u_hat`, and `sfma()` drops any candidate that stores no
-  E[u|e] instead of substituting.
+* **`efficiency(newdata = )` stops on a different sample** instead of
+  returning the in-sample scores.
 
-* `efficiency()` now answers for the `psfm()` GTRE/TRE family and for
-  `esfm()`. Its fallback chain ended at `$efficiency`, so the specifications
-  that store the score elsewhere -- `$U` and `$H` for the four-component panel
-  models, `$Efficiency` for `esfm()` -- were refused outright, while
-  `predict(type = "efficiency")` answered them: two generics disagreeing about
-  whether a GTRE fit has an efficiency measure at all. A new `component`
-  argument selects the transient (default, matching `predict()`) or the
-  persistent score on a fit that reports both. A fit with no persistent
-  component now errors rather than returning the transient one under that
-  name, `logDepVar = FALSE` is refused for a per-firm score, and a refusal
-  names a `type` the fit can actually answer rather than advising one that
-  cannot.
+* **`efficiency(type = "bc")` returned exp(-E[u|e])** for `ivsfm()` and
+  `selsfm()` fits; they now store `exp_u_hat`. `efficiency_ci()` checks or
+  rebuilds stored predictors from the posterior (issue #2).
 
-* **`efficiency_ci()` could report the wrong estimator, or the wrong
-  observations.** When a fit had lost `$exp_u_hat`, its fallback reported
-  `exp(-E[u|e])` in place of the Battese-Coelli score. It also accepted stored
-  predictors that were in the wrong order or recycled. Both are now rebuilt
-  from, or checked against, the posterior (issue #2).
+* **`selsfm()` scores.** `"kts"` weighted the two regimes equally (off by up
+  to 0.07); `"greene"` carried simulation error (off by up to 0.68) and is now
+  computed by quadrature.
 
-* **Battese-Coelli scores underflowed to 0 for firms well above the
-  frontier**, in `sfm()`'s `"NHN"` and `"NHN_Z"` and `psfm()`'s `"TRE"` and
-  `"TRE_Z"`. `meanefficiency()` overflowed for a scale near 40. Both are now
-  computed in logs.
+* **`esfm(dist = "exponential")` with gamma < 0**: `Efficiency` used the wrong
+  density (off by up to 0.076), and the log density was far too high for
+  large residuals. `predict(type = "efficiency")` now answers `esfm()` fits.
 
-* **`ttsfm(model_name = "TTNE")`'s `Eemu.cond` used `sigma_v` where the
-  formula has `sigma_v^2`.**
+* **`sfma()` averaged -log E[exp(-u)|e] for `"NR"`.** `sfm("NR")` stores
+  `u_hat`, and `sfma()` drops candidates without it.
 
-* **Some predictions were out of range far from the frontier.** `ivsfm()`
-  could report efficiencies above 1. `zsfm()` and `lcsfm()` could return `NaN`
-  or `-Inf`, and the `"NG"` and `"NNAK"` scores from `sfm()` could become
-  `NaN`.
+* **Out-of-range scores.** Battese-Coelli scores underflowed to 0 in `sfm()`'s
+  `"NHN"`/`"NHN_Z"` and `psfm()`'s `"TRE"`/`"TRE_Z"`; `ivsfm()` could exceed
+  1; `zsfm()`, `lcsfm()` and `sfm()`'s `"NG"`/`"NNAK"` could return `NaN`; and
+  `meanefficiency()` overflowed for a scale near 40.
 
 * **`sfm(estimator = "cols")` used the half-normal posterior for `"NE"` and
-  `"NG"`.**
+  `"NG"`**, and `ttsfm("TTNE")`'s `Eemu.cond` used `sigma_v` for `sigma_v^2`.
 
-* **`psfm()`'s `"GTRE"` and `"GTRE_Z"` efficiency scores were not
-  reproducible**, and computing them changed the caller's random-number
-  stream. A single firm whose posterior could not be computed also discarded
-  the fit, or failed on some platforms. That firm's scores are now `NA`, with
-  a warning.
+* **`psfm()`'s `"GTRE"` and `"GTRE_Z"` scores were not reproducible** and
+  changed the caller's random stream. A firm whose posterior fails now gets
+  `NA` with a warning.
 
 ### Errors and failures
 
-* **`plot(fit, which = 1)` stopped instead of drawing when the stored Hessian
-  was all zeros.** The Hessian-spectrum panel uses `log = "y"`, which has no
-  positive range when every eigenvalue is 0, so the diagnostic was unavailable
-  on exactly the fits whose diagnostics matter most. Non-positive and
-  non-finite eigenvalues are now dropped from the log panel and counted in the
-  subtitle; with fewer than two left the panel falls back to a linear scale.
-* **A `texreg` table of a heteroskedastic fit put the variance coefficients in
-  the frontier body, and `include.scales = FALSE` did not drop them.** The
-  prefixed names 1.3.0 introduced for determinants -- `Zv.`, `Zu.`, `Zmu.`,
-  `scale.`, `shape.` -- were matched by none of the patterns that identify a
-  scale parameter, since those look for names *starting* with `sigma`, `lambda`
-  and so on. So `sfm(vhet = ~z)` produced a table with `Zv.(Intercept)` and
-  `Zv.z` sitting beside `x1` and `x2`, unmarked, and asking for a frontier-only
-  table returned them anyway -- although the same argument correctly drops
-  `lambda` and `sigma` from a plain `NHN` fit.
+* **Tests refuse fits they cannot test, and say why:**
+  - `skewness_test()` now works on every `sfm()` fit.
+  - `inefficiency_test()` gives `NA`, not p = 1, for a missing statistic, and
+    refuses robust, weighted, moment-estimator and determinant fits
+    (`test = "wald"` still works for robust and weighted fits).
+  - `uhet_test()` refuses determinant, weighted, robust and moment fits, and
+    reads a dropped row correctly.
+  - `cw_test()` refuses determinant fits.
+  - `vuong()` refuses robust fits and pairs where only one fit is weighted.
+  - `gof_test()` works on COLS `"NHN"` fits and refuses determinant fits.
+  - `simulation_se()` refuses `selsfm("kts")`, whose refits are identical.
+  - Latent class fits get a reason from `gof_test()`, `cw_test()` and
+    `composed_cdf()`.
 
-* **`texreg` never actually worked on a fit.** `NAMESPACE` carried
-  `S3method(texreg::extract, sfareg)`, but `texreg::extract` is an **S4**
-  generic and `S3method()` writes into the S3 methods table, which S4 dispatch
-  never consults -- so the registration was inert and
-  `texreg::screenreg(list(fit))` reported "Neither texreg nor broom supports
-  models of class sfareg". The method is now registered with
-  `methods::setMethod()` in `.onLoad()`, and `setOldClass("sfareg")` declares
-  the S3 class to the S4 system. The test that was supposed to guard this
-  grepped `NAMESPACE` for the literal registration line, so it passed
-  throughout; it now hands `screenreg()` a fit and looks for the coefficients
-  in the output, which is the only form of it that can fail.
+* **`texreg` never worked on a fit**: the S4 method was registered as S3. It
+  now works, including on `esfm()` fits, and a heteroskedastic fit's variance
+  rows are marked as scales.
 
-* **`psfm()`'s default model `"TRE_Z"`, and `"FD"`, failed on a formula with
-  no `|` segment.** An omitted segment now means `| 1`.
+* **Arguments from `sfaR` and `frontier` get the `sfa` spelling** instead of
+  "unused argument" (`udist = "hnormal"`, `ineffDecrease = FALSE`, ...) in
+  `sfm()`, `psfm()`, `zsfm()` and `lcsfm()`.
 
-* **`optHessian = FALSE` failed, or lost the log-likelihood**, for most entry
-  points.
+* **A `_Z` model with no determinants says so.** `sfm("NHN_Z")` and
+  `sfm("NE_Z")` also accept `uhet = ~ z`.
 
-* **`ttsfm(model_name = "TTHN")` could fail** with "`'x' must be an array of
-  at least two dimensions`".
+* **`psfm()` failed on valid panels:**
+  - `"TRE_Z"` (the default) and `"FD"` with no `|` segment, now `| 1`.
+  - `"PL80"`, `"BC92"`, `"K1990"`, `"K1990modified"` and `"SSFE"` on
+    between-rank-deficient designs; `"SSRE"` and `"SSCRE"` name the collinear
+    columns.
+  - `"SSCRE"` on an unbalanced panel or with time dummies.
+  - `"TRE"`, `"GTRE_Z"` and `"TRE_Z"` on some platforms or with a `rhoend`
+    error.
+  - A transformed response such as `I(-y)`, in most models.
+  - `"PL80_MVTN"` with transformed or factor regressors; it also stored
+    `$out` untransposed.
+  - Zero-padded ids such as `"001"`.
+  - A missing `individual` or `time`, whose row is now dropped with a
+    warning.
+  - A unit observed once (`"TFE_WMLE"`) or a regressor constant within units
+    (fixed-effects models) is now named in the error.
+  - `"KSS"` checks `kss_L` and `kss_L_max`.
 
-* **`psfm()` could fail on valid panels:**
-  - `"PL80"`, `"BC92"`, `"K1990"`, `"K1990modified"` and `"SSFE"` stopped with
-    "system is exactly singular" on between-rank-deficient designs.
-  - `"SSCRE"` could not fit an unbalanced panel.
-  - `"TRE"` failed on some platforms because of where its start fell relative
-    to a bound.
-  - `"GTRE_Z"` and `"TRE_Z"` stopped with a `rhoend` error.
+* **`optHessian = FALSE` failed or lost the log-likelihood** for most entry
+  points, and `ttsfm("TTHN")` could fail with an array error.
 
-  `"SSRE"` and `"SSCRE"` now name the collinear columns.
+* **`ivsfm(instruments = ~1)`** gave an unrelated error on R 4.3 and earlier.
 
-* **`ivsfm(instruments = ~1)` gave an unrelated error on R 4.3 and earlier.**
+* **Methods on a `zsfm()` or `ttsfm()` fit could use another data frame of
+  the same name.**
 
-* **`psfm(model_name = "PL80_MVTN")` stored `$out` untransposed.**
+* **`composed_cdf()` accepts COLS `"NHN"` fits** and refuses
+  covariate-dependent fits with a clear message.
 
-* **`fitted()` and the other methods on a `zsfm()` or `ttsfm()` fit could use
-  the wrong data**: a data frame of the same shape bound to the same name.
+* **`pcomposed()` and `pcomposed_model()` return `NA` for an `NA` quantile**,
+  not 0, and cap probabilities at 1.
 
-* **The optimizer's internal credibility check accepted points outside the
-  feasible region.**
+* **`sfm("NHN_Z")` keeps the formula's names on its z design**, so
+  `marginal_effects()` finds `I(k^2)`.
+
+* **`npsfm(method = "PSZ")`, `"MY"` and `"SZ"` refuse a factor covariate**
+  with a message.
+
+* **A `"tHN"` fit could run for many minutes** building quadrature rules; the
+  `influence_sfa()` example took 12 minutes and now runs in seconds.
+
+* **The optimizer's credibility check accepted points outside the feasible
+  region.**
+
+* `psfm_bootstrap()` runs on a `psfm("FD")` fit with no inefficiency
+  determinants; it stopped with "subscript out of bounds".
 
 ### Messages and reporting
 
-* **`print.sfma()` could only ever report "k of k fitted".** Both sides of the
-  "of" were built from the surviving model list, so a model-averaging run that
-  dropped a specification printed as though nothing had been dropped -- the one
-  thing that line exists to say. The requested set is now kept on the object as
-  `$models_requested`, the count reads "2 of 3", and the dropped
-  specifications are named. An `sfma` object made before this change reports
-  the surviving count alone rather than an invented denominator.
+* **Refusals say what to use instead.** A formula with a pipe segment the
+  model cannot use names the model that can; `meanefficiency()` points to
+  `mean(efficiency(fit))`; `inefficiency_test()` points to `skewness_test()`;
+  the OLS-residual messages say why and to pass residuals directly; `vcov()`
+  and `estfun()` give the real reason a fit has no score matrix.
 
-* **`psfm("LS")` reported a converged fit as not converged when it converged
-  on the last allowed iteration.** `.fit_ls93()`'s alternating least squares
-  breaks out of its loop when the tolerance is met, and the flag was derived
-  as `it < maxit`, which is FALSE in exactly that case -- so `$ls_converged`
-  read `FALSE` and a warning told the user to treat `delta` and the
-  inefficiency scores as provisional, on a fit that had met its tolerance. The
-  flag is now set where the break happens.
+* **Cost fits are described as cost fits** in the wrong-skew warnings,
+  `print()` and `skewness_test()`.
 
-* A user-visible message in `vcov(type = "bhhh")`'s advice read
-  "crossproduct"; it now reads "cross-product", matching `DESCRIPTION`'s
-  `Language: en-US`.
+* **`print()` returns the fit invisibly and names the model**, and the help
+  pages of `print()` and `summary()` match their output.
 
-* **A `sigma_u` collapsed to zero was described as "the correct MLE" even
-  under correct skew.** In that case the fit may not be a maximum, and `sfm()`,
-  `print()` and `summary()` now say so.
+* **`psfm()` warns where an argument has no effect**: `gamma` outside `"TFE"`
+  and `"TFE_WMLE"`, and `keep_objective` without a likelihood.
 
-* **`sfm(model_name = "NTN")` with `sigma_v` collapsed now warns** and sets
-  `$ntn_sigma_v_at_bound`.
+* **A collapsed `sigma_u` under correct skew is no longer called "the correct
+  MLE"**, and `sfm("NTN")` warns when `sigma_v` collapses.
 
-* **`psfm(keep_objective = TRUE)` warns where it has no effect.** It used to
-  be ignored silently.
+* **`print.sfma()` reports how many requested models were fitted** ("2 of
+  3") and names those dropped. The request is kept as `$models_requested`.
 
-* **`sfa_diagnostics()` labelled estimation-scale quantities with
-  reported-scale names**, and reported the divergence for robust fits as
-  `logLik`.
+* **`psfm("LS")` called a fit converged on the last iteration not
+  converged.**
 
-* **`estfun()` gave robust fits advice that could not help them.**
+* **`sfa_diagnostics()`** used reported-scale names for estimation-scale
+  values and called a robust fit's divergence `logLik`.
 
-* **`density_weights()` and the robust objectives underflowed for very poorly
-  fitting observations**, tying their weights.
+* **`density_weights()` and the robust objectives underflowed** for very
+  poorly fitting observations.
+
+* **`calibrate_c()` reports the influence ratio it reached**, and `print()` on
+  `lcsfm_homogeneity()` no longer calls a zero statistic a failure.
+
+* **Smaller fixes:** `psfm("TFE_WMLE")`'s `r_hat_m` is named by unit;
+  `dcomposed()` refuses a non-numeric `x`; "crossproduct" reads
+  "cross-product".
+
+* `sfa_diagnostics()` no longer moves with the units of the data: the relative
+  gradient's floor is each parameter's unit, and the condition number and
+  flattest direction come from the unit-diagonal Hessian (the raw number is
+  `hessian$condition_raw`), and the condition flag fires above 1e4 rather than
+  1e8 on that scale: ordinary fits read about 5 to 2,500, a regressor 0.995
+  correlated with another about 2e4. Estimates are unchanged.
+
+* `ttsfm()` no longer warns about L-BFGS-B code 51 or 52 when the returned
+  point is stationary; that code varied across platforms at the same optimum.
 
 ## Dependencies
 
@@ -789,27 +852,44 @@ wrong result came without an error or a warning.
 
 ## Documentation
 
-* `optHessian = FALSE` is now documented as also skipping the final `optim()`
-  stage, so the estimates are the previous stage's, in all seven entry points
-  that take it.
-* The README has a "Which model should I use?" table and a "Troubleshooting"
-  section (issue #3).
-* `?sfm` and `?psfm` open with a table of the models they fit, and their
-  discussion is split into titled subsections instead of one long run of
-  text (issue #3). The numerical narratives move to a new vignette,
-  `vignette("sfa_numerical_notes")`.
-* `?psfm` explains that `rand.gtre` changes the simulated likelihood, so it is
-  not a multistart. To measure the resulting variation, use `simulation_se()`.
-* `?ttsfm` documents the `"TTHN"` boundary, where `sigma_v` collapses when
-  `sigma_u` and `sigma_w` are close.
-* `?endogeneity_test` gives a size and power table, from n = 500 to 4000.
-* `?gof_test`'s size and power table is re-measured with `B = 999`; it was
-  previously measured with `B = 49`, which does not put the nominal 5% level
-  on the grid of attainable bootstrap p-values and so made both tests look
-  conservative. The `B` argument now explains how to choose it for the level
-  being tested.
-* `DESCRIPTION` now names the model families, with references. The data sets,
-  `sfm()` and `psfm()` have descriptive titles.
+* **New vignettes:** `vignette("getting_started")`, one cross-sectional
+  analysis from start to finish; `vignette("sfa_from_sfaR_and_frontier")`,
+  for users of those packages; and `vignette("sfa_numerical_notes")`, which
+  takes the numerical narratives out of the help pages.
+
+* **The README** has a "What each model supports" table, a "Which model
+  should I use?" table and a "Troubleshooting" section (issue #3).
+
+* **`?sfm` and `?psfm`** open with a table of their models and are split into
+  titled subsections (issue #3).
+
+* **Corrected help pages:**
+  - `?gof_test`: the asymptotic chi-square p-value is liberal, not
+    conservative; use the bootstrap. Its size table is re-measured with
+    `B = 999`, and `B` explains how to choose it.
+  - `?data_gen_p`: the Battese-Coelli path is `u_i exp(-eta (t - T))`, and the
+    `u_gtre` and `h_z` formulas are variances.
+  - `?efficiency`: `type = "mode"` is 1 where `mu_star` is negative.
+  - `?predict.sfareg`: `type = "response"` is each frontier less its own
+    E[u | e].
+  - `?sfm`, `?psfm`, `?ttsfm`, `?zsfm`: `$start_v` is the final parameter
+    vector, not the starting values.
+  - `?sfm`: `"NHN"` COLS fits report Coelli's analytic standard errors without
+    `cols_boot`.
+  - `?psfm`: `"FD"`'s `u_hat` is E[u_it | e_i]; which models use
+    `halton_num`; and `rand.gtre` changes the simulated likelihood, so it is
+    not a multistart.
+  - `?psfm`: `"SSCRE"`'s `u_hat` and `exp_u_hat` are net of the part of each
+    firm effect the Mundlak means explain.
+  - `vignette("intro_to_psfm")` computes its numbers from the fit, and points
+    to `vcov(fit, type = "clustered")` for clustered errors.
+  - `optHessian = FALSE` also skips the final `optim()` stage.
+
+* **New documentation:** `?efficiency_ci` on `"NTN"`'s undercoverage at small
+  `n`; `?ttsfm` on the `"TTHN"` boundary; `?endogeneity_test`'s size and power
+  table; `?data_gen_cs`'s `u_tsl` and `y_pcs_tsl` columns; how BHHH treats
+  weights; and descriptive titles in `DESCRIPTION`, the data sets, `sfm()` and
+  `psfm()`.
 
 # sfa 1.2.0
 
@@ -1066,8 +1146,13 @@ A feature release. In brief:
   rejects about half as often as it should; the Wald test rejects three to four
   times too often and does not improve with n. Under the alternative the
   one-sided LR test has the better power of the two valid tests at every sample
-  size, which is Coelli's recommendation. `NTN` fits get the two-restriction
-  mixture `0.25/0.5/0.25` over `chi2(0,1,2)`.
+  size, which is Coelli's recommendation. `NTN` fits get the mixture
+  `0.5 chi2(1) + 0.5 chi2(2)` (5% critical value 5.138, Kodde and Palm 1986):
+  only gamma sits on the boundary, as mu may take either sign. Because mu is
+  not identified when gamma = 0, no fixed mixture is exact, and in simulation
+  the `NTN` test rejects a true null about 11% of the time at the 5% level;
+  `?inefficiency_test` suggests testing the `NHN` fit for a test of the right
+  size.
 
 * **`sfm(estimator = "cols")` now reports Coelli's analytic standard errors.**
   It previously returned `NA` for `sigv` and `sigu` unless a bootstrap was

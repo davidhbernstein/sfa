@@ -1,8 +1,11 @@
 ## Panel data generator.
 data_gen_p <-
-  function(t, N, rand, sig_u, sig_v, sig_r, sig_h, cons, tau = 0.5, mu = 0, beta1, beta2, eta = 0.1,
-           b_k90 = 0.05, c_k90 = 0.01, d_k90 = 0.05, e_k90 = -0.005,
-           rho_mvtn = 0.5, delta_fd = mu, fd_draw = c("folded", "truncated")) {
+  function(
+    t, N, rand, sig_u, sig_v, sig_r, sig_h, cons, tau = 0.5, mu = 0,
+    beta1, beta2, eta = 0.1,
+    b_k90 = 0.05, c_k90 = 0.01, d_k90 = 0.05, e_k90 = -0.005,
+    rho_mvtn = 0.5, delta_fd = mu, fd_draw = c("folded", "truncated")
+  ) {
     fd_draw <- match.arg(fd_draw)
     if (!is.null(rand)) {
       .rng_state <- .rng_snapshot()
@@ -36,9 +39,9 @@ data_gen_p <-
     }
 
     z_fd <- rnorm(n, 0, 1)
-    ## Wang and Ho (2010): u_it = exp(z_it * delta) * u_i*, u_i* ~ N+(mu, sig_u^2).
-    ## The defaults keep the historical folded draw scaled by exp(mu * z); see
-    ## notes/code_history/data.gen.p.md.
+    ## Wang and Ho (2010): u_it = exp(z_it * delta) * u_i*, u_i* ~ N+(mu,
+    ## sig_u^2). The defaults keep the historical folded draw scaled by exp(mu *
+    ## z); see the note in notes/code_history/data.gen.p.md.
     u_fd_star <- if (identical(fd_draw, "truncated")) {
       rep(rtruncnorm(N, a = 0, mean = mu, sd = sig_u), each = t)
     } else {
@@ -71,12 +74,12 @@ data_gen_p <-
     u_gtre <- rep(0, n)
     h_gtre <- rep(0, N)
     z_gtre <- runif(n, 1, 2)
-    zp_gtreN <- runif(N, 0.5, 1.5)
-    zp_gtre <- rep(zp_gtreN, each = t)
+    zp_gtre_n <- runif(N, 0.5, 1.5)
+    zp_gtre <- rep(zp_gtre_n, each = t)
 
     ## u_it and h_i half-normal error term with z var and cons
     u_gtre <- abs(rnorm(n, 0, sqrt(exp(0.33 + 0.61 * z_gtre))))
-    h_gtre <- abs(rnorm(N, 0, sqrt(exp(0.25 + 0.21 * zp_gtreN))))
+    h_gtre <- abs(rnorm(N, 0, sqrt(exp(0.25 + 0.21 * zp_gtre_n))))
 
     h_z <- rep(h_gtre, each = t)
 
@@ -85,7 +88,8 @@ data_gen_p <-
     y_tre_z <- r + cons + beta1 * x1 + beta2 * x2 + v - u_gtre
 
     ## Time-invariant firm effect.
-    u_inv <- abs(rep(rnorm(N, 0, sig_u), each = t)) ## time-invariant firm-level inefficiency
+    ## time-invariant firm-level inefficiency
+    u_inv <- abs(rep(rnorm(N, 0, sig_u), each = t))
     y_ssfe <- cons + beta1 * x1 + beta2 * x2 + v - u_inv
 
     ## Time-varying decay: BC92 (Battese & Coelli 1992) lets time-invariant
@@ -105,24 +109,31 @@ data_gen_p <-
 
     ## Pitt and Lee (1981) Model III: inefficiency is a T-vector drawn from a
     ## multivariate normal TRUNCATED to the negative orthant.
-    Sig_mvtn <- sig_u^2 * ((1 - rho_mvtn) * diag(t) + rho_mvtn)
-    U_mvtn <- .rtmvn_neg_orthant(N, Sig_mvtn)
+    sig_mvtn <- sig_u^2 * ((1 - rho_mvtn) * diag(t) + rho_mvtn)
+    U_mvtn <- .rtmvn_neg_orthant(N, sig_mvtn)
     u_mvtn <- as.numeric(t(U_mvtn)) ## firm-major, matching the name/year order
     y_pl_mvtn <- cons + beta1 * x1 + beta2 * x2 + v + u_mvtn ## u <= 0 already
 
     data_trial <- as.data.frame(cbind(
-      name, year, cons, x1, x1_w, x2, x2_w, u, v, r, y_gtre, y_tre, y_tfe, h, y_gtre_nc, y_tre_nc, y_pcs, y_pcs_nc, c_gtre, c_tre, c_tfe, c_gtre_nc, c_tre_nc, c_pcs, c_pcs_nc, y_fd, x_fd, u_fd_star, z_fd, r_fd, u_fd, u_gtre, z_gtre, y_gtre_z, y_tre_z, y_gtre_zz, zp_gtre, h_z,
+      name, year, cons, x1, x1_w, x2, x2_w, u, v, r, y_gtre, y_tre, y_tfe, h,
+      y_gtre_nc, y_tre_nc, y_pcs, y_pcs_nc, c_gtre, c_tre, c_tfe, c_gtre_nc,
+      c_tre_nc, c_pcs, c_pcs_nc, y_fd, x_fd, u_fd_star, z_fd, r_fd, u_fd,
+      u_gtre, z_gtre, y_gtre_z, y_tre_z, y_gtre_zz, zp_gtre, h_z,
       u_inv, y_ssfe, u_bc92, y_bc92,
       B_k90, u_k90, y_k1990, B_k90m, u_k90m, y_k1990m,
       u_mvtn, y_pl_mvtn
     ))
     colnames(data_trial) <- c(
-      "name", "year", "cons", "x1", "x1_w", "x2", "x2_w", "u", "v", "r", "y_gtre", "y_tre", "y_tfe", "h", "y_gtre_nc", "y_tre_nc", "y_pcs", "y_pcs_nc", "c_gtre", "c_tre", "c_tfe", "c_gtre_nc", "c_tre_nc", "c_pcs", "c_pcs_nc", "y_fd", "x_fd", "u_fd_star", "z_fd", "r_fd", "u_fd", "u_gtre", "z_gtre", "y_gtre_z", "y_tre_z", "y_gtre_zz", "zp_gtre", "h_z",
+      "name", "year", "cons", "x1", "x1_w", "x2", "x2_w", "u", "v", "r",
+      "y_gtre", "y_tre", "y_tfe", "h", "y_gtre_nc", "y_tre_nc", "y_pcs",
+      "y_pcs_nc", "c_gtre", "c_tre", "c_tfe", "c_gtre_nc", "c_tre_nc", "c_pcs",
+      "c_pcs_nc", "y_fd", "x_fd", "u_fd_star", "z_fd", "r_fd", "u_fd", "u_gtre",
+      "z_gtre", "y_gtre_z", "y_tre_z", "y_gtre_zz", "zp_gtre", "h_z",
       "u_inv", "y_ssfe", "u_bc92", "y_bc92",
       "B_k90", "u_k90", "y_k1990", "B_k90m", "u_k90m", "y_k1990m",
       "u_mvtn", "y_pl_mvtn"
     )
     data_rand <- pdata.frame(data_trial, c("name", "year"))
 
-    return(data_rand)
+    data_rand
   }

@@ -16,7 +16,7 @@ test_that("extract() produces a texreg object carrying the fit's numbers", {
   skip_if_no_texreg()
   skip_on_cran()
   f <- tex_fit()
-  tr <- extract.sfareg(f)
+  tr <- .extract_sfareg(f)
 
   expect_s4_class(tr, "texreg")
   expect_equal(tr@coef, unname(f$out[, "par"]))
@@ -30,16 +30,22 @@ test_that("extract() produces a texreg object carrying the fit's numbers", {
     tr@pvalues,
     unname(2 * pnorm(-abs(f$out[, "par"] / f$out[, "st_err"])))
   )
-  expect_true(all(c("Log Likelihood", "AIC", "BIC", "Num. obs.") %in% tr@gof.names))
+  expect_true(all(c(
+    "Log Likelihood", "AIC", "BIC",
+    "Num. obs."
+  ) %in% tr@gof.names))
   expect_equal(tr@gof[tr@gof.names == "Num. obs."], nobs(f))
 })
 
-test_that("include.scales separates the frontier from the variance parameters", {
+test_that(paste0(
+  "include.scales separates the frontier from the variance ",
+  "parameters"
+), {
   skip_if_no_texreg()
   skip_on_cran()
   f <- tex_fit()
-  full <- extract.sfareg(f)
-  slim <- extract.sfareg(f, include.scales = FALSE)
+  full <- .extract_sfareg(f)
+  slim <- .extract_sfareg(f, include.scales = FALSE)
 
   expect_lt(length(slim@coef), length(full@coef))
   expect_true(all(c("x1", "x2") %in% slim@coef.names))
@@ -55,16 +61,20 @@ test_that("a moment-based fit renders without a log-likelihood row", {
   ## made against a likelihood-based column beside it.
   set.seed(3)
   n <- 600
-  w1 <- rnorm(n); w2 <- rnorm(n); x1 <- rnorm(n); eta <- rnorm(n)
+  w1 <- rnorm(n)
+  w2 <- rnorm(n)
+  x1 <- rnorm(n)
+  eta <- rnorm(n)
   v <- 0.5 * (0.6 * eta + sqrt(1 - 0.36) * rnorm(n))
   x2 <- 0.9 * w1 - 0.7 * w2 + 0.5 * x1 + eta
   y <- 0.5 + 0.8 * x1 - 0.6 * x2 + v - abs(rnorm(n))
   d <- data.frame(y = y, x1 = x1, x2 = x2, w1 = w1, w2 = w2)
 
-  f <- ivsfm(y ~ x1 + x2, endogenous = ~x2, instruments = ~ w1 + w2,
+  f <- ivsfm(y ~ x1 + x2,
+    endogenous = ~x2, instruments = ~ w1 + w2,
     data = d, model_name = "C2SLS"
   )
-  tr <- extract.sfareg(f)
+  tr <- .extract_sfareg(f)
   expect_false("Log Likelihood" %in% tr@gof.names)
   expect_false("AIC" %in% tr@gof.names)
   expect_true("Num. obs." %in% tr@gof.names)
@@ -94,4 +104,23 @@ test_that("texreg DISPATCHES on a fit, not just on an extracted object", {
   expect_true(any(grepl("x1", out, fixed = TRUE)))
   expect_true(any(grepl("x2", out, fixed = TRUE)))
   expect_false(any(grepl("does not support|Neither texreg", out)))
+})
+
+test_that(paste0(
+  "texreg::extract() dispatches on an esfm() fit (class ",
+  "c('esfm', 'sfareg'))"
+), {
+  skip_on_cran()
+  skip_if_not_installed("texreg")
+  set.seed(3)
+  n <- 200
+  lx1 <- rnorm(n, 1.5, 0.3)
+  lx2 <- rnorm(n, 1.8, 0.3)
+  y <- 0.9 + 0.6 * lx1 + 0.5 * lx2 + rnorm(n, 0, 0.25) - abs(rnorm(n, 0, 0.5))
+  d <- data.frame(y, lx1, lx2)
+  f <- esfm(y ~ lx1 + lx2, data = d)
+  tr <- texreg::extract(f)
+  expect_s4_class(tr, "texreg")
+  expect_equal(tr@coef.names, rownames(f$out))
+  expect_equal(tr@coef, unname(f$out[, "par"]))
 })

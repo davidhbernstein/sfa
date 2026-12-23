@@ -19,7 +19,7 @@ integral over \eqn{u} done by Gauss--Legendre quadrature.
 }
 \usage{
 selsfm(selection, frontier, data, model_name = c("greene", "kts"),
-       n_nodes = 64, Nsim = "auto",
+       n_nodes = 64, integration = c("simulate", "closed"), Nsim = "auto",
        sim_type = c("halton", "sobol", "torus", "uniform"),
        antithetics = FALSE, seed = NULL, inefdec = TRUE,
        maxit.bobyqa = 10000, maxit.psoptim = 1000, maxit.optim = 1000,
@@ -41,9 +41,14 @@ selsfm(selection, frontier, data, model_name = c("greene", "kts"),
   \sQuote{Description} and \sQuote{Details}.}
 \item{n_nodes}{\code{"kts"} only. Gauss--Legendre nodes for the integral over \eqn{u}. The half-normal integral is mapped to \eqn{[0,1]} by its
   own CDF, so no truncation point is needed.}
+\item{integration}{\code{"greene"} only. \code{"simulate"} (the default)
+  maximises Greene's simulated likelihood, as in releases up to 1.3.0.
+  \code{"closed"} maximises the same likelihood in closed form (Lai 2015), with
+  no draws: see \sQuote{Details}. \code{Nsim}, \code{sim_type},
+  \code{antithetics} and \code{seed} are then refused rather than ignored.}
 \item{data}{A \code{data.frame} containing both equations' variables, with the
   unselected rows present. Unlike the rest of the package neither formula takes
-  a \code{|} segment -- the two equations are separate arguments -- and a pipe
+  a \code{|} segment (the two equations are separate arguments) and a pipe
   is an error rather than being silently ignored.}
 \item{Nsim}{\code{"greene"} only, like \code{sim_type}, \code{antithetics}
   and \code{seed}. Number of simulation draws per selected observation. \code{"auto"}
@@ -60,7 +65,7 @@ selsfm(selection, frontier, data, model_name = c("greene", "kts"),
 \item{maxit.bobyqa, maxit.psoptim, maxit.optim}{Iteration caps for the three
   optimizer stages.}
 \item{start_val}{For \code{"greene"}, \code{TRUE} names the starting-value
-  vector returned as \code{$start_v}; starting values cannot be supplied. For
+  vector returned as \code{$start_v}; starting values cannot be supplied, and a numeric vector is an error. For
   \code{"kts"}, a numeric vector is used as the starting values, in the order
   of the \code{"kts"} parameters listed under \sQuote{Value} but with the four
   scales given as logs.}
@@ -90,8 +95,7 @@ from Kumbhakar, Tsionas and Sipilainen (2009), where the selection disturbance
 is correlated with \eqn{u} instead; the two answer different questions and are
 not nested.
 
-Because \eqn{u} cannot be integrated out in closed form, the log-likelihood is
-simulated (Greene's Equation (15)): for each selected observation \eqn{R} draws
+By default the log-likelihood is simulated (Greene's Equation (15)): for each selected observation \eqn{R} draws
 of \eqn{|U_{ir}|} are taken and
 \deqn{\log L = \sum_{d_i=1} \log \frac{1}{R} \sum_{r=1}^{R}
   \phi\!\left(\frac{v_{ir}}{\sigma_V}\right)\frac{1}{\sigma_V}
@@ -99,6 +103,29 @@ of \eqn{|U_{ir}|} are taken and
 with \eqn{v_{ir} = y_i - \beta'x_i + \sigma_U|U_{ir}|}. Everything is evaluated
 in logs and accumulated by log-sum-exp, since the summand underflows in the
 tails well before the total does.
+
+\bold{The closed form} (\code{integration = "closed"}). The integral over
+\eqn{u} has a closed form, because the observation's density is a closed
+skew-normal (Lai 2015). With \eqn{r_i = y_i - \beta'x_i},
+\eqn{\sigma^2 = \sigma_U^2 + \sigma_V^2}, \eqn{\sigma_* = \sigma_U\sigma_V/\sigma},
+\eqn{\mu_{*i} = -r_i\sigma_U^2/\sigma^2},
+\eqn{c_1 = \rho/(\sigma_V\sqrt{1-\rho^2})},
+\eqn{c_{0i} = (\rho r_i/\sigma_V + \alpha'z_i)/\sqrt{1-\rho^2}} and
+\eqn{q = \sqrt{1 + c_1^2\sigma_*^2}},
+\deqn{L_i = \frac{2}{\sigma}\,\phi\!\left(\frac{r_i}{\sigma}\right)
+  \Phi_2\!\left(\frac{\mu_{*i}}{\sigma_*},\ \frac{c_{0i} + c_1\mu_{*i}}{q};\
+  \frac{c_1\sigma_*}{q}\right),}
+where \eqn{\Phi_2(\cdot,\cdot;r)} is the standard bivariate normal CDF (for a cost
+frontier \eqn{u} enters with the opposite sign, and \eqn{\mu_*} and \eqn{c_1}
+change sign). \eqn{\Phi_2} is evaluated by Genz's (2004) algorithm, accurate to
+about \eqn{10^{-16}}, and in the far tail, where that algorithm loses relative
+accuracy, by quadrature in logs. At \eqn{\rho = 0} it reduces to the normal-half
+normal density times the probit probability. It agrees with adaptive
+integration over \eqn{u} to about \eqn{10^{-15}} per observation, so the fit has
+no simulation error and \code{\link{simulation_se}} does not apply to it; in
+timing it is about 30 times faster than the default at the default \code{Nsim} (n = 800).
+The two estimators target the same parameters, but they are different
+estimators: the simulated one carries the simulation bias of a finite \code{Nsim}.
 
 \bold{A note on the published formula.} Equations (11) and (13)--(15) of Greene
 (2010) write \eqn{\sigma_\varepsilon} in the denominator of the \eqn{\Phi}
@@ -126,9 +153,9 @@ u_i \mid I_i \sim N^+(0, \sigma_{u,I_i}^2).}
 
 \eqn{\delta} is the parameter the model exists for: it is the \emph{dual role}
 of inefficiency, and \eqn{\delta > 0} means the less efficient are more likely
-to choose technology 1. Neither two-step order works -- the choice equation
+to choose technology 1. Neither two-step order works (the choice equation
 cannot be a probit because \eqn{u} is unobserved, and fitting the frontiers
-first ignores the endogeneity of the choice -- which is why the paper estimates
+first ignores the endogeneity of the choice), which is why the paper estimates
 in one step.
 
 Because \eqn{u}'s distribution depends on \eqn{I} while \eqn{I}'s probability
@@ -179,14 +206,18 @@ second-stage likelihood sums over. Also returned:
   \varepsilon_i]} under the same posterior; \code{\link{efficiency}(type = "bc")}
   returns the second.}
 \item{n_selected, n_total}{Selected and total observation counts.}
-\item{Nsim, sim_type}{The draw count and sequence actually used.}
+\item{Nsim, sim_type}{The draw count and sequence actually used; \code{NA}
+  for a closed-form fit.}
+\item{integration}{\code{"closed"} for a closed-form fit; absent otherwise,
+  so a default fit is unchanged.}
 
 For \code{"kts"} (\code{model_name} \code{"KTS"} on the fit), the parameters
 are the technology-0 frontier (\code{t0.}), the technology-1 frontier
 (\code{t1.}), \code{sigma_v0}, \code{sigma_v1}, \code{sigma_u0},
 \code{sigma_u1}, the choice equation (\code{choice.}), then \code{delta}.
 \code{nobs} counts every row used, \code{n_selected} the rows with
-technology 1, and \code{n_nodes} the quadrature nodes.
+technology 1, \code{n_nodes} the quadrature nodes, and \code{used_rows} the
+rows of \code{data} complete in both equations.
 \item{inefdec}{The orientation this fit used, as a scalar logical: \code{TRUE} for a production frontier, \code{FALSE} for a cost one. Recorded at fit time so that post-estimation functions (\code{\link{efficiency}} with \code{logDepVar = FALSE}, the robust accessors, the composed CDF) do not have to re-evaluate the \code{inefdec} argument of the recorded call, which fails when it was passed as a variable that is no longer in scope.}
 \item{data}{The \code{data} argument as supplied, so that \code{fitted()}, \code{residuals()}, \code{predict()} and \code{efficiency(logDepVar = FALSE)} do not have to find it again, which fails once it is out of scope (for example, a fit made inside a function from a formula built outside it). \code{NULL} when no \code{data} was given.}
 }
@@ -201,6 +232,14 @@ selection. \emph{Journal of Productivity Analysis}, \bold{34}(1), 15--24.
 
 Heckman, J. (1979). Sample selection bias as a specification error.
 \emph{Econometrica}, \bold{47}(1), 153--161.
+
+Lai, H.-p. (2015). Maximum likelihood estimation of the stochastic frontier
+model with endogenous switching or sample selection. \emph{Journal of
+Productivity Analysis}, \bold{43}(1), 105--117.
+
+Genz, A. (2004). Numerical computation of rectangular bivariate and trivariate
+normal and t probabilities. \emph{Statistics and Computing}, \bold{14}(3),
+251--260.
 }
 \seealso{\code{\link{sfm}} for the frontier without a selection correction.}
 \examples{
@@ -215,8 +254,13 @@ y  <- 0.5 + 0.8 * x1 + v - abs(rnorm(n))
 y[d == 0] <- NA
 dat <- data.frame(y = y, x1 = x1, z1 = z1, d = d)
 
-fit <- selsfm(selection = d ~ z1, frontier = y ~ x1, data = dat, Nsim = 100)
+fit <- selsfm(selection = d ~ z1, frontier = y ~ x1, data = dat, Nsim = 200)
 fit$out
+
+## The same likelihood in closed form, with no draws.
+fit_c <- selsfm(selection = d ~ z1, frontier = y ~ x1, data = dat,
+                integration = "closed")
+fit_c$out
 }
 }
 \keyword{models}

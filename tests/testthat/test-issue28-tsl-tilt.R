@@ -31,10 +31,14 @@ test_that("the TSL tilts reduce to -eps^2 / (2 sig_v^2) exactly", {
         ## error this whole file is about. At lam = 5, sig_u = 0.3 the cancelled
         ## part of B is ~1.8e3, so ~1e-12 absolute IS machine precision here --
         ## which is the point: the error scales with the tilt, not with q.
-        expect_lt(max(abs((A - aa^2 / 2) - (-q))),
-          1e-13 * max(abs(A)) + 1e-14)
-        expect_lt(max(abs((B - bb^2 / 2) - (-q))),
-          1e-13 * max(abs(B)) + 1e-14)
+        expect_lt(
+          max(abs((A - aa^2 / 2) - (-q))),
+          1e-13 * max(abs(A)) + 1e-14
+        )
+        expect_lt(
+          max(abs((B - bb^2 / 2) - (-q))),
+          1e-13 * max(abs(B)) + 1e-14
+        )
       }
     }
   }
@@ -49,7 +53,9 @@ test_that("the stable TSL tilts match the naive form at ordinary values", {
     A <- sig_v^2 / (2 * sig_u^2) + eps / sig_u
     B <- (1 + lam)^2 * sig_v^2 / (2 * sig_u^2) + eps * (1 + lam) / sig_u
     l1 <- log(2) + A + stats::pnorm(-sig_v / sig_u - eps / sig_v, log.p = TRUE)
-    l2 <- B + stats::pnorm(-sig_v * (1 + lam) / sig_u - eps / sig_v, log.p = TRUE)
+    l2 <- B + stats::pnorm(-sig_v * (1 + lam) / sig_u - eps / sig_v,
+      log.p = TRUE
+    )
     c(l1, l2)
   }
   stable <- function(eps, sig_v, sig_u, lam) {
@@ -62,8 +68,10 @@ test_that("the stable TSL tilts match the naive form at ordinary values", {
     for (sig_u in c(0.3, 1, 2)) {
       for (lam in c(0.2, 1, 5)) {
         expect_equal(stable(eps, sig_v, sig_u, lam),
-          naive(eps, sig_v, sig_u, lam), tolerance = 1e-10,
-          info = sprintf("sig_v=%g sig_u=%g lam=%g", sig_v, sig_u, lam))
+          naive(eps, sig_v, sig_u, lam),
+          tolerance = 1e-10,
+          info = sprintf("sig_v=%g sig_u=%g lam=%g", sig_v, sig_u, lam)
+        )
       }
     }
   }
@@ -95,8 +103,10 @@ test_that("the naive TSL tilt really does lose the cancellation", {
 ## identically 1.
 test_that("TSL does not return a non-physical fit on the issue #28 sample", {
   skip_on_cran()
-  d <- data_gen_cs(N = 200, rand = 1002715, cons = .5, beta1 = .5, beta2 = .5,
-    sig_u = 1, sig_v = 1, mu = .5, a = 5)
+  d <- data_gen_cs(
+    N = 200, rand = 1002715, cons = .5, beta1 = .5, beta2 = .5,
+    sig_u = 1, sig_v = 1, mu = .5, a = 5
+  )
   d$yy <- d$y_pcs_thn
   ll_ols <- as.numeric(stats::logLik(stats::lm(yy ~ x1 + x2, data = d)))
   f <- sfm(yy ~ x1 + x2, data = d, model_name = "TSL")

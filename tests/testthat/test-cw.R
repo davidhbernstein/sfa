@@ -11,12 +11,16 @@
 
 test_that(".cw_theory() matches a direct simulation", {
   taus <- c(1, 1.5, 2)
-  tt <- .cw_theory("NHN", c(lambda = 1, sigma = sqrt(2)), taus = taus, kmax = 3L)
+  tt <- .cw_theory("NHN", c(lambda = 1, sigma = sqrt(2)),
+    taus = taus,
+    kmax = 3L
+  )
   set.seed(7)
   R <- 6e5
-  u <- abs(rnorm(R, 0, 1)); v <- rnorm(R, 0, 1)
+  u <- abs(rnorm(R, 0, 1))
+  v <- rnorm(R, 0, 1)
   ec <- (v - u) - mean(v - u)
-  expect_equal(tt$mu1, sqrt(2 / pi), tolerance = 1e-8)      # E|N(0,1)|
+  expect_equal(tt$mu1, sqrt(2 / pi), tolerance = 1e-8) # E|N(0,1)|
   expect_equal(tt$moments[1], mean(ec^2), tolerance = 0.01)
   expect_equal(tt$moments[2], mean(ec^3), tolerance = 0.02)
   ## Theory against simulation, so the gap is Monte Carlo error -- absolute,
@@ -35,7 +39,8 @@ test_that("the moment estimator is Chen and Wang's closed form (32)", {
   for (mn in c("NHN", "NE")) {
     e <- .cw_data(4000, 11, mn)
     ec <- e - mean(e)
-    m2 <- mean(ec^2); m3 <- mean(ec^3)
+    m2 <- mean(ec^2)
+    m3 <- mean(ec^3)
     k3 <- if (mn == "NHN") (1 - 4 / pi) * sqrt(2 / pi) else -2
     k2 <- if (mn == "NHN") 1 - 2 / pi else 1
     su <- (m3 / k3)^(1 / 3)
@@ -58,8 +63,8 @@ test_that("the moment estimator recovers the truth on average", {
     }, numeric(2))
     ok <- stats::complete.cases(t(est))
     expect_gt(sum(ok), 15)
-    expect_equal(mean(est[1, ok]), 1, tolerance = 0.07)  # sigma_v
-    expect_equal(mean(est[2, ok]), 1, tolerance = 0.10)  # sigma_u
+    expect_equal(mean(est[1, ok]), 1, tolerance = 0.07) # sigma_v
+    expect_equal(mean(est[2, ok]), 1, tolerance = 0.10) # sigma_u
   }
 })
 
@@ -97,7 +102,9 @@ test_that("the centering correction is not optional", {
   ## UNcorrected: no xi transformation at all
   Zbad <- psi2 - psi1 %*% t(K2 %*% solve(K1))
   Dbad <- length(ec) * mean(psi2)^2 / (crossprod(Zbad) / length(ec))[1, 1]
-  expect_false(isTRUE(all.equal(as.numeric(Dbad), z$statistic, tolerance = 1e-6)))
+  expect_false(isTRUE(all.equal(as.numeric(Dbad), z$statistic,
+    tolerance = 1e-6
+  )))
 })
 
 test_that("wrong skew is refused rather than answered", {
@@ -125,8 +132,8 @@ test_that("it has power against the wrong inefficiency distribution", {
   ## Power at tau = 1, n = 2000 is 0.95 in the study behind ?cw_test, so a
   ## single well-separated draw is a fair assertion here.
   e <- .cw_data(4000, 21, "NE")
-  expect_lt(cw_test(e, "NHN", tau = 1)$p.value, 0.05)   # wrong pair
-  expect_gt(cw_test(e, "NE", tau = 1)$p.value, 0.05)    # right pair
+  expect_lt(cw_test(e, "NHN", tau = 1)$p.value, 0.05) # wrong pair
+  expect_gt(cw_test(e, "NE", tau = 1)$p.value, 0.05) # right pair
 })
 
 test_that("the Gauss-Legendre cache returns identical rules", {
@@ -134,6 +141,33 @@ test_that("the Gauss-Legendre cache returns identical rules", {
   b <- .gauss_legendre_01(64L)
   expect_identical(a, b)
   expect_equal(sum(a$weights), 1, tolerance = 1e-12)
-  expect_equal(sum(a$weights * a$nodes), 0.5, tolerance = 1e-12)  # mean of U(0,1)
+  # mean of U(0,1)
+  expect_equal(sum(a$weights * a$nodes), 0.5, tolerance = 1e-12)
   expect_false(identical(.gauss_legendre_01(32L)$nodes, a$nodes))
+})
+
+test_that("cw_test() accepts a correctly skewed cost frontier", {
+  d <- .rpe_data(n = 500)
+  fc <- sfm(yc ~ x, data = d, model_name = "NHN", inefdec = FALSE)
+  r <- cw_test(fc, data = d)
+  expect_true(is.finite(r$statistic))
+  e <- -as.numeric(d$yc - cbind(1, d$x) %*% coef(fc)[c("(Intercept)", "x")])
+  expect_equal(r$statistic, cw_test(e, model_name = "NHN")$statistic,
+    tolerance = 1e-8
+  )
+})
+
+test_that("cw_test() refuses a fit with variance determinants", {
+  skip_on_cran()
+  set.seed(6)
+  n <- 1000
+  x1 <- stats::rnorm(n)
+  z <- stats::rnorm(n)
+  y <- 1 + 0.5 * x1 + stats::rnorm(n, 0, 0.5) - abs(stats::rnorm(
+    n, 0,
+    exp(0.8 * z)
+  ))
+  d <- data.frame(y, x1, z)
+  f <- suppressWarnings(sfm(y ~ x1, model_name = "NHN", data = d, uhet = ~z))
+  expect_error(cw_test(f), "homoskedastic fits only")
 })

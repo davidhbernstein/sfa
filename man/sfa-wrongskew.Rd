@@ -3,12 +3,12 @@
 \alias{wrongskew}
 \title{The wrong-skewness suite: what to do when the residuals lean the wrong way}
 \description{
-A guide to the options this package offers when the OLS residuals of a production frontier are skewed positively -- the \dQuote{wrong} way -- and the estimated inefficiency collapses to zero. This page is documentation only; each option is a function or an argument documented in its own right.
+A guide to the options this package offers when the OLS residuals of a production frontier are skewed positively (the \dQuote{wrong} way) and the estimated inefficiency collapses to zero. This page is documentation only; each option is a function or an argument documented in its own right.
 }
 \details{
 \bold{The problem.} Waldman (1982) showed that for the Normal-Half-Normal frontier, if the third central moment of the OLS residuals is positive then the OLS fit is a local maximum of the likelihood at \eqn{\hat\sigma_u = 0}. The fit then reports an industry in which every firm is fully efficient. Horrace and Wright (2020) extend the result to the truncated-normal and doubly-truncated-normal cases. The same thing happens to the moment estimator for a different reason: \eqn{m_3 = \sigma_u^3\sqrt{2/\pi}(1-4/\pi)} has no real solution with \eqn{\sigma_u > 0} when \eqn{m_3 > 0}. Olson, Schmidt and Waldman (1980) call these the Type I failure (no admissible \eqn{\sigma_u}) and the Type II failure (no admissible \eqn{\sigma_v}).
 
-\bold{It is not a data problem.} Simar and Wilson (2009) make the point that has to be kept in view: observing wrong skew is entirely consistent with the model being correctly specified. It happens routinely when \eqn{\sigma_u} is small relative to \eqn{\sigma_v}, and the smaller the sample the more often. So respecifying the model in response to it is, in their phrase, a solution in search of a problem -- unless there is an independent reason to prefer the new specification.
+\bold{It is not a data problem.} Simar and Wilson (2009) show that observing wrong skew is entirely consistent with the model being correctly specified. It happens routinely when \eqn{\sigma_u} is small relative to \eqn{\sigma_v}, and the smaller the sample the more often. So respecifying the model in response to it is, in their phrase, a solution in search of a problem: unless there is an independent reason to prefer the new specification.
 
 \bold{What the package offers.} They divide into three kinds.
 

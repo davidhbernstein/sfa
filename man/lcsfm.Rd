@@ -14,7 +14,7 @@ data, n_class = 2, maxit.bobyqa = 10000, maxit.psoptim = 1000,
 maxit.optim = 1000, REPORT = 1, trace = 0, pgtol = 0, 
 start_val = FALSE, PSopt = FALSE, optHessian = TRUE, 
 inefdec = TRUE, penalty_c = 0, upper = NA, Method = "L-BFGS-B", 
-verbose = FALSE, keep_objective = FALSE, rand.psoptim = NULL, classhet = NULL)}
+verbose = FALSE, keep_objective = FALSE, rand.psoptim = NULL, classhet = NULL, ...)}
 \arguments{
 \item{formula}{A symbolic description of the frontier, \code{y ~ x1 + x2}. For \code{"LCM_Z"} a second part gives the covariates driving class membership: \code{y ~ x1 + x2 | z1}.}
 \item{model_name}{\code{"LCM"}, \code{"LCM_Z"} or \code{"LCM_CN"}; see \sQuote{Description}. Matching ignores case, so \code{"lcm"} and \code{"LCM"} are the same choice.}
@@ -24,7 +24,7 @@ verbose = FALSE, keep_objective = FALSE, rand.psoptim = NULL, classhet = NULL)}
 \item{maxit.psoptim}{Maximum number of iterations for the psoptim optimization routine.}
 \item{maxit.optim}{Maximum number of iterations for the optim optimization routine.}
 \item{REPORT, trace, pgtol, upper}{Accepted for compatibility with the other entry points' signatures, but not used by \code{lcsfm()}: the optimizer's own tracing is controlled by \code{verbose}, and its bounds are set internally.}
-\item{start_val}{\code{FALSE} (the default) to build starting values from the data (see \sQuote{Label switching}), or a numeric vector giving them directly, in the order of the rows of \code{out}.}
+\item{start_val}{\code{FALSE} (the default) to build starting values from the data (see \sQuote{Label switching}), or a numeric vector giving them directly, in the order of the rows of \code{out}. With the default, under \code{"LCM"} and \code{"LCM_Z"}, a class whose \eqn{\sigma_u} or \eqn{\sigma_v} ends the fit collapsed to zero is restarted off that boundary and the best objective is kept; a supplied vector is used as given.}
 \item{PSopt}{Logical. Run the particle-swarm stage (\code{pso::psoptim}) between bobyqa and \code{optim}? Defaults to \code{FALSE}.}
 \item{optHessian}{Logical. Finish with \code{optim()} and a numerically differentiated Hessian? Standard errors and t-values require \code{TRUE}, the default. With \code{FALSE} the final \code{optim} stage is not run at all, so the estimates reported are the preceding stage's and can differ from the default fit's wherever that stage had not already converged.}
 \item{inefdec}{Logical. \code{TRUE} (the default) for a production frontier, \eqn{\varepsilon = v - u}; \code{FALSE} for a cost frontier, \eqn{\varepsilon = v + u}.}
@@ -35,9 +35,10 @@ and upper bounds this package uses to keep scale parameters positive, and any
 other value is refused with an error rather than quietly optimized without
 them.}
 \item{verbose}{Logical. Print optimization progress messages? Default is \code{FALSE}.}
-\item{keep_objective}{Logical. Retain the likelihood closure on the fitted object as \code{$objective}, so the score-based tools can difference it: \code{vcov(type = "bhhh")} (OPG/BHHH standard errors), \code{\link{influence_sfa}}, the \pkg{sandwich} methods, \code{\link{TIC}} and \code{vuong}. New in 1.3.0. The per-observation contributions are those of the mixture likelihood, \eqn{\log \sum_j p_j f_j(y_i)}, not of any one class. With \code{penalty_c > 0} they are \emph{unpenalised} -- a penalty on the class probabilities is not a per-observation quantity -- so the OPG is that of the unpenalised likelihood; at the default \code{penalty_c = 0} the two coincide. \code{FALSE} by default, because a closure carries its enclosing environment.}
+\item{keep_objective}{Logical. Retain the likelihood closure on the fitted object as \code{$objective}, so the score-based tools can difference it: \code{vcov(type = "bhhh")} (OPG/BHHH standard errors), \code{\link{influence_sfa}}, the \pkg{sandwich} methods, \code{\link{TIC}} and \code{vuong}. New in 1.3.0. The per-observation contributions are those of the mixture likelihood, \eqn{\log \sum_j p_j f_j(y_i)}, not of any one class. With \code{penalty_c > 0} they are \emph{unpenalised}, because a penalty on the class probabilities is not a per-observation quantity, so the OPG is that of the unpenalised likelihood; at the default \code{penalty_c = 0} the two coincide. \code{FALSE} by default, because a closure carries its enclosing environment.}
 \item{rand.psoptim}{Integer. Seed for replication of psoptim. Defaults to \code{NULL}.}
 \item{classhet}{Optional one-sided formula for the covariates driving class membership, for \code{model_name = "LCM_Z"}, as in \code{classhet = ~ z1}. The same block as the formula's pipe segment, writing the same model; give it one way or the other, not both. New in 1.3.0; see \sQuote{Pipes or named arguments}.}
+\item{\dots}{Not used. An argument that belongs to another R frontier package is rejected with its \pkg{sfa} equivalent: \pkg{sfaR}'s \code{udist} and \code{S} become \code{model_name} and \code{inefdec}, \pkg{frontier}'s \code{ineffDecrease}, \code{truncNorm} and \code{timeEffect} become \code{inefdec} and \code{model_name}, and so on. Any other unrecognised argument is an error, as it would be without \code{...}. New in 1.3.0.}
 }
 \details{
 \subsection{The latent class frontier (\code{"LCM"}, \code{"LCM_Z"})}{
@@ -52,7 +53,7 @@ This is not the same as fitting separate frontiers to known subgroups: the group
 }
 
 \subsection{Efficiency predictions}{
-\code{post.prob} is an \eqn{n \times J} matrix of posterior class probabilities. \code{jlms_class} holds the class-conditional Jondrow et al. (1982) predictions, and \code{jlms} is their posterior-weighted average. A firm's inefficiency is only defined relative to a frontier, and which frontier it faces is itself uncertain, so reporting the modal class alone would discard that. \code{class} gives the modal class, and \code{class_prob} the average prior class shares.
+\code{post.prob} is an \eqn{n \times J} matrix of posterior class probabilities. \code{jlms_class} holds the class-conditional Jondrow et al. (1982) predictions, and \code{jlms} is their posterior-weighted average. A firm's inefficiency is only defined relative to a frontier, and which frontier it faces is itself uncertain, so reporting the modal class alone would discard that. \code{class} gives the modal class, and \code{class_prob} the average prior class shares. \code{exp_u_hat} is the Battese and Coelli (1988) score \eqn{E[\exp(-u) \mid \varepsilon]}, averaged over the classes with the same posterior weights; it is what \code{\link{efficiency}} returns by default.
 }
 
 \subsection{The contaminated normal frontier (\code{"LCM_CN"})}{
@@ -62,7 +63,7 @@ It has a closed form, which is why it is cheap. Since \eqn{f_\varepsilon(e) = \i
 \deqn{f_\varepsilon(e) = \sum_j p_j\, f_{NHN}(e; \sigma_{vj}, \sigma_u),}
 a mixture of ordinary normal/half-normal densities sharing one \eqn{\sigma_u}. No extra integration is required, and the tests check the identity against direct numerical integration.
 
-The parameter vector is \eqn{(\sigma_{v1},\dots,\sigma_{vJ}, \sigma_u, \beta, \mathrm{logit})} rather than one block per class. There is one frontier and one \eqn{\sigma_u}, so there are no class-conditional efficiency predictions: \code{jlms}, \code{jlms_class} and \code{class} are not returned.
+The parameter vector is \eqn{(\sigma_{v1},\dots,\sigma_{vJ}, \sigma_u, \beta, \mathrm{logit})} rather than one block per class. There is one frontier and one \eqn{\sigma_u}, so there are no class-conditional efficiency predictions: \code{jlms_class} and \code{class} are not returned. \code{jlms} and \code{exp_u_hat} are, as mixtures over the noise components of the normal--half-normal posteriors. Because the frontier is common, \code{fitted()}, \code{residuals()} and \code{predict()} work as for a single-frontier fit; under \code{"LCM"} and \code{"LCM_Z"} they are refused, since each class has its own frontier.
 
 This is also the specification \code{\link{lcsfm_homogeneity}}'s asymptotic null is stated for: one scalar parameter differing between components. On \code{"LCM"}, where everything varies, the \eqn{\chi^2_{0:1}} null rejected 63.5\% of the time at a nominal 5\% under a true null; on \code{"LCM_CN"} it rejected 8.0\%. That is still mildly liberal, and the test says so, but usable.
 }
@@ -72,7 +73,7 @@ Class labels in a finite mixture are identified only up to permutation: relabell
 }
 
 \subsection{Choosing \eqn{J}}{
-The likelihood cannot fall when a class is added, and the usual regularity conditions for a likelihood-ratio test of \eqn{J} against \eqn{J+1} do not hold, since the null puts a class probability on the boundary. Use \code{AIC()}/\code{BIC()}, the separation of the fitted frontiers, and whether the extra class is economically interpretable, rather than a p-value. Whether any latent classes are needed at all -- one class against the fitted \eqn{J} -- is the exception: \code{\link{lcsfm_homogeneity}} tests it for \code{"LCM"} and \code{"LCM_CN"} fits.
+The likelihood cannot fall when a class is added, and the usual regularity conditions for a likelihood-ratio test of \eqn{J} against \eqn{J+1} do not hold, since the null puts a class probability on the boundary. Use \code{AIC()}/\code{BIC()}, the separation of the fitted frontiers, and whether the extra class is economically interpretable, rather than a p-value. Whether any latent classes are needed at all (one class against the fitted \eqn{J}) is the exception: \code{\link{lcsfm_homogeneity}} tests it for \code{"LCM"} and \code{"LCM_CN"} fits.
 }
 \subsection{Pipes or named arguments}{
 A determinant block may be written either as a pipe segment in \code{formula}
@@ -107,7 +108,9 @@ An object of class \code{"sfareg"} containing the following components:
 \item{start_v}{The final parameter vector, in the order of the rows of \code{out}.}
 \item{model_name}{The specification fitted: \code{"LCM"}, \code{"LCM_Z"} or \code{"LCM_CN"}.}
 \item{formula}{The formula used in the model specification.}
-\item{jlms, jlms_class, class}{\code{"LCM"} and \code{"LCM_Z"} only. The posterior-weighted Jondrow et al. (1982) inefficiency predictions; an \eqn{n \times J} matrix of the class-conditional ones; and each observation's modal class. See \sQuote{Efficiency predictions}.}
+\item{jlms}{The posterior-weighted Jondrow et al. (1982) inefficiency prediction \eqn{E[u \mid \varepsilon]}. See \sQuote{Efficiency predictions}.}
+\item{exp_u_hat}{The posterior-weighted Battese and Coelli (1988) efficiency \eqn{E[\exp(-u) \mid \varepsilon]}, read by \code{\link{efficiency}} and \code{predict(type = "efficiency")}.}
+\item{jlms_class, class}{\code{"LCM"} and \code{"LCM_Z"} only. An \eqn{n \times J} matrix of the class-conditional Jondrow et al. predictions, and each observation's modal class.}
 \item{post.prob}{An \eqn{n \times J} matrix of posterior class probabilities, whose rows sum to one.}
 \item{class_prob}{Average prior class probabilities, one per class.}
 \item{n_class}{The number of classes fitted.}
@@ -128,6 +131,8 @@ Orea, L. and Kumbhakar, S.C. (2004) 'Efficiency measurement using a latent class
 Caudill, S.B. (2003) 'Estimating a mixture of stochastic frontier regression models via the em algorithm: a multiproduct cost function application', \emph{Empirical Economics}, 28(3), pp. 581-598. doi:10.1007/s001810200142.
 
 Chen, H., Chen, J. and Kalbfleisch, J.D. (2001) 'A modified likelihood ratio test for homogeneity in finite mixture models', \emph{Journal of the Royal Statistical Society: Series B}, 63(1), pp. 19-29.
+
+Battese, G.E. and Coelli, T.J. (1988) 'Prediction of firm-level technical efficiencies with a generalized frontier production function and panel data', \emph{Journal of Econometrics}, 38(3), pp. 387-399. doi:10.1016/0304-4076(88)90053-X.
 
 Jondrow, J., Lovell, C.A.K., Materov, I.S. and Schmidt, P. (1982) 'On the estimation of technical inefficiency in the stochastic frontier production function model', \emph{Journal of Econometrics}, 19(2-3), pp. 233-238. doi:10.1016/0304-4076(82)90004-5.}
 \author{Christopher F. Parmeter and David H. Bernstein}

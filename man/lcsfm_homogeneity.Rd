@@ -22,9 +22,9 @@ Tests whether a \code{\link{lcsfm}} fit's latent classes are needed at all, agai
 An object of class \code{c("sfa_mlrt", "htest")}, so it prints like any other R test. Alongside \code{statistic} and \code{p.value} it carries \code{null}, \code{B}, \code{boot} (the bootstrap null draws), \code{boot_ok}, \code{penalty_c}, \code{penalty_at_max}, the penalised and unpenalised \eqn{J}-class log-likelihoods, \code{logLik_1}, \code{class_prob}, and \code{reject}.
 }
 \details{
-\bold{The statistic.} \code{\link{lcsfm}} is refitted maximising the \emph{modified} likelihood -- the ordinary log-likelihood plus Chen \emph{et al.}'s penalty \eqn{c\log(J^J\prod_j p_j)}, which diverges to \eqn{-\infty} as any class probability approaches 0 or 1 and so keeps every class occupied. The statistic is twice the difference between that maximum and the maximised log-likelihood of the one-class model, which is \code{sfm(model_name = "NHN")} on the same formula, since a single latent class \emph{is} the ordinary frontier. The penalty is exactly zero at equal class probabilities, so the null model is recovered without a handicap.
+\bold{The statistic.} \code{\link{lcsfm}} is refitted maximising the \emph{modified} likelihood: the ordinary log-likelihood plus Chen \emph{et al.}'s penalty \eqn{c\log(J^J\prod_j p_j)}, which diverges to \eqn{-\infty} as any class probability approaches 0 or 1 and so keeps every class occupied. The statistic is twice the difference between that maximum and the maximised log-likelihood of the one-class model, which is \code{sfm(model_name = "NHN")} on the same formula, since a single latent class \emph{is} the ordinary frontier. The penalty is exactly zero at equal class probabilities, so the null model is recovered without a handicap.
 
-\bold{Why the default null is a bootstrap.} Stead, Wheat and Greene report the modified statistic is asymptotically \eqn{\chi^2_{0:1}}, a 50:50 mixture of a point mass at zero and \eqn{\chi^2_1}. That result is stated for the case in which a \emph{scalar} parameter differs between classes -- Zhu and Zhang (2004) require \eqn{\theta_1} and \eqn{\theta_2} scalar, and the paper's own application holds every parameter except the noise scale common across classes.
+\bold{Why the default null is a bootstrap.} Stead, Wheat and Greene report the modified statistic is asymptotically \eqn{\chi^2_{0:1}}, a 50:50 mixture of a point mass at zero and \eqn{\chi^2_1}. That result is stated for the case in which a \emph{scalar} parameter differs between classes: Zhu and Zhang (2004) require \eqn{\theta_1} and \eqn{\theta_2} scalar, and the paper's own application holds every parameter except the noise scale common across classes.
 
 \code{lcsfm}'s \code{"LCM"} does not do that: it lets \eqn{\sigma_v}, \eqn{\sigma_u} and the whole frontier vector vary by class. The limit therefore does not carry over, and this was measured rather than assumed. Over 200 replications of a one-class data generating process at \eqn{n = 400}:
 
@@ -33,7 +33,7 @@ An object of class \code{c("sfa_mlrt", "htest")}, so it prints like any other R 
   actual rejection under \code{"chisq01"} \tab 82.0\% \tab 63.5\%
 }
 
-with the sampling distribution tracking \eqn{\chi^2_5} -- exactly the parameter-count difference -- rather than \eqn{\chi^2_{0:1}}, whose median is 0 against an observed 4.21.
+with the sampling distribution tracking \eqn{\chi^2_5} (exactly the parameter-count difference) rather than \eqn{\chi^2_{0:1}}, whose median is 0 against an observed 4.21.
 
 A parametric bootstrap makes no appeal to an asymptotic distribution: it simulates from the fitted null and re-runs the whole procedure, so it is valid whatever the parameter structure. Over 60 replications of the same one-class process with \code{B = 99}:
 

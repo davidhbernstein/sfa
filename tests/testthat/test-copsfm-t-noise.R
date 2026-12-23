@@ -15,7 +15,11 @@ test_that("the t marginal's CDF pair is complementary and matches pt()", {
 
 test_that("the composed density with t noise integrates to 1, with and without a copula", {
   for (cop in c("independent", "gaussian", "clayton")) {
-    cp <- switch(cop, independent = NULL, gaussian = 0.4, clayton = 2)
+    cp <- switch(cop,
+      independent = NULL,
+      gaussian = 0.4,
+      clayton = 2
+    )
     f <- function(e) exp(.cop_log_dens(e, 1, 1, 0.3, 5, "hnormal", "t", cop, cp))
     expect_equal(integrate(f, -Inf, Inf, rel.tol = 1e-10)$value, 1, tolerance = 1e-7)
   }
@@ -30,8 +34,11 @@ test_that("t noise approaches normal noise as nu grows", {
 
 test_that("copsfm(vdist = 't') reports nu_v and recovers it", {
   skip_on_cran()
-  set.seed(3); n <- 1500
-  x <- rnorm(n); u <- abs(rnorm(n)); v <- 0.3 * rt(n, 5)
+  set.seed(3)
+  n <- 1500
+  x <- rnorm(n)
+  u <- abs(rnorm(n))
+  v <- 0.3 * rt(n, 5)
   d <- data.frame(y = 1 + 0.5 * x + v - u, x = x)
   fit <- copsfm(y ~ x, data = d, copula = "independent", vdist = "t")
   expect_identical(rownames(fit$out), c("(Intercept)", "x", "sigma_u", "delta_v", "nu_v"))

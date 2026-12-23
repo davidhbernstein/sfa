@@ -35,7 +35,7 @@ composed error, so rejecting that is rejecting the assumed \eqn{u}.
 and Schmidt point out that \eqn{\hat u = E[u \mid \varepsilon]} is a
 monotonic function of \eqn{\varepsilon}, so the KS test is identical either
 way and the chi-square test is identical when the cells are defined
-conformably -- but \eqn{\varepsilon} is much easier to work with. It is a
+conformably, but \eqn{\varepsilon} is much easier to work with. It is a
 mistake, not a diagnostic, to compare the observed spread of \eqn{\hat u}
 with the assumed density of \eqn{u}: those are different distributions.
 
@@ -44,10 +44,19 @@ at \eqn{\hat\theta}, which changes their null distributions. The default
 \code{"bootstrap"} handles this by copying the estimation step exactly: each
 replication draws a composed error from the fitted model, rebuilds the
 response, \emph{refits}, forms its own residuals, and recomputes the
-statistic. \code{"asymptotic"} returns a \eqn{\chi^2(k-1-m)} p-value for the
-chi-square statistic, which the authors note is \bold{conservative} when
-evaluated at the MLE -- that reference distribution belongs to the
-minimum-chi-square estimator. There is no asymptotic KS p-value here: with
+statistic. The refit uses the fit's own \code{estimator}, \code{robust}
+divergence and tuning, and \code{weights}, which are evaluated once from the
+fit's call in the frame \code{gof_test()} is called from. Fits with variance
+or mean determinants (\code{uhet}, \code{vhet}, \code{muhet},
+\code{scaling}, the \code{_Z} models) are refused: the composed-error
+distribution tested here is the homoskedastic one. \code{"asymptotic"} returns a \eqn{\chi^2(k-1-m)} p-value for the
+chi-square statistic. That reference belongs to the minimum-chi-square
+estimator; with \eqn{\theta} the MLE from the ungrouped data the statistic's
+null distribution lies between \eqn{\chi^2(k-1-m)} and \eqn{\chi^2(k-1)}
+(Chernoff and Lehmann 1954), so this p-value is \bold{liberal}. Measured over
+500 replications of half-normal data fitted as half-normal, \eqn{n} = 250 to
+2000, \code{cells = 10}, it rejected 5.4\% to 8.8\% of the time at a nominal
+5\% and 11.4\% to 15.6\% at 10\%. Prefer the bootstrap. There is no asymptotic KS p-value here: with
 \eqn{\theta} estimated the Kolmogorov distribution does not apply, and Bai's
 (2003) martingale transformation is not implemented, so \code{NA} is returned
 rather than a number that would look valid.
@@ -70,9 +79,8 @@ standard errors of nominal (200 replications give 0.015 at the 5\% level and
 0.021 at the 10\% level), and the deviations run in both directions. \bold{The KS test dominates the chi-square test at
 every sample size}, which is the paper's own conclusion and the reason it is
 the better default: the chi-square statistic discards the within-cell
-information that KS uses. Power against the half-normal/exponential pair --
-one of the harder distinctions, since both are one-parameter and similarly
-shaped -- is about 0.4 at \eqn{n = 200} and essentially 1 by \eqn{n = 800},
+information that KS uses. Power against the half-normal/exponential pair (one of the harder distinctions, since both are one-parameter and similarly
+shaped) is about 0.4 at \eqn{n = 200} and essentially 1 by \eqn{n = 800},
 so a failure to reject in a small sample is weak evidence.
 
 Before 1.3.0 this table was measured with \code{B = 49} and described both
@@ -80,6 +88,10 @@ tests as mildly conservative. That reading was an artifact of the attainable
 p-value grid described under \code{B}, not a property of either test.
 }
 \references{
+Chernoff, H. and Lehmann, E. L. (1954). The use of maximum likelihood
+estimates in \eqn{\chi^2} tests for goodness of fit. \emph{Annals of
+Mathematical Statistics} \bold{25}, 579--586.
+
 Wang, W. S., Amsler, C. and Schmidt, P. (2011). Goodness of fit tests in
 stochastic frontier models. \emph{Journal of Productivity Analysis}
 \bold{35}, 95--118.

@@ -14,9 +14,10 @@ simulation_se(object, K = 10, seeds = NULL, quiet = FALSE,
 \item{object}{An \code{"sfareg"} fit from a simulated-ML model:
   \code{sfm} with \code{"NLN"} or \code{"NW"} and
   \code{integration = "simulate"}, \code{psfm} with \code{"GTRE"},
-  \code{"TRE"}, \code{"TRE_Z"} or \code{"GTRE_Z"}, or \code{selsfm}. An
-  \code{"NLN"} or \code{"NW"} fit by the default quadrature has no simulation
-  variance and is refused. One saved before \code{integration} existed was
+  \code{"TRE"}, \code{"TRE_Z"} or \code{"GTRE_Z"}, or \code{selsfm} with
+  \code{model_name = "greene"}. An \code{"NLN"} or \code{"NW"} fit by the
+  default quadrature has no simulation variance and is refused, as is
+  \code{selsfm(model_name = "kts")}, which also integrates by quadrature. One saved before \code{integration} existed was
   simulated, and is refitted with \code{integration = "simulate"}.}
 \item{K}{Number of refits, at least 2.}
 \item{seeds}{Optional integer vector of randomization seeds; its length
@@ -42,7 +43,7 @@ error that comes from having simulated the integral. A large value is an
 argument for raising \code{Nsim}, not for collecting more data. On the
 package's reference design (\code{"NW"}, \eqn{n = 400}, \code{Nsim = 200}) the
 frontier slopes come back at about 0.5\% while the variance and shape
-parameters are near 8\% -- which independently reproduces the documented
+parameters are near 8\%, which independently reproduces the documented
 behaviour that too few draws move everything except the slopes.
 
 Quadrupling \code{Nsim} on that design cuts the simulation standard errors by

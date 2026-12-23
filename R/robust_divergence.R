@@ -5,7 +5,9 @@
 .dens_nhn <- function(e, sigma_v, sigma_u, log = FALSE) {
   sigma <- sqrt(sigma_v^2 + sigma_u^2)
   lambda <- sigma_u / sigma_v
-  logdens <- log(2) - log(sigma) + dnorm(e / sigma, log = TRUE) + pnorm(-lambda * e / sigma, log.p = TRUE)
+  logdens <- log(2) - log(sigma) + dnorm(e / sigma,
+    log = TRUE
+  ) + pnorm(-lambda * e / sigma, log.p = TRUE)
   if (log) logdens else pmax(exp(logdens), .Machine$double.xmin)
 }
 
@@ -18,7 +20,10 @@
   sigma <- sqrt(sigma_v^2 + sigma_u^2)
   lambda <- sigma_u / sigma_v
   integrand <- function(t) (2 * dnorm(t) * pnorm(-lambda * t))^p
-  val <- integrate(integrand, lower = -Inf, upper = Inf, rel.tol = rel.tol, subdivisions = 400)$value
+  val <- integrate(integrand,
+    lower = -Inf, upper = Inf, rel.tol = rel.tol,
+    subdivisions = 400
+  )$value
   sigma^(1 - p) * val
 }
 
@@ -31,10 +36,7 @@
     return(-loglik)
   }
 
-  ## exp(c * loglik) directly. Forming exp(loglik) first and then raising it
-  ## to the power c sends every observation whose density is below
-  ## .Machine$double.xmin to exactly zero, discarding a contribution that is
-  ## small but perfectly representable in this form (gap A39).
+  ## exp(c * loglik) directly.
   fc <- exp(c * loglik)
 
   if (method == "mlqe") {
@@ -42,7 +44,10 @@
   }
 
   if (is.null(power_integral_fn)) {
-    stop(".robust_objective_vec(): method '", method, "' requires power_integral_fn.", call. = FALSE)
+    stop(".robust_objective_vec(): method '", method, "' requires ",
+      "power_integral_fn.",
+      call. = FALSE
+    )
   }
   I <- power_integral_fn(1 + c)
 
@@ -50,12 +55,12 @@
     return(-(fc / c - I / (1 + c)))
   }
   if (method == "mdpd") {
-    return(-(((1 + c) / c) * fc - I))
+    -(((1 + c) / c) * fc - I)
   }
 }
 
 ## Generic robust-divergence objective, on the same "negative summed" scale
-## every likelihood in this package's like.fn()/fn() closures uses.
+## every likelihood in this package's like_fn()/fn() closures uses.
 .robust_objective <- function(method = c("mle", "mlqe", "psi", "mdpd"),
                               loglik, c = NULL, power_integral_fn = NULL) {
   method <- match.arg(method)
@@ -66,26 +71,21 @@
   sum(vec)
 }
 
-## Sandwich standard errors for the NHN robust M-estimators.
+## Sandwich covariance for the NHN robust M-estimators, or NULL where it cannot
+## be formed. The standard errors are .sfa_se_from_var(diag(V)).
 .sandwich_se_nhn <- function(par_hat, hessian, per_obs_fn) {
-  k <- length(par_hat)
-  na_result <- rep(NA_real_, k)
-
   A_inv <- tryCatch(solve(hessian), error = function(e) NULL)
   if (is.null(A_inv)) {
-    return(na_result)
+    return(NULL)
   }
 
-  G <- tryCatch(numDeriv::jacobian(per_obs_fn, par_hat), error = function(e) NULL)
+  G <- tryCatch(numDeriv::jacobian(per_obs_fn, par_hat),
+    error = function(e) NULL
+  )
   if (is.null(G) || !all(is.finite(G))) {
-    return(na_result)
+    return(NULL)
   }
 
   B <- t(G) %*% G
-  V <- tryCatch(A_inv %*% B %*% A_inv, error = function(e) NULL)
-  if (is.null(V)) {
-    return(na_result)
-  }
-
-  .sfa_se_from_var(diag(V))
+  tryCatch(A_inv %*% B %*% A_inv, error = function(e) NULL)
 }

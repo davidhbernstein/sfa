@@ -26,10 +26,14 @@
 test_that("the bhhh recommendation agrees with whether bhhh works", {
   skip_on_cran()
   cands <- lapply(c(2, 4, 5, 12), function(sd) {
-    d <- data_gen_cs(N = 150, rand = sd, cons = .5, beta1 = .5, beta2 = .5,
-      sig_u = 1, sig_v = .5, mu = .5, a = 5)
-    list(d = d, f = suppressWarnings(sfm(y_pcs_tn ~ x1 + x2, data = d,
-      model_name = "NTN", keep_objective = TRUE)))
+    d <- data_gen_cs(
+      N = 150, rand = sd, cons = .5, beta1 = .5, beta2 = .5,
+      sig_u = 1, sig_v = .5, mu = .5, a = 5
+    )
+    list(d = d, f = suppressWarnings(sfm(y_pcs_tn ~ x1 + x2,
+      data = d,
+      model_name = "NTN", keep_objective = TRUE
+    )))
   })
 
   ## Every candidate must be the kind of fit this test is about: lambda has run
@@ -47,7 +51,8 @@ test_that("the bhhh recommendation agrees with whether bhhh works", {
 
     for (ty in c("sandwich", "clustered")) {
       e <- tryCatch(vcov(f, type = ty, cluster = seq_len(nrow(cd$d))),
-        error = function(e) e)
+        error = function(e) e
+      )
       ## The bread is defined on this fit, so there is no advice to check.
       if (!inherits(e, "error")) next
       exercised <- exercised + 1L
@@ -58,13 +63,16 @@ test_that("the bhhh recommendation agrees with whether bhhh works", {
       ## pass by the wording happening to change.
       claims_available <- grepl("is defined here", msg, fixed = TRUE)
       expect_equal(claims_available, bhhh_works,
-        info = sprintf("type = %s: message claims bhhh available = %s, actual = %s",
-          ty, claims_available, bhhh_works))
+        info = sprintf(
+          "type = %s: message claims bhhh available = %s, actual = %s",
+          ty, claims_available, bhhh_works
+        )
+      )
 
       ## When BHHH is genuinely unavailable the message must say so rather than
       ## stay silent about it.
       if (!bhhh_works) {
-        expect_match(msg, "ALSO undefined", fixed = TRUE)
+        expect_match(msg, "also undefined", fixed = TRUE)
       }
       ## And either way it still has to name the parameter that died (gap A55).
       expect_match(msg, "lambda")
@@ -79,10 +87,14 @@ test_that("a healthy fit still returns all three covariances", {
   skip_on_cran()
   ## Guards the other direction: the availability probe added for the above
   ## must not disturb the normal path.
-  d <- data_gen_cs(N = 200, rand = 11, cons = .5, beta1 = .5, beta2 = .5,
-    sig_u = 1, sig_v = .5, mu = .5, a = 5)
-  f <- suppressWarnings(sfm(y_pcs ~ x1 + x2, data = d,
-    model_name = "NHN", keep_objective = TRUE))
+  d <- data_gen_cs(
+    N = 200, rand = 11, cons = .5, beta1 = .5, beta2 = .5,
+    sig_u = 1, sig_v = .5, mu = .5, a = 5
+  )
+  f <- suppressWarnings(sfm(y_pcs ~ x1 + x2,
+    data = d,
+    model_name = "NHN", keep_objective = TRUE
+  ))
   p <- length(coef(f))
   for (ty in c("hessian", "bhhh", "sandwich")) {
     V <- vcov(f, type = ty)
@@ -91,4 +103,33 @@ test_that("a healthy fit still returns all three covariances", {
   }
   V <- vcov(f, type = "clustered", cluster = seq_len(nrow(d)))
   expect_equal(dim(V), c(p, p))
+})
+
+test_that("score-based vcov() types give the real reason a fit has no scores", {
+  skip_on_cran()
+  ## vcov() swallowed estfun()'s error and always advised refitting with
+  ## keep_objective = TRUE, which changes nothing for a robust or a moment fit.
+  set.seed(2)
+  n <- 300
+  x1 <- rnorm(n)
+  d <- data.frame(
+    x1 = x1,
+    y = 1 + 0.5 * x1 + rnorm(n, 0, 0.3) - abs(rnorm(n, 0, 0.6))
+  )
+  fr <- suppressWarnings(sfm(y ~ x1,
+    data = d, model_name = "NHN",
+    robust = "mlqe", keep_objective = TRUE
+  ))
+  for (tp in c("bhhh", "sandwich")) {
+    expect_error(vcov(fr, type = tp), "do not maximise a log-likelihood")
+  }
+  fc <- suppressWarnings(sfm(y ~ x1,
+    data = d, model_name = "NHN",
+    estimator = "cmle", keep_objective = TRUE
+  ))
+  expect_error(vcov(fc, type = "bhhh"), "keeps no likelihood")
+  expect_error(sfa:::estfun.sfareg(fc), "keeps no likelihood")
+  ## The ordinary case keeps its advice.
+  fm <- sfm(y ~ x1, data = d, model_name = "NHN")
+  expect_error(vcov(fm, type = "bhhh"), "keep_objective = TRUE")
 })

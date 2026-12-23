@@ -14,13 +14,16 @@
 test_that("the printed NOTE does not cite Waldman under correct skew", {
   mk <- function(wrong) {
     structure(list(sigma_u_at_bound = TRUE, wrong_skew = wrong),
-      class = "sfareg")
+      class = "sfareg"
+    )
   }
 
   wrong <- paste(capture.output(sfa:::.sfa_report_boundary(mk(TRUE))),
-    collapse = " ")
+    collapse = " "
+  )
   right <- paste(capture.output(sfa:::.sfa_report_boundary(mk(FALSE))),
-    collapse = " ")
+    collapse = " "
+  )
 
   ## Both still say what happened.
   expect_match(wrong, "sigma_u is on the zero boundary")
@@ -41,19 +44,24 @@ test_that("the printed NOTE does not cite Waldman under correct skew", {
   ## And it must say the opposite thing: the fit is suspect.
   expect_match(right, "evidence that inefficiency")
   expect_match(right, "may not be a maximum")
-  expect_match(right, "does NOT apply")
+  expect_match(right, "does not apply")
 })
 
 test_that("the boundary NOTE is silent when sigma_u is interior", {
   for (wrong in list(TRUE, FALSE, NA)) {
     o <- structure(list(sigma_u_at_bound = FALSE, wrong_skew = wrong),
-      class = "sfareg")
-    expect_identical(capture.output(sfa:::.sfa_report_boundary(o)), character(0))
+      class = "sfareg"
+    )
+    expect_identical(
+      capture.output(sfa:::.sfa_report_boundary(o)),
+      character(0)
+    )
   }
   ## NA is the "could not be computed" case from .wrong_skew_boundary(); it must
   ## not take either branch.
   o <- structure(list(sigma_u_at_bound = NA, wrong_skew = FALSE),
-    class = "sfareg")
+    class = "sfareg"
+  )
   expect_identical(capture.output(sfa:::.sfa_report_boundary(o)), character(0))
 })
 
@@ -61,7 +69,8 @@ test_that(".warn_boundary_correct_skew() reports the moment and the code", {
   ws <- list(wrong_skew = FALSE, at_bound = TRUE, m3 = -1585.5)
 
   w <- tryCatch(sfa:::.warn_boundary_correct_skew(ws, "NW", "sigu", conv = 52L),
-    warning = function(e) conditionMessage(e))
+    warning = function(e) conditionMessage(e)
+  )
   expect_type(w, "character")
   expect_match(w, "sfm(model_name = \"NW\")", fixed = TRUE)
   expect_match(w, "sigu has collapsed to the boundary", fixed = TRUE)
@@ -74,20 +83,25 @@ test_that(".warn_boundary_correct_skew() reports the moment and the code", {
   ## say so explicitly. "does NOT apply" is the PRINT path's wording; the
   ## warning denies the same reading in its own words, so assert the warning's.
   expect_false(grepl("correct maximum likelihood estimate", w, fixed = TRUE))
-  expect_match(w, "Do NOT read it as no evidence of inefficiency", fixed = TRUE)
+  expect_match(w, "Do not read it as no evidence of inefficiency", fixed = TRUE)
   expect_match(w, "applies only under wrong skew", fixed = TRUE)
 
   ## conv 0 and conv NA both drop the convergence clause rather than printing
   ## "code 0" or "code NA".
   for (cv in list(0L, NA_integer_)) {
-    w0 <- tryCatch(sfa:::.warn_boundary_correct_skew(ws, "NW", "sigu", conv = cv),
-      warning = function(e) conditionMessage(e))
+    w0 <- tryCatch(
+      sfa:::.warn_boundary_correct_skew(ws, "NW", "sigu",
+        conv = cv
+      ),
+      warning = function(e) conditionMessage(e)
+    )
     expect_false(grepl("convergence code", w0, fixed = TRUE))
     expect_match(w0, "may not be a maximum", fixed = TRUE)
   }
   ## The default is NA, i.e. no claim about convergence.
   wd <- tryCatch(sfa:::.warn_boundary_correct_skew(ws, "NW", "sigu"),
-    warning = function(e) conditionMessage(e))
+    warning = function(e) conditionMessage(e)
+  )
   expect_false(grepl("convergence code", wd, fixed = TRUE))
 })
 
@@ -97,19 +111,25 @@ test_that("the two boundary warnings stay distinguishable", {
   wsr <- list(wrong_skew = FALSE, at_bound = TRUE, m3 = -12.3)
 
   a <- tryCatch(sfa:::.warn_wrong_skew_boundary(wsw, "NE", "sigu"),
-    warning = function(e) conditionMessage(e))
+    warning = function(e) conditionMessage(e)
+  )
   b <- tryCatch(sfa:::.warn_boundary_correct_skew(wsr, "NE", "sigu"),
-    warning = function(e) conditionMessage(e))
+    warning = function(e) conditionMessage(e)
+  )
 
   expect_false(identical(a, b))
   ## The old message's defining claim is that the boundary IS the estimate.
-  expect_match(a, "boundary IS the maximum likelihood estimate", fixed = TRUE)
-  expect_false(grepl("boundary IS the maximum likelihood estimate", b,
-    fixed = TRUE))
+  expect_match(a, "boundary is the maximum likelihood estimate", fixed = TRUE)
+  expect_false(grepl("boundary is the maximum likelihood estimate", b,
+    fixed = TRUE
+  ))
   ## The new one's defining claim is the opposite.
-  expect_match(b, "unlikely to be the maximum likelihood estimate", fixed = TRUE)
+  expect_match(b, "unlikely to be the maximum likelihood estimate",
+    fixed = TRUE
+  )
   expect_false(grepl("unlikely to be the maximum likelihood estimate", a,
-    fixed = TRUE))
+    fixed = TRUE
+  ))
 })
 
 test_that("tHN keeps its own reading of a collapsed sigma_u", {
@@ -117,33 +137,46 @@ test_that("tHN keeps its own reading of a collapsed sigma_u", {
   ## component is a known property of the model, so calling the same fit
   ## "suspect" would contradict it on the same console. tHN's row names put it
   ## through the generic block, so it has to be excluded explicitly.
-  thn_both <- structure(list(sigma_u_at_bound = TRUE, wrong_skew = FALSE,
-    model_name = "tHN", thn_sigma_u_at_bound = TRUE), class = "sfareg")
+  thn_both <- structure(list(
+    sigma_u_at_bound = TRUE, wrong_skew = FALSE,
+    model_name = "tHN", thn_sigma_u_at_bound = TRUE
+  ), class = "sfareg")
   o <- paste(capture.output(sfa:::.sfa_report_boundary(thn_both)),
-    collapse = " ")
+    collapse = " "
+  )
   expect_match(o, "known property of tHN")
   expect_false(grepl("may not be a maximum", o, fixed = TRUE))
-  expect_false(grepl("does NOT apply", o, fixed = TRUE))
+  expect_false(grepl("does not apply", o, fixed = TRUE))
   ## And exactly one NOTE, not the tHN one plus a contradicting one.
-  expect_equal(lengths(regmatches(o, gregexpr("NOTE:", o, fixed = TRUE)))[[1]], 1L)
+  expect_equal(
+    lengths(regmatches(o, gregexpr("NOTE:", o, fixed = TRUE)))[[1]],
+    1L
+  )
 
   ## The two thresholds differ (tHN uses sig_u/sqrt(sig_u^2+sig_v^2) < 1e-3,
   ## the generic one sigu/sd(resid) < 1e-2), so the generic flag can fire alone.
   ## That must still report the boundary, with tHN's reading and not the
   ## suspect one.
-  thn_gen <- structure(list(sigma_u_at_bound = TRUE, wrong_skew = FALSE,
-    model_name = "tHN", thn_sigma_u_at_bound = FALSE), class = "sfareg")
-  g <- paste(capture.output(sfa:::.sfa_report_boundary(thn_gen)), collapse = " ")
+  thn_gen <- structure(list(
+    sigma_u_at_bound = TRUE, wrong_skew = FALSE,
+    model_name = "tHN", thn_sigma_u_at_bound = FALSE
+  ), class = "sfareg")
+  g <- paste(capture.output(sfa:::.sfa_report_boundary(thn_gen)),
+    collapse = " "
+  )
   expect_match(g, "sigma_u is on the zero boundary")
   expect_match(g, "known property")
   expect_false(grepl("may not be a maximum", g, fixed = TRUE))
   expect_false(grepl("correct MLE", g, fixed = TRUE))
 
   ## Under WRONG skew tHN still gets the Waldman reading, which is unchanged.
-  thn_wrong <- structure(list(sigma_u_at_bound = TRUE, wrong_skew = TRUE,
-    model_name = "tHN", thn_sigma_u_at_bound = FALSE), class = "sfareg")
+  thn_wrong <- structure(list(
+    sigma_u_at_bound = TRUE, wrong_skew = TRUE,
+    model_name = "tHN", thn_sigma_u_at_bound = FALSE
+  ), class = "sfareg")
   w <- paste(capture.output(sfa:::.sfa_report_boundary(thn_wrong)),
-    collapse = " ")
+    collapse = " "
+  )
   expect_match(w, "correct MLE")
 })
 
@@ -151,7 +184,8 @@ test_that("a model with no model_name still gets the generic reading", {
   ## Defensive: identical(NULL, "tHN") is FALSE, so an object missing
   ## model_name must not silently fall into the tHN branch.
   o <- structure(list(sigma_u_at_bound = TRUE, wrong_skew = FALSE),
-    class = "sfareg")
+    class = "sfareg"
+  )
   out <- paste(capture.output(sfa:::.sfa_report_boundary(o)), collapse = " ")
   expect_match(out, "may not be a maximum")
 })
