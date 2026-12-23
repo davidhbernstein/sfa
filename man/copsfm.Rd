@@ -104,9 +104,9 @@ In brief:
   \item Below a crossover between \eqn{n = 400} and \eqn{n = 1000}, plain
     \code{\link{sfm}} estimates \eqn{\sigma_u} with a lower RMSE than the true
     copula does.
-  \item Prefer \code{copula = "frank"} or \code{"clayton"}. The other families
-    often return the independence bound on data generated from themselves, and
-    \code{copsfm} warns when you pick one.
+  \item Prefer \code{copula = "frank"} or \code{"clayton"}. The dependence
+    parameter of the other families is weakly identified, and \code{copsfm}
+    warns when you pick one.
   \item \eqn{\alpha_v} (\code{vdist = "glogistic"}) is consistent but noisy,
     and below about \eqn{n = 2000} it can return its upper bound.
   \item The integral over \eqn{u} is accurate to about \eqn{10^{-10}} per
@@ -299,29 +299,47 @@ its likelihood.
 \subsection{How well the dependence parameter is estimated}{
 \bold{The dependence parameter needs a large sample. This is the thing to know
 before using it.} The frontier slopes behave normally, but \eqn{\rho} does not.
-\bold{Most of these families do not recover their own dependence parameter, and
-\code{copsfm} warns when you pick one.} A correct density does not imply an
-estimable parameter. Measured on 25 samples per family, generated from that
-family at \eqn{n = 400} and refitted with it:
+A correct density does not imply an estimable parameter. \code{"frank"} and
+\code{"clayton"} recover theirs: on 25 samples per family, generated from that
+family at \eqn{n = 400} and refitted with it, the mean estimates were 5.43
+against 5 and 2.24 against 2, with no fit on the independence bound.
+\bold{For the families below \eqn{\theta} is weakly identified, and
+\code{copsfm} warns when you pick one.} Same design, truth \eqn{\theta = 2}:
 
-\tabular{lll}{
- \bold{family} \tab \bold{mean estimate (truth)} \tab \bold{fits on the independence bound} \cr
- \code{"frank"} \tab 5.43 (5) \tab \bold{0\%} \cr
- \code{"clayton"} \tab 2.24 (2) \tab \bold{0\%} \cr
- \code{"gumbel"} \tab 1.29 (2) \tab 36\% \cr
- \code{"joe"} \tab 1.52 (2) \tab 40\% \cr
- \code{"clayton270"} \tab 0.23 (2) \tab 56\% \cr
- \code{"gumbel90"} \tab 1.26 (2) \tab 60\%
+\tabular{lllrr}{
+ \bold{family} \tab \bold{mean / median} \tab \bold{middle 80\%} \tab \bold{on the independence bound} \tab \bold{same, one start} \cr
+ \code{"clayton90"} \tab 4.27 / 2.28 \tab 1.2 to 9.9 \tab 0\% \tab 32\% \cr
+ \code{"clayton180"} \tab 1.43 / 1.51 \tab 0.5 to 2.1 \tab 0\% \tab 8\% \cr
+ \code{"clayton270"} \tab 3.22 / 1.86 \tab 0.3 to 5.7 \tab 8\% \tab 56\% \cr
+ \code{"gumbel"} \tab 1.86 / 1.62 \tab 1.0 to 3.2 \tab 28\% \tab 48\% \cr
+ \code{"gumbel90"} \tab 4.38 / 1.34 \tab 1.0 to 17.0 \tab 32\% \tab 64\% \cr
+ \code{"gumbel180"} \tab 2.45 / 1.86 \tab 1.6 to 4.2 \tab 0\% \tab 0\% \cr
+ \code{"gumbel270"} \tab 2.58 / 1.87 \tab 1.3 to 3.2 \tab 0\% \tab 52\% \cr
+ \code{"joe"} \tab 2.49 / 2.19 \tab 1.5 to 4.2 \tab 4\% \tab 40\% \cr
+ \code{"joe90"} \tab 2.15 / 1.83 \tab 1.0 to 3.5 \tab 8\% \tab 44\% \cr
+ \code{"joe180"} \tab 2.04 / 2.03 \tab 1.6 to 2.6 \tab 0\% \tab 0\% \cr
+ \code{"joe270"} \tab 5.94 / 2.36 \tab 1.7 to 14.4 \tab 0\% \tab 100\%
 }
 
-On data generated from a Gumbel copula with Spearman \eqn{\rho = 0.685} at
-\eqn{n = 2000}, \emph{every} family (including the true one) returns the
-independence boundary, and their log-likelihoods differ by less than 0.04. The
-likelihood is close to flat in the dependence parameter. This is a property of
-the model rather than of the implementation: each density is checked against the
-second mixed partial of its own CDF, and each sampler against the family\'s
-theoretical Spearman correlation. The remaining rotations were not measured, and
-warn that they were not, rather than implying either outcome.
+The likelihood of these families often has two local optima, one at
+independence and one away from it. Since 1.3.0 \code{copsfm} searches from
+independence, from weak and from strong dependence, and keeps the best fit; the
+last column is the rate when it searches from independence only, as before. The
+extra searches raised the log-likelihood in 118 of these 275 samples, by up to
+6.3, and lowered it in none. They make a fit 1.5 to 4 times as long.
+A numeric \code{start_val} is used as the only start.
+
+A better fit is not always a better estimate. The RMSE of
+\eqn{\hat\sigma_u} fell in six families (from 0.38 to 0.22 for
+\code{"clayton270"}) but rose in three (from 0.14 to 0.27 for
+\code{"joe270"}). \eqn{\hat\theta} can also run to very high values, up to
+its upper limit (16\% of the \code{"gumbel90"} fits), where the likelihood
+hardly changes with it. Read such an estimate as strong dependence of unknown
+size.
+
+Each density is checked against the second mixed partial of its own CDF, and
+each sampler against the family's theoretical Spearman correlation, so the
+imprecision is not an error in either.
 
 \bold{Prefer \code{"frank"} or \code{"clayton"}}, and treat an estimate from any
 other family as exploratory.
