@@ -21,7 +21,9 @@ test_that("every psfm() model_name fits and returns a well-formed sfareg", {
     ## has its own coverage below).
     extra <- if (identical(s[[1]], "GTRE")) list(estimator = "sml") else list()
     fit <- fit_tfe_quietly(do.call(psfm, c(
-      list(s[[2]], model_name = s[[1]], data = d, individual = "name"), extra
+      list(s[[2]],
+        model_name = s[[1]], data = d, individual = "name", time = "year"
+      ), extra
     )))
     expect_s3_class(fit, "sfareg")
     expect_identical(fit$model_name, s[[1]])
@@ -62,7 +64,7 @@ test_that("PL80 and BC92 recover their true parameters", {
 
   b <- psfm(y_bc92 ~ x1 + x2,
     model_name = "BC92", data = d,
-    individual = "name"
+    individual = "name", time = "year"
   )
   expect_equal(unname(b$coefficients["x1"]), 0.5, tolerance = 0.05)
   ## The decay parameter is reported as "time" (frontier's naming); the
@@ -81,7 +83,7 @@ test_that("PL80 is the eta = 0 special case of BC92", {
   )
   b <- psfm(y_ssfe ~ x1 + x2,
     model_name = "BC92", data = d,
-    individual = "name"
+    individual = "name", time = "year"
   )
   expect_lt(abs(unname(b$coefficients["time"])), 0.05)
   expect_equal(unname(b$coefficients["x1"]), unname(p$coefficients["x1"]),
@@ -99,7 +101,10 @@ test_that("K1990 and K1990modified nest PL80's constant path", {
     individual = "name"
   )
   for (mn in c("K1990", "K1990modified")) {
-    k <- psfm(y_ssfe ~ x1 + x2, model_name = mn, data = d, individual = "name")
+    k <- psfm(y_ssfe ~ x1 + x2,
+      model_name = mn, data = d,
+      individual = "name", time = "year"
+    )
     expect_true(all(is.finite(k$coefficients)), info = mn)
     expect_gte(as.numeric(logLik(k)), as.numeric(logLik(p)) - 1e-4)
   }
