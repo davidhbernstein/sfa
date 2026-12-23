@@ -124,7 +124,7 @@ test_that("sfm(model_name = 'NGB2') returns a well-formed fit", {
     abs(rnorm(n, 0, 1)), x1 = x1, x2 = x2)
   f <- suppressWarnings(sfm(y ~ x1 + x2,
     data = d, model_name = "NGB2",
-    maxit.bobyqa = 400, maxit.optim = 200
+    maxit.bobyqa = 400, maxit.optim = 200, optHessian = FALSE
   ))
 
   expect_s3_class(f, "sfareg")
@@ -156,24 +156,22 @@ test_that("a large fitted nu is reported as the generalized-gamma limit", {
     y = 0.5 + 0.8 * x1 + rnorm(n, 0, 0.4) - abs(rnorm(n, 0, 1)),
     x1 = x1
   )
-  w <- tryCatch(
-    {
-      f <- sfm(y ~ x1,
-        data = d, model_name = "NGB2",
-        maxit.bobyqa = 300, maxit.optim = 150
-      )
-      NA_character_
-    },
-    warning = function(x) conditionMessage(x)
+  w <- character(0)
+  f <- withCallingHandlers(
+    sfm(y ~ x1,
+      data = d, model_name = "NGB2",
+      maxit.bobyqa = 300, maxit.optim = 150, optHessian = FALSE
+    ),
+    warning = function(x) {
+      w <<- c(w, conditionMessage(x))
+      invokeRestart("muffleWarning")
+    }
   )
   ## Either it warned about nu, or nu came back small enough not to warrant it.
-  if (!is.na(w) && grepl("nu converged", w)) {
-    expect_match(w, "generalized-gamma limit")
+  w <- grep("nu converged", w, value = TRUE)
+  if (length(w)) {
+    expect_match(w[1], "generalized-gamma limit")
   } else {
-    f <- suppressWarnings(sfm(y ~ x1,
-      data = d, model_name = "NGB2",
-      maxit.bobyqa = 300, maxit.optim = 150
-    ))
     expect_lte(unname(f$out["nu", "par"]), 200)
   }
 })
