@@ -309,3 +309,30 @@ test_that("psfm(y ~ .) does not take the panel index columns as regressors", {
     "x1 + x2 | x1 | x2"
   ))
 })
+
+test_that("the time-path models warn when the period comes from row order", {
+  fit <- function(data, m, ...) {
+    psfm(y_bc92 ~ x1 + x2,
+      model_name = m, data = data, optHessian = FALSE,
+      maxit.bobyqa = 20, maxit.optim = 1, ...
+    )
+  }
+  ## Other warnings (a stopped optimizer) are not this test's business.
+  order_warning <- function(expr) {
+    w <- character(0)
+    withCallingHandlers(expr, warning = function(cnd) {
+      w <<- c(w, conditionMessage(cnd))
+      invokeRestart("muffleWarning")
+    })
+    sum(grepl("no `time` given", w, fixed = TRUE))
+  }
+  for (m in c("BC92", "K1990", "K1990modified")) {
+    expect_identical(order_warning(fit(df_idx, m, individual = "name")), 1L)
+  }
+  ## A period, a pdata.frame's index, or a model with no time path: silent.
+  expect_identical(
+    order_warning(fit(df_idx, "BC92", individual = "name", time = "year")), 0L
+  )
+  expect_identical(order_warning(fit(pd_idx, "BC92")), 0L)
+  expect_identical(order_warning(fit(df_idx, "PL80", individual = "name")), 0L)
+})

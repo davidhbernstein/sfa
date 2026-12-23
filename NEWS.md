@@ -790,6 +790,10 @@ wrong result came without an error or a warning.
 
 ### Messages and reporting
 
+* **`psfm()` warns when `"BC92"`, `"K1990"` or `"K1990modified"` gets no
+  `time`** and `data` is not a `pdata.frame`. The period is then read from row
+  order, and rows out of chronological order gave a wrong fit silently.
+
 * **Refusals say what to use instead.** A formula with a pipe segment the
   model cannot use names the model that can; `meanefficiency()` points to
   `mean(efficiency(fit))`; `inefficiency_test()` points to `skewness_test()`;
