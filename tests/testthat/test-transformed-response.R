@@ -33,9 +33,12 @@ test_that("psfm() fits log(y) ~ x as the pre-transformed y ~ x", {
   expect_same_fit(
     psfm(log(eyb) ~ x1 + x2,
       model_name = "BC92", data = d,
-      individual = "name"
+      individual = "name", time = "year"
     ),
-    psfm(l_eyb ~ x1 + x2, model_name = "BC92", data = d, individual = "name")
+    psfm(l_eyb ~ x1 + x2,
+      model_name = "BC92", data = d,
+      individual = "name", time = "year"
+    )
   )
   ## The TFE family reads the response by name inside its own starting values.
   expect_same_fit(

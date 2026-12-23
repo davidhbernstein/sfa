@@ -1,28 +1,29 @@
-## Gap A36. .gtre_te() turned one firm's failed posterior inversion into stop(),
-## so the whole GTRE_Z fit was lost -- it happened on the GitHub Actions Linux
-## and Windows runners for a small boundary panel. That firm now gets NA
+## Gap A36. One firm whose efficiency posterior could not be computed turned
+## into stop(), so the whole GTRE_Z fit was lost. That firm gets NA
 ## efficiencies and a warning, and the estimates are returned.
+
+test_that("a firm with a non-finite posterior is NA only when allowed", {
+  e <- list(c(-0.2, 0.1), c(NA, -0.3), c(-0.5, -0.4))
+  te <- .gtre_csn_te(e, rep(2L, 3L), 0.6, 0.3, 0.2, 0.4, na_on_failure = TRUE)
+  expect_identical(te$failed, 2L)
+  expect_identical(is.na(te$H), c(FALSE, TRUE, FALSE))
+  expect_identical(is.na(te$U), rep(c(FALSE, TRUE, FALSE), each = 2L))
+  expect_error(.gtre_csn_te(e, rep(2L, 3L), 0.6, 0.3, 0.2, 0.4), "firm 2")
+})
 
 test_that(paste0(
   "GTRE_Z returns its fit with NA efficiencies for a firm ",
-  "whose posterior cannot be inverted"
+  "whose posterior cannot be computed"
 ), {
   skip_on_cran()
   ns <- asNamespace("sfa")
-  orig <- get(".safe_linear_combo", envir = ns)
-  on.exit(assignInNamespace(".safe_linear_combo", orig, ns = "sfa"), add = TRUE)
-  calls <- 0L
-  failing <- function(...) {
-    calls <<- calls + 1L
-    if (calls == 9L) {
-      stop("Unable to invert posterior system even after ",
-        "ridging.",
-        call. = FALSE
-      )
-    }
-    orig(...)
+  orig <- get(".gtre_csn_te", envir = ns)
+  on.exit(assignInNamespace(".gtre_csn_te", orig, ns = "sfa"), add = TRUE)
+  failing <- function(e_i, ...) {
+    e_i[[9]][1] <- NA
+    orig(e_i, ...)
   }
-  assignInNamespace(".safe_linear_combo", failing, ns = "sfa")
+  assignInNamespace(".gtre_csn_te", failing, ns = "sfa")
 
   d <- as.data.frame(data_gen_p(
     t = 5, N = 60, rand = 11, sig_u = 1, sig_v = 0.3,

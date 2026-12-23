@@ -12,7 +12,7 @@ bread.sfareg <- function(x, ...) {
   }
   H <- if (!is.null(x$opt)) x$opt$hessian else NULL
   if (!is.null(H)) {
-    Hi <- .sfa_solve_equilibrated(H)
+    Hi <- .sfa_free_inverse(x, H)
     if (!is.null(Hi)) {
       nm_e <- .sfa_est_names(x)
       dimnames(Hi) <- list(nm_e, nm_e)
@@ -30,6 +30,33 @@ bread.sfareg <- function(x, ...) {
     )
   }
   stats::vcov(x) * n
+}
+
+## Parameters at a bound, where the Hessian differences across it. Empty when
+## the estimated and reported parameters do not line up one to one.
+.sfa_fixed <- function(x, p) {
+  nm <- names(x$coefficients)
+  if (is.null(x$par_index) && length(nm) == p) {
+    which(nm %in% x$se_at_bound)
+  } else {
+    integer(0)
+  }
+}
+
+## Inverse Hessian conditional on the parameters at a bound, whose rows and
+## columns are `fill`: 0 keeps bread %*% meat finite.
+.sfa_free_inverse <- function(x, H, fill = 0) {
+  fixed <- .sfa_fixed(x, NROW(H))
+  if (!length(fixed) || length(fixed) == NROW(H)) {
+    return(.sfa_solve_equilibrated(H))
+  }
+  free <- .sfa_solve_equilibrated(H[-fixed, -fixed, drop = FALSE])
+  if (is.null(free)) {
+    return(NULL)
+  }
+  full <- matrix(fill, nrow(H), ncol(H))
+  full[-fixed, -fixed] <- free
+  full
 }
 
 ## Invert a Hessian after equilibrating it to unit diagonal.
