@@ -6,10 +6,13 @@ test_that("the t marginal's CDF pair is complementary and matches pt()", {
     pq <- .cop_v_pq(v, 0.4, nu, "t")
     expect_equal(pq$p, pt(v / 0.4, nu), tolerance = 1e-14)
     expect_equal(pq$q, pt(v / 0.4, nu, lower.tail = FALSE), tolerance = 1e-14)
-    expect_equal(.cop_v_ld(v, 0.4, nu, "t"), dt(v / 0.4, nu, log = TRUE) - log(0.4))
+    expect_equal(
+      .cop_v_ld(v, 0.4, nu, "t"), dt(v / 0.4, nu, log = TRUE) - log(0.4)
+    )
     ## the breakpoint quantiles invert the log-odds
     b <- c(-10, -1, 0, 1, 10)
-    expect_equal(.cop_v_lo(.cop_v_at_lev(0.4, nu, "t", b), 0.4, nu, "t"), b, tolerance = 1e-8)
+    q <- .cop_v_at_lev(0.4, nu, "t", b)
+    expect_equal(.cop_v_lo(q, 0.4, nu, "t"), b, tolerance = 1e-8)
   }
 })
 
