@@ -292,6 +292,15 @@ wrong result came without an error or a warning.
   standard errors and sets `$sigma_v_at_bound` (`$ntn_sigma_v_at_bound` for
   `"NTN"`).
 
+* **`"NG"` often stopped at a lower local maximum** (#246). Its start grid
+  missed two kinds of maximum: a small shape with most of the variance in the
+  noise, and a shape above 8. Twelve more starts are now polished. Each fit
+  is checked against the best two of them after the usual stationarity polish,
+  and the fit is replaced only if one of them ends higher, so no fit gets worse.
+  On 180 simulated samples where the old fit fell more than 0.1 short, 113
+  fits improve (by up to 5.7) and 9 remain short. The median fit time about
+  doubles.
+
 * **`"NTN"` lost precision near the lower bound of `lambda`** and could end
   below the `"NHN"` fit it nests. Its likelihood is now exact and each fit is
   checked against `mu = 0` (#55).

@@ -1342,6 +1342,8 @@ sfm <- function(formula,
       .with_units(function(p) like_fn(append(p, v, after = 2L)), u3[-3])
     }
     .ne_ref <- NULL
+    ## NG: polished extra starts (#246), tried after the fit is finished.
+    .ng_extra_refs <- list()
     ## NTN nests NHN at mu = 0, which is INTERIOR here.
     .nhn_ref <- NULL
     if (model_name == "NTN" && isFALSE(is.numeric(start_val))) {
@@ -1498,6 +1500,42 @@ sfm <- function(formula,
           )
           start_v <- .best$par
         }
+      }
+    }
+
+    ## NG (#246): starts in basins the main grid misses, polished here but
+    ## kept out of the main path. The best two are tried once the fit is
+    ## finished (after the stationarity polish) and adopted only if they end
+    ## strictly better, so no fit gets worse.
+    if (model_name == "NG" && isFALSE(is.numeric(start_val)) &&
+      optHessian == TRUE) {
+      .xc <- .ng_start_candidates(inefdec_n * epsilon_hat,
+        inefdec_n * beta_0_st, inefdec_n * beta_hat,
+        extra = TRUE
+      )
+      .nf <- length(beta_hat) + !is.na(beta_0_st)
+      .xc <- lapply(.xc, function(z) {
+        i <- length(z) - .nf + seq_len(.nf)
+        z[i] <- inefdec_n * z[i]
+        if (length(i_sh)) z <- c(z, rep(0, length(i_sh)))
+        pmax(z, lower_bob + 1e-10)
+      })
+      .xf <- lapply(.xc, function(z) {
+        tryCatch(
+          suppressWarnings(.optim_u(z, like_fn,
+            method = "L-BFGS-B", lower = lower_bob,
+            control = list(maxit = 200)
+          )),
+          error = function(e) NULL
+        )
+      })
+      .xf <- Filter(function(o) !is.null(o) && is.finite(o$value), .xf)
+      if (length(.xf)) {
+        .xv <- vapply(.xf, function(o) o$value, numeric(1))
+        .ng_extra_refs <- lapply(
+          .xf[order(.xv)][seq_len(min(2L, length(.xf)))],
+          function(o) o$par
+        )
       }
     }
 
@@ -1666,6 +1704,34 @@ sfm <- function(formula,
       .sp <- .stationarity_polish(like_fn, opt, lower_bob)
       opt <- .sp$opt
       stationarity <- .sp$info
+    }
+
+    ## NG (#246): the extra starts, each finished the same way (optim, then
+    ## the stationarity polish), replace the fit only if they end better.
+    if (length(.ng_extra_refs) && robust == "mle" && !.corner_adopted &&
+      is.finite(opt$value)) {
+      for (.ref in .ng_extra_refs) {
+        .ref_val <- tryCatch(like_fn(.ref), error = function(e) NA_real_)
+        if (!is.finite(.ref_val) || .ref_val >= opt$value - 1e-6) next
+        .lr <- .lower_start(.ref, model_name, differ = 0.5)
+        .or <- .opt_optim(
+          fn = like_fn, start_v = .ref, lower_optim = .lr$lower1,
+          upper_optim = .lr$upper1_open, maxit.optim = maxit.optim,
+          opt.TF = optHessian,
+          method = Method, optHessian = TRUE, verbose = verbose
+        )
+        .xo <- .or$opt
+        .xs <- NULL
+        if (!is.null(.xo$hessian) && all(is.finite(.xo$hessian))) {
+          .xs <- .stationarity_polish(like_fn, .xo, lower_bob)
+          .xo <- .xs$opt
+        }
+        if (is.finite(.xo$value) && .xo$value < opt$value - 1e-6) {
+          opt <- .xo
+          start_v <- .or$start_v
+          if (!is.null(.xs)) stationarity <- .xs$info
+        }
+      }
     }
 
     ## sigma_v collapsed: walk sigma_v down and keep the better point. With

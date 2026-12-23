@@ -2219,7 +2219,8 @@
 
 ## Helper: starting values for the normal-gamma model
 .ng_start_candidates <- function(epsilon_hat, beta_0_st, beta_hat,
-                                 mu_grid = c(0.5, 1, 2, 4, 8)) {
+                                 mu_grid = c(0.5, 1, 2, 4, 8),
+                                 extra = FALSE) {
   e <- as.numeric(epsilon_hat)
   e <- e - mean(e)
   n <- length(e)
@@ -2253,6 +2254,25 @@
   }
 
   cands <- list()
+
+  ## Issue #246: extra starts in two basins the grid below misses. (a) A small
+  ## shape with most of the variance in the noise: along the ridge, a small
+  ## shape sends sigma_v to its floor instead. (b) A shape above the grid.
+  ## sfm() polishes them apart from the main ranking and keeps one only if it
+  ## ends better than the finished fit, so they can only improve it.
+  if (extra) {
+    for (m in c(0.05, 0.1, 0.25)) {
+      for (w in c(0.1, 0.2, 0.4)) {
+        cands <- c(cands, list(mk(sqrt((1 - w) * k2), sqrt(w * k2 / m), m)))
+      }
+    }
+    for (m in c(16, 32, 64)) {
+      su <- eu / m
+      sv <- sqrt(max(k2 - m * su^2, (0.05 * sd_e)^2))
+      cands <- c(cands, list(mk(sv, su, m)))
+    }
+    return(Filter(function(z) !is.null(z) && all(is.finite(z)), cands))
+  }
 
   ## The gamma-cumulant solution, when the moments admit one.
   if (is.finite(k3) && k3 < 0 && is.finite(k4) && k4 > 0) {
