@@ -152,43 +152,57 @@
   )
 }
 
-## Which families have been shown to recover their own dependence parameter.
-.COP_COLLAPSE <- c(gumbel = 36, joe = 40, clayton270 = 56, gumbel90 = 60)
+## Families that keep the single start at independence and do not warn.
 .COP_VERIFIED <- c("gaussian", "fgm", "frank", "clayton")
 
+## The rest, refitted to 25 samples of their own data at n = 400, theta = 2:
+## the 10% and 90% quantiles of the estimates, and the percentage of fits on
+## the independence bound.
+.COP_RECOVERY <- rbind(
+  clayton90 = c(1.2, 9.9, 0),
+  clayton180 = c(0.5, 2.1, 0),
+  clayton270 = c(0.3, 5.7, 8),
+  gumbel = c(1.0, 3.2, 28),
+  gumbel90 = c(1.0, 17.0, 32),
+  gumbel180 = c(1.6, 4.2, 0),
+  gumbel270 = c(1.3, 3.2, 0),
+  joe = c(1.5, 4.2, 4),
+  joe90 = c(1.0, 3.5, 8),
+  joe180 = c(1.6, 2.6, 0),
+  joe270 = c(1.7, 14.4, 0)
+)
+
 .cop_warn_family <- function(family) {
-  ## "independent" has no parameter to recover, so there is nothing to warn
-  ## about.
-  if (identical(family, "independent") || family %in% .COP_VERIFIED) {
+  if (!(family %in% rownames(.COP_RECOVERY))) {
     return(invisible(NULL))
   }
-  ## `[` not `[[`: a name absent from the vector must give NA, not an error.
-  rate <- unname(.COP_COLLAPSE[family])
-  if (!is.na(rate)) {
-    warning("copsfm(copula = \"", family, "\"): this family did not recover ",
-      "its ",
-      "own dependence parameter in testing: on 25 samples generated from it ",
-      "at n = 400, ", rate, "% of fits returned the independence boundary. ",
-      "The ",
-      "density is correct; the parameter is weakly identified, and the ",
-      "likelihood is close to flat in it. Prefer copula = \"frank\" or ",
-      "\"clayton\", which recovered with no boundary collapses, and treat any ",
-      "estimate from this family as exploratory. See ?copsfm.",
-      call. = FALSE
-    )
-  } else {
-    warning("copsfm(copula = \"", family, "\"): this family's density is ",
-      paste0(
-        "verified but its RECOVERY has not been measured. The families ",
-        "that were "
-      ),
-      "measured collapsed to the independence boundary on 36-60% of samples ",
-      "generated from themselves, so do not assume this one behaves better. ",
-      "Prefer copula = \"frank\" or \"clayton\". See ?copsfm.",
-      call. = FALSE
-    )
-  }
+  r <- .COP_RECOVERY[family, ]
+  warning("copsfm(copula = \"", family, "\"): the dependence parameter of ",
+    "this family is weakly identified. On 25 samples generated from it at ",
+    "n = 400 with theta = 2, the middle 80% of the estimates ran from ",
+    format(r[[1L]], nsmall = 1), " to ", format(r[[2L]], nsmall = 1), ", and ",
+    r[[3L]], "% of the fits were on the independence bound. Prefer copula = ",
+    "\"frank\" or \"clayton\", and treat an estimate from this family as ",
+    "exploratory. See ?copsfm.",
+    call. = FALSE
+  )
   invisible(NULL)
+}
+
+## Second and third starts, at weak and at strong dependence with a small
+## sigma_u, for the families whose default start, at independence, often ends
+## in a worse local optimum (#244). `s` is the residual standard deviation.
+.cop_dep_starts <- function(copula, udist, vdist, s) {
+  cpar <- switch(.cop_base(copula),
+    clayton = c(0.7, 4),
+    gumbel = c(1.3, 3.5),
+    joe = c(1.4, 4)
+  )
+  if (is.null(cpar) || copula %in% .COP_VERIFIED) {
+    return(NULL)
+  }
+  sd1 <- if (identical(udist, "exponential")) 1 else sqrt(1 - 2 / pi)
+  list(su = 0.6 * s / sd1, sv = 0.5 * s / sqrt(.cop_v_v2(vdist)), cpar = cpar)
 }
 
 ## Marginal distributions for the two error components.
@@ -868,6 +882,30 @@ copsfm <- function(formula,
     maxit.bobyqa = maxit.bobyqa, bob_tf = TRUE, rhobeg = NA, rhoend = NA,
     verbose = verbose
   )
+  ## Searches from dependence, kept only where better by more than rounding.
+  st <- if (has_cop && !is.numeric(start_val)) {
+    .cop_dep_starts(copula, udist, vdist, stats::sd(e0))
+  }
+  for (cp0 in st$cpar) {
+    z <- start_v
+    z[i_b] <- as.numeric(ols$coefficients)
+    if (attr(stats::terms(mf), "intercept") == 1L) {
+      z[1L] <- z[1L] + S * st$su * .cop_u_m1(udist)
+    }
+    z[c(i_su, i_sv, i_c)] <- c(log(st$su), log(st$sv), cp0)
+    uz <- .units(like_fn, length(z))
+    nlm2 <- tryCatch(
+      .nlminb_u(z, like_fn,
+        lower = .unit_box(lower1, z, uz), units = uz,
+        upper = .unit_box(upper1, z, uz) / if (is.null(uz)) 1 else uz,
+        control = list(iter.max = maxit.bobyqa, eval.max = maxit.bobyqa)
+      ),
+      error = function(e) NULL
+    )
+    if (isTRUE(nlm2$objective < .as_optim(opt_bobyqa$bob1)$value - 1e-6)) {
+      opt_bobyqa <- list(start_v = nlm2$par, bob1 = nlm2)
+    }
+  }
   start_v <- opt_bobyqa$start_v
   bob1 <- opt_bobyqa$bob1
 

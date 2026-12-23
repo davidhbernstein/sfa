@@ -13,12 +13,15 @@
     t = 4, N = 30, rand = 11, sig_u = 1,
     sig_v = 0.3, sig_r = 0.4, sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5
   ))
-  suppressWarnings(psfm(y_tfe ~ x1 + x2, "TFE_WMLE", d, individual = "name"))
+  suppressWarnings(psfm(y_tfe ~ x1 + x2, "TFE_WMLE", d,
+    individual = "name", optHessian = FALSE,
+    maxit.bobyqa = 200, maxit.optim = 10
+  ))
 }
 .a46_boot <- function(f, cores, ...) {
   suppressWarnings(psfm_bootstrap(f,
     numCores = cores, BOOT = 4,
-    individual = "name", ...
+    individual = "name", maxit.bobyqa = 50, maxit.optim = 5, ...
   ))
 }
 .a46_par <- function(b) unname(b$boot_par[, colnames(b$boot_par) != "hours"])

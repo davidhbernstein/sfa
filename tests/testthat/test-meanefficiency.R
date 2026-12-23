@@ -2,7 +2,7 @@
 
 me_data <- function() {
   data_gen_cs(
-    N = 400, rand = 1, sig_u = 1, sig_v = 0.3, cons = 0.5,
+    N = 150, rand = 1, sig_u = 1, sig_v = 0.3, cons = 0.5,
     beta1 = 0.5, beta2 = 0.5, a = 1, mu = 0.5
   )
 }
@@ -12,18 +12,27 @@ me_cols <- c(
   NLN = "y_pcs_ln", NW = "y_pcs_wb", NNAK = "y_pcs_nak"
 )
 
+## Two tests need every model's fit; each is computed once.
+.me_fits <- new.env()
+me_fit <- function(m) {
+  if (is.null(.me_fits[[m]])) {
+    d <- me_data()
+    .me_fits[[m]] <- suppressWarnings(
+      sfm(stats::as.formula(paste0(me_cols[[m]], "~ x1 + x2")),
+        model_name = m, data = d, optHessian = FALSE
+      )
+    )
+  }
+  .me_fits[[m]]
+}
+
 test_that("every closed form agrees with integrating the same density", {
   skip_on_cran()
-  d <- me_data()
   ## This is the reason the numeric engine is kept even where a closed form
   ## exists. An algebraic slip in a transform cannot survive being compared
   ## against the integral of the density it was derived from.
   for (m in names(me_cols)) {
-    f <- suppressWarnings(
-      sfm(stats::as.formula(paste0(me_cols[[m]], "~ x1 + x2")),
-        model_name = m, data = d
-      )
-    )
+    f <- me_fit(m)
     a <- meanefficiency(f, use_closed_form = TRUE)$mean_efficiency
     b <- meanefficiency(f, use_closed_form = FALSE)$mean_efficiency
     expect_equal(a, b, tolerance = 1e-6, info = m)
@@ -40,15 +49,10 @@ test_that(paste0(
   ## integral agree with each other and both be wrong. Drawing through the
   ## QUANTILE function and averaging exp(-u) is independent of the density, so
   ## it catches that.
-  d <- me_data()
   set.seed(99)
   U <- runif(2e5)
   for (m in names(me_cols)) {
-    f <- suppressWarnings(
-      sfm(stats::as.formula(paste0(me_cols[[m]], "~ x1 + x2")),
-        model_name = m, data = d
-      )
-    )
+    f <- me_fit(m)
     r <- meanefficiency(f)
     mc <- mean(exp(-.u_spec(f)$qf(U)))
     expect_equal(r$mean_efficiency, mc, tolerance = 0.01, info = m)
@@ -87,7 +91,7 @@ test_that("it reports what it did, and refuses what it cannot do", {
   )
 
   ## Lognormal has no closed form, and says so rather than inventing one.
-  g <- suppressWarnings(sfm(y_pcs_ln ~ x1 + x2, model_name = "NLN", data = d))
+  g <- me_fit("NLN")
   expect_identical(meanefficiency(g)$method, "numerical integration")
 
   expect_error(meanefficiency(list()), "must be an \"sfareg\" fit")
