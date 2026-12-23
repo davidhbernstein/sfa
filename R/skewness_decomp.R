@@ -2,7 +2,16 @@
 
 ## Quantile functions on the (0,1) scale, so the cross moments become an
 ## integral over the unit square against the copula density.
-.sd_qu <- function(a, su, udist) {
+.sd_qu <- function(a, su, udist, au = NULL) {
+  if (identical(udist, "gamma")) {
+    return(su * stats::qgamma(a, au))
+  }
+  if (identical(udist, "tnormal")) {
+    return(au - su * stats::qnorm(
+      log1p(-a) + stats::pnorm(au / su, log.p = TRUE),
+      log.p = TRUE
+    ))
+  }
   if (identical(
     udist,
     "exponential"
@@ -23,7 +32,18 @@
 ## Marginal central moments. The third-moment COEFFICIENTS already live in
 ## copsfm.R as .cop_u_k3() and .cop_v_v2() etc., and are reused so the two
 ## files cannot drift apart.
-.sd_u_moments <- function(su, udist) {
+.sd_u_moments <- function(su, udist, au = NULL) {
+  if (identical(udist, "gamma")) {
+    return(list(mean = au * su, var = au * su^2, m3 = 2 * au * su^3))
+  }
+  if (identical(udist, "tnormal")) {
+    t <- au / su
+    h <- exp(stats::dnorm(t, log = TRUE) - stats::pnorm(t, log.p = TRUE))
+    return(list(
+      mean = au + su * h, var = su^2 * (1 - h * (t + h)),
+      m3 = su^3 * h * (2 * h^2 + 3 * t * h + t^2 - 1)
+    ))
+  }
   list(
     mean = .cop_u_m1(udist) * su, var = .cop_u_v2(udist) * su^2,
     m3 = -.cop_u_k3(udist) * su^3
@@ -47,11 +67,12 @@
 }
 
 ## Gauss-Legendre on (0,1)^2.
-.sd_grid <- function(su, sv, av, udist, vdist, copula, cpar, nodes) {
+.sd_grid <- function(su, sv, av, udist, vdist, copula, cpar, nodes,
+                     au = NULL) {
   gl <- .gauss_legendre_01(as.integer(nodes))
   a <- gl$nodes
   w <- gl$weights
-  Ut <- .sd_qu(a, su, udist) - .sd_u_moments(su, udist)$mean
+  Ut <- .sd_qu(a, su, udist, au) - .sd_u_moments(su, udist, au)$mean
   Vt <- .sd_qv(a, sv, av, vdist)
   if (identical(copula, "independent") || !is.finite(cpar)) {
     D <- outer(w, w)
@@ -75,11 +96,12 @@
 }
 
 ## The median of eps = v - u.
-.sd_median <- function(su, sv, av, udist, vdist, copula, cpar, nodes) {
+.sd_median <- function(su, sv, av, udist, vdist, copula, cpar, nodes,
+                       au = NULL) {
   gl <- .gauss_legendre_01(as.integer(nodes))
   a <- gl$nodes
   w <- gl$weights
-  U <- .sd_qu(a, su, udist)
+  U <- .sd_qu(a, su, udist, au)
   hascop <- !identical(copula, "independent") && is.finite(cpar)
   gi <- .gauss_legendre_01(64L)
   Fe <- function(q) {
@@ -99,7 +121,7 @@
     inner <- colSums(exp(M) * gi$weights) * B
     sum(w * inner)
   }
-  hi <- 40 * (su + sv) + 1
+  hi <- 40 * (su + sv) + 1 + if (is.null(au)) 0 else max(U)
   stats::uniroot(function(q) Fe(q) - 0.5, c(-hi, hi), tol = 1e-8)$root
 }
 
@@ -112,11 +134,13 @@ skewness_decomp <- function(object, nodes = 160L) {
     )
   }
   p <- object$out[, "par"]
+  au <- NULL
   mn <- object$model_name
 
   if (identical(mn, "COP")) {
     udist <- object$udist
     vdist <- object$vdist
+    au <- object$shape_u
     su <- unname(p[["sigma_u"]])
     sv <- unname(p[[if (identical(vdist, "normal")) "sigma_v" else "delta_v"]])
     av <- if (identical(vdist, "glogistic")) unname(object$alpha_v) else 1
@@ -166,9 +190,9 @@ skewness_decomp <- function(object, nodes = 160L) {
     )
   }
 
-  um <- .sd_u_moments(su, udist)
+  um <- .sd_u_moments(su, udist, au)
   vm <- .sd_v_moments(sv, av, vdist)
-  gg <- .sd_grid(su, sv, av, udist, vdist, cop, cpar, nodes)
+  gg <- .sd_grid(su, sv, av, udist, vdist, cop, cpar, nodes, au)
   cr <- .sd_cross(gg)
 
   ## Under independence the two cross terms are exactly zero.
@@ -183,7 +207,7 @@ skewness_decomp <- function(object, nodes = 160L) {
   ## Zenga's median-based skewness, their Eq. (13).
   e_mean <- vm$mean - um$mean
   e_var <- vm$var + um$var - if (indep) 0 else 2 * cr[["vu"]]
-  e_med <- .sd_median(su, sv, av, udist, vdist, cop, cpar, nodes)
+  e_med <- .sd_median(su, sv, av, udist, vdist, cop, cpar, nodes, au)
   med3 <- tot + (e_mean - e_med)^3 + 3 * (e_mean - e_med) * e_var
   if (cost) {
     comp <- -comp

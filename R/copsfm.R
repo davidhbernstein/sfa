@@ -208,22 +208,39 @@
   delta * (-log(p^(-1 / alpha) - 1) - (digamma(alpha) - digamma(1)))
 }
 
+## Bounds on mu for "tnormal", in residual units, and on the "gamma" shape.
+.TN_MU <- 10
+.GAMMA_K <- c(0.1, 50)
+
 ## alpha is bounded away from 0 rather than merely from below.
 .GL_ALPHA <- c(0.05, 20)
 
 ## (log density, CDF) of each marginal. Both take the SCALE parameter; the
-## shape argument is ignored except by the generalized logistic.
-.cop_u_ld <- function(u, su, udist) {
+## shape argument is ignored except by the generalized logistic, and `au` (mu
+## for "tnormal", the shape for "gamma") except by the two shaped marginals.
+.cop_u_ld <- function(u, su, udist, au = NULL) {
   if (identical(udist, "exponential")) {
     stats::dexp(u, rate = 1 / su, log = TRUE)
+  } else if (identical(udist, "tnormal")) {
+    stats::dnorm(u, au, su, log = TRUE) - stats::pnorm(au / su, log.p = TRUE)
+  } else if (identical(udist, "gamma")) {
+    stats::dgamma(u, shape = au, scale = su, log = TRUE)
   } else {
     log(2) + stats::dnorm(u, 0, su, log = TRUE)
   }
 }
 
 ## (F_U, 1 - F_U), each computed without cancellation.
-.cop_u_pq <- function(u, su, udist) {
+.cop_u_pq <- function(u, su, udist, au = NULL) {
   x <- u / su
+  if (identical(udist, "tnormal")) {
+    return(.cop_tn_pq(x, au / su))
+  }
+  if (identical(udist, "gamma")) {
+    return(list(
+      p = stats::pgamma(x, au), q = stats::pgamma(x, au, lower.tail = FALSE)
+    ))
+  }
   if (identical(udist, "exponential")) {
     return(list(p = -expm1(-x), q = exp(-x)))
   }
@@ -238,8 +255,30 @@
   }
   list(p = p, q = q)
 }
-.cop_u_p <- function(u, su, udist) .cop_u_pq(u, su, udist)$p
-.cop_u_q <- function(u, su, udist) .cop_u_pq(u, su, udist)$q
+.cop_u_p <- function(u, su, udist, au = NULL) .cop_u_pq(u, su, udist, au)$p
+.cop_u_q <- function(u, su, udist, au = NULL) .cop_u_pq(u, su, udist, au)$q
+
+## The same for N(t, 1) truncated to x > 0.
+.cop_tn_pq <- function(x, t) {
+  lt <- stats::pnorm(t, log.p = TRUE)
+  z <- x - t
+  q <- exp(stats::pnorm(-z, log.p = TRUE) - lt)
+  p <- 1 - q
+  lo <- which(z < 0)
+  if (length(lo)) {
+    lz <- stats::pnorm(z[lo], log.p = TRUE)
+    p[lo] <- -exp(lz - lt) * expm1(stats::pnorm(-t, log.p = TRUE) - lz)
+  }
+  ## Near zero both forms cancel; integrate the density there.
+  sm <- which(x * max(1, abs(t)) < 0.25)
+  if (length(sm)) {
+    gl <- .gauss_legendre_01(8L)
+    s <- outer(x[sm], gl$nodes)
+    p[sm] <- x[sm] * exp(stats::dnorm(t, log = TRUE) - lt) *
+      as.numeric(exp(t * s - s^2 / 2) %*% gl$weights)
+  }
+  list(p = pmin(pmax(p, 0), 1), q = pmin(q, 1))
+}
 
 .cop_v_ld <- function(v, sv, av, vdist) {
   switch(vdist,
@@ -334,10 +373,10 @@
 ## Log integrand of f_eps at nodes U, one eps per node. NULL when the copula
 ## density is not computable at the parameter.
 .cop_node_ld <- function(U, eps, S, su, sv, av, udist, vdist, copula, cpar,
-                         parts = FALSE) {
+                         parts = FALSE, au = NULL) {
   vv <- S * (eps + U)
   lv <- .cop_v_ld(vv, sv, av, vdist)
-  lu <- .cop_u_ld(U, su, udist)
+  lu <- .cop_u_ld(U, su, udist, au)
   if (identical(copula, "independent") || is.null(cpar) || is.na(cpar)) {
     return(if (parts) list(lv = lv, lu = lu, lc = 0 * lu) else lv + lu)
   }
@@ -347,7 +386,7 @@
     w
   }
   a <- .cop_v_pq(vv, sv, av, vdist)
-  b <- .cop_u_pq(U, su, udist)
+  b <- .cop_u_pq(U, su, udist, au)
   lc <- .cop_logc_rot(cl(a$p), cl(b$p), cpar, copula, cl(a$q), cl(b$q))
   if (any(!is.finite(lc))) {
     return(NULL)
@@ -356,8 +395,17 @@
 }
 
 ## Log-odds of the marginals, used only to place breakpoints.
-.cop_u_lo <- function(u, su, udist) {
+.cop_u_lo <- function(u, su, udist, au = NULL) {
   x <- u / su
+  if (identical(udist, "tnormal")) {
+    lq <- stats::pnorm(au / su - x, log.p = TRUE) -
+      stats::pnorm(au / su, log.p = TRUE)
+    return(log(.cop_u_p(u, su, udist, au)) - lq)
+  }
+  if (identical(udist, "gamma")) {
+    return(stats::pgamma(x, au, log.p = TRUE) -
+      stats::pgamma(x, au, lower.tail = FALSE, log.p = TRUE))
+  }
   lq <- if (identical(udist, "exponential")) {
     -x
   } else {
@@ -394,8 +442,27 @@
 .COP_REL <- c(1, 2.5, 4.5, 7, 10, 14, 19, 24, 34)
 
 ## u (resp. v) at which the log-odds of F_U (resp. F_V) equal each level.
-.cop_u_at_lev <- function(su, udist) {
+.cop_u_at_lev <- function(su, udist, au = NULL) {
   a <- .COP_LEV
+  if (identical(udist, "gamma")) {
+    return(su * ifelse(a < 0,
+      stats::qgamma(stats::plogis(a, log.p = TRUE), au, log.p = TRUE),
+      stats::qgamma(stats::plogis(-a, log.p = TRUE), au,
+        lower.tail = FALSE, log.p = TRUE
+      )
+    ))
+  }
+  if (identical(udist, "tnormal")) {
+    t <- au / su
+    lt <- stats::pnorm(t, log.p = TRUE)
+    x <- t - stats::qnorm(stats::plogis(-a, log.p = TRUE) + lt, log.p = TRUE)
+    ## Close to zero: the inverse of the CDF without the -x^2 / 2 term.
+    g <- stats::plogis(a) * exp(lt - stats::dnorm(t, log = TRUE))
+    x0 <- if (abs(t) < 1e-8) g else log1p(pmax(t * g, -1 + 1e-16)) / t
+    sm <- is.finite(x0) & x0 < 0.1
+    x[sm] <- x0[sm]
+    return(su * pmax(x, .Machine$double.xmin))
+  }
   if (identical(udist, "exponential")) {
     return(su * ifelse(a > 30, a, log1p(exp(a))))
   }
@@ -463,7 +530,8 @@
 
 ## Nodes and log weights for the integral over u, per observation.
 .cop_quad <- function(eps, S, su, sv, av, udist, vdist, copula, cpar,
-                      tol = 1e-10, u_a = .cop_u_at_lev(su, udist), m = 8L) {
+                      tol = 1e-10, u_a = .cop_u_at_lev(su, udist, au), m = 8L,
+                      au = NULL) {
   n <- length(eps)
   L <- .COP_LEV
   nl <- length(L)
@@ -488,7 +556,7 @@
   Aval <- cbind(matrix(L, n, nl, byrow = TRUE), matrix(NA_real_, n, ncol(UB)))
   Bval <- cbind(matrix(NA_real_, n, nl), matrix(L, n, nl, byrow = TRUE), RL)
   pos <- is.finite(UB) & UB > 0
-  Aval[, nl + seq_len(ncol(UB))][pos] <- .cop_u_lo(UB[pos], su, udist)
+  Aval[, nl + seq_len(ncol(UB))][pos] <- .cop_u_lo(UB[pos], su, udist, au)
   Bval[, seq_len(nl)] <- .cop_v_lo(S * (eps + BR[, seq_len(nl)]), sv, av, vdist)
   BR[!(BR > 0)] <- Inf
   K <- ncol(BR)
@@ -508,7 +576,7 @@
   sc <- matrix(-Inf, n, K)
   ld <- .cop_node_ld(BR[fin], matrix(eps, n, K)[fin], S, su, sv, av, udist,
     vdist, copula, cpar,
-    parts = TRUE
+    parts = TRUE, au = au
   )
   if (is.null(ld)) {
     return(NULL)
@@ -559,7 +627,12 @@
   b_l <- BR[cbind(seq_len(n), nfin)]
   s_l <- sc[cbind(seq_len(n), nfin)]
   h_l <- pmin(
-    if (identical(udist, "exponential")) rep_len(su, n) else su^2 / b_l,
+    switch(udist,
+      exponential = ,
+      gamma = rep_len(su, n),
+      tnormal = su^2 / pmax(b_l - au, su),
+      su^2 / b_l
+    ),
     sv
   )
   M <- pmax(apply(score, 1L, max), sc[, 1L], s_l + log(h_l / b_l))
@@ -618,13 +691,17 @@
 ## log f_eps by .cop_quad(); with `parts = TRUE`, also the nodes and their
 ## normalized weights, for the efficiency predictors.
 .cop_log_dens <- function(eps, S, su, sv, av, udist, vdist, copula, cpar,
-                          tol = 1e-10, u_a = .cop_u_at_lev(su, udist),
-                          parts = FALSE) {
-  q <- .cop_quad(eps, S, su, sv, av, udist, vdist, copula, cpar, tol, u_a)
+                          tol = 1e-10, u_a = .cop_u_at_lev(su, udist, au),
+                          parts = FALSE, au = NULL) {
+  q <- .cop_quad(eps, S, su, sv, av, udist, vdist, copula, cpar, tol, u_a,
+    au = au
+  )
   if (is.null(q)) {
     return(NULL)
   }
-  ld <- .cop_node_ld(q$U, eps[q$row], S, su, sv, av, udist, vdist, copula, cpar)
+  ld <- .cop_node_ld(q$U, eps[q$row], S, su, sv, av, udist, vdist, copula, cpar,
+    au = au
+  )
   if (is.null(ld)) {
     return(NULL)
   }
@@ -648,7 +725,7 @@ copsfm <- function(formula,
                      "independent"
                    ),
                    inefdec = TRUE,
-                   udist = c("hnormal", "exponential"),
+                   udist = c("hnormal", "exponential", "tnormal", "gamma"),
                    vdist = c("normal", "logistic", "glogistic", "laplace"),
                    n_nodes = 128,
                    maxit.bobyqa = 10000,
@@ -669,6 +746,7 @@ copsfm <- function(formula,
   vdist <- match.arg(vdist)
   .cop_warn_family(copula)
   has_cop <- !identical(copula, "independent")
+  has_au <- udist %in% c("tnormal", "gamma")
   start_time <- Sys.time()
 
   if (missing(formula) || !inherits(
@@ -701,7 +779,7 @@ copsfm <- function(formula,
   X <- stats::model.matrix(stats::terms(mf), mf)
   n <- length(y)
   k <- ncol(X)
-  np <- k + 2L + (vdist == "glogistic") + has_cop
+  np <- k + 2L + has_au + (vdist == "glogistic") + has_cop
   if (n <= np) {
     stop("copsfm(): ", n, " observations cannot identify ", np,
       " parameters.",
@@ -715,12 +793,12 @@ copsfm <- function(formula,
   ## observation (.cop_quad(), A74). n_nodes sets the target error in log f:
   ## 1e-10 at the default 128, tenfold looser or tighter per 32 nodes.
   q_tol <- min(max(1e-10 * 10^((128 - n_nodes) / 32), 1e-14), 1e-6)
-  c_a <- .cop_u_at_lev(1, udist)
-  .log_dens <- function(eps, su, sv, av, cpar, parts = FALSE) {
+  c_a <- if (!has_au) .cop_u_at_lev(1, udist)
+  .log_dens <- function(eps, su, sv, av, cpar, au = NULL, parts = FALSE) {
     out <- .cop_log_dens(eps, S, su, sv, av, udist, vdist,
       if (has_cop) copula else "independent", cpar, q_tol,
-      u_a = su * c_a,
-      parts = parts
+      u_a = if (has_au) .cop_u_at_lev(su, udist, au) else su * c_a,
+      parts = parts, au = au
     )
     if (is.null(out)) {
       return(if (parts) NULL else rep(NA_real_, length(eps)))
@@ -747,11 +825,13 @@ copsfm <- function(formula,
     b0[1L] <- b0[1L] + S * su0 * .cop_u_m1(udist)
   }
 
-  ## Layout: beta, log sigma_u, log delta_v, then log alpha_v where the noise
-  ## carries a shape, then the copula parameter where there is a copula.
+  ## Layout: beta, log sigma_u, log delta_v, then mu or the log shape of u,
+  ## then log alpha_v where the noise carries a shape, then the copula
+  ## parameter where there is a copula.
   i_b <- seq_len(k)
   i_su <- k + 1L
   i_sv <- k + 2L
+  i_au <- NA_integer_
   i_av <- NA_integer_
   i_c <- NA_integer_
   start_v <- c(b0, log(su0), log(sv0))
@@ -762,6 +842,15 @@ copsfm <- function(formula,
   span <- pmax(10 * abs(b0), 10)
   lower1 <- c(b0 - span, rep(log(1e-6 * uy), 2))
   upper1 <- c(b0 + span, rep(log(1e4 * uy), 2))
+  if (has_au) {
+    ## Starts at the marginal it nests: half-normal, exponential.
+    i_au <- length(start_v) + 1L
+    start_v <- c(start_v, 0)
+    tn <- identical(udist, "tnormal")
+    par_names <- c(par_names, if (tn) "mu" else "shape_u")
+    lower1 <- c(lower1, if (tn) -.TN_MU * uy else log(.GAMMA_K[1L]))
+    upper1 <- c(upper1, if (tn) .TN_MU * uy else log(.GAMMA_K[2L]))
+  }
   if (identical(vdist, "glogistic")) {
     i_av <- length(start_v) + 1L
     start_v <- c(start_v, 0) # alpha_v = 1, the symmetric case
@@ -787,7 +876,10 @@ copsfm <- function(formula,
         call. = FALSE
       )
     }
-    .is_sc <- c(i_su, i_sv, if (!is.na(i_av)) i_av)
+    .is_sc <- c(
+      i_su, i_sv, if (identical(udist, "gamma")) i_au,
+      if (!is.na(i_av)) i_av
+    )
     if (any(start_val[.is_sc] <= 0)) {
       stop("copsfm(): the starting values for ",
         paste(par_names[.is_sc], collapse = ", "), " must be positive.",
@@ -807,6 +899,15 @@ copsfm <- function(formula,
   ## A large FINITE penalty, not .Machine$double.xmax.
   .PEN <- 1e12
 
+  ## mu or the shape of u, clamped to its box; NULL without one.
+  .au_of <- function(th) {
+    if (!has_au) {
+      return(NULL)
+    }
+    a <- min(max(th[i_au], lower1[i_au]), upper1[i_au])
+    if (identical(udist, "gamma")) exp(a) else a
+  }
+
   ## `per_obs = TRUE` returns per-observation log-likelihoods (estfun, BHHH).
   like_fn <- function(th, per_obs = FALSE) {
     ## A refused draw must keep its length under per_obs; the scalar barrier
@@ -823,10 +924,11 @@ copsfm <- function(formula,
     } else {
       exp(min(max(th[i_av], log(.GL_ALPHA[1L])), log(.GL_ALPHA[2L])))
     }
+    au <- .au_of(th)
     ## CLAMPED, not rejected -- the same reasoning as alpha_v above.
     cpar <- if (has_cop) min(max(th[i_c], cs$lo), cs$hi) else NULL
     eps <- S * as.numeric(y - X %*% th[i_b])
-    ll <- .log_dens(eps, su, sv, av, cpar)
+    ll <- .log_dens(eps, su, sv, av, cpar, au)
     if (any(!is.finite(ll))) {
       return(.bail())
     }
@@ -839,7 +941,10 @@ copsfm <- function(formula,
 
   like_fn <- .with_units(
     like_fn,
-    c(.unit_beta(X, uy), rep(1, length(start_v) - k))
+    c(
+      .unit_beta(X, uy), 1, 1, if (has_au) if (udist == "gamma") 1 else uy,
+      rep(1, length(start_v) - k - 2L - has_au)
+    )
   )
   opt_bobyqa <- .opt_bobyqa(
     fn = like_fn, start_v = start_v,
@@ -896,6 +1001,12 @@ copsfm <- function(formula,
   cpar <- if (has_cop) th[i_c] else NA_real_
   par <- c(th[i_b], su, sv)
   se <- c(st_err[i_b], su * st_err[i_su], sv * st_err[i_sv])
+  au <- .au_of(th)
+  au_sc <- if (identical(udist, "gamma")) au else 1
+  if (has_au) {
+    par <- c(par, au)
+    se <- c(se, au_sc * st_err[i_au])
+  }
   ## alpha_v is estimated as log alpha_v and reported on its own scale, so its
   ## standard error carries the same delta-method factor the two scales do.
   if (!is.na(i_av)) {
@@ -925,11 +1036,31 @@ copsfm <- function(formula,
     NULL
   }
   if (!is.null(.sm)) warning(.sm$message, call. = FALSE)
+  .au_at <- if (has_au) {
+    .near <- 1e-3 * (upper1[i_au] - lower1[i_au])
+    c(lower = th[i_au] < lower1[i_au] + .near, upper = th[i_au] >
+      upper1[i_au] - .near)
+  }
+  if (any(.au_at)) {
+    warning("copsfm(udist = \"", udist, "\"): ", par_names[i_au],
+      " reached its ", names(which(.au_at))[1L], " bound, so these data do ",
+      "not determine it",
+      if (tn && .au_at[["lower"]]) {
+        ". There u is close to exponential; try udist = \"exponential\""
+      } else if (.au_at[["upper"]]) {
+        ". There u is close to normal, and cannot be told from the noise"
+      },
+      ". Read `u` through its mean, not through this parameter.",
+      call. = FALSE
+    )
+  }
 
   ## The efficiency predictors, by the same quadrature -- and from the same
   ## closure -- that the likelihood used.
   eps <- S * as.numeric(y - X %*% th[i_b])
-  qp <- .log_dens(eps, su, sv, av, if (has_cop) cpar else NULL, parts = TRUE)
+  qp <- .log_dens(eps, su, sv, av, if (has_cop) cpar else NULL, au,
+    parts = TRUE
+  )
   jlms <- as.numeric(rowsum(qp$w * qp$U, qp$row, reorder = TRUE))
   ## Battese-Coelli, E[exp(-u) | eps]. Free here, and it is the quantity the
   ## copula literature reports; exp(-jlms) is kept as `efficiency` because that
@@ -949,17 +1080,21 @@ copsfm <- function(formula,
     "coefficients", "std.errors", "t.values", "call"
   )
   results$inefdec <- isTRUE(inefdec)
+  if (has_au) {
+    results$shape_u <- unname(au)
+    results$shape_u_at_bound <- any(.au_at)
+  }
   ## Appended, not rebuilt: re-listing twenty-one values against twenty-one
   ## names to add one field is how a misalignment gets introduced.
   if (!is.null(.sm)) results$se_unresolved <- .sm
   ## Optionally retain the objective for estfun()/vcov(type = "bhhh").
   results$par_index <- c(
-    i_b, i_su, i_sv,
+    i_b, i_su, i_sv, if (has_au) i_au,
     if (!is.na(i_av)) i_av else NULL,
     if (has_cop) i_c else NULL
   )
   results$par_scale <- c(
-    rep(1, length(i_b)), su, sv,
+    rep(1, length(i_b)), su, sv, if (has_au) au_sc,
     if (!is.na(i_av)) av else NULL,
     if (has_cop) 1 else NULL
   )
