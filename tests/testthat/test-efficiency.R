@@ -7,10 +7,14 @@
 ## is also how a user actually works.
 eff_data <- function(seed = 2, n = 400, intercept = 6) {
   set.seed(seed)
-  x1 <- rnorm(n); x2 <- rnorm(n)
+  x1 <- rnorm(n)
+  x2 <- rnorm(n)
   ## A large intercept keeps the fitted frontier well away from zero, so the
   ## level-scale branch is exercised where it is actually defined.
-  y <- intercept + 0.5 * x1 + 0.5 * x2 + rnorm(n, 0, 0.3) - abs(rnorm(n, 0, 0.8))
+  y <- intercept + 0.5 * x1 + 0.5 * x2 + rnorm(n, 0, 0.3) - abs(rnorm(
+    n, 0,
+    0.8
+  ))
   data.frame(y = y, x1 = x1, x2 = x2)
 }
 
@@ -60,7 +64,8 @@ test_that("a frontier that crosses zero warns rather than returning nonsense", {
   ## frontier does. Silence there would be the bug.
   d <- eff_data(intercept = 0)
   f <- sfm(y ~ x1 + x2, model_name = "NHN", data = d)
-  expect_warning(efficiency(f, "jlms", logDepVar = FALSE, newdata = d),
+  expect_warning(
+    efficiency(f, "jlms", logDepVar = FALSE, newdata = d),
     "negative or non-finite"
   )
 })
@@ -73,8 +78,10 @@ test_that("efficiency() refuses what it cannot compute", {
   expect_error(efficiency(f, logDepVar = NA), "must be TRUE or FALSE")
 
   ## The mode needs a truncated-normal posterior, which only some models have.
-  set.seed(5); n <- 300
-  x1 <- rnorm(n); x2 <- rnorm(n)
+  set.seed(5)
+  n <- 300
+  x1 <- rnorm(n)
+  x2 <- rnorm(n)
   y <- 2 + 0.5 * x1 + 0.5 * x2 + rnorm(n, 0, 0.3) - rexp(n)
   dne <- data.frame(y = y, x1 = x1, x2 = x2)
   g <- sfm(y ~ x1 + x2, model_name = "NE", data = dne)
@@ -94,6 +101,9 @@ test_that("efficiency() refuses a newdata that is not the estimation sample", {
 
 test_that("efficiency() refuses a short newdata on a panel fit", {
   d <- .rp2_panel()
-  f <- suppressWarnings(psfm(y ~ x, data = d, model_name = "TRE", individual = "id", time = "t"))
+  f <- suppressWarnings(psfm(y ~ x,
+    data = d, model_name = "TRE",
+    individual = "id", time = "t"
+  ))
   expect_error(efficiency(f, newdata = d[1:10, ]), "estimation sample only")
 })

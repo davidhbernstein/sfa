@@ -48,7 +48,13 @@ test_that("a same-named decoy never displaces the fit's own data", {
   assign("d", decoy, envir = globalenv())
   on.exit(
     {
-      if (had_d) assign("d", old_d, envir = globalenv()) else suppressWarnings(rm("d", envir = globalenv()))
+      if (had_d) {
+        assign("d", old_d,
+          envir = globalenv()
+        )
+      } else {
+        suppressWarnings(rm("d", envir = globalenv()))
+      }
     },
     add = TRUE
   )
@@ -74,10 +80,15 @@ test_that("a same-named decoy never displaces the fit's own data", {
     expect_equal(rv, as.numeric(truth$y_pcs) - target, tolerance = 1e-8)
   }
 
-  ev <- tryCatch(as.numeric(efficiency(fit, logDepVar = FALSE)), error = function(e) NULL)
+  ev <- tryCatch(as.numeric(efficiency(fit, logDepVar = FALSE)),
+    error = function(e) NULL
+  )
   if (!is.null(ev)) {
-    expect_equal(ev, as.numeric(efficiency(fit, newdata = truth, logDepVar = FALSE)),
-      tolerance = 1e-8
+    expect_equal(ev, as.numeric(efficiency(fit,
+      newdata = truth,
+      logDepVar = FALSE
+    )),
+    tolerance = 1e-8
     )
   }
 })
@@ -99,7 +110,10 @@ test_that("an unrecoverable fit still errors clearly rather than succeeding", {
   expect_error(stats::fitted(fit), "Cannot recover the data")
   expect_error(stats::predict(fit), "Cannot recover the data")
   expect_error(stats::residuals(fit), "Cannot recover the data")
-  expect_error(efficiency(fit, logDepVar = FALSE), "could not rebuild the fitted frontier")
+  expect_error(efficiency(fit, logDepVar = FALSE), paste0(
+    "could not ",
+    "rebuild the fitted frontier"
+  ))
 })
 
 test_that("nobs() does not take its count from a same-named decoy", {
@@ -123,7 +137,13 @@ test_that("nobs() does not take its count from a same-named decoy", {
   assign("d", decoy, envir = globalenv())
   on.exit(
     {
-      if (had_d) assign("d", old_d, envir = globalenv()) else suppressWarnings(rm("d", envir = globalenv()))
+      if (had_d) {
+        assign("d", old_d,
+          envir = globalenv()
+        )
+      } else {
+        suppressWarnings(rm("d", envir = globalenv()))
+      }
     },
     add = TRUE
   )

@@ -1,10 +1,12 @@
-## #191. Faster forms of .log1pexp(), .log_row_sum_exp() and the GB2 node
+## Issue 191. Faster forms of .log1pexp(), .log_row_sum_exp() and the GB2 node
 ## matrices. Each must give the same doubles as the form it replaced.
 
 .old_log1pexp <- function(x) ifelse(x > 0, x + log1p(exp(-x)), log1p(exp(x)))
 .old_lrse <- function(M) {
   M <- as.matrix(M)
-  mx <- do.call(pmax, c(lapply(seq_len(ncol(M)), function(j) M[, j]), na.rm = TRUE))
+  mx <- do.call(pmax, c(lapply(seq_len(ncol(M)), function(j) M[, j]),
+    na.rm = TRUE
+  ))
   bad <- !is.finite(mx)
   mx[bad] <- 0
   out <- mx + log(rowSums(exp(M - mx)))
@@ -14,7 +16,10 @@
 
 test_that(".log1pexp() gives the ifelse() form's doubles", {
   set.seed(191)
-  x <- c(-800, -40, -1e-300, 0, 1e-300, 3, 40, 800, NA, NaN, Inf, -Inf, rnorm(500, 0, 30))
+  x <- c(
+    -800, -40, -1e-300, 0, 1e-300, 3, 40, 800, NA, NaN, Inf, -Inf,
+    rnorm(500, 0, 30)
+  )
   expect_identical(sfa:::.log1pexp(x), .old_log1pexp(x))
   m <- matrix(x[1:12], 3, dimnames = list(letters[1:3], NULL))
   expect_identical(sfa:::.log1pexp(m), .old_log1pexp(m))
@@ -27,9 +32,14 @@ test_that(".log_row_sum_exp() gives the pmax() form's doubles", {
   M[sample(length(M), 500)] <- -Inf
   M[7, ] <- -Inf
   M[9, 3] <- Inf
-  Ms <- list(M, matrix(rnorm(60), 6, dimnames = list(letters[1:6], NULL)),
-    matrix(c(1, NA, 3, 4, NaN, 6), 2), matrix(1:12, 3), matrix(numeric(0), 0, 3),
-    as.data.frame(matrix(rnorm(20), 4)), rnorm(5))
+  Ms <- list(
+    M, matrix(rnorm(60), 6, dimnames = list(letters[1:6], NULL)),
+    matrix(c(1, NA, 3, 4, NaN, 6), 2), matrix(1:12, 3), matrix(
+      numeric(0), 0,
+      3
+    ),
+    as.data.frame(matrix(rnorm(20), 4)), rnorm(5)
+  )
   for (A in Ms) expect_identical(sfa:::.log_row_sum_exp(A), .old_lrse(A))
 })
 

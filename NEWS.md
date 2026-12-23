@@ -435,6 +435,12 @@ wrong result came without an error or a warning.
   it. With `vhet` the noise rows are coefficients named `Zv.`, and the fitted
   scale is `$sigma_v`.
 
+* **`psfm("TRE")` and `psfm("TRE_Z")` accept `vhet`** under the default
+  `integration = "quadrature"`, and the efficiency scores use each
+  observation's own sigma_v. TRE's layout becomes `(sigu, Zv.*, sigr,
+  frontier)`; in TRE_Z the `Zv.` block takes the `sigv` slot. Refused under
+  `integration = "simulate"` and by `psfm_bootstrap()`.
+
 ### Formula syntax: pipes or named arguments
 
 * **A variance-determinant block may be written as a pipe segment or as a
@@ -824,7 +830,9 @@ wrong result came without an error or a warning.
 * `sfa_diagnostics()` no longer moves with the units of the data: the relative
   gradient's floor is each parameter's unit, and the condition number and
   flattest direction come from the unit-diagonal Hessian (the raw number is
-  `hessian$condition_raw`). Estimates are unchanged.
+  `hessian$condition_raw`), and the condition flag fires above 1e4 rather than
+  1e8 on that scale: ordinary fits read about 5 to 2,500, a regressor 0.995
+  correlated with another about 2e4. Estimates are unchanged.
 
 * `ttsfm()` no longer warns about L-BFGS-B code 51 or 52 when the returned
   point is stationary; that code varied across platforms at the same optimum.
@@ -871,6 +879,8 @@ wrong result came without an error or a warning.
   - `?psfm`: `"FD"`'s `u_hat` is E[u_it | e_i]; which models use
     `halton_num`; and `rand.gtre` changes the simulated likelihood, so it is
     not a multistart.
+  - `?psfm`: `"SSCRE"`'s `u_hat` and `exp_u_hat` are net of the part of each
+    firm effect the Mundlak means explain.
   - `vignette("intro_to_psfm")` computes its numbers from the fit, and points
     to `vcov(fit, type = "clustered")` for clustered errors.
   - `optHessian = FALSE` also skips the final `optim()` stage.

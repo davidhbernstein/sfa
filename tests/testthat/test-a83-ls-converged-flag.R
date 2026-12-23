@@ -14,8 +14,10 @@
 ## happens to land.
 
 ls_setup <- function(seed = 4, N = 30, t = 5) {
-  d <- data_gen_p(N = N, t = t, rand = seed, sig_u = 1, sig_v = .5,
-                  sig_r = .5, sig_h = .5, cons = .5, beta1 = .5, beta2 = .5)
+  d <- data_gen_p(
+    N = N, t = t, rand = seed, sig_u = 1, sig_v = .5,
+    sig_r = .5, sig_h = .5, cons = .5, beta1 = .5, beta2 = .5
+  )
   .classical_panel_setup(y_ssfe ~ x1 + x2, d, "name", NULL, "y_ssfe", "LS")
 }
 
@@ -43,15 +45,19 @@ test_that("the flag tracks the tolerance, not the iteration count", {
   ## One fewer and it genuinely cannot converge, so the flag must flip and the
   ## warning must fire. A flag hard-coded TRUE would pass everything above and
   ## fail here.
-  expect_warning(h <- .fit_ls93(s, inefdec = TRUE, maxit = need - 1L),
-                 "without meeting its tolerance")
+  expect_warning(
+    h <- .fit_ls93(s, inefdec = TRUE, maxit = need - 1L),
+    "without meeting its tolerance"
+  )
   expect_false(isTRUE(h$converged))
 })
 
 test_that("the flag reaches the fitted object, under $ls_converged", {
   skip_on_cran()
-  d <- data_gen_p(N = 30, t = 5, rand = 4, sig_u = 1, sig_v = .5, sig_r = .5,
-                  sig_h = .5, cons = .5, beta1 = .5, beta2 = .5)
+  d <- data_gen_p(
+    N = 30, t = 5, rand = 4, sig_u = 1, sig_v = .5, sig_r = .5,
+    sig_h = .5, cons = .5, beta1 = .5, beta2 = .5
+  )
   f <- psfm(y_ssfe ~ x1 + x2, data = d, model_name = "LS", individual = "name")
   expect_s3_class(f, "sfareg")
   ## `$ls_converged`, not `$converged` (R/psfm.R surfaces it under that name);

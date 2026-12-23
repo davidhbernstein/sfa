@@ -4,7 +4,7 @@ influence_sfa <- function(object, scale = TRUE) {
   if (!inherits(object, "sfareg")) {
     stop("`object` must be an \"sfareg\" fit.", call. = FALSE)
   }
-  G <- estfun.sfareg(object)          # n x p per-observation scores
+  G <- estfun.sfareg(object) # n x p per-observation scores
   ## G is on the ESTIMATION scale, so it has to be paired with a covariance on
   ## the SAME scale.
   jac <- object$par_scale
@@ -77,13 +77,19 @@ print.sfa_influence <- function(x, n_top = 5, ...) {
 
   ## The interpretation that matters, and the one a user cannot get from the
   ## numbers alone.
-  cat("\n  Sensitivity is a property of the specification, not of these data.\n")
+  cat(paste0(
+    "\n  Sensitivity is a property of the specification, not of ",
+    "these data.\n"
+  ))
   cat("  If it is large, deleting the top observations will not help: under\n")
   cat("  an unbounded influence function the next most extreme point takes\n")
   cat("  their place. Refit under a specification with bounded influence and\n")
   cat("  compare: Stead, Wheat and Greene's remedy is a Student's t noise\n")
   cat("  term, model_name = \"tHN\" here; sfm(robust = ) is the other route.\n")
-  cat("  Compare on the self-standardised number: the raw sup |IF| depends on\n")
+  cat(paste0(
+    "  Compare on the self-standardised number: the raw sup |IF| ",
+    "depends on\n"
+  ))
   cat("  the parameterisation and is not comparable across models.\n\n")
   invisible(x)
 }
