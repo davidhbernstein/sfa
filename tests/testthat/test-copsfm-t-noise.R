@@ -20,8 +20,11 @@ test_that("the composed density with t noise integrates to 1, with and without a
       gaussian = 0.4,
       clayton = 2
     )
-    f <- function(e) exp(.cop_log_dens(e, 1, 1, 0.3, 5, "hnormal", "t", cop, cp))
-    expect_equal(integrate(f, -Inf, Inf, rel.tol = 1e-10)$value, 1, tolerance = 1e-7)
+    f <- function(e) {
+      exp(.cop_log_dens(e, 1, 1, 0.3, 5, "hnormal", "t", cop, cp))
+    }
+    total <- integrate(f, -Inf, Inf, rel.tol = 1e-10)$value
+    expect_equal(total, 1, tolerance = 1e-7)
   }
 })
 
@@ -41,7 +44,10 @@ test_that("copsfm(vdist = 't') reports nu_v and recovers it", {
   v <- 0.3 * rt(n, 5)
   d <- data.frame(y = 1 + 0.5 * x + v - u, x = x)
   fit <- copsfm(y ~ x, data = d, copula = "independent", vdist = "t")
-  expect_identical(rownames(fit$out), c("(Intercept)", "x", "sigma_u", "delta_v", "nu_v"))
+  expect_identical(
+    rownames(fit$out),
+    c("(Intercept)", "x", "sigma_u", "delta_v", "nu_v")
+  )
   p <- fit$out[, "par"]
   expect_lt(abs(p[["sigma_u"]] - 1), 0.15)
   expect_lt(abs(p[["delta_v"]] - 0.3), 0.08)
@@ -50,6 +56,7 @@ test_that("copsfm(vdist = 't') reports nu_v and recovers it", {
   ## t beats normal noise on t data
   fn <- copsfm(y ~ x, data = d, copula = "independent", vdist = "normal")
   expect_gt(as.numeric(logLik(fit)), as.numeric(logLik(fn)))
-  ## skewness_decomp() reads the shape off the fit: symmetric noise, no noise skew
+  ## skewness_decomp() reads the shape off the fit: symmetric noise,
+  ## no noise skew
   expect_equal(skewness_decomp(fit)$components[["noise"]], 0)
 })
