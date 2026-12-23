@@ -150,3 +150,17 @@ test_that(paste0(
   expect_true(all(is.finite(b$std.errors)))
   expect_equal(b$std.errors, a$std.errors, tolerance = 1e-6)
 })
+
+test_that("corner = \"always\" refuses every model it cannot walk (#226)", {
+  d <- .corner_data(2)
+  covered <- c(
+    "NHN", "NE", "NU", "NGE", "TSL", "tHN", "THT", "NHN_Z", "NE_Z", "NR", "NTN"
+  )
+  for (m in setdiff(eval(formals(sfm)$model_name), covered)) {
+    expect_error(
+      sfm(y_pcs ~ x1 + x2, data = d, model_name = m, corner = "always"),
+      "corner = \"always\" is not available for model_name",
+      info = m
+    )
+  }
+})

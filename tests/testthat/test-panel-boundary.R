@@ -93,7 +93,11 @@ test_that("psfm_bootstrap warns when bootstrapping a boundary fit", {
 
   w <- character(0)
   invisible(withCallingHandlers(
-    try(psfm_bootstrap(f, B = 2, numCores = 1, individual = "name"),
+    try(
+      psfm_bootstrap(f,
+        BOOT = 2, numCores = 1, individual = "name",
+        maxit.psoptim = 2, maxit.bobyqa = 20, maxit.optim = 2
+      ),
       silent = TRUE
     ),
     warning = function(x) {
@@ -266,7 +270,10 @@ test_that("psfm_bootstrap accepts a fit from the default estimator", {
   ## the user about it, so psfm_bootstrap() must recover it from the fit
   ## rather than demand it back.
   b <- suppressWarnings(
-    psfm_bootstrap(f, BOOT = 2, numCores = 1, individual = "name")
+    psfm_bootstrap(f,
+      BOOT = 2, numCores = 1, individual = "name",
+      maxit.psoptim = 2, maxit.bobyqa = 50, maxit.optim = 5
+    )
   )
   ## The FIML layout is (beta..., sigr, sigv, sigh, sigu), so the bootstrap
   ## must carry one column per parameter, named from this model's own $out --
@@ -309,17 +316,17 @@ test_that(paste0(
   )
   expect_true("inefdec" %in% names(as.list(g$call)))
   bg <- suppressWarnings(
-    psfm_bootstrap(g, BOOT = 2, numCores = 1, individual = "name")
+    psfm_bootstrap(g,
+      BOOT = 2, numCores = 1, individual = "name",
+      maxit.psoptim = 2, maxit.bobyqa = 50, maxit.optim = 5
+    )
   )
   expect_equal(nrow(bg$boot_par), 2L)
 
   ## The other required arguments now say which one is missing, in place of an
   ## error from inside the cluster.
-  f <- suppressWarnings(
-    psfm(y_gtre ~ x1 + x2, "GTRE", d, individual = "name", estimator = "fiml")
-  )
   expect_error(
-    psfm_bootstrap(f, BOOT = 2, individual = "name"),
+    psfm_bootstrap(g, BOOT = 2, individual = "name"),
     "`numCores` has no default"
   )
 })
@@ -382,4 +389,44 @@ test_that("print() and summary() say when a scale is on the boundary", {
 
   ## A model with none of these fields must not error on the missing ones.
   expect_silent(sfa:::.sfa_report_boundary(structure(list(), class = "sfareg")))
+})
+
+test_that("a collapsed persistent scale reports no standard error (#209)", {
+  skip_on_cran()
+  check <- function(f, info) {
+    expect_true(f$sigh_at_bound, info = info)
+    expect_true("sigh" %in% f$se_at_bound, info = info)
+    expect_true(all(is.na(f$out["sigh", c("st_err", "t-val")])), info = info)
+    expect_true(all(is.na(suppressWarnings(confint(f))["sigh", ])), info = info)
+    rest <- setdiff(rownames(f$out), "sigh")
+    expect_true(all(is.finite(f$out[rest, "st_err"])), info = info)
+    expect_equal(
+      sqrt(diag(suppressWarnings(vcov(f))))[rest], f$out[rest, "st_err"],
+      tolerance = 1e-3, info = info
+    )
+  }
+  d <- as.data.frame(data_gen_p(
+    t = 6, N = 200, rand = 1005, sig_u = 1, sig_v = 0.3,
+    sig_r = 0.2, sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5
+  ))
+  check(suppressWarnings(psfm(y_gtre ~ x1 + x2,
+    model_name = "GTRE", data = d, individual = "name", estimator = "sml",
+    halton_num = 50, rand.gtre = 7L
+  )), "sml")
+
+  set.seed(1)
+  n <- 200
+  m <- 6 * n
+  x1 <- log(2) - log(runif(m, 1, 2))
+  x2 <- log(10) - log(runif(m, 1, 10))
+  u <- abs(rnorm(m, 0, 0.2))
+  v <- rnorm(m, 0, 0.2)
+  eta <- abs(rnorm(n, 0, 0.2))
+  mu <- rnorm(n, 0, 0.2)
+  id <- rep(seq_len(n), each = 6)
+  d <- data.frame(name = id, x1, x2)
+  d$y <- 0.3 + 0.4 * x1 + 0.6 * x2 + mu[id] - eta[id] + v - u
+  check(suppressWarnings(psfm(y ~ x1 + x2,
+    model_name = "GTRE", data = d, individual = "name", estimator = "fiml"
+  )), "fiml")
 })
