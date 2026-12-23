@@ -174,7 +174,8 @@ skewness_decomp <- function(object, nodes = 160L) {
   um <- .sd_u_moments(su, udist)
   vm <- .sd_v_moments(sv, av, vdist)
   if (identical(vdist, "t") && !(av > 3)) {
-    message("skewness_decomp(): the Student-t noise has nu_v = ",
+    message(
+      "skewness_decomp(): the Student-t noise has nu_v = ",
       format(av, digits = 4), ", and its third moment exists only for ",
       "nu_v > 3. The noise component, the total, the shares and the ",
       "median-based measure are NA."
