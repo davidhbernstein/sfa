@@ -21,7 +21,7 @@ b3_data <- function(N = 200, seed = 7) {
   d
 }
 
-b3_fit <- function(model_name, data, inefdec = TRUE) {
+b3_fit <- function(model_name, data, inefdec = TRUE, ...) {
   f <- if (model_name %in% c("NHN_Z", "NE_Z")) {
     log(Y) ~ x1 + x2 + f | z1
   } else {
@@ -29,14 +29,14 @@ b3_fit <- function(model_name, data, inefdec = TRUE) {
   }
   suppressWarnings(sfm(f,
     data = data, model_name = model_name, trace = 0,
-    inefdec = inefdec
+    inefdec = inefdec, ...
   ))
 }
 
-b3_identity <- function(model_name, inefdec = TRUE) {
-  d <- b3_data()
+b3_identity <- function(model_name, inefdec = TRUE, N = 200) {
+  d <- b3_data(N)
   if (!inefdec) d$Y <- exp(2 - d$y)
-  fit <- b3_fit(model_name, d, inefdec)
+  fit <- b3_fit(model_name, d, inefdec, optHessian = FALSE)
   p <- predict(fit, newdata = d, type = "efficiency")
   expect_length(p, nrow(d))
   expect_equal(p, as.numeric(fit$exp_u_hat),
@@ -61,7 +61,7 @@ test_that(paste0(
 ), {
   skip_on_cran()
   for (m in c("NU", "NGE", "TSL", "NG", "NNAK", "THT", "tHN", "NLN", "NW")) {
-    b3_identity(m, inefdec = TRUE)
+    b3_identity(m, inefdec = TRUE, N = 80)
   }
 })
 
