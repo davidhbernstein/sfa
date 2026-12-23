@@ -73,7 +73,9 @@
   ## successfully, and passed only because vcov() happened to agree. A77's
   ## vcov() mask removed that coincidence and the mismatch surfaced on four
   ## platforms.
-  Hi <- .sfa_solve_equilibrated(fit$opt$hessian)
+  ## A parameter at its bound is left out of the inverse, with zeros in its row
+  ## and column; test-vcov-types.R checks that against solve().
+  Hi <- .sfa_free_inverse(fit, fit$opt$hessian)
   if (!is.null(Hi)) {
     expect_equal(unname(suppressWarnings(bread.sfareg(fit))),
       unname(Hi * N),

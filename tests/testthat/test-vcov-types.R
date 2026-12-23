@@ -207,3 +207,16 @@ test_that("vcov() on a robust fit is the sandwich its reported SEs come from", {
     ignore_attr = TRUE
   )
 })
+
+test_that("a parameter at its bound is left out of every inverse Hessian", {
+  H <- crossprod(matrix(c(2, 1, 0, 1, 3, 1, 0, 1, 4), 3))
+  x <- list(
+    coefficients = c(a = 1, b = 2, s = 0), se_at_bound = "s", n_units = 10,
+    opt = list(par = c(1, 2, 0), hessian = H)
+  )
+  B <- sfa:::bread.sfareg(x)
+  expect_equal(unname(B[1:2, 1:2]), solve(H[1:2, 1:2]) * 10)
+  expect_true(all(B[3, ] == 0) && all(B[, 3] == 0))
+  x$se_at_bound <- NULL
+  expect_equal(unname(sfa:::bread.sfareg(x)), solve(H) * 10)
+})

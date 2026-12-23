@@ -97,7 +97,8 @@ test_that("psfm('GTRE_FML') names the standard errors it could not compute", {
     }
   )
   se <- f$out[, "st_err"]
-  bad <- names(se)[!is.finite(se)]
+  ## A scale on its zero bound is reported in $se_at_bound instead (#209).
+  bad <- setdiff(names(se)[!is.finite(se)], f$se_at_bound)
   skip_if_not(
     length(bad) > 0L,
     paste0(
