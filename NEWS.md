@@ -501,6 +501,9 @@ wrong result came without an error or a warning.
 * Faster NGB2 likelihood and log-sum-exp step (NGB2, NLN, NW, `lcsfm()`,
   `selsfm()`); estimates are unchanged to the last digit.
 
+* `sfm()`'s `"NG"` and `"NNAK"` and `psfm()`'s `"TFE"` fit about 20% faster;
+  estimates are unchanged to the last digit.
+
 ### Inference and diagnostics
 
 * **`vcov()` gains `type = "sandwich"` and `type = "clustered"`**, with a
@@ -828,6 +831,10 @@ wrong result came without an error or a warning.
   determinants; it stopped with "subscript out of bounds".
 
 ### Messages and reporting
+
+* **`psfm()` warns when `"BC92"`, `"K1990"` or `"K1990modified"` gets no
+  `time`** and `data` is not a `pdata.frame`. The period is then read from row
+  order, and rows out of chronological order gave a wrong fit silently.
 
 * **Refusals say what to use instead.** A formula with a pipe segment the
   model cannot use names the model that can; `meanefficiency()` points to
