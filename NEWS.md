@@ -488,6 +488,9 @@ wrong result came without an error or a warning.
 * Faster NGB2 likelihood and log-sum-exp step (NGB2, NLN, NW, `lcsfm()`,
   `selsfm()`); estimates are unchanged to the last digit.
 
+* `sfm()`'s `"NG"` and `"NNAK"` and `psfm()`'s `"TFE"` fit about 20% faster;
+  estimates are unchanged to the last digit.
+
 ### Inference and diagnostics
 
 * **`vcov()` gains `type = "sandwich"` and `type = "clustered"`**, with a
