@@ -230,7 +230,7 @@ test_that("every advertised family actually fits", {
 })
 
 test_that(paste0(
-  "families that do not recover their parameter warn, and ",
+  "families with a weakly identified parameter warn, and ",
   "the others do not"
 ), {
   skip_on_cran()
@@ -254,24 +254,19 @@ test_that(paste0(
       },
       warning = function(x) conditionMessage(x)
     )
-    expect_false(isTRUE(grepl("did not recover|has not been measured", w)),
+    expect_false(isTRUE(grepl("weakly identified", w)),
       info = fam
     )
   }
 
-  ## Measured to collapse: the warning names the measured rate, so the user is
-  ## told how bad it is rather than merely that something is wrong.
-  expect_warning(fit("gumbel"), "did not recover.*36%")
-  expect_warning(fit("joe"), "did not recover.*40%")
-  expect_warning(fit("clayton270"), "did not recover.*56%")
-  expect_warning(fit("gumbel90"), "did not recover.*60%")
+  ## The warning gives the measured spread and the rate on the bound.
+  expect_warning(fit("gumbel"), "from 1.0 to 3.2, and 28% of the fits")
+  expect_warning(fit("joe180"), "from 1.6 to 2.6, and 0% of the fits")
 
-  ## Not measured: says so, rather than implying either result.
-  expect_warning(fit("joe180"), "has not been measured")
-  expect_warning(fit("clayton90"), "has not been measured")
-
-  ## A missing name must give NA, not an error -- `[[` on a named vector throws.
-  expect_true(is.na(unname(sfa:::.COP_COLLAPSE["gumbel270"])))
+  ## Every family is either listed as silent or has a measured row.
+  fams <- setdiff(eval(formals(copsfm)$copula), "independent")
+  expect_setequal(c(sfa:::.COP_VERIFIED, rownames(sfa:::.COP_RECOVERY)), fams)
+  expect_silent(sfa:::.cop_warn_family("independent"))
   expect_silent(sfa:::.cop_warn_family("frank"))
 })
 
@@ -875,4 +870,34 @@ test_that("copsfm() uses a numeric start_val, on the scale of out", {
     data = d, copula = "independent",
     start_val = c(1, 0.5, -0.1, 0.3)
   ), "must be positive")
+})
+
+test_that("copsfm() does not stop at independence when a better fit exists", {
+  skip_on_cran()
+  ## Data from clayton270 at theta = 2. The start at independence ends there,
+  ## at -237.525 with sigma_u = 1.31 (#244).
+  set.seed(3)
+  a <- runif(200)
+  p <- runif(200)
+  b <- ((p^(-2 / 3) - 1) * a^-2 + 1)^(-1 / 2)
+  x <- rnorm(200)
+  d <- data.frame(x, y = 1 + 0.5 * x + 0.4 * qnorm(a) - qnorm(1 - b / 2))
+  g <- function(...) {
+    suppressWarnings(copsfm(y ~ x,
+      data = d, copula = "clayton270", n_nodes = 32, optHessian = FALSE, ...
+    ))
+  }
+  f <- g()
+  expect_gt(as.numeric(logLik(f)), -235.56)
+  expect_gt(f$copula_par, 1)
+  ## A numeric start_val is the only start.
+  f1 <- g(start_val = c(1.2, 0.5, 1.3, 0.5, 0.001))
+  expect_lt(as.numeric(logLik(f1)), as.numeric(logLik(f)) - 1)
+
+  ## The families that recover from the default start keep it as the only one.
+  for (fam in sfa:::.COP_VERIFIED) {
+    expect_null(sfa:::.cop_dep_starts(fam, "hnormal", "normal", 1))
+  }
+  s <- sfa:::.cop_dep_starts("joe90", "exponential", "normal", 2)
+  expect_equal(unlist(s), c(su = 1.2, sv = 1, cpar1 = 1.4, cpar2 = 4))
 })

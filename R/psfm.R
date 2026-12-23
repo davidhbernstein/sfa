@@ -366,6 +366,18 @@ psfm <- function(formula,
   ## Accept an ordinary data.frame (or tibble/data.table) as well as a
   ## plm::pdata.frame.
   data <- .as_panel_data(data, individual, time)
+  ## Without `time`, the time-path models read the period off row order.
+  if (is.null(time) &&
+    model_name %in% c("BC92", "K1990", "K1990modified")) {
+    warning("psfm(): no `time` given, so model_name = \"", model_name,
+      "\" takes each row's period from its position within its `",
+      individual, "` group. ",
+      "The fit is wrong if rows are not in chronological order within each ",
+      "unit or a unit has a gap. Pass `time = \"<period column>\"` or a ",
+      "plm::pdata.frame.",
+      call. = FALSE
+    )
+  }
 
   ## `y ~ .` means the other columns, not the panel index: written out against
   ## the data as given, the unit and period columns entered the frontier as
