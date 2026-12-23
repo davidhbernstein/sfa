@@ -128,7 +128,7 @@
 
 ## Fits whose fitted() leaves the firm effects out: no level-scale ratio.
 .NO_FRONTIER_LEVEL <- c(
-  "TFE", "TFE_WMLE", "FD", "SSFE", "CSS", "LS", "KSS", "GTRE_SEQ1"
+  "TFE", "TFE_WMLE", "TFE_IL", "FD", "SSFE", "CSS", "LS", "KSS", "GTRE_SEQ1"
 )
 
 efficiency <- function(object,

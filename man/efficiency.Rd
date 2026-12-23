@@ -71,7 +71,7 @@ cannot be placed beside observation-level quantities without expanding it, and
 \code{logDepVar = FALSE} is refused for it outright: the fitted frontier is
 observation-level and there is no ratio to form.
 It is also refused for the models that remove the firm effects (\code{"TFE"},
-\code{"TFE_WMLE"}, \code{"FD"}, \code{"SSFE"}, \code{"CSS"}, \code{"LS"},
+\code{"TFE_WMLE"}, \code{"TFE_IL"}, \code{"FD"}, \code{"SSFE"}, \code{"CSS"}, \code{"LS"},
 \code{"KSS"}): their fitted values are the slope part alone, not the frontier.
 
 \bold{Which scale.} The package elsewhere assumes throughout that the

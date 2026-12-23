@@ -72,6 +72,16 @@ test_that("the likelihood and the efficiency scores are the model's own", {
   }
 })
 
+test_that("efficiency(logDepVar = FALSE) is refused, as for TFE_WMLE", {
+  skip_on_cran()
+  d <- .il_data(N = 30)
+  for (ud in c("hnormal", "exponential")) {
+    f <- .il_fit(y_tfe ~ x1 + x2, d, tfe_udist = ud)
+    expect_error(efficiency(f, logDepVar = FALSE), "TFE_IL")
+    expect_true(all(efficiency(f) > 0 & efficiency(f) < 1))
+  }
+})
+
 test_that("a cost fit of -y mirrors the production fit of y", {
   skip_on_cran()
   d <- .il_data()
