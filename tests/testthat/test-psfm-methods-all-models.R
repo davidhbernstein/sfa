@@ -49,8 +49,8 @@ test_that("each quick panel model answers every method in both orientations", {
 })
 
 test_that(paste0(
-  "the moment-based GTRE estimators refuse an efficiency ",
-  "prediction by name"
+  "the two-step GTRE estimators return both efficiencies in ",
+  "either orientation"
 ), {
   skip_on_cran()
   d <- .pa_data()
@@ -63,14 +63,13 @@ test_that(paste0(
       ))
       expect_true(length(capture.output(summary(f))) > 0)
       expect_length(residuals(f), nrow(d))
-      expect_error(efficiency(f), paste0(
-        "model_name \"", m,
-        "\" stores no E[exp(-u) | e]"
-      ), fixed = TRUE)
-      expect_error(predict(f, type = "efficiency"),
-        paste0("This model (", m, ") does not return an efficiency prediction"),
-        fixed = TRUE
-      )
+      te <- suppressMessages(efficiency(f))
+      expect_length(te, nrow(d))
+      expect_true(all(te > 0 & te <= 1))
+      h <- efficiency(f, component = "persistent")
+      expect_length(h, length(unique(d$name)))
+      expect_true(all(h > 0 & h <= 1))
+      expect_length(suppressMessages(predict(f, type = "efficiency")), nrow(d))
     }
   }
 })

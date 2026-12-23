@@ -175,6 +175,12 @@ sfm <- function(formula,
     }
   }
   if (identical(corner, "always")) {
+    ## The models .sv_corner_layout() can walk, then the two that always check
+    ## their own corner.
+    .corner_models <- c(
+      "NHN", "NE", "NU", "NGE", "TSL", "tHN", "THT", "NHN_Z", "NE_Z",
+      "NR", "NTN"
+    )
     .corner_why <- if (het_on) {
       paste0(
         "heteroskedastic fits (`vhet`, `uhet`, `muhet`, `scaling`), which ",
@@ -184,6 +190,11 @@ sfm <- function(formula,
       paste0("estimator = \"", estimator, "\", which is not maximum likelihood")
     } else if (robust != "mle") {
       paste0("robust = \"", robust, "\", whose objective is not the likelihood")
+    } else if (!(model_name %in% .corner_models)) {
+      paste0(
+        "model_name = \"", model_name, "\". It covers ",
+        paste0("\"", .corner_models, "\"", collapse = ", ")
+      )
     }
     if (!is.null(.corner_why)) {
       stop("sfm(): corner = \"always\" is not available for ", .corner_why,

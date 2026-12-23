@@ -10,7 +10,7 @@ influence_sfa <- function(object, scale = TRUE) {
   jac <- object$par_scale
   idx <- object$par_index
   H <- if (!is.null(object$opt)) object$opt$hessian else NULL
-  V <- if (is.null(H)) NULL else .sfa_solve_equilibrated(H)
+  V <- if (is.null(H)) NULL else .sfa_free_inverse(object, H)
   if (is.null(V) || any(!is.finite(V))) {
     stop("influence_sfa(): this fit's Hessian could not be inverted on the ",
       "estimation scale, so the influence function cannot be formed. Refit ",
