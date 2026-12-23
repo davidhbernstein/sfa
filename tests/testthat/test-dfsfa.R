@@ -101,7 +101,8 @@ test_that("tfa() fits OLS to the two extreme groups and reports the gap", {
   expect_true(all(is.na(f$gap[!w])))
   ## Linear in logs, so the mean gap is the gap at the group's mean x
   ## (Kumbhakar, Wang and Horncastle 2015, eq. 4.31).
-  expect_equal(f$gap_mean, sum(colMeans(X[w, ]) * (coef(f)[, 1] - coef(f)[, 2])))
+  d_b <- coef(f)[, "best"] - coef(f)[, "worst"]
+  expect_equal(f$gap_mean, sum(colMeans(X[w, ]) * d_b))
   expect_equal(f$gap_mean, mean(d$u[w]) - mean(d$u[f$group == 1]),
     tolerance = 0.1
   )
