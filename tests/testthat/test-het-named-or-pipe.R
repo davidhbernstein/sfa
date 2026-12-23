@@ -93,13 +93,13 @@ test_that("named and pipe give bit-identical fits", {
       function() {
         ttsfm(y_tthn ~ x1 + x2 | z | zp,
           data = d,
-          model_name = "TTHN"
+          model_name = "TTHN", maxit.bobyqa = 60, maxit.optim = 5
         )
       },
       function() {
         ttsfm(y_tthn ~ x1 + x2,
           data = d, model_name = "TTHN",
-          uhet = ~z, whet = ~zp
+          uhet = ~z, whet = ~zp, maxit.bobyqa = 60, maxit.optim = 5
         )
       }
     ),
@@ -118,7 +118,8 @@ test_that("named and pipe give bit-identical fits", {
     a <- suppressWarnings(p[[2]]())
     b <- suppressWarnings(p[[3]]())
     ## tolerance = 0: the two routes are one code path, so anything other than
-    ## exact equality means the splice changed the model.
+    ## exact equality means the splice changed the model. That holds at every
+    ## iteration, so the slow TTHN pair is stopped early.
     expect_equal(a$out[, "par"], b$out[, "par"], tolerance = 0, info = p[[1]])
     expect_identical(deparse(a$formula), deparse(b$formula), info = p[[1]])
     expect_equal(as.numeric(logLik(a)), as.numeric(logLik(b)),

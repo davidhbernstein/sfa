@@ -16,9 +16,13 @@
 ## rebound below. (Fitting through a wrapper would record the wrapper's own
 ## argument instead, and the decoy would never be looked up.)
 .a48_fits <- list(
-  ZISF  = quote(zsfm(y_zisf ~ x1 + x2, model_name = "ZISF", data = a48_d)),
-  TTNE  = quote(ttsfm(y_ttne ~ x1 + x2, model_name = "TTNE", data = a48_d)),
-  TTHN  = quote(ttsfm(y_tthn ~ x1 + x2, model_name = "TTHN", data = a48_d)),
+  ZISF = quote(zsfm(y_zisf ~ x1 + x2, model_name = "ZISF", data = a48_d)),
+  TTNE = quote(ttsfm(y_ttne ~ x1 + x2, model_name = "TTNE", data = a48_d)),
+  ## Stopped early: what is tested does not depend on where the fit ends.
+  TTHN = quote(ttsfm(y_tthn ~ x1 + x2,
+    model_name = "TTHN", data = a48_d,
+    optHessian = FALSE, maxit.bobyqa = 60, maxit.optim = 5
+  )),
   TTNLS = quote(ttsfm(y_ttne ~ x1 + x2, model_name = "TTNLS", data = a48_d))
 )
 
