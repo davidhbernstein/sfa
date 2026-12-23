@@ -1726,7 +1726,10 @@ sfm <- function(formula,
           .xs <- .stationarity_polish(like_fn, .xo, lower_bob)
           .xo <- .xs$opt
         }
-        if (is.finite(.xo$value) && .xo$value < opt$value - 1e-6) {
+        ## Adopted only below the top of the main grid: above it the gain is
+        ## the creep towards shape -> Inf, sigma_v -> 0, not a new basin.
+        if (is.finite(.xo$value) && .xo$value < opt$value - 1e-6 &&
+          .xo$par[3] < 8) {
           opt <- .xo
           start_v <- .or$start_v
           if (!is.null(.xs)) stationarity <- .xs$info

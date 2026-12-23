@@ -2255,21 +2255,18 @@
 
   cands <- list()
 
-  ## Issue #246: extra starts in two basins the grid below misses. (a) A small
-  ## shape with most of the variance in the noise: along the ridge, a small
-  ## shape sends sigma_v to its floor instead. (b) A shape above the grid.
-  ## sfm() polishes them apart from the main ranking and keeps one only if it
-  ## ends better than the finished fit, so they can only improve it.
+  ## Issue #246: extra starts with a small shape and most of the variance in
+  ## the noise, a basin the grid below misses (along the ridge a small shape
+  ## sends sigma_v to its floor instead). sfm() polishes them apart from the
+  ## main ranking and keeps one only if it ends better than the finished fit,
+  ## so they can only improve it. Shapes above the grid are NOT added: there
+  ## the likelihood creeps up towards shape -> Inf, sigma_v -> 0, where the
+  ## gamma tends to a normal and absorbs the noise, and the scores get worse.
   if (extra) {
     for (m in c(0.05, 0.1, 0.25)) {
       for (w in c(0.1, 0.2, 0.4)) {
         cands <- c(cands, list(mk(sqrt((1 - w) * k2), sqrt(w * k2 / m), m)))
       }
-    }
-    for (m in c(16, 32, 64)) {
-      su <- eu / m
-      sv <- sqrt(max(k2 - m * su^2, (0.05 * sd_e)^2))
-      cands <- c(cands, list(mk(sv, su, m)))
     }
     return(Filter(function(z) !is.null(z) && all(is.finite(z)), cands))
   }
