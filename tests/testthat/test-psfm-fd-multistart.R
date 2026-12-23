@@ -94,3 +94,14 @@ test_that("multistart works with two scaling variables", {
   expect_identical(nrow(b$multistart$starts), 2L)
   expect_true(all(is.finite(coef(b))))
 })
+
+test_that("multistart is refused when there is no scaling variable (#225)", {
+  d <- .fd_ms_data()
+  expect_error(
+    suppressWarnings(psfm(y_fd ~ x_fd,
+      model_name = "FD", data = d,
+      individual = "name", time = "year", multistart = 2
+    )),
+    "this fit has no scaling variable"
+  )
+})
