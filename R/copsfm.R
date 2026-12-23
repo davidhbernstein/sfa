@@ -193,7 +193,7 @@
 
 ## A free shape in u beside a copula. From the expected information at
 ## n = 2000: under the gaussian copula the standard error of E[u] exceeds E[u]
-## at every shape tried; under the families in .COP_SHAPE_OK it is at most 20%.
+## at every shape tried; under the families in .COP_SHAPE_OK it is at most 21%.
 .COP_SHAPE_OK <- c("independent", "clayton", "gumbel180", "joe180")
 
 .cop_check_shape <- function(family, udist) {

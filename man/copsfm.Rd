@@ -246,6 +246,36 @@ intercept, not against the two scales. Read a boundary \eqn{\hat\alpha_v} as
 against \code{vdist = "logistic"} rather than reporting the number.
 }
 
+\subsection{How well the inefficiency shape is estimated}{
+\code{udist = "tnormal"} and \code{"gamma"} add a shape parameter to \eqn{u}.
+Beside a copula, the shape, the dependence parameter and the level of
+inefficiency compete to explain the same skewness. The table gives the expected
+standard error of \eqn{E[u]} as a share of \eqn{E[u]}, from the information
+matrix at \eqn{n = 2000} and \eqn{\sigma_v = 0.4}, with \eqn{\sigma_u = 1} for
+the half-normal and truncated normal and a gamma of variance 1.
+The ranges run over \eqn{\mu} from -1 to 2.5 and over gamma shapes from 0.5
+to 4:
+
+\tabular{lrrr}{
+ \bold{copula} \tab \bold{hnormal} \tab \bold{tnormal} \tab \bold{gamma} \cr
+ independent \tab 0.04 \tab 0.08 to 0.18 \tab 0.07 to 0.21 \cr
+ joe180 (1.8) \tab 0.04 \tab 0.09 to 0.14 \tab 0.08 to 0.17 \cr
+ clayton (1) \tab 0.04 \tab 0.11 to 0.17 \tab 0.09 to 0.20 \cr
+ gumbel180 (1.5) \tab 0.06 \tab 0.13 to 0.20 \tab 0.12 to 0.20 \cr
+ frank (3) \tab 0.07 \tab 0.13 to 0.29 \tab 0.14 to 0.67 \cr
+ clayton90 (1) \tab 0.05 \tab 0.30 to 0.41 \tab 0.18 to 0.84 \cr
+ gaussian (0.5) \tab 0.21 \tab 1.91 to 7.21 \tab 1.90 to 5.32
+}
+
+So \code{copula = "gaussian"}, which is the default, is refused with these two
+marginals: name another family. \code{"independent"}, \code{"clayton"},
+\code{"gumbel180"} and \code{"joe180"} are accepted, and every other family
+gives a warning. The shape is less precise again: for a gamma shape of 2 without
+a copula its standard error is 0.22 of its value, against 0.12 for
+\eqn{E[u]}. Read the inefficiency through its mean and not through \code{mu}
+or the shape.
+}
+
 \subsection{Choosing a family}{
 The families differ in
 two things that matter: whether they admit negative dependence, and where they
