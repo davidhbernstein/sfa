@@ -452,28 +452,34 @@ copula, which preserves it.
 here is verified three ways: it equals the second mixed partial of its own CDF,
 it integrates to 1 over the unit square, and it is exactly 1 at the independence
 parameter. That establishes the *densities* are right. It does not establish
-that the dependence parameter is *recoverable*, and for most of them it is not.
-Fitting each family to 25 samples generated from itself at n = 400:
+that the dependence parameter is *recoverable*, and for most of them it is
+estimated poorly. Fitting each family to 25 samples generated from itself at
+n = 400 (truth `theta` = 5 for `frank`, 2 for the rest):
 
-| family | recovers its own `theta`? | collapsed to the independence bound |
-|---|---|---|
-| `frank` | yes (5.43 against a truth of 5) | **0%** |
-| `clayton` | yes (2.24 against 2) | **0%** |
-| `gaussian`, `fgm` | yes | 0% |
-| `gumbel` | no | **36%** |
-| `joe` | no | **40%** |
-| `clayton270` | no | **56%** |
-| `gumbel90` | no | **60%** |
+| family | mean / median `theta` | middle 80% | on the independence bound |
+|---|---|---|---|
+| `frank` | 5.43 (mean) | | 0% |
+| `clayton` | 2.24 (mean) | | 0% |
+| `clayton90` | 4.27 / 2.28 | 1.2 to 9.9 | 0% |
+| `clayton180` | 1.43 / 1.51 | 0.5 to 2.1 | 0% |
+| `clayton270` | 3.22 / 1.86 | 0.3 to 5.7 | 8% |
+| `gumbel` | 1.86 / 1.62 | 1.0 to 3.2 | 28% |
+| `gumbel90` | 4.38 / 1.34 | 1.0 to 17.0 | 32% |
+| `gumbel180` | 2.45 / 1.86 | 1.6 to 4.2 | 0% |
+| `gumbel270` | 2.58 / 1.87 | 1.3 to 3.2 | 0% |
+| `joe` | 2.49 / 2.19 | 1.5 to 4.2 | 4% |
+| `joe90` | 2.15 / 1.83 | 1.0 to 3.5 | 8% |
+| `joe180` | 2.04 / 2.03 | 1.6 to 2.6 | 0% |
+| `joe270` | 5.94 / 2.36 | 1.7 to 14.4 | 0% |
 
-On data generated from a Gumbel copula with Spearman `rho` = 0.685 at n = 2000,
-*every* family (including the true one) returns the independence boundary, and
-their log-likelihoods differ by less than 0.04. The likelihood is flat in the
-dependence parameter. This is a property of the model.
+The families below `clayton` often have two local optima, one at independence.
+Since 1.3.0 `copsfm()` searches from independence, weak and strong dependence
+and keeps the best fit; from independence alone, 40% to 100% of fits stopped at
+the bound for seven of them.
 
 **Prefer `"frank"` or `"clayton"`, and treat the others as exploratory.**
-`copsfm()` warns when you select a family that did not recover, quoting its
-measured collapse rate; the rotations that were never measured warn that they
-were not, rather than implying either outcome.
+`copsfm()` warns when you select one of the others, quoting its measured spread
+and rate on the bound.
 More generally, the dependence parameter is estimated imprecisely even when it
 is recoverable (on a Gaussian design at n = 600 its sampling standard deviation
 is 0.385 against a truth of 0.5), so a comparison across families is descriptive

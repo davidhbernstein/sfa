@@ -403,6 +403,18 @@ wrong result came without an error or a warning.
   to 0.001 under positive dependence (11 of 25 simulated fits). Fits of the
   tail-dependent families change and take three to five times as long.
 
+* **`copsfm()` often stopped at independence when a better fit existed**, for
+  `"gumbel"`, `"joe"` and every rotated copula (#244). It now also searches from
+  weak and strong dependence and keeps the best fit. On 275 simulated samples
+  118 fits improved, by up to 6.3 log-likelihood units, and none got worse;
+  `sigma_u` and the efficiency scores can change a lot. **Re-run fits with these
+  copulas.** They take 1.5 to 4 times as long. Fits with `"gaussian"`,
+  `"fgm"`, `"frank"`, `"clayton"` or `"independent"`, or with a numeric
+  `start_val`, are unchanged. The warning for the affected families now gives
+  the spread of the estimates and the share still on the independence bound (0%
+  to 32%), measured for all eleven. The 1.2.0 entry put the old rates of 36% to
+  60% down to the model alone; part of them came from the search.
+
 * **`efficiency()` on a `zsfm()` fit** reported inefficiency for observations
   that are probably fully efficient. Fits now store `u_hat` and `exp_u_hat`
   over both regimes.
