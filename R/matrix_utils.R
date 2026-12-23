@@ -1220,19 +1220,30 @@
   s2 <- sigma * sigma
   ls <- lambda / sigma
 
-  score_curv <- function(alpha) {
+  ## rowsum(reorder = FALSE) returns the groups in order of appearance.
+  ids <- as.integer(unique(gid))
+  score_curv <- function(alpha, curv = TRUE) {
     e <- r - alpha[gid]
     a <- -ls * e
     m <- exp(dnorm(a, log = TRUE) - pnorm(a, log.p = TRUE))
     m[!is.finite(m)] <- 0
+    g <- numeric(ngroups)
+    if (!curv) {
+      g[ids] <- rowsum(e / s2 + ls * m, gid, reorder = FALSE)[, 1L]
+      return(list(g = g))
+    }
     ## m(a + m) is the truncated-normal variance factor, in [0, 1] on paper.
     w <- m * (a + m)
     w[!is.finite(w)] <- 0
-    w <- pmin(pmax(w, 0), 1)
-    list(
-      g = .gsum(e / s2 + ls * m, gid, ngroups),
-      h = .gsum(-1 / s2 - (ls * ls) * w, gid, ngroups)
+    w[w < 0] <- 0
+    w[w > 1] <- 1
+    sums <- rowsum(cbind(e / s2 + ls * m, -1 / s2 - (ls * ls) * w), gid,
+      reorder = FALSE
     )
+    h <- g
+    g[ids] <- sums[, 1L]
+    h[ids] <- sums[, 2L]
+    list(g = g, h = h)
   }
 
   n_i <- .gsum(rep(1, length(r)), gid, ngroups)
@@ -1242,7 +1253,7 @@
   step <- max(4 * sigma * (1 + lambda), 1e-6)
   for (k in seq_len(80L)) {
     hi[need] <- hi[need] + step
-    need <- score_curv(hi)$g >= 0
+    need <- score_curv(hi, curv = FALSE)$g >= 0
     if (!any(need)) break
     step <- step * 2
   }
@@ -1350,87 +1361,6 @@
   }
 
   stop(sprintf("Unable to invert %s even after ridging.", name), call. = FALSE)
-}
-
-
-## Helper: compute Lambda_i and ARR_i robustly
-.safe_linear_combo <- function(VEE_i, A_i, SIG_i,
-                               base_ridge = 1e-10,
-                               ridge_mult = 10,
-                               max_tries = 8,
-                               name = "posterior system") {
-  inv_vee <- .safe_inverse(VEE_i,
-    base_ridge = base_ridge,
-    ridge_mult = ridge_mult,
-    max_tries  = max_tries,
-    name       = "VEE_i"
-  )
-
-  inv_sig <- .safe_inverse(SIG_i,
-    base_ridge = base_ridge,
-    ridge_mult = ridge_mult,
-    max_tries  = max_tries,
-    name       = "SIG_i"
-  )
-
-  K <- .safe_symmetrize(inv_vee$value + t(A_i) %*% inv_sig$value %*% A_i)
-
-  inv_k <- .safe_inverse(K,
-    base_ridge = base_ridge,
-    ridge_mult = ridge_mult,
-    max_tries  = max_tries,
-    name       = name
-  )
-
-  ARR <- inv_k$value %*% t(A_i) %*% inv_sig$value
-
-  list(
-    LAM = .tmv_sigma(.safe_symmetrize(inv_k$value), name = name),
-    ARR = ARR,
-    invVEE_method = inv_vee$method,
-    invSIG_method = inv_sig$method,
-    invK_method = inv_k$method,
-    ridge_VEE = inv_vee$ridge,
-    ridge_SIG = inv_sig$ridge,
-    ridge_K = inv_k$ridge
-  )
-}
-
-## Repair a GTRE posterior covariance that rounding made non-positive-definite.
-.tmv_sigma <- function(L, name = "posterior system", floor_rel = 1e-10,
-                       tol_rel = sqrt(.Machine$double.eps)) {
-  ok <- function(M) {
-    all(is.finite(M)) && isSymmetric(M, tol = sqrt(.Machine$double.eps)) &&
-      all(diag(M) > 0) && det(M) > 0
-  }
-  if (ok(L)) {
-    return(L)
-  }
-  if (!all(is.finite(L))) {
-    stop(name, ": the posterior covariance is not finite.", call. = FALSE)
-  }
-  eg <- eigen(.safe_symmetrize(L), symmetric = TRUE)
-  top <- max(eg$values)
-  if (!(top > 0) || min(eg$values) < -tol_rel * top) {
-    stop(sprintf(
-      paste0(
-        "%s: the posterior covariance is not positive definite ",
-        "(smallest eigenvalue %.3g, largest %.3g)."
-      ),
-      name, min(eg$values), top
-    ), call. = FALSE)
-  }
-  R <- .safe_symmetrize(eg$vectors %*% (pmax(
-    eg$values,
-    floor_rel * top
-  ) * t(eg$vectors)))
-  if (!ok(R)) {
-    stop(name, ": the posterior covariance could not be made positive ",
-      "definite.",
-      call. = FALSE
-    )
-  }
-  R
 }
 
 ## n draws from N(0, Sigma) truncated to the negative orthant.
@@ -2409,6 +2339,36 @@
 }
 
 
+## TRUE when one composite error of a two-step GTRE fit has no variance, up to
+## rounding error relative to the other.
+.no_composite_variance <- function(s2, other) {
+  is.finite(s2) && s2 <= 1e-12 * max(other, 0, na.rm = TRUE)
+}
+
+.warn_no_composite_variance <- function(model_name, uv, hr) {
+  one <- function(what, gamma, s2, scales) {
+    warning("psfm(model_name = \"", model_name, "\"): the ", what, " ",
+      "variance is estimated as zero in this sample, so ", s2, " and both ",
+      "scales behind it (", scales, ") are zero and ", gamma, ", the ",
+      "inefficiency share of that variance, is not identified. It is ",
+      "reported as NA.",
+      call. = FALSE
+    )
+  }
+  if (hr) {
+    one(
+      "between-firm (persistent)", "gamma_hr", "sigmaSq_hr",
+      "sigma_h and sigma_r"
+    )
+  }
+  if (uv) {
+    one(
+      "within-firm (transient)", "gamma_uv", "sigmaSq_uv",
+      "sigma_u and sigma_v"
+    )
+  }
+}
+
 ## Helper: the GTRE two-step (moment) decomposition
 .gtre_two_step <- function(epsilon_hat, alpha_hat, beta_0_st, inefdec_n = 1) {
   ## pi - 4 < 0, so k < 0 and k*m3 >= 0 given the min(0, .) truncation below;
@@ -2429,6 +2389,9 @@
   }
   e <- lvl(inefdec_n * as.numeric(epsilon_hat))
   a <- lvl(inefdec_n * as.numeric(alpha_hat))
+  ## No variation in a series: its inefficiency share is 0/0.
+  if (.no_composite_variance(e$sigmaSq, a$sigmaSq)) e$gamma <- NA_real_
+  if (.no_composite_variance(a$sigmaSq, e$sigmaSq)) a$gamma <- NA_real_
   list(
     gamma_uv = e$gamma, sigmaSq_uv = e$sigmaSq,
     gamma_hr = a$gamma, sigmaSq_hr = a$sigmaSq,
@@ -3044,6 +3007,14 @@
   for (k in seq(0L, K - 2L, by = 2L)) {
     te <- te * z2 * (p + k) / ((k + 1) * (k + 2))
     to <- to * z2 * (p + k + 1) / ((k + 2) * (k + 3))
+    ## Stop once no sum can change: every term is below its sum's last bit,
+    ## and the terms at least halve from here on (their ratio falls in k for
+    ## k >= 2). The rest of the loop would add nothing, to the last digit.
+    if (k %% 16L == 14L) {
+      last <- se + te == se & so + to == so &
+        z2 * (p + k + 1) < 0.5 * (k + 1) * (k + 2)
+      if (isTRUE(all(last))) break
+    }
     se <- se + te
     so <- so + to
   }
@@ -4144,6 +4115,72 @@
   )
 }
 
+## Random-effects GLS (Swamy and Arora; Baltagi and Chang 1994 for unbalanced
+## panels) when the between design is rank deficient, as with firm means or
+## year dummies. plm inverts the between cross-product, so it stops on an
+## unbalanced panel; here every degree of freedom is a rank. NULL when a
+## coefficient is not identified.
+.re_gls_rank <- function(formula_x, data) {
+  df <- as.data.frame(data)
+  idx <- tryCatch(as.data.frame(plm::index(data)), error = function(e) NULL)
+  if (is.null(idx) || nrow(idx) != nrow(df)) {
+    return(NULL)
+  }
+  yname <- .response_name(formula_x)
+  df <- tryCatch(.add_response_column(formula_x, df, yname),
+    error = function(e) NULL
+  )
+  if (is.null(df)) {
+    return(NULL)
+  }
+  vars_needed <- intersect(all.vars(formula_x), names(df))
+  ok <- stats::complete.cases(df[, c(vars_needed, yname), drop = FALSE])
+  X <- tryCatch(stats::model.matrix(formula_x, data = df[ok, , drop = FALSE]),
+    error = function(e) NULL
+  )
+  if (is.null(X) || !ncol(X) || nrow(X) != sum(ok)) {
+    return(NULL)
+  }
+  y <- as.numeric(df[[yname]][ok])
+  id <- as.character(idx[ok, 1])
+  firm <- match(id, unique(id))
+  t_i <- tabulate(firm)
+  n <- length(y)
+  n_firms <- length(t_i)
+  mean_x <- rowsum(X, firm) / t_i
+  mean_y <- as.numeric(rowsum(y, firm)) / t_i
+
+  within <- stats::lm.fit(
+    X - mean_x[firm, , drop = FALSE], y - mean_y[firm]
+  )
+  df_w <- n - n_firms - within$rank
+  between <- stats::lm.fit(sqrt(t_i) * mean_x, sqrt(t_i) * mean_y)
+  if (df_w <= 0 || n_firms <= between$rank) {
+    return(NULL)
+  }
+  s2_e <- sum(within$residuals^2) / df_w
+  ## trace of (sum T xx')^- (sum T^2 xx') over an orthonormal between basis
+  basis <- qr.Q(between$qr)[, seq_len(between$rank), drop = FALSE]
+  s2_a <- max(0, (sum(between$residuals^2) - (n_firms - between$rank) * s2_e) /
+    (n - sum(t_i * basis^2)))
+
+  theta <- 1 - sqrt(s2_e / (t_i * s2_a + s2_e))
+  gls <- stats::lm.fit(
+    X - (theta * mean_x)[firm, , drop = FALSE], y - (theta * mean_y)[firm]
+  )
+  if (gls$rank < ncol(X) || !all(is.finite(gls$coefficients))) {
+    return(NULL)
+  }
+  se <- sqrt(diag(chol2inv(gls$qr$qr)) * sum(gls$residuals^2) / (n - gls$rank))
+  raw <- as.numeric(mean_y - mean_x %*% gls$coefficients)
+  list(
+    coefficients = gls$coefficients,
+    std_err = stats::setNames(se, colnames(X)),
+    residuals = gls$residuals,
+    ranef = stats::setNames((1 - (1 - theta)^2) * raw, unique(id))
+  )
+}
+
 ## Rename a plm coefficient/SE vector fitted on .re_start_design()'s
 ## placeholder columns back to the original model-matrix column names.
 .remap_start_names <- function(v, map) {
@@ -4515,99 +4552,149 @@
   )
 }
 
-## Closed-skew-normal posterior efficiencies for the four-component panel model.
+## log density of v - u, v ~ N(0, sv^2), u half-normal(su); and its derivative.
+.log_nhn <- function(e, sv, su) {
+  s <- sqrt(sv^2 + su^2)
+  log(2) - log(s) + dnorm(e / s, log = TRUE) +
+    pnorm(-e * su / (s * sv), log.p = TRUE)
+}
+
+.dlog_nhn <- function(e, sv, su) {
+  s2 <- sv^2 + su^2
+  k <- su / (sqrt(s2) * sv)
+  x <- -e * k
+  far <- x < -1e3
+  mills <- ifelse(far, -x - 1 / x,
+    exp(dnorm(x, log = TRUE) - pnorm(x, log.p = TRUE))
+  )
+  -e / s2 - k * mills
+}
+
+## E[exp(-u) | v - u = e]; 1 when there is no inefficiency.
+.te_nhn <- function(e, sv, su) {
+  s2 <- sv^2 + su^2
+  .te_battese_coelli(-e * su^2 / s2, su * sv / sqrt(s2))
+}
+## Posterior efficiencies E[exp(-h_i) | e_i] and E[exp(-u_it) | e_i] of the
+## four-component model. Given a_i = r_i - h_i the errors e_it - a_i are
+## independent, so both are one-dimensional integrals over a_i (#210).
+## `sig_u` and `sig_v` may vary by observation, `sig_r` and `sig_h` by firm.
 .gtre_csn_te <- function(
   e_i, t, sig_u, sig_v, sig_r, sig_h,
   na_on_failure = FALSE
 ) {
   N <- length(e_i)
   n <- sum(t)
-  sig_u <- split(rep_len(sig_u, n), rep(seq_len(N), t))
-  sig_h <- rep_len(sig_h, N)
-  failed <- integer(0)
-  ## mvtnorm::pmvnorm() integrates by randomized quasi-Monte Carlo: fix its
-  ## draws and restore the caller's stream (notes/code_history/psfm.md, A23).
-  .rng_state <- .rng_snapshot()
-  on.exit(.rng_restore(.rng_state), add = TRUE)
-  set.seed(20260914L)
+  g <- rep(seq_len(N), t)
+  r <- as.numeric(unlist(e_i, use.names = FALSE))
+  su <- rep_len(as.numeric(sig_u), n)
+  sv <- rep_len(as.numeric(sig_v), n)
+  sr <- rep_len(as.numeric(sig_r), N)
+  sh <- rep_len(as.numeric(sig_h), N)
+  by_firm <- function(z) as.numeric(rowsum(z, g, reorder = FALSE))
 
-  A <- SIG <- VEE <- LAM <- ARR <- vector("list", N)
-  for (i in seq_len(N)) {
-    A[[i]] <- -cbind(rep(1, t[i]), diag(t[i]))
-    SIG[[i]] <- sig_v^2 * diag(t[i]) + sig_r^2 * rep(1, t[i]) %*% t(rep(
-      1,
-      t[i]
-    ))
-    VEE[[i]] <- rbind(
-      c(sig_h[i]^2, rep(0, t[i])),
-      cbind(rep(0, t[i]), diag(sig_u[[i]]^2, nrow = t[i]))
+  finite <- by_firm(as.numeric(!is.finite(r + su + sv))) == 0 &
+    is.finite(sr + sh)
+  if (!all(finite) && !na_on_failure) {
+    stop("Non-finite posterior input for firm ", which(!finite)[1L], ".",
+      call. = FALSE
     )
-    ## Non-finite inputs are an error either way; only the inversion may fail.
-    if (na_on_failure && !all(is.finite(VEE[[i]]), is.finite(SIG[[i]]))) {
-      stop(sprintf(
-        "Non-finite posterior input for firm %s (Ti = %s).", i,
-        t[i]
-      ), call. = FALSE)
-    }
-    lc <- tryCatch(
-      .safe_linear_combo(
-        VEE_i = VEE[[i]], A_i = A[[i]],
-        SIG_i = SIG[[i]]
-      ),
-      error = function(e) if (na_on_failure) NULL else stop(e)
-    )
-    if (is.null(lc)) {
-      failed <- c(failed, i)
-      lc <- list(
-        LAM = matrix(NA_real_, t[i] + 1L, t[i] + 1L),
-        ARR = matrix(NA_real_, t[i] + 1L, t[i])
-      )
-    }
-    LAM[[i]] <- lc$LAM
-    ARR[[i]] <- lc$ARR
   }
+  bad <- !finite
+  r[bad[g]] <- 0
+  su[bad[g]] <- sv[bad[g]] <- sr[bad] <- sh[bad] <- 1
 
-  orthant <- function(i, shift) {
-    if (i %in% failed) {
-      return(NA_real_)
+  ## A scale at zero is the limit of a small one: floor each pair relative to
+  ## the firm's total, and the noise relative to its own pair.
+  tot <- sqrt(sr^2 + sh^2 + by_firm(su^2 + sv^2) / t)
+  tot[tot == 0] <- 1
+  sr <- pmax(sr, 1e-7 * sh, 1e-7 * tot)
+  sv <- pmax(sv, 1e-7 * su, 1e-7 * tot[g])
+
+  ## log of g(a) prod_t f(r_t - a), a = r_i - h_i; concave in a.
+  psi <- function(a) .log_nhn(a, sr, sh) + by_firm(.log_nhn(r - a[g], sv, su))
+  dpsi <- function(a) {
+    .dlog_nhn(a, sr, sh) - by_firm(.dlog_nhn(r - a[g], sv, su))
+  }
+  s_rh <- sqrt(sr^2 + sh^2)
+  s_uv <- sqrt(su^2 + sv^2)
+  lo <- pmin(-s_rh, as.numeric(tapply(r, g, min)))
+  hi <- pmax(0, as.numeric(tapply(r + s_uv, g, max)))
+  for (it in seq_len(80L)) {
+    mid <- (lo + hi) / 2
+    up <- dpsi(mid) > 0
+    lo[up] <- mid[up]
+    hi[!up] <- mid[!up]
+  }
+  a0 <- (lo + hi) / 2
+  top <- psi(a0)
+  ## Out to where the integrand is exp(-40) of its peak.
+  reach <- function(sgn) {
+    d <- 1e-9 * tot
+    for (it in seq_len(200L)) {
+      near <- psi(a0 + sgn * d) > top - 40
+      if (!any(near)) break
+      d[near] <- 1.5 * d[near]
     }
-    mvtnorm::pmvnorm(
-      lower = rep(0, t[i] + 1), upper = rep(Inf, t[i] + 1),
-      mean = as.numeric(ARR[[i]] %*% e_i[[i]] +
-        if (is.null(shift)) 0 else LAM[[i]] %*% shift),
-      sigma = LAM[[i]]
-    )[1]
+    d
   }
-  ratio <- function(num, den, sel, i) {
-    (max(num, .SFA_CONSTANTS$MIN_POSITIVE) / max(
-      den,
-      .SFA_CONSTANTS$MIN_POSITIVE
-    )) *
-      exp(t(sel) %*% ARR[[i]] %*% e_i[[i]] + 0.5 * t(sel) %*% LAM[[i]] %*% sel)
-  }
+  left <- a0 - reach(-1)
+  right <- a0 + reach(1)
 
-  res_d <- vapply(seq_len(N), function(i) orthant(i, NULL), numeric(1))
-
-  ## Persistent: the selector picks the FIRST element of (h_i, u_i1..u_iT).
-  H <- vapply(seq_len(N), function(i) {
-    sel <- c(-1, rep(0, t[i]))
-    as.numeric(ratio(orthant(i, sel), res_d[i], sel, i))
-  }, numeric(1))
-  H <- pmin(H, 1)
-
-  ## Transient: one selector per observation, picking that period's u.
+  gl <- .gauss_legendre_01(12L)
+  H <- numeric(N)
   U <- numeric(n)
-  t_cum <- cumsum(t)
+  rows <- split(seq_len(n), g)
+  step <- c(-8, -5, -3, -1, 0, 1, 3, 5, 8)
   for (i in seq_len(N)) {
-    base <- t_cum[i] - t[i]
-    for (j in seq_len(t[i])) {
-      sel <- rep(0, t[i] + 1)
-      sel[j + 1] <- -1
-      U[base + j] <- as.numeric(ratio(orthant(i, sel), res_d[i], sel, i))
-    }
+    k <- rows[[i]]
+    ## Each factor turns over a width of (noise / inefficiency) x its scale.
+    at <- c(0, r[k])
+    wd <- c(sr[i] * s_rh[i] / sh[i], sv[k] * s_uv[k] / su[k])
+    sharp <- wd < (right[i] - left[i]) / 8
+    b <- c(
+      seq(left[i], a0[i], length.out = 9L),
+      seq(a0[i], right[i], length.out = 9L)[-1L],
+      as.numeric(outer(wd[sharp], step) + at[sharp])
+    )
+    b <- sort(unique(b[b >= left[i] & b <= right[i]]))
+    len <- diff(b)
+    a <- as.numeric(outer(gl$nodes, len) + rep(b[-length(b)], each = 12L))
+    w <- as.numeric(outer(gl$weights, len))
+    e <- outer(r[k], a, "-")
+    lp <- .log_nhn(a, sr[i], sh[i]) + colSums(.log_nhn(e, sv[k], su[k]))
+    w <- w * exp(lp - top[i])
+    w <- w / sum(w)
+    H[i] <- sum(w * .te_nhn(a, sr[i], sh[i]))
+    U[k] <- as.numeric(matrix(.te_nhn(e, sv[k], su[k]), length(k)) %*% w)
   }
-  U <- pmin(U, 1)
-  list(H = H, U = U, failed = failed)
+  failed <- which(bad | !is.finite(H) | !is.finite(by_firm(U)))
+  H[failed] <- NA_real_
+  U[g %in% failed] <- NA_real_
+  list(H = pmin(H, 1), U = pmin(U, 1), failed = failed)
+}
+
+## Efficiencies of a two-step GTRE fit. U and H are step 3 of Kumbhakar, Lien
+## and Hardaker (2014): Battese-Coelli applied to each second-stage residual.
+## `posterior` holds the predictor of the likelihood routes at the same scales.
+.gtre_seq_te <- function(e, a, resid, gid, sig_u, sig_v, sig_r, sig_h, indiv) {
+  step3 <- function(z, noise, ineff) {
+    if (!is.finite(ineff) || ineff <= 0) {
+      return(rep(1, length(z)))
+    }
+    .te_nhn(as.numeric(z), max(noise, 1e-7 * ineff), ineff)
+  }
+  post <- tryCatch(
+    .gtre_csn_te(split(resid, gid), tabulate(gid), sig_u, sig_v, sig_r, sig_h),
+    error = function(e) NULL
+  )
+  list(
+    U = step3(e, sig_v, sig_u),
+    H = stats::setNames(step3(a, sig_r, sig_h), indiv),
+    posterior = if (!is.null(post)) {
+      list(U = post$U, H = stats::setNames(post$H, indiv))
+    }
+  )
 }
 
 
@@ -4759,7 +4846,7 @@
 .psfm_fill_out <- function(
   out, opt, optHessian, model_name, unusable,
   inverse = .solve_hessian,
-  lower = NULL, units = attr(opt$hessian, "units")
+  lower = NULL, units = attr(opt$hessian, "units"), collapsed = NULL
 ) {
   ## A coordinate within optim()'s Hessian stencil of its lower bound was
   ## differenced across the domain penalty: no SE for it, the rest conditional
@@ -4769,6 +4856,9 @@
   } else {
     .hessian_stencil_at_bound(opt$par, lower, units = units)
   }
+  ## Scales the caller found on the zero boundary by the relative rule that
+  ## sets $sigh_at_bound and $sigr_at_bound.
+  if (!is.null(collapsed)) at_bound[collapsed] <- TRUE
   st_err <- if (unusable || optHessian == FALSE) {
     rep(NA, length(opt$par))
   } else {

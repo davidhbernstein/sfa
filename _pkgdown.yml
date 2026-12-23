@@ -1,0 +1,128 @@
+url: https://davidhbernstein.github.io/sfa/
+
+template:
+  bootstrap: 5
+  math-rendering: mathjax
+  bslib:
+    primary: "#1d3557"
+
+home:
+  title: "sfa: stochastic frontier analysis in R"
+  description: >
+    Cross-sectional, panel, latent-class, zero-inefficiency, two-tier,
+    sample-selection, endogenous-regressor, copula and nonparametric
+    stochastic frontier models in R.
+  links:
+  - text: FAQ (PDF)
+    href: https://github.com/davidhbernstein/sfa/blob/main/faq/sfa_faq.pdf
+  - text: Companion package DEA
+    href: https://github.com/davidhbernstein/DEA
+
+authors:
+  David Bernstein:
+    href: https://www.davidharrybernstein.com
+
+navbar:
+  structure:
+    left: [intro, reference, articles, news]
+    right: [search, github]
+
+articles:
+- title: Start here
+  navbar: ~
+  contents:
+  - getting_started
+  - intro_to_psfm
+  - sfa_from_sfaR_and_frontier
+- title: Background
+  navbar: Background
+  contents:
+  - sfa_numerical_notes
+
+# Every help topic must be listed here (or marked \keyword{internal}), or the
+# site build stops. A pull request that adds a man/*.Rd needs one line below.
+reference:
+- title: Fit a model
+- subtitle: Cross-sectional and panel frontiers
+  contents:
+  - sfm
+  - psfm
+- subtitle: Specialized frontiers
+  contents:
+  - zsfm
+  - lcsfm
+  - ttsfm
+  - selsfm
+  - ivsfm
+  - copsfm
+  - npsfm
+  - esfm
+- title: Work with a fit
+- subtitle: Efficiency and marginal effects
+  contents:
+  - efficiency
+  - efficiency_ci
+  - meanefficiency
+  - marginal_effects
+- subtitle: Methods
+  contents:
+  - summary.sfareg
+  - print.sfareg
+  - predict.sfareg
+  - sfareg-methods
+- subtitle: Standard errors and optimizer checks
+  contents:
+  - sfa_diagnostics
+  - simulation_se
+  - psfm_bootstrap
+  - tt_boundary_report
+- title: Choose and test a specification
+- subtitle: Is there inefficiency, and what drives it?
+  contents:
+  - inefficiency_test
+  - uhet_test
+  - lr_test
+  - endogeneity_test
+  - lcsfm_homogeneity
+- subtitle: Skewness
+  contents:
+  - skewness_test
+  - skewness_decomp
+  - moment_range
+  - sfa-wrongskew
+- subtitle: Error distributions
+  contents:
+  - spec_test
+  - gof_test
+  - cw_test
+- subtitle: Compare or average models
+  contents:
+  - TIC
+  - sfma
+- title: Robustness and influence
+  contents:
+  - influence_sfa
+  - density_weights
+  - calibrate_c
+  - hscore
+  - hscore_select
+- title: Composed-error distributions
+  contents:
+  - pcomposed
+  - pcomposed_model
+  - PL80_MVTN
+- title: Data
+- subtitle: Simulate data
+  contents:
+  - data_gen_cs
+  - data_gen_p
+- subtitle: Included data sets
+  contents:
+  - FinnishElec
+  - Indian
+  - USUtilities
+  - panel89
+- title: Help
+  contents:
+  - sfa-troubleshooting
+  - sfa-package
