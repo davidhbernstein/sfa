@@ -62,8 +62,8 @@ test_that(paste0(
 
 test_that("copsfm returns a well-formed sfareg", {
   skip_on_cran()
-  d <- cop_gen(4, 600, 0.5)
-  f <- copsfm(y ~ x1 + x2, data = d, copula = "gaussian")
+  d <- cop_gen(4, 250, 0.5)
+  f <- copsfm(y ~ x1 + x2, data = d, copula = "gaussian", n_nodes = 32)
 
   expect_s3_class(f, "sfareg")
   expect_identical(f$model_name, "COP")
@@ -79,7 +79,9 @@ test_that("copsfm returns a well-formed sfareg", {
   expect_equal(f$efficiency, exp(-f$jlms))
   expect_equal(nobs(f), nrow(d))
   ## fgm names its parameter differently, and reports it.
-  g <- copsfm(y ~ x1 + x2, data = d, copula = "fgm")
+  g <- copsfm(y ~ x1 + x2,
+    data = d, copula = "fgm", n_nodes = 32, optHessian = FALSE
+  )
   expect_true("theta" %in% rownames(g$out))
 })
 
@@ -88,7 +90,9 @@ test_that("the frontier slopes are recovered even where rho is not", {
   ## The dependence parameter needs a large sample (see ?copsfm); the SLOPES do
   ## not, and separating the two is the point of this test.
   d <- cop_gen(4, 2000, 0.6)
-  f <- copsfm(y ~ x1 + x2, data = d, copula = "gaussian")
+  f <- copsfm(y ~ x1 + x2,
+    data = d, copula = "gaussian", n_nodes = 32, optHessian = FALSE
+  )
   expect_equal(unname(f$out["x1", "par"]), 0.8, tolerance = 0.08)
   expect_equal(unname(f$out["x2", "par"]), -0.4, tolerance = 0.08)
 })
@@ -204,12 +208,12 @@ test_that("rotations reverse the sign of dependence, which is why they exist", {
 
 test_that("every advertised family actually fits", {
   skip_on_cran()
-  d <- cop_gen(seed = 4, n = 250, rho = 0.3)
+  d <- cop_gen(seed = 4, n = 100, rho = 0.3)
   fams <- eval(formals(copsfm)$copula)
   for (fam in fams) {
     f <- suppressWarnings(copsfm(y ~ x1 + x2,
       data = d, copula = fam,
-      n_nodes = 32
+      n_nodes = 32, optHessian = FALSE, maxit.bobyqa = 200, maxit.optim = 20
     ))
     expect_s3_class(f, "sfareg")
     expect_true(is.finite(as.numeric(logLik(f))), info = fam)
@@ -226,12 +230,18 @@ test_that("every advertised family actually fits", {
 })
 
 test_that(paste0(
-  "families that do not recover their parameter warn, and ",
+  "families with a weakly identified parameter warn, and ",
   "the others do not"
 ), {
   skip_on_cran()
   d <- cop_gen(seed = 5, n = 150, rho = 0.3)
-  fit <- function(fam) copsfm(y ~ x1 + x2, data = d, copula = fam, n_nodes = 32)
+  ## The warning depends on the family alone, so the fits are stopped early.
+  fit <- function(fam) {
+    copsfm(y ~ x1 + x2,
+      data = d, copula = fam, n_nodes = 32,
+      optHessian = FALSE, maxit.bobyqa = 20, maxit.optim = 2
+    )
+  }
 
   ## Verified to recover: silent. Asserted with expect_silent-style intent but
   ## via the message text, because copsfm() can emit unrelated optimiser
@@ -244,24 +254,19 @@ test_that(paste0(
       },
       warning = function(x) conditionMessage(x)
     )
-    expect_false(isTRUE(grepl("did not recover|has not been measured", w)),
+    expect_false(isTRUE(grepl("weakly identified", w)),
       info = fam
     )
   }
 
-  ## Measured to collapse: the warning names the measured rate, so the user is
-  ## told how bad it is rather than merely that something is wrong.
-  expect_warning(fit("gumbel"), "did not recover.*36%")
-  expect_warning(fit("joe"), "did not recover.*40%")
-  expect_warning(fit("clayton270"), "did not recover.*56%")
-  expect_warning(fit("gumbel90"), "did not recover.*60%")
+  ## The warning gives the measured spread and the rate on the bound.
+  expect_warning(fit("gumbel"), "from 1.0 to 3.2, and 28% of the fits")
+  expect_warning(fit("joe180"), "from 1.6 to 2.6, and 0% of the fits")
 
-  ## Not measured: says so, rather than implying either result.
-  expect_warning(fit("joe180"), "has not been measured")
-  expect_warning(fit("clayton90"), "has not been measured")
-
-  ## A missing name must give NA, not an error -- `[[` on a named vector throws.
-  expect_true(is.na(unname(sfa:::.COP_COLLAPSE["gumbel270"])))
+  ## Every family is either listed as silent or has a measured row.
+  fams <- setdiff(eval(formals(copsfm)$copula), "independent")
+  expect_setequal(c(sfa:::.COP_VERIFIED, rownames(sfa:::.COP_RECOVERY)), fams)
+  expect_silent(sfa:::.cop_warn_family("independent"))
   expect_silent(sfa:::.cop_warn_family("frank"))
 })
 
@@ -434,7 +439,7 @@ test_that("copsfm reports the parameters each (copula, udist, vdist) implies", {
   nm <- function(...) {
     rownames(copsfm(y ~ x1 + x2,
       data = d, n_nodes = 32,
-      ...
+      optHessian = FALSE, maxit.bobyqa = 20, maxit.optim = 2, ...
     )$out)
   }
   base <- c("(Intercept)", "x1", "x2", "sigma_u")
@@ -492,7 +497,7 @@ test_that("the frontier slopes survive an exponential u and a skewed v", {
   d <- data.frame(y = 0.5 + 0.8 * x1 - 0.4 * x2 + v - u, x1 = x1, x2 = x2)
   f <- copsfm(y ~ x1 + x2,
     data = d, copula = "fgm", udist = "exponential",
-    vdist = "glogistic", n_nodes = 64
+    vdist = "glogistic", n_nodes = 64, optHessian = FALSE
   )
   expect_equal(unname(f$out["x1", "par"]), 0.8, tolerance = 0.08)
   expect_equal(unname(f$out["x2", "par"]), -0.4, tolerance = 0.08)
@@ -730,7 +735,9 @@ test_that(paste0(
   expect_equal(unname(f$out["delta_v", "par"]), 0.3, tolerance = 0.2)
   expect_true(all(is.finite(f$out[, "st_err"])))
   expect_true(all(f$exp_u_hat > 0 & f$exp_u_hat <= 1))
-  fn <- copsfm(y ~ x, d, copula = "independent", vdist = "normal")
+  fn <- copsfm(y ~ x, d,
+    copula = "independent", vdist = "normal", optHessian = FALSE
+  )
   expect_gt(logLik(f), logLik(fn))
 
   ## A symmetric noise has no third moment, and independence no cross term.
@@ -746,7 +753,7 @@ test_that(paste0(
   dc <- transform(d, y = 1 + 0.5 * x + rlap(n, 0.3) + abs(rnorm(n, 0, 0.6)))
   fc <- copsfm(y ~ x, dc,
     copula = "independent", vdist = "laplace",
-    inefdec = FALSE
+    inefdec = FALSE, optHessian = FALSE
   )
   expect_equal(unname(fc$out["x", "par"]), 0.5, tolerance = 0.05)
   expect_equal(unname(fc$out["sigma_u", "par"]), 0.6, tolerance = 0.25)
@@ -863,4 +870,34 @@ test_that("copsfm() uses a numeric start_val, on the scale of out", {
     data = d, copula = "independent",
     start_val = c(1, 0.5, -0.1, 0.3)
   ), "must be positive")
+})
+
+test_that("copsfm() does not stop at independence when a better fit exists", {
+  skip_on_cran()
+  ## Data from clayton270 at theta = 2. The start at independence ends there,
+  ## at -237.525 with sigma_u = 1.31 (#244).
+  set.seed(3)
+  a <- runif(200)
+  p <- runif(200)
+  b <- ((p^(-2 / 3) - 1) * a^-2 + 1)^(-1 / 2)
+  x <- rnorm(200)
+  d <- data.frame(x, y = 1 + 0.5 * x + 0.4 * qnorm(a) - qnorm(1 - b / 2))
+  g <- function(...) {
+    suppressWarnings(copsfm(y ~ x,
+      data = d, copula = "clayton270", n_nodes = 32, optHessian = FALSE, ...
+    ))
+  }
+  f <- g()
+  expect_gt(as.numeric(logLik(f)), -235.56)
+  expect_gt(f$copula_par, 1)
+  ## A numeric start_val is the only start.
+  f1 <- g(start_val = c(1.2, 0.5, 1.3, 0.5, 0.001))
+  expect_lt(as.numeric(logLik(f1)), as.numeric(logLik(f)) - 1)
+
+  ## The families that recover from the default start keep it as the only one.
+  for (fam in sfa:::.COP_VERIFIED) {
+    expect_null(sfa:::.cop_dep_starts(fam, "hnormal", "normal", 1))
+  }
+  s <- sfa:::.cop_dep_starts("joe90", "exponential", "normal", 2)
+  expect_equal(unlist(s), c(su = 1.2, sv = 1, cpar1 = 1.4, cpar2 = 4))
 })

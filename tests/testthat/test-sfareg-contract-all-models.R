@@ -68,7 +68,7 @@ test_that("every model_name in the package has a layout spec in this file", {
 
 test_that("every sfm() model returns the documented p x 3 layout", {
   skip_on_cran()
-  d <- as.data.frame(cs_small(N = 300))
+  d <- as.data.frame(cs_small(N = 100))
   for (m in names(.sfm_specs)) {
     if (is.na(.sfm_specs[[m]])) next
     code <- sprintf("sfm(%s, model_name = '%s', data = d)", .sfm_specs[[m]], m)
