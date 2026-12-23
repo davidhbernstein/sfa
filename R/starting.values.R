@@ -537,8 +537,14 @@ start_panel <- function(
       formula_start <- formula_x
       data_start <- data
       start_map <- NULL
+      ## For SEQ1/SEQ2 this regression IS the first stage, so no column may be
+      ## left out of it.
+      re_full <- if (length(collinear_chk$between_drop) &&
+        model_name %in% c("GTRE_SEQ1", "GTRE_SEQ2")) {
+        .re_gls_rank(formula_x, data)
+      }
       if (!is.null(collinear_chk) && length(collinear_chk$between_drop)) {
-        if (!isTRUE(collinear_chk$already_warned)) {
+        if (is.null(re_full) && !isTRUE(collinear_chk$already_warned)) {
           warning(.collinearity_message(collinear_chk, "start_only"),
             call. = FALSE
           )
@@ -591,6 +597,18 @@ start_panel <- function(
       if (!is.null(start_map)) {
         beta_se_named <-
           .remap_start_names(beta_se_named, start_map)
+      }
+      if (!is.null(re_full)) {
+        beta_hat <- re_full$coefficients[beta_target]
+        alpha_hat <- re_full$ranef
+        epsilon_hat <- re_full$residuals
+        beta_0_st <- if (isTRUE(intercept == 0)) {
+          NA
+        } else {
+          re_full$coefficients[["(Intercept)"]]
+        }
+        beta_se <- unname(re_full$std_err)
+        beta_se_named <- re_full$std_err
       }
     }
   }

@@ -36,6 +36,16 @@
   expect_equal(suppressWarnings(bread.sfareg(fit))[.ok], .V[.ok])
   V <- stats::vcov(fit, type = "bhhh")
   expect_true(all(is.finite(V)))
+  ## A parameter at its bound has no robust standard error either, and the
+  ## others are conditional on it.
+  S <- stats::vcov(fit, type = "sandwich")
+  free <- !names(fit$coefficients) %in% fit$se_at_bound
+  Hi <- solve(fit$opt$hessian[free, free])
+  expect_equal(unname(S[free, free]),
+    unname(Hi %*% crossprod(G[, free]) %*% Hi),
+    tolerance = 1e-6
+  )
+  expect_true(all(is.na(S[!free, ])))
   if (requireNamespace("sandwich", quietly = TRUE)) {
     expect_true(all(is.finite(sandwich::sandwich(fit))))
   }
