@@ -281,6 +281,13 @@ efficiency <- function(object,
       call. = FALSE
     )
   }
+  if (isTRUE(object$model_name %in% c("LCM", "LCM_Z", "LCM_CN"))) {
+    stop("efficiency(logDepVar = FALSE): model_name \"", object$model_name,
+      "\" has one frontier per class, so there is no single frontier to ",
+      "divide by and no level-scale score.",
+      call. = FALSE
+    )
+  }
   ## On a level scale -log E[exp(-u) | e] is not a level of u: with u in units
   ## of y it falls far below E[u | e]. 1 - E[u | e]/f is the mean of 1 - u/f.
   if (identical(type, "bc")) {

@@ -126,3 +126,14 @@ test_that("BC92 scores the level scale by E[B_it u_i | e_i]", {
     tolerance = 1e-6
   )
 })
+
+test_that("a latent class fit says why it has no level-scale score", {
+  set.seed(11)
+  d <- data.frame(x1 = runif(300, 1, 5))
+  d$y <- 20 + 2 * d$x1 + rnorm(300) - abs(rnorm(300, 0, 3))
+  f <- suppressWarnings(lcsfm(y ~ x1, data = d))
+  expect_error(
+    efficiency(f, logDepVar = FALSE, newdata = d),
+    "one frontier per class"
+  )
+})
