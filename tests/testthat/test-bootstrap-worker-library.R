@@ -5,11 +5,11 @@ test_that("setting a worker's library path does not load sfa there", {
   skip_on_cran()
   cl <- parallel::makeCluster(1)
   on.exit(parallel::stopCluster(cl), add = TRUE)
-  loaded <- function() loadedNamespaces()
-  paths <- function() .libPaths()
-  environment(loaded) <- environment(paths) <- globalenv()
+  ## Base functions only: one defined here could itself load sfa there.
+  ask <- function(what) parallel::clusterCall(cl, eval, call(what))[[1]]
 
-  parallel::clusterCall(cl, sfa:::.worker_lib_setter(), .libPaths())
-  expect_false("sfa" %in% parallel::clusterCall(cl, loaded)[[1]])
-  expect_identical(parallel::clusterCall(cl, paths)[[1]], .libPaths())
+  expect_false("sfa" %in% ask("loadedNamespaces"))
+  sfa:::.set_worker_lib(cl)
+  expect_false("sfa" %in% ask("loadedNamespaces"))
+  expect_identical(ask(".libPaths"), .libPaths())
 })
