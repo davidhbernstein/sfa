@@ -775,7 +775,7 @@ psfm_bootstrap <- function(psfm_object,
 
   ## PSOCK workers start as fresh R sessions with the default library path,
   ## not the parent's.
-  parallel::clusterCall(cl, function(paths) .libPaths(paths), .libPaths())
+  parallel::clusterCall(cl, .worker_lib_setter(), .libPaths())
 
   parallel::clusterExport(
     cl,
@@ -873,4 +873,13 @@ psfm_bootstrap <- function(psfm_object,
   }
 
   result
+}
+
+## Sets a worker's library path. Its environment is the global one: a function
+## that carries this namespace makes the worker load sfa to receive it, from
+## the worker's default library, before the path is set.
+.worker_lib_setter <- function() {
+  f <- function(paths) .libPaths(paths)
+  environment(f) <- globalenv()
+  f
 }

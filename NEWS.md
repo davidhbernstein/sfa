@@ -88,6 +88,8 @@ results**.
   as `sfm()` does. A fit already at a maximum is unchanged.
 
 * **`psfm_bootstrap()` gave wrong standard errors, without a warning:**
+  - Its workers loaded sfa from the default library, so with sfa attached from
+    another one the refits could run a different version.
   - A `"GTRE"` fit by `estimator = "sml"` was refitted by `"fiml"` and read in
     the wrong parameter order. Refits now use the fit's estimator and its
     simulation, `gamma`, `tfe_lambda_max` and `Method` settings.
@@ -695,6 +697,17 @@ wrong result came without an error or a warning.
   standard error**, so `confint()` returned an interval of width 1e-8. The
   scale now has none, and `$se_at_bound` names it (#209).
 
+* **`vcov(type = "bhhh")` leaves out a parameter at its bound**, as the
+  default and `"sandwich"` types do, instead of reporting variances of order
+  1e8 for the others (#248).
+
+* **`sandwich::sandwich()`, `sandwich::vcovCL()` and `lmtest::coeftest()`
+  paired coefficients with the wrong standard errors** on `ttsfm()`,
+  `copsfm()` and `psfm()`'s `"PL80"`, `"BC92"`, `"K1990"` and
+  `"K1990modified"`. The `estfun()` and `bread()` methods registered with
+  sandwich now answer on the scale `coef()` reports, and refuse for
+  `ivsfm("IVLIML")`, which has none (#253).
+
 * **The efficiencies of `"GTRE"` and `"GTRE_Z"` are exact.** They came from a
   randomized rule for multivariate normal probabilities and were off by up to
   about 2e-3. They are now one-dimensional integrals, also faster to compute
@@ -864,7 +877,8 @@ wrong result came without an error or a warning.
 * **`?sfm` says how to check an `"NG"` fit for a higher maximum** (#246). The
   default search is unchanged and can stop below it, without a warning. A
   refit with `start_from` set to an `"NE"` fit is a check, not a guarantee: it
-  reached the highest known maximum in half of the samples tested.
+  reached the highest known maximum in about half of the hard samples tested.
+  On such samples the default fit can differ between computers.
 
 * **Refusals say what to use instead.** A formula with a pipe segment the
   model cannot use names the model that can; `meanefficiency()` points to
