@@ -80,3 +80,49 @@ test_that("npsfm() fits score the level scale by E[u | e] too", {
   np_fit$u_hat <- NULL
   expect_error(efficiency(np_fit, logDepVar = FALSE), "but not E\\[u \\| e\\]")
 })
+
+test_that("BC92 scores the level scale by E[B_it u_i | e_i]", {
+  set.seed(4)
+  n_firm <- 40
+  n_t <- 5
+  d <- expand.grid(year = 1:n_t, id = 1:n_firm)
+  d$x1 <- runif(nrow(d), 1, 5)
+  ui <- abs(rnorm(n_firm, 0, 15))
+  d$y <- 100 + 10 * d$x1 + rnorm(nrow(d), 0, 5) -
+    exp(-0.1 * (d$year - n_t)) * ui[d$id]
+  f <- suppressWarnings(
+    psfm(y ~ x1,
+      model_name = "BC92", data = d, individual = "id",
+      time = "year"
+    )
+  )
+  p <- coef(f)
+  su <- sqrt(p[["gamma"]] * p[["sigmaSq"]])
+  sv <- sqrt((1 - p[["gamma"]]) * p[["sigmaSq"]])
+  fx <- p[["(Intercept)"]] + p[["x1"]] * d$x1
+  bt <- exp(-p[["time"]] * (d$year - n_t))
+  e <- d$y - fx
+  ## E[u_i | e_i] by integrating firm i's posterior directly.
+  eu <- vapply(seq_len(n_firm), function(i) {
+    k <- d$id == i
+    lk <- function(u) {
+      vapply(u, function(ui) {
+        sum(dnorm(e[k] + bt[k] * ui, 0, sv, log = TRUE))
+      }, 1) + dnorm(u, 0, su, log = TRUE)
+    }
+    top <- stats::optimize(lk, c(0, 200), maximum = TRUE)$objective
+    g <- function(u) exp(lk(u) - top)
+    stats::integrate(function(u) u * g(u), 0, 200, rel.tol = 1e-10)$value /
+      stats::integrate(g, 0, 200, rel.tol = 1e-10)$value
+  }, 1)
+  u_it <- bt * eu[d$id]
+  expect_equal(as.numeric(f$u_hat), u_it, tolerance = 1e-6)
+  expect_equal(
+    as.numeric(efficiency(f, logDepVar = FALSE)), 1 - u_it / fx,
+    tolerance = 1e-6
+  )
+  expect_equal(
+    as.numeric(efficiency(f, "jlms")), exp(-u_it),
+    tolerance = 1e-6
+  )
+})
