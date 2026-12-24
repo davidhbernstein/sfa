@@ -259,8 +259,9 @@ test_that("TFE_WMLE and FD retain per-firm contributions", {
   ## FD's Hessian is routinely indefinite, so several of its printed standard
   ## errors come back NaN. The OPG needs no Hessian, so it is defined exactly
   ## where that path fails -- which is the point of offering it.
+  ## A parameter at its bound is left out, as by vcov() itself (#248).
   vb <- sqrt(diag(stats::vcov(fd, type = "bhhh")))
-  expect_true(all(is.finite(vb)))
+  expect_true(all(is.finite(vb[!names(vb) %in% fd$se_at_bound])))
 })
 
 test_that("GTRE_FML retains per-firm contributions", {
