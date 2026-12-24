@@ -852,8 +852,9 @@ wrong result came without an error or a warning.
   period (#250).
 
 * **`?sfm` says how to check an `"NG"` fit for a higher maximum** (#246). The
-  default search is unchanged and can stop below it, without a warning; a
-  refit with `start_from` set to an `"NE"` fit usually finds it.
+  default search is unchanged and can stop below it, without a warning. A
+  refit with `start_from` set to an `"NE"` fit is a check, not a guarantee: it
+  reached the highest known maximum in half of the samples tested.
 
 * **Refusals say what to use instead.** A formula with a pipe segment the
   model cannot use names the model that can; `meanefficiency()` points to
