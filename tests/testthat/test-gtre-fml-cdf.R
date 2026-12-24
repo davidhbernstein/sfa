@@ -79,3 +79,34 @@ test_that("the GTRE likelihood is the same on either side of the hand-over", {
     tolerance = 1e-8
   )
 })
+
+test_that("the GTRE_FML likelihood reaches its sigma_v -> 0 limit (#252)", {
+  skip_on_cran()
+  set.seed(7)
+  n <- 5
+  bt <- 3
+  E <- matrix(rnorm(n * bt, sd = 0.3), n) - abs(rnorm(n, sd = 0.3)) -
+    matrix(abs(rnorm(n * bt)), n)
+  sr <- 0.3
+  sh <- 0.4
+  su <- 1
+  ## As sigma_v -> 0, e = s - u with s = r - h skew normal, so each firm's
+  ## likelihood is one integral over s >= max(e).
+  om <- sqrt(sr^2 + sh^2)
+  lim <- sum(apply(E, 1, function(g) {
+    f <- function(s) {
+      exp(vapply(s, function(x) {
+        sum(log(2 / su) + dnorm((x - g) / su, log = TRUE)) + log(2 / om) +
+          dnorm(x / om, log = TRUE) + pnorm(-sh / sr * x / om, log.p = TRUE)
+      }, 1))
+    }
+    log(integrate(f, max(g), Inf, rel.tol = 1e-12)$value)
+  }))
+  for (sv in c(1e-7, 1e-9, 1e-12)) {
+    ll <- -sfa:::.csn_gtre_loglik(c(0, 0, sr, sv, sh, su),
+      Y = as.vector(t(E)), X = matrix(0, n * bt, 1),
+      gid = rep(seq_len(n), each = bt), ngroups = n, BigT = bt
+    )
+    expect_equal(ll, lim, tolerance = 1e-8)
+  }
+})

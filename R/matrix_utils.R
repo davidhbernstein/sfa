@@ -2412,50 +2412,32 @@
 
   a <- sig_v^2 + sig_u^2 ## Sig = a I + b 11'
   b <- sig_r^2 + sig_h^2
-  if (a <= 0 || a + BigT * b <= 0) {
-    return(NULL)
-  }
-
-  ## Sig^{-1} = (1/a) I - cc 11'   (Sherman-Morrison on the equicorrelated form)
-  cc <- b / (a * (a + BigT * b))
-
-  ## Lambda blocks, from V - (AV)' Sig^{-1} (AV) with AV = -[sig_h^2 1, sig_u^2
-  ## I]
+  ab <- a + BigT * b
   s2h <- sig_h^2
   s2u <- sig_u^2
-  p <- s2h - s2h^2 * (BigT / a - cc * BigT^2) ## element (1, 1) of Lambda
-  q <- -s2h * s2u * (1 / a - cc * BigT) ## element (1, j + 1) of Lambda
-  ## The T-block of Lambda is (d + e) on the diagonal and e off it.
-  d <- s2u - s2u^2 / a ## element (2, 2) of Lambda, less e
-  e <- s2u^2 * cc ## off-diagonal of the T-block
+
+  ## Lambda = V - V A' Sig^{-1} A V in closed form, with no differences of
+  ## near-equal terms: they lost every digit once sig_v / sig_u fell to 1e-7.
+  q <- -s2h * s2u / ab ## first row, off the diagonal
+  e <- s2u^2 * b / (a * ab) ## off-diagonal of the T-block
   if (!is.finite(e) || e <= 0) {
     return(NULL)
   }
-
   w <- c(q / sqrt(e), rep(sqrt(e), BigT))
-  D <- c(p - q^2 / e, rep(d, BigT))
+  D <- c(s2h * sig_r^2 / b, rep(s2u * sig_v^2 / a, BigT))
   if (any(!is.finite(D)) || any(D <= 0)) {
     return(NULL)
   }
 
-  ## R = Lambda A' Sigma^{-1}, still needed to form the CDF argument.
+  ## R = V A' Sig^{-1}: equal to Lambda A' Sigma^{-1}, without inverting the
+  ## noise covariance Sigma, which is singular as sig_v goes to zero.
   OneT <- matrix(1, BigT, 1)
   EyeT <- diag(BigT)
   A <- -cbind(OneT, EyeT)
   V <- diag(c(s2h, rep(s2u, BigT)))
-  Sigma <- sig_v^2 * EyeT + sig_r^2 * tcrossprod(OneT)
   Sig <- a * EyeT + b * tcrossprod(OneT)
-  sigma_i <- tryCatch(solve(Sigma), error = function(err) NULL)
-  if (is.null(sigma_i)) {
-    return(NULL)
-  }
-  ## Guard this the same way as solve(Sigma) directly above.
-  sig_i <- tryCatch(solve(Sig), error = function(err) NULL)
-  if (is.null(sig_i)) {
-    return(NULL)
-  }
-  lambda_ratio <- V - V %*% t(A) %*% sig_i %*% A %*% V
-  R <- lambda_ratio %*% t(A) %*% sigma_i
+  sig_i <- EyeT / a - (b / (a * ab)) * tcrossprod(OneT)
+  R <- V %*% t(A) %*% sig_i
 
   list(
     Sig = .safe_symmetrize(Sig), R = R, w = w, D = D,
