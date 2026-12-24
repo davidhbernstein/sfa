@@ -261,6 +261,19 @@ efficiency <- function(object,
     ## y in logs.
     return(exp(-u))
   }
+  ## On a level scale -log E[exp(-u) | e] is not a level of u: with u in units
+  ## of y it falls far below E[u | e]. 1 - E[u | e]/f is the mean of 1 - u/f.
+  if (identical(type, "bc") && identical(component, "transient")) {
+    u <- .eff_jlms_u(object)
+    if (is.null(u)) {
+      stop("efficiency(logDepVar = FALSE): model_name \"",
+        if (is.null(object$model_name)) "unknown" else object$model_name,
+        "\" stores E[exp(-u) | e] but not E[u | e], and the level-scale ",
+        "score needs the latter. Use logDepVar = TRUE.",
+        call. = FALSE
+      )
+    }
+  }
 
   ## A persistent score carries one value per FIRM and the fitted frontier one
   ## per OBSERVATION.
@@ -351,6 +364,17 @@ efficiency <- function(object,
   u <- if (identical(type, "bc")) -log(v) else as.numeric(v)
   if (isTRUE(logDepVar)) {
     return(exp(-u))
+  }
+  ## As in efficiency(): on a level scale "bc" scores by E[u | e].
+  if (identical(type, "bc")) {
+    if (is.null(object$u_hat)) {
+      stop("efficiency(logDepVar = FALSE): this npsfm() fit stores ",
+        "E[exp(-u) | e] but not E[u | e], and the level-scale score needs ",
+        "the latter. Use logDepVar = TRUE.",
+        call. = FALSE
+      )
+    }
+    u <- as.numeric(object$u_hat)
   }
   f <- as.numeric(object$frontier)
   if (length(f) != length(u)) {
