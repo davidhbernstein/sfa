@@ -331,6 +331,12 @@ vcov.sfareg <- function(object, type = c(
   }
 
   if (!is.null(object$std.errors) && !all(is.na(object$std.errors))) {
+    ## Silent here, a diagonal read as "no covariance" in Wald tests (#258).
+    warning("vcov(): this fit stores no covariance matrix, only standard ",
+      "errors; returning a diagonal matrix built from them. Its zero ",
+      "covariances are not estimates.",
+      call. = FALSE
+    )
     V <- diag(object$std.errors^2, nrow = p)
     dimnames(V) <- list(nm, nm)
     return(.sfa_mask_vcov(V, object, p, nm, "vcov()"))
