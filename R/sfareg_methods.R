@@ -84,12 +84,23 @@ coef.sfareg <- function(object, ...) {
   }
   V[j, ] <- NA_real_
   V[, j] <- NA_real_
+  at_bound <- !is.null(nm) && all(nm[j] %in% object$se_at_bound)
   warning(what, ": this fit reports no standard error for ",
     paste(if (is.null(nm)) j else nm[j], collapse = ", "), " (", length(j),
-    " of ", p, "), so that row and column are NA here too. The stored Hessian ",
-    "inverts at this point but the fit did not accept the result; inspect ",
-    "$se_unresolved, $se_at_bound and the boundary flags, or try ",
-    "vcov(type = \"bhhh\"), which needs no Hessian.",
+    " of ", p, "), so that row and column are NA here too. ",
+    if (at_bound) {
+      paste0(
+        "It sits at its bound ($se_at_bound), and the other rows and ",
+        "columns are conditional on it."
+      )
+    } else {
+      paste0(
+        "The stored Hessian inverts at this point but the fit did not ",
+        "accept the result; inspect $se_unresolved, $se_at_bound and the ",
+        "boundary flags, or try vcov(type = \"bhhh\"), which needs no ",
+        "Hessian."
+      )
+    },
     call. = FALSE
   )
   V
@@ -131,9 +142,23 @@ vcov.sfareg <- function(object, type = c(
     } else {
       crossprod(G)
     }
-    V <- tryCatch(.solve_hessian(.opg, .units(object$objective, ncol(G))),
+    ## As for the Hessian: conditional on a parameter at its bound.
+    fixed <- .sfa_fixed(object, ncol(G))
+    keep <- if (length(fixed) && length(fixed) < ncol(G)) {
+      -fixed
+    } else {
+      seq_len(ncol(G))
+    }
+    u <- .units(object$objective, ncol(G))
+    V <- tryCatch(
+      .solve_hessian(.opg[keep, keep, drop = FALSE], u[keep]),
       error = function(e) NULL
     )
+    if (!is.null(V) && length(keep) < ncol(G)) {
+      full <- matrix(NA_real_, ncol(G), ncol(G))
+      full[keep, keep] <- V
+      V <- full
+    }
     if (is.null(V)) {
       stop("vcov(type = \"bhhh\"): the outer product of gradients is singular.",
         .sfa_dead_parameters(object, G),
