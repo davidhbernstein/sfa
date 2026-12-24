@@ -11,5 +11,7 @@ test_that("setting a worker's library path does not load sfa there", {
   expect_false("sfa" %in% ask("loadedNamespaces"))
   sfa:::.set_worker_lib(cl)
   expect_false("sfa" %in% ask("loadedNamespaces"))
-  expect_identical(ask(".libPaths"), .libPaths())
+  ## The session's paths come first. A worker may add its own site library
+  ## after them (R CMD check hides that one from the session).
+  expect_identical(head(ask(".libPaths"), length(.libPaths())), .libPaths())
 })
