@@ -170,7 +170,10 @@ wrong result came without an error or a warning.
   the same log-likelihood to 1e-8; estimates move by about 1e-6, more only
   where the likelihood is flat in a `sigma_h` near zero. The likelihood is
   also exact as `sigma_v` goes to zero: it was 0.96 too high at
-  `sigma_v / sigma_u = 1e-7` and refused below 1e-8 (#252).
+  `sigma_v / sigma_u = 1e-7` and refused below 1e-8 (#252). A fit whose
+  likelihood is highest at `sigma_v = 0` now ends there, and can move a lot:
+  in one test `sigma_h` went from 0.18 to 0.47 with the log-likelihood 0.24
+  higher.
 
 * **Efficiency and inefficiency scores are accurate far in the left tail.**
   `efficiency()`/`exp_u_hat` and `u_hat` lost precision when a residual lay
