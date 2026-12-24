@@ -160,10 +160,20 @@ wrong result came without an error or a warning.
 
 * **`psfm("GTRE_FML")` no longer overstates the likelihood when `sigma_v` is
   small** (#213). Its fixed 64-node rule did, and could stop a fit at a false
-  `sigma_v = 0` boundary. The rule is kept wherever a 48-node check agrees
-  with it, so ordinary fits are unchanged or move by less than 1e-6.
-  The accuracy check makes a `"GTRE"` fit slower, about 1.7 times in one
-  timing, with the same estimates (#235).
+  `sigma_v = 0` boundary.
+
+* **`psfm("GTRE")` and `psfm("GTRE_FML")` evaluate each firm's normal CDF by
+  a rule placed on that firm's integrand** (#235): the trapezoid rule on the
+  firm's own support, with the spacing set by the integrand's curvature, and
+  adaptive panels only where a small `sigma_v` would need more than 400
+  nodes. Fits took between a tenth and a half of the time in our tests, with
+  the same log-likelihood to 1e-8; estimates move by about 1e-6, more only
+  where the likelihood is flat in a `sigma_h` near zero. The likelihood is
+  also exact as `sigma_v` goes to zero: it was 0.96 too high at
+  `sigma_v / sigma_u = 1e-7` and refused below 1e-8 (#252). A fit whose
+  likelihood is highest at `sigma_v = 0` now ends there, and can move a lot:
+  in one test `sigma_h` went from 0.18 to 0.47 with the log-likelihood 0.24
+  higher.
 
 * **Efficiency and inefficiency scores are accurate far in the left tail.**
   `efficiency()`/`exp_u_hat` and `u_hat` lost precision when a residual lay
