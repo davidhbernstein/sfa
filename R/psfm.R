@@ -626,6 +626,7 @@ psfm <- function(formula,
       results$inefdec <- isTRUE(inefdec)
       results$nobs <- length(su$y)
       results$sigma_v <- sqrt(KS$sigma2)
+      results$vcov_coef <- .vcov_named(KS$vc, names(KS$beta))
       results$residuals <- KS$residuals
       results$df.residual <- KS$df
       results$frontier_alpha <- SC$frontier
@@ -671,6 +672,10 @@ psfm <- function(formula,
       results$theta <- RE$theta
       results$ercomp <- RE$ercomp
       results$plm_fit <- RE$plm_fit
+      results$vcov_coef <- .vcov_named(
+        tryCatch(stats::vcov(RE$plm_fit), error = function(e) NULL),
+        names(RE$beta)
+      )
       if (length(RE$mundlak)) results$mundlak_terms <- RE$mundlak
       return(results)
     }
@@ -717,6 +722,7 @@ psfm <- function(formula,
       results$inefdec <- isTRUE(inefdec)
       results$nobs <- length(setup$y)
       results$sigma_v <- sqrt(FT$sigma2)
+      results$vcov_coef <- .vcov_named(FT$vc, names(FT$beta))
       results$residuals <- FT$residuals
       results$df.residual <- FT$df
       results$frontier_alpha <- SC$frontier
@@ -3224,6 +3230,10 @@ psfm <- function(formula,
       "coefficients", "std.errors", "t.values", "call"
     )
     results$inefdec <- isTRUE(inefdec)
+    results$vcov_coef <- .vcov_named(
+      tryCatch(stats::vcov(plm_ss), error = function(e) NULL),
+      x_vars_vec
+    )
     return(results)
   }
   if (model_name %in% c("PL80", "BC92", "K1990", "K1990modified")) {
