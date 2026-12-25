@@ -5,7 +5,7 @@ tfe_cap_data <- function() {
   ti <- c(rep(1, 10), sample(2:6, 50, TRUE))
   id <- rep(seq_len(n_units), ti)
   n <- length(id)
-  d <- data.frame(id = id, tt = unlist(lapply(ti, seq_len)), x = rnorm(n))
+  d <- data.frame(id = id, tt = sequence(ti), x = rnorm(n))
   d$y <- rep(rnorm(n_units, 0, 0.3), ti) + 1 + 0.5 * d$x +
     rnorm(n, 0, 0.2) - abs(rnorm(n, 0, 0.4))
   d
