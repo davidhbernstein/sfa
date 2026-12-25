@@ -20,7 +20,12 @@ efficiency(object, type = c("bc", "jlms", "mode"), logDepVar = TRUE,
 \item{logDepVar}{\code{TRUE} (the default) if the dependent variable is on a
   log scale, so that efficiency is \eqn{\exp(-u_i)}; \code{FALSE} if it is on a
   level scale, giving \eqn{1 - u_i / f(x_i)} for a production frontier and
-  \eqn{f(x_i) / (f(x_i) + u_i)} for a cost frontier (\code{inefdec = FALSE}).}
+  \eqn{f(x_i) / (f(x_i) + u_i)} for a cost frontier (\code{inefdec = FALSE}).
+  On this scale \code{type = "bc"} uses \eqn{E[u_i \mid \varepsilon_i]}, as
+  \code{"jlms"} does: \eqn{E[\exp(-u_i) \mid \varepsilon_i]} has no meaning
+  when \eqn{u_i} is in units of \eqn{y}. For a production frontier this makes
+  the score \eqn{E[1 - u_i / f(x_i) \mid \varepsilon_i]}. A fit that stores
+  no \eqn{E[u_i \mid \varepsilon_i]} gives an error.}
 \item{newdata}{Data to rebuild the fitted frontier from, needed only when
   \code{logDepVar = FALSE}. Supply it when the data used for the fit can no
   longer be recovered from the stored call. It must hold one row per
