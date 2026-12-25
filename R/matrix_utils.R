@@ -4036,8 +4036,9 @@
 }
 
 ## Flag and warn on collapsed GTRE persistent scales.
-.tre_sigr_restart <- function(opt, fn, run, idx, ref, cands) {
-  if (!isTRUE(.panel_scale_at_bound(abs(opt$par[idx]), ref, rel_tol = 0.02))) {
+.tre_sigr_restart <- function(opt, fn, run, idx, ref, cands,
+                              rel_tol = 0.02) {
+  if (!isTRUE(.panel_scale_at_bound(abs(opt$par[idx]), ref, rel_tol))) {
     return(NULL)
   }
   best <- NULL

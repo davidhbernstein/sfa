@@ -1944,6 +1944,13 @@ psfm <- function(formula,
         )
       )
       if (!is.null(.rs)) stages <- .rs
+      ## sigma_v far below its start: a worse local maximum the search can
+      ## end in (#280). Kept only if strictly better.
+      .rv <- .tre_sigr_restart(stages$opt, fn, .run_tre_z,
+        idx = 1L, ref = abs(start0[1]), cands = abs(start0[1]) * c(1, 0.5),
+        rel_tol = 0.25
+      )
+      if (!is.null(.rv)) stages <- .rv
     }
     opt <- stages$opt
     start_v <- stages$start_v
