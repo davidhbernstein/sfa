@@ -13,11 +13,17 @@ hscore_select <- function(object,
 
   refit <- .robust_refit_fn(object, method)
   ref_start <- .robust_ref_start(object)
+  corner <- isTRUE(object$sigma_u_at_bound)
 
   score_at <- function(cc, warm) {
     fits <- list(refit(cc, warm))
     if (isTRUE(multistart) && !identical(warm, ref_start)) {
       fits[[2]] <- refit(cc, ref_start)
+    }
+    ## With the ML fit in the sigma_u -> 0 corner both starts above sit in
+    ## that basin; sfm()'s own default start escapes it (#266).
+    if (isTRUE(multistart) && corner) {
+      fits[[length(fits) + 1L]] <- refit(cc, NULL)
     }
     ok <- vapply(fits, function(f) isTRUE(f$ok), logical(1))
     if (!any(ok)) {

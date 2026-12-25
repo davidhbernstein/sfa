@@ -793,6 +793,25 @@
     )
     data <- data[!.na_key, , drop = FALSE]
   }
+  ## A unit observed twice in one period stopped with plm's or R's message
+  ## ("duplicate 'row.names'", "incompatible dimensions") (#274).
+  if (has_time) {
+    .cell <- paste(as.vector(data[[individual]]), as.vector(data[[time]]),
+      sep = "\r"
+    )
+    .dup <- anyDuplicated(.cell)
+    if (.dup > 0L) {
+      .rows <- which(.cell == .cell[.dup])
+      stop("psfm(): unit `", individual, "` = ",
+        format(as.vector(data[[individual]])[.dup]), " appears ",
+        length(.rows), " times in period `", time, "` = ",
+        format(as.vector(data[[time]])[.dup]), " (rows ",
+        paste(rownames(data)[.rows], collapse = ", "), " of `data`). ",
+        "Each unit can have one row per period.",
+        call. = FALSE
+      )
+    }
+  }
 
   ## Sort numerically where the column is numeric, so that period 10 follows
   ## period 9 rather than period 1.
