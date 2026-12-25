@@ -79,7 +79,10 @@ test_that("the diagonal fallback masks a withheld parameter too", {
   ## claim as a non-zero one would be.
   f <- mk_fit(c(0.1, NA_real_, 0.2))
   f$opt$hessian <- NULL
-  expect_warning(V <- vcov(f), "reports no standard error for")
+  expect_warning(
+    expect_warning(V <- vcov(f), "reports no standard error for"),
+    "diagonal matrix"
+  )
   expect_true(all(is.na(V[2, ])))
   expect_equal(unname(V[1, 1]), 0.01, tolerance = 1e-12)
 })

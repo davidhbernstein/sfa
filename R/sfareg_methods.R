@@ -112,6 +112,22 @@ coef.sfareg <- function(object, ...) {
   paste0(toupper(substr(m, 1L, 1L)), substring(m, 2L))
 }
 
+## A fit's own coefficient covariance, ordered and named as its coefficients;
+## NULL when it does not line up with them.
+.vcov_named <- function(vc, nm) {
+  if (!is.matrix(vc)) {
+    return(NULL)
+  }
+  if (!is.null(rownames(vc)) && all(nm %in% rownames(vc))) {
+    vc <- vc[nm, nm, drop = FALSE]
+  }
+  if (!identical(dim(vc), rep(length(nm), 2L))) {
+    return(NULL)
+  }
+  dimnames(vc) <- list(nm, nm)
+  vc
+}
+
 vcov.sfareg <- function(object, type = c(
                           "hessian", "bhhh", "sandwich",
                           "clustered"
@@ -330,7 +346,20 @@ vcov.sfareg <- function(object, type = c(
     )
   }
 
+  ## The coefficient covariance a non-likelihood fit computed itself (#258).
+  V <- object$vcov_coef
+  if (is.matrix(V) && identical(dim(V), c(p, p))) {
+    dimnames(V) <- list(nm, nm)
+    return(.sfa_mask_vcov(V, object, p, nm, "vcov()"))
+  }
+
   if (!is.null(object$std.errors) && !all(is.na(object$std.errors))) {
+    ## Silent here, a diagonal read as "no covariance" in Wald tests (#258).
+    warning("vcov(): this fit stores no covariance matrix, only standard ",
+      "errors; returning a diagonal matrix built from them. Its zero ",
+      "covariances are not estimates.",
+      call. = FALSE
+    )
     V <- diag(object$std.errors^2, nrow = p)
     dimnames(V) <- list(nm, nm)
     return(.sfa_mask_vcov(V, object, p, nm, "vcov()"))

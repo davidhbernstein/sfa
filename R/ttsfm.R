@@ -340,6 +340,22 @@ ttsfm <- function(formula,
   data_i_vars <- DR2$data_i_vars
   data_z_vars <- as.matrix(data.frame(subset(data, select = z_vars)))
   data_zp_vars <- as.matrix(data.frame(subset(data, select = zp_vars)))
+  ## With determinants the TTNLS intercept trades off against the scales'
+  ## constants, and fitted() dropped the determinant term (#263).
+  .varies <- function(Z) {
+    any(apply(Z, 2L, function(col) length(unique(col)) > 1L))
+  }
+  if (identical(model_name, "TTNLS") &&
+    (.varies(data_z_vars) || .varies(data_zp_vars))) {
+    stop("ttsfm(): model_name \"TTNLS\" takes no determinants of sigma_u or ",
+      "sigma_w. With them its mean, b0 + x'b - sigma_u(z) + sigma_w(zw), ",
+      "does not identify the intercept apart from the scales' constants, ",
+      "so the reported intercept depended on the starting values, and ",
+      "fitted(), residuals() and predict() left out the determinant term. ",
+      "Use \"TTNE\" or \"TTHN\", or drop the determinants.",
+      call. = FALSE
+    )
+  }
 
   .delta0 <- function(Z) {
     u <- .unit_z(Z)
