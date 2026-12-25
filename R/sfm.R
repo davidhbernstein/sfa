@@ -1676,6 +1676,38 @@ sfm <- function(formula,
       }
     }
 
+    ## THT: heavy-tailed noise can absorb u, so a collapsed sigma_u may hide
+    ## a higher interior point; restart inside with lighter tails (#291).
+    .iu <- match(c("sigu", "a"), colnames(out))
+    .sd_e <- stats::sd(epsilon_hat)
+    if (model_name == "THT" && robust == "mle" && optHessian == TRUE &&
+      isFALSE(is.numeric(start_val)) && is.finite(opt$value) &&
+      !anyNA(.iu) && is.finite(.sd_e) && opt$par[.iu[1]] / .sd_e < 1e-2) {
+      .i0 <- match("(Intercept)", colnames(out))
+      for (.st in list(c(0.25, 10), c(1, 10), c(0.25, 30))) {
+        z <- opt$par
+        z[.iu] <- c(.st[1] * .sd_e, .st[2])
+        if (!is.na(.i0)) {
+          z[.i0] <- z[.i0] + inefdec_n * .st[1] * .sd_e * sqrt(2 / pi)
+        }
+        .lr <- .lower_start(z, model_name, differ = 0.5)
+        .or <- tryCatch(
+          .opt_optim(
+            fn = like_fn, start_v = z, lower_optim = .lr$lower1,
+            upper_optim = .lr$upper1_open, maxit.optim = maxit.optim,
+            opt.TF = optHessian, method = Method, optHessian = TRUE,
+            verbose = verbose
+          ),
+          error = function(e) NULL
+        )
+        if (!is.null(.or) && is.finite(.or$opt$value) &&
+          .or$opt$value < opt$value - 1e-6) {
+          opt <- .or$opt
+          start_v <- .or$start_v
+        }
+      }
+    }
+
     ## optim() can stop with code 0 short of a maximum on a flat ridge (A62).
     stationarity <- NULL
     if (optHessian == TRUE && robust == "mle" && !is.null(opt$hessian) &&
@@ -1943,7 +1975,24 @@ sfm <- function(formula,
       ## sigma_v on its boundary: lambda -> Inf is the supremum, so the fit is
       ## right but flat and has no standard errors. notes/code_history/sfm.md.
       ntn_sigma_v_at_bound <- isTRUE(sig_v / sqrt(sig_u^2 + sig_v^2) < 1e-3)
-      if (ntn_sigma_v_at_bound) {
+      ## lambda also runs away when mu -> -Inf with sigma_v interior (relative
+      ## to the exponential mean): the NE limit, not a collapse (#293).
+      ntn_exp_limit <- ntn_sigma_v_at_bound && isTRUE(mu / sig_u < -10) &&
+        isTRUE(sig_v / (sig_u^2 / abs(mu)) > 1e-3)
+      if (ntn_exp_limit) {
+        out[2:3, ] <- NA_real_
+        warning("sfm(model_name = \"NTN\"): the fit has reached the ",
+          "exponential limit of the truncated normal (mu = ", signif(mu, 3),
+          ", ", signif(mu / sig_u, 3), " times sigma_u), so u is in effect ",
+          "exponential with mean ", signif(sig_u^2 / abs(mu), 3),
+          " and sigma_v = ", signif(sig_v, 3), " is identified. This is the ",
+          "NE model: fitting NE gives about the same log-likelihood with ",
+          "finite standard errors. ",
+          "lambda, sigma and mu run off together along a flat ridge, so the ",
+          "standard errors are NA. Inspect $ntn_exponential_limit. See ?sfm.",
+          call. = FALSE
+        )
+      } else if (ntn_sigma_v_at_bound) {
         ## A polished Hessian can invert numerically here; no SE exists (A62).
         out[2:3, ] <- NA_real_
         warning("sfm(model_name = \"NTN\"): sigma_v has collapsed to the ",
@@ -2367,6 +2416,7 @@ sfm <- function(formula,
     ## NTN additionally reports its sigma_v boundary flag.
     if (model_name == "NTN") {
       results$ntn_sigma_v_at_bound <- ntn_sigma_v_at_bound
+      results$ntn_exponential_limit <- ntn_exp_limit
     }
 
     ## NLN and NW record how u was integrated out, which simulation_se() reads.
@@ -2482,8 +2532,8 @@ sfm <- function(formula,
       results$u_posterior <- u_post
     }
 
-    ## A one-sided scale on the zero boundary under wrong skew is the CORRECT
-    ## MLE.
+    ## A one-sided scale on the zero boundary under wrong skew is a local
+    ## maximum, usually but not always the MLE.
     pv <- out["par", ]
     scale_nm <- intersect(c("sigu", "lambda"), names(pv))
     ## The skew diagnostic is about the OLS residuals, exactly as the COLS path

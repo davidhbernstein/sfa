@@ -115,6 +115,7 @@ ivsfm <- function(formula,
   mf <- stats::model.frame(formula, data = dsub, na.action = stats::na.omit)
   y <- as.numeric(stats::model.response(mf))
   X <- stats::model.matrix(stats::terms(mf), mf)
+  .stop_if_aliased(X, "the frontier", "ivsfm()")
 
   endog_v <- all.vars(endogenous)
   inst_v <- all.vars(instruments)

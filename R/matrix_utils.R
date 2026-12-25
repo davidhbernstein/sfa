@@ -3503,12 +3503,11 @@
       "the wrong "
     ),
     "way (", sf$moment, " ", signif(ws$m3, 3), " >= 0). ", sf$implies,
-    ", so there is no interior maximum and the ",
-    "boundary is the maximum likelihood estimate; this is the Type I failure ",
-    paste0(
-      "of Olson, Schmidt and Waldman (1980), not a numerical problem. ",
-      "Read it as "
-    ),
+    ", and sfm() found no interior point with a higher likelihood from its ",
+    "starts: the Type I failure of Olson, Schmidt and Waldman (1980). Wrong ",
+    "skew makes the boundary a local maximum, not necessarily the global ",
+    "one, so other starts (`start_val`) can still find a higher interior ",
+    "maximum. Read it as ",
     "no evidence of inefficiency in these data rather than as an estimate of ",
     "zero, and treat the efficiency scores as uninformative. Inspect ",
     "$wrong_skew and $sigma_u_at_bound.",
@@ -4036,8 +4035,9 @@
 }
 
 ## Flag and warn on collapsed GTRE persistent scales.
-.tre_sigr_restart <- function(opt, fn, run, idx, ref, cands) {
-  if (!isTRUE(.panel_scale_at_bound(abs(opt$par[idx]), ref, rel_tol = 0.02))) {
+.tre_sigr_restart <- function(opt, fn, run, idx, ref, cands,
+                              rel_tol = 0.02) {
+  if (!isTRUE(.panel_scale_at_bound(abs(opt$par[idx]), ref, rel_tol))) {
     return(NULL)
   }
   best <- NULL
@@ -4880,7 +4880,8 @@
 .psfm_fill_out <- function(
   out, opt, optHessian, model_name, unusable,
   inverse = .solve_hessian,
-  lower = NULL, units = attr(opt$hessian, "units"), collapsed = NULL
+  lower = NULL, units = attr(opt$hessian, "units"), collapsed = NULL,
+  capped = NULL
 ) {
   ## A coordinate within optim()'s Hessian stencil of its lower bound was
   ## differenced across the domain penalty: no SE for it, the rest conditional
@@ -4893,6 +4894,10 @@
   ## Scales the caller found on the zero boundary by the relative rule that
   ## sets $sigh_at_bound and $sigr_at_bound.
   if (!is.null(collapsed)) at_bound[collapsed] <- TRUE
+  ## Parameters pinned at an upper cap, such as TFE's lambda (#278).
+  at_cap <- rep(FALSE, length(opt$par))
+  if (!is.null(capped)) at_cap[capped] <- TRUE
+  at_bound <- at_bound | at_cap
   st_err <- if (unusable || optHessian == FALSE) {
     rep(NA, length(opt$par))
   } else {
@@ -4921,9 +4926,15 @@
   }
   if (!is.null(sm)) warning(sm$message, call. = FALSE)
   if (!is.null(se_at_bound)) {
-    warning(label, paste(se_at_bound, collapse = ", "), " lies on its lower ",
-      "bound, so it has no standard error. The other standard errors are ",
-      "conditional on it. Inspect $se_at_bound.",
+    .lo <- intersect(se_at_bound, colnames(out)[!at_cap])
+    .up <- intersect(se_at_bound, colnames(out)[at_cap])
+    .where <- c(
+      if (length(.lo)) paste(paste(.lo, collapse = ", "), "lies on its lower"),
+      if (length(.up)) paste(paste(.up, collapse = ", "), "lies on its upper")
+    )
+    warning(label, paste(.where, collapse = " bound and "), " bound, so it ",
+      "has no standard error. The other standard errors are conditional on ",
+      "it. Inspect $se_at_bound.",
       call. = FALSE
     )
   }

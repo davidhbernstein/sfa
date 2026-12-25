@@ -103,6 +103,7 @@ esfm <- function(formula, data, dist = c("halfnormal", "exponential"),
   mf <- stats::model.frame(formula, data = as.data.frame(data))
   Y <- as.numeric(stats::model.response(mf))
   X <- stats::model.matrix(formula, data = as.data.frame(data))
+  .stop_if_aliased(X, "the frontier", "esfm()")
   n <- length(Y)
   k <- ncol(X)
   sgn <- if (isTRUE(inefdec)) 1 else -1
