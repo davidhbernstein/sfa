@@ -1508,7 +1508,19 @@ psfm <- function(formula,
         1e-6)) {
         stages <- .alt
       }
-      .rs <- .tre_sigr_restart(stages$opt, fn, .run_gtre_z,
+      ## With sigr on 0 the persistent term has absorbed the firm effect, so
+      ## raising sigr alone can slide back. Halve sigma_h^2 with it, and keep
+      ## the persistent term's mean in the frontier intercept.
+      .run_split <- function(z) {
+        ih <- length(z) - ncol(as.matrix(.Zp)) + 1L
+        sh <- sqrt(mean(exp(as.vector(as.matrix(.Zp) %*% z[ih:length(z)]))))
+        z[ih] <- z[ih] - log(2)
+        if (!is.na(beta_0_st)) {
+          z[3] <- z[3] - inefdec_n * sqrt(2 / pi) * sh * (1 - sqrt(0.5))
+        }
+        .run_gtre_z(z)
+      }
+      .rs <- .tre_sigr_restart(stages$opt, fn, .run_split,
         idx = 2L, ref = abs(stages$opt$par[1]),
         cands = c(
           abs(start0[2]), 0.5 * abs(stages$opt$par[1]),
