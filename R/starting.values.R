@@ -635,7 +635,7 @@ start_panel <- function(
     beta_0 <- beta_0_st + exp_u + exp_eta
     lambda <- sigma_u / sigma_v
     sigma <- sqrt(sigma_u^2 + sigma_v^2)
-    if (model_name == "TRE_Z") {
+    if (model_name %in% c("GTRE_Z", "TRE_Z")) {
       beta_0 <- beta_0_st + exp_u
     }
 
