@@ -1958,7 +1958,23 @@ sfm <- function(formula,
       ## sigma_v on its boundary: lambda -> Inf is the supremum, so the fit is
       ## right but flat and has no standard errors. notes/code_history/sfm.md.
       ntn_sigma_v_at_bound <- isTRUE(sig_v / sqrt(sig_u^2 + sig_v^2) < 1e-3)
-      if (ntn_sigma_v_at_bound) {
+      ## lambda also runs away when mu -> -Inf with sigma_v interior: that is
+      ## the exponential limit (NE), not a sigma_v collapse (#293).
+      ntn_exp_limit <- ntn_sigma_v_at_bound && isTRUE(mu / sig_u < -10)
+      if (ntn_exp_limit) {
+        out[2:3, ] <- NA_real_
+        warning("sfm(model_name = \"NTN\"): the fit has reached the ",
+          "exponential limit of the truncated normal (mu = ", signif(mu, 3),
+          ", ", signif(mu / sig_u, 3), " times sigma_u), so u is in effect ",
+          "exponential with mean ", signif(sig_u^2 / abs(mu), 3),
+          " and sigma_v = ", signif(sig_v, 3), " is identified. This is the ",
+          "NE model: fitting NE gives about the same log-likelihood with ",
+          "finite standard errors. ",
+          "lambda, sigma and mu run off together along a flat ridge, so the ",
+          "standard errors are NA. Inspect $ntn_exponential_limit. See ?sfm.",
+          call. = FALSE
+        )
+      } else if (ntn_sigma_v_at_bound) {
         ## A polished Hessian can invert numerically here; no SE exists (A62).
         out[2:3, ] <- NA_real_
         warning("sfm(model_name = \"NTN\"): sigma_v has collapsed to the ",
@@ -2382,6 +2398,7 @@ sfm <- function(formula,
     ## NTN additionally reports its sigma_v boundary flag.
     if (model_name == "NTN") {
       results$ntn_sigma_v_at_bound <- ntn_sigma_v_at_bound
+      results$ntn_exponential_limit <- ntn_exp_limit
     }
 
     ## NLN and NW record how u was integrated out, which simulation_se() reads.
