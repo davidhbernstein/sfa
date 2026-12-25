@@ -1,14 +1,14 @@
 ## psfm() models fit by ML, whose score matrices estfun() can build (one row per
 ## firm).
 .PSFM_SCORE_MODELS <- c(
-  "GTRE", "TRE", "GTRE_Z", "TRE_Z", "GTRE_FML", "TFE_WMLE", "FD",
+  "GTRE", "TRE", "GTRE_Z", "TRE_Z", "GTRE_FML", "TFE_WMLE", "TFE_IL", "FD",
   "PL80", "PL80_MVTN", "BC92", "K1990", "K1990modified"
 )
 
 psfm <- function(formula,
                  model_name = c(
                    "TRE_Z", "GTRE_Z", "TRE", "GTRE", "GTRE_FML", "TFE",
-                   "TFE_WMLE",
+                   "TFE_WMLE", "TFE_IL",
                    "FD", "GTRE_SEQ1", "GTRE_SEQ2", "SSFE", "PL80", "PL80_MVTN",
                    "BC92", "K1990", "K1990modified", "CSS", "LS",
                    "SSRE", "SSCRE", "KSS"
@@ -37,6 +37,7 @@ psfm <- function(formula,
                  collinear_action = c("start_only", "error", "warn_drop"),
                  time = NULL,
                  tfe_lambda_max = 100,
+                 tfe_udist = c("hnormal", "exponential"),
                  keep_objective = FALSE,
                  kss_L = "auto",
                  kss_smooth = "auto",
@@ -216,6 +217,16 @@ psfm <- function(formula,
     )
   }
 
+  ## The inefficiency distribution of "TFE_IL" (#188).
+  tfe_udist_supplied <- !missing(tfe_udist)
+  tfe_udist <- match.arg(tfe_udist)
+  if (tfe_udist_supplied && !identical(model_name, "TFE_IL")) {
+    stop("psfm(): `tfe_udist` chooses the inefficiency distribution of ",
+      "model_name \"TFE_IL\" only, not ", dQuote(model_name), ".",
+      call. = FALSE
+    )
+  }
+
   ## How TRE/TRE_Z integrate the firm effect.
   integration_supplied <- !missing(integration)
   integration <- match.arg(integration)
@@ -371,7 +382,7 @@ psfm <- function(formula,
 
   ## Mundlak adjustment terms (L10).
   if (!is.null(mundlak)) {
-    if (model_name %in% c("TFE", "TFE_WMLE", "FD", "SSFE")) {
+    if (model_name %in% c("TFE", "TFE_WMLE", "TFE_IL", "FD", "SSFE")) {
       stop("psfm(): `mundlak` is for models that treat the firm effect as ",
         "random. model_name \"", model_name, "\" differences or dummies the ",
         "effect out, so the group means are collinear with what it has ",
@@ -393,7 +404,7 @@ psfm <- function(formula,
   ## Pre-estimation collinearity check for the models whose starting values
   ## come from plm(..., model = "random").
   .hr_uses_re_start <- !(model_name %in% c(
-    "TFE", "TFE_WMLE", "FD", "SSFE",
+    "TFE", "TFE_WMLE", "TFE_IL", "FD", "SSFE",
     "PL80", "BC92", "K1990", "K1990modified"
   )) &&
     isFALSE(is.numeric(start_val))
@@ -544,7 +555,7 @@ psfm <- function(formula,
     ## so a regressor that never varies within one has no coefficient. It
     ## used to surface as "subscript out of bounds" ("SSFE"), a dimnames error
     ## ("TFE", "TFE_WMLE"), or a number with every standard error lost ("FD").
-    if (model_name %in% c("SSFE", "TFE", "TFE_WMLE", "FD")) {
+    if (model_name %in% c("SSFE", "TFE", "TFE_WMLE", "TFE_IL", "FD")) {
       .xv <- setdiff(x_vars_vec, "(Intercept)")
       .idv <- as.character(data[rownames(data_x), individual])
       .multi <- .idv %in% names(which(table(.idv) > 1L))
@@ -2346,6 +2357,99 @@ psfm <- function(formula,
     }
     return(results)
   }
+  ## True fixed effects by the integrated likelihood (Bellio and Grassetti
+  ## 2024, #188): alpha_i integrated out under a flat measure, so no
+  ## incidental parameters.
+  if (model_name == "TFE_IL") {
+    starts_tfe <- .start_tfe(formula_x, data, model_name, start_val, intercept,
+      x_vars_vec, FALSE, individual, N, y_var, n_x_vars,
+      inefdec_n = inefdec_n
+    )
+    start_v <- starts_tfe$start_v
+    out <- starts_tfe$out
+    if (identical(tfe_udist, "exponential")) {
+      if (isFALSE(is.numeric(start_val))) {
+        .sv0 <- start_v[2] / sqrt(1 + start_v[1]^2)
+        start_v[1:2] <- c(start_v[1] * .sv0, .sv0)
+      }
+      colnames(out)[1:2] <- c("sigu", "sigv")
+    }
+    .xt <- as.matrix(data[, x_vars_vec, drop = FALSE])
+    .yt <- as.numeric(data[, y_var])
+    .idt <- as.character(data[, individual])
+    .gt <- match(.idt, unique(.idt))
+    .gl_il <- .gauss_legendre_01(10L)
+    .bail <- sqrt(.SFA_CONSTANTS$MAX_VALUE)
+    like_il <- function(x, per_obs = FALSE) {
+      if (!all(is.finite(x)) || any(x[1:2] <= 0)) {
+        return(if (isTRUE(per_obs)) rep(-.bail / N, N) else .bail)
+      }
+      e <- inefdec_n * (.yt - as.vector(.xt %*% x[-(1:2)]))
+      ll <- .tfe_il_loglik(e, .gt, N, .tfe_il_dens(tfe_udist, x[1:2]), .gl_il)
+      if (isTRUE(per_obs)) {
+        return(ll)
+      }
+      ll[!is.finite(ll)] <- -sqrt(.SFA_CONSTANTS$MAX_VALUE / length(x))
+      -sum(ll)
+    }
+    like_il <- .with_units(
+      like_il, c(if (identical(tfe_udist, "hnormal")) 1 else .uy, .uy, .ub)
+    )
+    .lo_il <- c(rep(.SFA_CONSTANTS$MIN_POSITIVE, 2), rep(-Inf, n_x_vars))
+    start_time <- .start_time()
+    stages <- .sfa_staged_optimize(like_il, start_v,
+      lower = function(s, differ) {
+        if (is.null(differ)) {
+          return(.lo_il)
+        }
+        pmax(.lo_il, c(-Inf, -Inf, s[-(1:2)] - differ))
+      },
+      maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
+      maxit.psoptim = maxit.psoptim, PSopt = PSopt, maxit.optim = maxit.optim,
+      optHessian = optHessian, Method = Method, verbose = verbose
+    )
+    opt <- stages$opt
+    start_v <- stages$start_v
+    end_time <- .end_time(start_time)
+
+    .ft <- .psfm_fill_out(out, opt, optHessian, model_name,
+      unusable = .hessian_unusable(opt$hessian),
+      lower = .lo_il, units = .units(like_il, length(opt$par))
+    )
+    out <- .ft$out
+    .sm <- .ft$sm
+
+    ## Efficiency: the posterior of u_it given the firm's data under the same
+    ## flat measure.
+    .e_hat <- inefdec_n * (.yt - as.vector(.xt %*% opt$par[-(1:2)]))
+    .po <- .tfe_il_loglik(.e_hat, .gt, N,
+      .tfe_il_dens(tfe_udist, opt$par[1:2]), .gl_il,
+      posterior = TRUE
+    )
+    r_hat_m <- inefdec_n * .po$alpha
+    names(r_hat_m) <- unique(.idt)
+    results <- list(
+      t(out), c(opt), end_time, start_v, r_hat_m, .po$U, model_name,
+      formula, data, .out_row(out, "par"), .out_row(out, "st_err"),
+      .out_row(out, "t-val"), call
+    )
+    class(results) <- "sfareg"
+    names(results) <- c(
+      "out", "opt", "total_time", "start_v", "r_hat_m", "exp_u_hat",
+      "model_name", "formula", "data", "coefficients", "std.errors",
+      "t.values", "call"
+    )
+    results$inefdec <- isTRUE(inefdec)
+    results$u_hat <- .po$u
+    results$tfe_udist <- tfe_udist
+    if (!is.null(.sm)) results$se_unresolved <- .sm
+    if (!is.null(.ft$se_at_bound)) results$se_at_bound <- .ft$se_at_bound
+    if (isTRUE(keep_objective)) {
+      results$objective <- like_il
+      results$n_units <- N
+    }
+    return(results)
+  }
   if (model_name == "TFE_WMLE") {
     starts_tfe <- .start_tfe(formula_x, data, model_name, start_val, intercept,
       x_vars_vec, gamma, individual, N, y_var, n_x_vars,
@@ -3783,7 +3887,8 @@ psfm <- function(formula,
       paste0(
         "Valid choices are: \"TRE_Z\", \"GTRE_Z\", \"TRE\", \"GTRE\", ",
         paste0(
-          "\"GTRE_FML\", \"TFE\", \"TFE_WMLE\", \"FD\", \"GTRE_SEQ1\", ",
+          "\"GTRE_FML\", \"TFE\", \"TFE_WMLE\", \"TFE_IL\", \"FD\", ",
+          "\"GTRE_SEQ1\", ",
           paste0(
             "\"GTRE_SEQ2\", \"SSFE\", \"PL80\", \"BC92\", \"K1990\", ",
             "\"K1990modified\", \"CSS\", \"LS\", \"SSRE\", \"SSCRE\", \"KSS\"."
