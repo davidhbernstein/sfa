@@ -58,6 +58,7 @@ psfm <- function(formula,
                  derivatives = c("numeric", "autograd"),
                  optimizer = c("pipeline", "newton"),
                  multistart = FALSE,
+                 fd_udist = c("tnormal", "hnormal", "exponential", "gamma"),
                  ...) {
   .sfa_reject_dots(match.call(expand.dots = FALSE)$..., "psfm", parent.frame())
   ## call/model_name resolution moved ahead of .check_model_formula_pipes() --
@@ -103,6 +104,24 @@ psfm <- function(formula,
         call. = FALSE
       )
     }
+  }
+
+  ## The distribution of FD's u*_i. Lognormal is refused, not guessed.
+  udist_supplied <- !missing(fd_udist)
+  if (udist_supplied && is.character(fd_udist) && length(fd_udist) == 1L &&
+    identical(fd_udist, "lognormal")) {
+    stop("psfm(): fd_udist = \"lognormal\" is not available: its ",
+      "identification from within-firm differences has not been measured. ",
+      "Use \"tnormal\", \"hnormal\", \"exponential\" or \"gamma\".",
+      call. = FALSE
+    )
+  }
+  fd_udist <- match.arg(fd_udist)
+  if (udist_supplied && !identical(model_name, "FD")) {
+    stop("psfm(): `fd_udist` chooses the distribution of u*_i for ",
+      "model_name = \"FD\" only, not ", dQuote(model_name), ".",
+      call. = FALSE
+    )
   }
 
   .validate_sfa_call(formula, data, "psfm",
@@ -2762,6 +2781,11 @@ psfm <- function(formula,
   }
   if (model_name == "FD") {
     start_time <- .start_time()
+    ## Only the truncated normal carries mu; the other u* families drop its
+    ## slot.
+    .fd_mu <- identical(fd_udist, "tnormal")
+    ## Gamma appends its shape after delta.
+    .fd_k <- identical(fd_udist, "gamma")
 
     ## The sigma_v design, and its per-firm slices.
     Zv <- .het_design(vhet, data, "vhet", caller = "psfm")
@@ -2822,7 +2846,15 @@ psfm <- function(formula,
         ## variance (see the note where Zv is built).
         .het_block_start(Zv, sqrt(sigma_sq_v), "var")
       }
-      start_v <- unname(c(sigma_sq_u, .sv2_block, mu, beta_hat, delta))
+      ## The exponential's sig_u2 is its squared mean; match the half-normal's
+      ## mean.
+      if (fd_udist %in% c("exponential", "gamma")) {
+        sigma_sq_u <- sigma_sq_u * 2 / pi
+      }
+      start_v <- unname(c(
+        sigma_sq_u, .sv2_block, if (.fd_mu) mu, beta_hat, delta,
+        if (.fd_k) 1
+      ))
     }
 
 
@@ -2831,7 +2863,7 @@ psfm <- function(formula,
     .out_cols(out) <- c(
       "sig_u2",
       if (is.null(vhet)) "sig_v2" else paste0("Zv.", colnames(Zv)),
-      "mu", x_vars_vec, z_vars
+      if (.fd_mu) "mu", x_vars_vec, z_vars, if (.fd_k) "shape"
     )
 
 
@@ -2902,9 +2934,9 @@ psfm <- function(formula,
       ## (sigma_u^2, <sigma_v block>, mu, beta, delta), so everything after
       ## the block shifts by nzv - 1 and by nothing at all when it is absent.
       nzv <- n_zv_vars
-      .mu <- x[2L + nzv]
+      .mu <- if (.fd_mu) x[2L + nzv] else 0
       for (q in seq_len(n_x_vars)) {
-        v <- q + 2L + nzv
+        v <- q + 1L + .fd_mu + nzv
         x_x_vec[q] <- x[v]
       }
 
@@ -2953,15 +2985,25 @@ psfm <- function(formula,
           l3 <- 0
         }
         l4 <- -0.5 * t(eps_t) %*% SIGi %*% eps_t
-        l5 <- 0.5 * ((mu_star^2 / sig_star2) - ((.mu^2) / x[1]))
-        l6 <- log(sqrt(sig_star2) * max(
-          pnorm(mu_star / sqrt(sig_star2)),
-          .SFA_CONSTANTS$MIN_POSITIVE
-        ))
-        l7 <- -log(sqrt(x[1]) * max(
-          pnorm(.mu / sqrt(x[1])),
-          .SFA_CONSTANTS$MIN_POSITIVE
-        ))
+        if (.fd_mu) {
+          l5 <- 0.5 * ((mu_star^2 / sig_star2) - ((.mu^2) / x[1]))
+          l6 <- log(sqrt(sig_star2) * max(
+            pnorm(mu_star / sqrt(sig_star2)),
+            .SFA_CONSTANTS$MIN_POSITIVE
+          ))
+          l7 <- -log(sqrt(x[1]) * max(
+            pnorm(.mu / sqrt(x[1])),
+            .SFA_CONSTANTS$MIN_POSITIVE
+          ))
+        } else {
+          l5 <- .fd_u_term(
+            fd_udist, as.numeric(t(eps_h) %*% SIGi %*% eps_h),
+            as.numeric(t(eps_t) %*% SIGi %*% eps_h), x[1],
+            if (.fd_k) x[length(x)]
+          )
+          l6 <- 0
+          l7 <- 0
+        }
 
 
         prod_vec_n <- sum(l1, l2, l3, l4, l5, l6, l7)
@@ -2985,7 +3027,7 @@ psfm <- function(formula,
     ## h = exp(z'delta) has no intercept, so u* carries the response's units.
     like_fd <- .with_units(like_fd, c(
       .uy^2, if (is.null(vhet)) .uy^2 else .unit_z(Zv),
-      .uy, .ub, .unit_z(.Zu)
+      if (.fd_mu) .uy, .ub, .unit_z(.Zu), if (.fd_k) 1
     ))
 
     ## Lower bounds.
@@ -2993,10 +3035,16 @@ psfm <- function(formula,
       c(
         0.000001,
         if (is.null(vhet)) 0.000001 else rep(free, n_zv_vars),
-        rep(-Inf, n_x_vars + 1), rep(-Inf, length(z_vars))
+        rep(-Inf, n_x_vars + .fd_mu), rep(-Inf, length(z_vars)),
+        if (.fd_k) 1e-4
       )
     }
     .fd_lower_ps <- function(differ, start_v) {
+      lw <- .fd_lower_ps0(differ, start_v)
+      if (.fd_k) lw[length(lw)] <- max(lw[length(lw)], 1e-4)
+      lw
+    }
+    .fd_lower_ps0 <- function(differ, start_v) {
       c(
         .SFA_CONSTANTS$MIN_POSITIVE,
         if (is.null(vhet)) {
@@ -3049,7 +3097,8 @@ psfm <- function(formula,
     if (.ms_k > 0L) {
       .fd_ms <- .fd_multistart(
         .fd_fit, .fd_pipeline, like_fd, .ms_k, .fd_start0,
-        .Zu, n_zv_vars, n_x_vars
+        .Zu, n_zv_vars, n_x_vars,
+        has_mu = .fd_mu, i_shape = if (.fd_k) length(.fd_start0)
       )
       .fd_fit <- .fd_ms$fit
     }
@@ -3060,10 +3109,10 @@ psfm <- function(formula,
 
     ## TE Measurements: ui's
     .nzv <- n_zv_vars
-    NX <- n_x_vars + 2L + .nzv
+    NX <- n_x_vars + 1L + .fd_mu + .nzv
     NZ1 <- NX + 1L
     NZ2 <- NX + n_z_vars
-    beta <- opt$par[(2L + .nzv) + seq_len(n_x_vars)]
+    beta <- opt$par[(1L + .fd_mu + .nzv) + seq_len(n_x_vars)]
     delta <- opt$par[NZ1:NZ2]
     sigu2 <- opt$par[1]
     sigv2 <- if (is.null(vhet)) opt$par[2] else NA_real_
@@ -3073,7 +3122,7 @@ psfm <- function(formula,
       .fd_sv2(opt$par[1L +
         seq_len(.nzv)])
     }
-    mu <- opt$par[2L + .nzv]
+    mu <- if (.fd_mu) opt$par[2L + .nzv] else 0
     u_hat <- rep(0, sum(t))
     exp_u_hat <- rep(0, sum(t))
     h_hat <- exp(as.matrix(data.frame(subset(data, select = z_vars))) %*% delta)
@@ -3102,14 +3151,50 @@ psfm <- function(formula,
         .fd_dvar(.sv2_hat[.firm_r[[i]]])
       }
       SIGi <- qr.solve(SIG)
-      sig_star2 <- (t(eps_h) %*% SIGi %*% eps_h + (1 / sigu2))^-1
-      mu_star <- ((mu / sigu2) - t(eps_t) %*% SIGi %*% eps_h) * sig_star2
+      if (.fd_k) {
+        ## u* | e_i is a gamma tilted by exp(-c u - a u^2 / 2); its moments
+        ## are integral ratios.
+        .pr <- FALSE
+        .a <- as.numeric(t(eps_h) %*% SIGi %*% eps_h)
+        .b <- as.numeric(t(eps_t) %*% SIGi %*% eps_h) + 1 / sqrt(sigu2)
+        .shp <- opt$par[length(opt$par)]
+        .l0 <- .fd_log_gamma_int(.a, .b, .shp)
+        .eu <- exp(.fd_log_gamma_int(.a, .b, .shp + 1) - .l0)
+      } else if (identical(fd_udist, "exponential")) {
+        ## u* | e_i is N(-(c + 1/sigma_u)/a, 1/a) truncated at 0; with a = 0
+        ## it is the prior.
+        .a <- as.numeric(t(eps_h) %*% SIGi %*% eps_h)
+        .pr <- .a <= 0
+        sig_star2 <- if (.pr) Inf else 1 / .a
+        mu_star <- if (.pr) {
+          NA_real_
+        } else {
+          -(as.numeric(t(eps_t) %*% SIGi %*% eps_h) + 1 / sqrt(sigu2)) *
+            sig_star2
+        }
+      } else {
+        .pr <- FALSE
+        sig_star2 <- (t(eps_h) %*% SIGi %*% eps_h + (1 / sigu2))^-1
+        mu_star <- ((mu / sigu2) - t(eps_t) %*% SIGi %*% eps_h) * sig_star2
+      }
 
       for (tt in seq_len(t[i])) {
         num <- if (i > 1) {
           cumsum(t)[i - 1] + tt
         } else {
           tt
+        }
+        if (.fd_k) {
+          u_hat[num] <- h_hat[num] * .eu
+          exp_u_hat[num] <- exp(
+            .fd_log_gamma_int(.a, .b + h_hat[num], .shp) - .l0
+          )
+          next
+        }
+        if (.pr) {
+          u_hat[num] <- h_hat[num] * sqrt(sigu2)
+          exp_u_hat[num] <- 1 / (1 + h_hat[num] * sqrt(sigu2))
+          next
         }
         u_hat[num] <- h_hat[num] * .jlms_u(
           as.numeric(mu_star),
@@ -3173,6 +3258,7 @@ psfm <- function(formula,
         start_points = .fd_ms$start_points
       )
     }
+    if (!identical(fd_udist, "tnormal")) results$fd_udist <- fd_udist
     return(results)
   }
   if (model_name %in% c("GTRE_SEQ1", "GTRE_SEQ2")) {
@@ -3855,6 +3941,64 @@ psfm <- function(formula,
   x
 }
 
+## log(exp(z^2 / 2) Phi(z)), with the asymptotic series below z = -40 where
+## the two terms cancel.
+.fd_log_mills <- function(z) {
+  if (!is.finite(z) || z > -40) {
+    return(z * z / 2 + stats::pnorm(z, log.p = TRUE))
+  }
+  w <- 1 / (z * z)
+  -0.5 * log(2 * pi) - log(-z) + log1p(w * (-1 + w * (3 + w * (-15 + 105 * w))))
+}
+
+## log of the integral over u > 0 of u^(k-1) exp(-b u - a u^2 / 2): 20-node
+## Gauss-Legendre in log u, on panels doubling out from the mode.
+.fd_log_gamma_int <- function(a, b, k) {
+  if (!is.finite(a) || !is.finite(b) || !is.finite(k) || k <= 0 || a < 0) {
+    return(NaN)
+  }
+  if (a == 0 && b <= 0) {
+    return(Inf)
+  }
+  sq <- sqrt(b * b + 4 * a * k)
+  y <- if (b >= 0) 2 * k / (b + sq) else (sq - b) / (2 * a)
+  xs <- log(y)
+  s <- 1 / sqrt(y * sq)
+  psi <- function(x) {
+    e <- exp(x)
+    k * x - b * e - a * e * e / 2
+  }
+  ps <- psi(xs)
+  jl <- min(40L, ceiling(log2(1 + 50 / (k * s))) + 1L)
+  jr <- min(40L, ceiling(log2(1 + 8 / s)) + 2L)
+  ed <- c(-(2^(jl:1) - 1), 0, 2^(1:jr) - 1)
+  gl <- .gauss_legendre_01(20L)
+  w <- rep(diff(ed), each = 20L)
+  v <- psi(xs + s * (rep(ed[-length(ed)], each = 20L) + w * gl$nodes)) - ps
+  v[!is.finite(v)] <- -Inf
+  log(s * sum(w * gl$weights * exp(v))) + ps
+}
+
+## FD: log of the integral over u* of exp(-c u - a u^2 / 2) f(u), for the
+## half-normal (scale sqrt(s2)), the exponential (mean sqrt(s2)) and the gamma
+## (scale sqrt(s2), shape k).
+.fd_u_term <- function(fd_udist, a, c, s2, k = NULL) {
+  if (identical(fd_udist, "gamma")) {
+    th <- sqrt(s2)
+    return(.fd_log_gamma_int(a, c + 1 / th, k) - lgamma(k) - k * log(th))
+  }
+  if (identical(fd_udist, "hnormal")) {
+    ss2 <- 1 / (a + 1 / s2)
+    return(0.5 * log(ss2 / s2) + log(2) + .fd_log_mills(-c * sqrt(ss2)))
+  }
+  sig <- sqrt(s2)
+  b <- c + 1 / sig
+  if (a <= 0) {
+    return(if (b > 0) -log(b * sig) else -Inf)
+  }
+  0.5 * log(2 * pi / a) + .fd_log_mills(-b / sqrt(a)) - log(sig)
+}
+
 ## psfm(multistart =): 0 for off, else how many grid points to refit from.
 .fd_multistart_k <- function(multistart, model_name) {
   if (isFALSE(multistart)) {
@@ -3884,10 +4028,11 @@ psfm <- function(formula,
 
 ## FD multistart: score a grid in (sig_u2, mu, delta) around the fit, refit from
 ## the k best points and keep the best of the default fit and the refits.
-.fd_multistart <- function(fit0, pipeline, fn, k, start0, Zu, nzv, nx) {
+.fd_multistart <- function(fit0, pipeline, fn, k, start0, Zu, nzv, nx,
+                           has_mu = TRUE, i_shape = NULL) {
   par <- fit0$opt$par
   i_mu <- 2L + nzv
-  i_d <- i_mu + nx + seq_len(ncol(Zu))
+  i_d <- 1L + has_mu + nzv + nx + seq_len(ncol(Zu))
   s0 <- max(par[1L], start0[1L])
   sdz <- apply(Zu, 2L, stats::sd)
   sdz[!is.finite(sdz) | sdz <= 0] <- 1
@@ -3904,12 +4049,20 @@ psfm <- function(formula,
     deltas <- c(deltas, lapply(c(-1, 0.5, 2), function(c0) c0 * d_hat))
   }
   pts <- list()
+  g3 <- if (has_mu) {
+    c(-1, 0, 0.5) * sqrt(s0)
+  } else if (!is.null(i_shape)) {
+    c(0.5, 1, 2)
+  } else {
+    0
+  }
   for (su2 in c(0.3, 1, 3) * s0) {
-    for (mu in c(-1, 0, 0.5) * sqrt(s0)) {
+    for (mu in g3) {
       for (d in deltas) {
         p <- par
         p[1L] <- su2
-        p[i_mu] <- mu
+        if (has_mu) p[i_mu] <- mu
+        if (!is.null(i_shape)) p[i_shape] <- mu
         p[i_d] <- d
         pts[[length(pts) + 1L]] <- p
       }
