@@ -21,7 +21,7 @@
     corner = c("collapsed", "always"), ...)
 }
 \arguments{
-\item{formula}{a symbolic description for the model to be estimated}
+\item{formula}{a symbolic description for the model to be estimated. A column of the frontier or of a determinant design that is a linear combination of the others (a copy, a rescaled copy, or a constant next to the intercept) is an error that names it, since it has no estimate; this holds for every fitting function in the package.}
 \item{model_name}{Which distributional pair to fit. The noise term \eqn{v} is
 normal except where stated, and the one-sided inefficiency term \eqn{u} follows:
 \describe{
