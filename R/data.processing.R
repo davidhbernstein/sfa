@@ -209,6 +209,10 @@ data_proc <- function(formula, data, model_name, individual = NULL, inefdec) {
 
 
   data_x <- data_conform(formula = formula_x, data = data)
+  .who <- paste0("model_name = \"", model_name, "\"")
+  .stop_if_aliased(data_x, "the frontier", .who)
+  .stop_if_aliased(data_z, "the second formula segment", .who)
+  .stop_if_aliased(data_zp, "the third formula segment", .who)
 
   intercept <- attr(terms(formula_x, data = data), "intercept")
   inefdec_n <- if (isTRUE(inefdec)) {
@@ -295,6 +299,28 @@ data_proc <- function(formula, data, model_name, individual = NULL, inefdec) {
     "zp_zp_vec", "fancy_vars_zp", "formula"
   )
   result
+}
+
+## A design column that is a linear combination of the others has no
+## estimate; the fitters failed on it in a dozen different ways (#276).
+.stop_if_aliased <- function(X, what, caller) {
+  if (!is.matrix(X) || ncol(X) < 2L || nrow(X) < ncol(X)) {
+    return(invisible(NULL))
+  }
+  qx <- qr(X, tol = 1e-7)
+  if (qx$rank == ncol(X)) {
+    return(invisible(NULL))
+  }
+  al <- colnames(X)[qx$pivot[(qx$rank + 1L):ncol(X)]]
+  one <- length(al) == 1L
+  stop(caller, ": in ", what, ", ", if (one) "column " else "columns ",
+    paste0("`", al, "`", collapse = ", "), if (one) " is" else " are",
+    " a linear combination of the other columns, so ",
+    if (one) "it has" else "they have", " no estimate (lm() would report ",
+    if (one) "it" else "them", " as NA). Remove ", if (one) "it" else "them",
+    " from the formula.",
+    call. = FALSE
+  )
 }
 
 ## lm code for data
