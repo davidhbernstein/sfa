@@ -481,7 +481,8 @@ psfm <- function(formula,
   }
 
   ## The cross-section model a TRE-family fit nests, as a second start (#284).
-  .cs_coef <- if (model_name %in% c("TRE", "GTRE", "TRE_Z") && is.null(vhet) &&
+  .cs_coef <- if (model_name %in% c("TRE", "GTRE", "TRE_Z", "GTRE_Z") &&
+    is.null(vhet) &&
     !is.numeric(start_val) && identical(optimizer, "pipeline")) {
     .cs_nested_coef(formula, data, model_name, inefdec)
   }
@@ -1551,6 +1552,21 @@ psfm <- function(formula,
         rel_tol = 0.25
       )
       if (!is.null(.rv)) stages <- .rv
+      ## Below the nested NHN_Z fit (sigr = sigma_h = 0): rerun from it (#284).
+      .ip <- match("(Intercept)", zp_vars)
+      if (!is.null(.cs_coef) && !is.na(.ip) &&
+        length(.cs_coef) + 1L + n_zp_vars == length(start0)) {
+        .mk <- function(sr, zp) c(.cs_coef[1], sr, .cs_coef[-1], zp)
+        .zp0 <- replace(numeric(n_zp_vars), .ip, 2 * log(1e-3 * .uy))
+        .rn <- .cs_nested_restart(stages$opt, fn, .run_gtre_z,
+          probe = .mk(.SFA_CONSTANTS$MIN_POSITIVE, .zp0),
+          starts = list(
+            .mk(0.1 * abs(.cs_coef[1]), .zp0),
+            .mk(0.1 * abs(.cs_coef[1]), .zp0 / 2)
+          )
+        )
+        if (!is.null(.rn)) stages <- .rn
+      }
     }
     opt <- stages$opt
     start_v <- stages$start_v
