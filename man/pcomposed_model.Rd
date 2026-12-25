@@ -54,7 +54,7 @@ Verified two ways: against \code{\link{pcomposed}} for the half-normal case,
 agreeing to \eqn{3.5\times10^{-15}} relative including a lower tail at
 \eqn{\log F = -209}; and for all thirteen models against a four-million-draw
 simulation, with a maximum absolute error of \eqn{4\times10^{-4}} against a
-Monte Carlo standard error of \eqn{7.5\times10^{-4}}. Numerically
+Monte Carlo standard error of \eqn{7.5\times10^{-4}}. Where the inefficiency density is infinite at zero (\code{"NG"} with shape \code{mu} below 1, \code{"NW"} with \code{k} below 1, \code{"NNAK"} with \code{mu} below 1/2), the nodes are placed on \eqn{u^{p}}, with \eqn{p} the power of that singularity, so the rule stays accurate however small the shape. Numerically
 differentiating this CDF reproduces each model's own stored log-density to
 about \eqn{10^{-8}}, except for the simulated-ML models \code{"NLN"} and
 \code{"NW"}, where the difference is the simulation error of their

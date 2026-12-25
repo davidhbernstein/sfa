@@ -108,7 +108,8 @@
             scale = g("sigu"), log = TRUE
           )
         },
-        scale = g("sigu"), upper = Inf, noise = norm(g("sigv"))
+        scale = g("sigu"), upper = Inf, noise = norm(g("sigv")),
+        power = g("k")
       )
     },
     "NG" = {
@@ -122,7 +123,7 @@
             log = TRUE
           )
         },
-        scale = sh * sc, upper = Inf, noise = norm(g("sigv"))
+        scale = sh * sc, upper = Inf, noise = norm(g("sigv")), power = sh
       )
     },
     "NNAK" = {
@@ -134,7 +135,8 @@
           log(2) + m * log(m) - lgamma(m) - m * log(Om) +
             (2 * m - 1) * log(u) - m * u^2 / Om
         },
-        scale = g("sigu"), upper = Inf, noise = norm(g("sigv"))
+        scale = g("sigu"), upper = Inf, noise = norm(g("sigv")),
+        power = 2 * m
       )
     },
     "TSL" = {
@@ -396,6 +398,13 @@ composed_cdf <- function(object, q = NULL, data = NULL, ...) {
 }
 
 
+## A density that behaves like u^(power - 1) at 0 is singular there when power
+## < 1; u = c z^(1 / power) removes it (#265). 1 leaves the rule unchanged.
+.composed_power <- function(sp) {
+  pw <- sp$power
+  if (is.null(pw) || !is.finite(pw) || pw >= 1) 1 else pw
+}
+
 ## Quadrature nodes and log-weights for the inefficiency term, given a spec
 ## from .composed_u_spec(). Factored out so the composed CDF and the
 ## Chen-Wang moment machinery integrate over the SAME nodes.
@@ -412,8 +421,10 @@ composed_cdf <- function(object, q = NULL, data = NULL, ...) {
     ## u = scale * t/(1-t) carries the scale, so the nodes follow the
     ## distribution instead of sitting at fixed absolute values.
     zz <- tt / (1 - tt)
-    uu <- sp$scale * zz
-    lw <- log(gl$weights) + log(sp$scale) - 2 * log1p(-tt) + sp$ldens(uu)
+    pw <- .composed_power(sp)
+    uu <- sp$scale * zz^(1 / pw)
+    lw <- log(gl$weights) + log(sp$scale) - 2 * log1p(-tt) - log(pw) +
+      (1 / pw - 1) * log(zz) + sp$ldens(uu)
   }
   keep <- is.finite(lw)
   lw <- lw[keep]
@@ -516,6 +527,15 @@ composed_cdf <- function(object, q = NULL, data = NULL, ...) {
         rep(rep(gm$nodes, K - 1L), each = m)
     lj <- log(w[, rep(seq_len(K - 1L), each = mp), drop = FALSE]) +
       rep(rep(log(gm$weights), K - 1L), each = m)
+    pw <- .composed_power(sp)
+    if (pw < 1) {
+      ## Panels that start at u = 0 hold the singularity: u = a + w t^(1/pw).
+      a0 <- a[, rep(seq_len(K - 1L), each = mp), drop = FALSE] == 0
+      tn <- matrix(rep(rep(gm$nodes, K - 1L), each = m), nrow = m)
+      wn <- w[, rep(seq_len(K - 1L), each = mp), drop = FALSE]
+      uu[a0] <- wn[a0] * tn[a0]^(1 / pw)
+      lj[a0] <- lj[a0] - log(pw) + (1 / pw - 1) * log(tn[a0])
+    }
     if (!is.finite(U)) {
       gl <- .gauss_legendre_01(as.integer(n_nodes))
       zz <- gl$nodes / (1 - gl$nodes)

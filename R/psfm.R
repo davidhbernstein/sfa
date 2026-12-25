@@ -645,6 +645,7 @@ psfm <- function(formula,
       results$inefdec <- isTRUE(inefdec)
       results$nobs <- length(su$y)
       results$sigma_v <- sqrt(KS$sigma2)
+      results$vcov_coef <- .vcov_named(KS$vc, names(KS$beta))
       results$residuals <- KS$residuals
       results$df.residual <- KS$df
       results$frontier_alpha <- SC$frontier
@@ -690,6 +691,10 @@ psfm <- function(formula,
       results$theta <- RE$theta
       results$ercomp <- RE$ercomp
       results$plm_fit <- RE$plm_fit
+      results$vcov_coef <- .vcov_named(
+        tryCatch(stats::vcov(RE$plm_fit), error = function(e) NULL),
+        names(RE$beta)
+      )
       if (length(RE$mundlak)) results$mundlak_terms <- RE$mundlak
       return(results)
     }
@@ -736,6 +741,7 @@ psfm <- function(formula,
       results$inefdec <- isTRUE(inefdec)
       results$nobs <- length(setup$y)
       results$sigma_v <- sqrt(FT$sigma2)
+      results$vcov_coef <- .vcov_named(FT$vc, names(FT$beta))
       results$residuals <- FT$residuals
       results$df.residual <- FT$df
       results$frontier_alpha <- SC$frontier
@@ -1237,11 +1243,11 @@ psfm <- function(formula,
     .ft <- .psfm_fill_out(out, opt, optHessian, model_name,
       unusable = .hessian_unusable(opt$hessian),
       ## layout (lambda, sigma, sigr, sigh, ...)
-      collapsed = if (model_name == "GTRE") {
-        2L + which(vapply(opt$par[3:4], function(s) {
-          isTRUE(.panel_scale_at_bound(s, opt$par[2]))
-        }, logical(1)))
-      }
+      ## TRE's sigr too: it got a standard error on its bound (#272).
+      collapsed = 2L + which(vapply(
+        opt$par[if (model_name == "GTRE") 3:4 else 3L],
+        function(s) isTRUE(.panel_scale_at_bound(s, opt$par[2])), logical(1)
+      ))
     )
     out <- .ft$out
     .sm <- .ft$sm
@@ -1543,7 +1549,11 @@ psfm <- function(formula,
     H <- .te$H
 
     .ft <- .psfm_fill_out(out, opt, optHessian, model_name,
-      unusable = is.null(opt$hessian) || any(diag(opt$hessian) <= 0)
+      unusable = is.null(opt$hessian) || any(diag(opt$hessian) <= 0),
+      ## layout (sigv, sigr, ...): sigr on its bound has no SE (#272).
+      collapsed = if (isTRUE(.panel_scale_at_bound(opt$par[2], opt$par[1]))) {
+        2L
+      }
     )
     out <- .ft$out
     .sm <- .ft$sm
@@ -1656,10 +1666,15 @@ psfm <- function(formula,
       formula,
       U = U, H = H, call = call
     )
+    if (!is.null(.ft$se_at_bound) && is.matrix(out_opg)) {
+      out_opg[2:3, 2L] <- NA_real_
+      out_sandwich[2:3, 2L] <- NA_real_
+    }
     results$out_opg <- t(out_opg)
     results$out_sandwich <- t(out_sandwich)
     results$inefdec <- isTRUE(inefdec)
     if (!is.null(.sm)) results$se_unresolved <- .sm
+    if (!is.null(.ft$se_at_bound)) results$se_at_bound <- .ft$se_at_bound
 
     ## Both determinant blocks.
     results$z_spec <- .psfm_z_spec(data, z_vars, results$out[, "par"],
@@ -3310,6 +3325,10 @@ psfm <- function(formula,
       "coefficients", "std.errors", "t.values", "call"
     )
     results$inefdec <- isTRUE(inefdec)
+    results$vcov_coef <- .vcov_named(
+      tryCatch(stats::vcov(plm_ss), error = function(e) NULL),
+      x_vars_vec
+    )
     return(results)
   }
   if (model_name %in% c("PL80", "BC92", "K1990", "K1990modified")) {
