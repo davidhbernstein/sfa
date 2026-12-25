@@ -46,11 +46,11 @@ for.
 \emph{Warm-start capture.} Walking the grid upward and warm-starting each fit
 from the previous one is efficient but unguarded: if one fit falls into the
 degenerate \eqn{\sigma_u \to 0} basin, every later fit inherits it. With
-\code{multistart = TRUE} each candidate is fitted from the warm start, from the
-fit passed as \code{object} and from \code{sfm()}'s own default start, keeping
-the best objective. The default start matters when \code{object} itself sits in
-the \eqn{\sigma_u \to 0} corner, as maximum-likelihood fits on contaminated
-data often do; both other starts are then in that basin.
+\code{multistart = TRUE} each candidate is fitted from both the warm start and
+the fit passed as \code{object}, keeping the better objective. When \code{object}
+itself has \eqn{\sigma_u} at its bound, as maximum-likelihood fits on
+contaminated data often do, both of those starts lie in that basin, so each
+candidate is also fitted from \code{sfm()}'s own default start.
 }
 \section{Reading the result}{
 A flat region around the minimum is not non-identification in the usual sense; it
