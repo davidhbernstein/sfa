@@ -1524,7 +1524,11 @@ psfm <- function(formula,
     H <- .te$H
 
     .ft <- .psfm_fill_out(out, opt, optHessian, model_name,
-      unusable = is.null(opt$hessian) || any(diag(opt$hessian) <= 0)
+      unusable = is.null(opt$hessian) || any(diag(opt$hessian) <= 0),
+      ## layout (sigv, sigr, ...): sigr on its bound has no SE (#272).
+      collapsed = if (isTRUE(.panel_scale_at_bound(opt$par[2], opt$par[1]))) {
+        2L
+      }
     )
     out <- .ft$out
     .sm <- .ft$sm
@@ -1637,10 +1641,15 @@ psfm <- function(formula,
       formula,
       U = U, H = H, call = call
     )
+    if (!is.null(.ft$se_at_bound) && is.matrix(out_opg)) {
+      out_opg[2:3, 2L] <- NA_real_
+      out_sandwich[2:3, 2L] <- NA_real_
+    }
     results$out_opg <- t(out_opg)
     results$out_sandwich <- t(out_sandwich)
     results$inefdec <- isTRUE(inefdec)
     if (!is.null(.sm)) results$se_unresolved <- .sm
+    if (!is.null(.ft$se_at_bound)) results$se_at_bound <- .ft$se_at_bound
 
     ## Both determinant blocks.
     results$z_spec <- .psfm_z_spec(data, z_vars, results$out[, "par"],
