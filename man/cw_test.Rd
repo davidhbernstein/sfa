@@ -13,7 +13,10 @@ cw_test(x, model_name = NULL, tau = 1, type = c("cosine", "sine"),
 \code{"NHN"}, \code{"NE"}, \code{"NR"}, \code{"NGE"}. \code{"NU"} is refused: a uniform inefficiency is symmetric, so the second and third moments the estimator matches cannot identify it.}
 \item{tau}{Frequency at which the characteristic function is compared. Chen
 and Wang suggest a value around 1, and a \emph{single} frequency: combining
-several oversizes the test (see Details).}
+several oversizes the test (see Details). \code{tau} is in units of
+\eqn{1/y}, so the result depends on the units of the response: multiplying
+\eqn{y} by \eqn{k} gives exactly the test with \code{tau / k} on the
+original data.}
 \item{type}{\code{"cosine"} (recommended) or \code{"sine"}.}
 \item{data}{The data the model was fitted to, when \code{x} is a fit.}
 \item{n_nodes}{Quadrature nodes for the theoretical moments.}
