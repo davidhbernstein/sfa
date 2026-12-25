@@ -34,8 +34,11 @@
   .ok <- is.finite(.V)
   expect_true(any(.ok))
   expect_equal(suppressWarnings(bread.sfareg(fit))[.ok], .V[.ok])
+  ## BHHH too leaves out a parameter at its bound (#248).
   V <- stats::vcov(fit, type = "bhhh")
-  expect_true(all(is.finite(V)))
+  at_bound <- names(fit$coefficients) %in% fit$se_at_bound
+  expect_true(all(is.finite(V[!at_bound, !at_bound])))
+  expect_true(all(is.na(V[at_bound, ])))
   ## A parameter at its bound has no robust standard error either, and the
   ## others are conditional on it.
   S <- stats::vcov(fit, type = "sandwich")

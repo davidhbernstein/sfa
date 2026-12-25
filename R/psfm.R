@@ -2072,11 +2072,6 @@ psfm <- function(formula,
       "sigr", "sigv", "sigh", "sigu"
     )
 
-    ## Quadrature nodes for the rank-one CDF reduction, built once per fit; the
-    ## 48-node rule checks the 64-node one firm by firm.
-    gh_fml <- .gauss_hermite_nodes(64L)
-    gh_fml48 <- .gauss_hermite_nodes(48L)
-
     ## The intercept is carried in the frontier's own orientation: the
     ## likelihood's residual is inefdec_n * (y - b0 - X b), so a cost fit
     ## reports the cost frontier's intercept, not its negative (A107).
@@ -2085,7 +2080,7 @@ psfm <- function(formula,
       x[1] <- inefdec_n * x[1]
       .csn_gtre_loglik(x,
         Y = Y_vec, X = X_s, gid = gid,
-        ngroups = N, BigT = BigT, gh = gh_fml, gh_check = gh_fml48,
+        ngroups = N, BigT = BigT,
         per_obs = per_obs
       )
     }
@@ -3548,6 +3543,7 @@ psfm <- function(formula,
     ## Per-observation predicted efficiency, E[exp(-B_it*u_i)|eps_i].
     resid_hat_all <- inefdec_n * (y_pl - as.vector(X_pl %*% beta_hat_pl))
     exp_u_hat <- rep(NA_real_, nrow(data))
+    u_hat <- exp_u_hat
     for (nm in names(idx_by_firm)) {
       idx <- idx_by_firm[[nm]]
       t_i <- time_by_firm[[nm]]
@@ -3563,6 +3559,7 @@ psfm <- function(formula,
       sigma_star <- sqrt(sigma_star2)
       mu_star <- -sigma_star2 * S1 / sigma_v_hat^2
       exp_u_hat[idx] <- .te_battese_coelli(B_it * mu_star, B_it * sigma_star)
+      u_hat[idx] <- .jlms_u(B_it * mu_star, B_it * sigma_star)
     }
 
     end_time <- .end_time(start_time)
@@ -3578,6 +3575,7 @@ psfm <- function(formula,
       "coefficients", "std.errors", "t.values", "call"
     )
     results$inefdec <- isTRUE(inefdec)
+    results$u_hat <- u_hat ## E[B_it u_i | e_i] (#255)
     ## The row keeps frontier's name "time"; this is the same row as "eta".
     if (model_name == "BC92") results$eta <- t(out)["time", ]
     ## The panel index as the likelihood read it, for

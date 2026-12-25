@@ -318,3 +318,65 @@ estfun.sfareg <- function(x, ...) {
   if (!is.null(x$par_scale)) attr(sc, "par_scale") <- x$par_scale
   sc
 }
+
+## The fit's Jacobian from the estimation scale onto the reported one (reported
+## x estimated), or NULL where the two scales agree.
+.sfa_rep_jacobian <- function(x, p) {
+  idx <- x$par_index
+  jac <- x$par_scale
+  if (is.null(idx) && is.null(jac)) {
+    return(NULL)
+  }
+  if (is.matrix(jac)) {
+    return(jac)
+  }
+  if (is.null(idx)) idx <- seq_len(p)
+  if (is.null(jac)) jac <- rep(1, length(idx))
+  J <- matrix(0, length(idx), p)
+  J[cbind(seq_along(idx), idx)] <- jac
+  J
+}
+
+## What sandwich::estfun() and sandwich::bread() see: the scores and bread on
+## the scale coef() reports, so sandwich() and vcovCL() pair with coef().
+.sfa_rep_map <- function(x, p, what) {
+  J <- .sfa_rep_jacobian(x, p)
+  if (is.null(J)) {
+    return(NULL)
+  }
+  Ji <- if (nrow(J) == ncol(J)) {
+    tryCatch(solve(J), error = function(e) NULL)
+  }
+  if (is.null(Ji)) {
+    stop(what, ": this fit estimates ", ncol(J), " parameters and reports ",
+      nrow(J), ", so its scores have no form on the reported scale. Use ",
+      "vcov(fit, type = \"sandwich\") or vcov(fit, type = \"clustered\"), ",
+      "which map from the estimation scale.",
+      call. = FALSE
+    )
+  }
+  list(J = J, Ji = Ji, nm = names(x$coefficients))
+}
+
+estfun_reported_sfareg <- function(x, ...) {
+  sc <- estfun.sfareg(x, ...)
+  m <- .sfa_rep_map(x, ncol(sc), "estfun()")
+  if (is.null(m)) {
+    return(sc)
+  }
+  out <- sc %*% m$Ji
+  dimnames(out) <- list(NULL, m$nm)
+  attr(out, "n_bailed") <- attr(sc, "n_bailed")
+  out
+}
+
+bread_reported_sfareg <- function(x, ...) {
+  b <- bread.sfareg(x, ...)
+  m <- .sfa_rep_map(x, ncol(b), "bread()")
+  if (is.null(m)) {
+    return(b)
+  }
+  out <- m$J %*% b %*% t(m$J)
+  dimnames(out) <- list(m$nm, m$nm)
+  out
+}
