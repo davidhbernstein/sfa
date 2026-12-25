@@ -2613,7 +2613,8 @@ psfm <- function(formula,
     )
 
     .ft <- .psfm_fill_out(out, opt, optHessian, model_name,
-      unusable = .hessian_unusable(opt$hessian)
+      unusable = .hessian_unusable(opt$hessian),
+      capped = if (isTRUE(lamb >= tfe_lambda_max * (1 - 1e-6))) 1L
     )
     out <- .ft$out
     .sm <- .ft$sm
@@ -2633,6 +2634,7 @@ psfm <- function(formula,
     ## Appended, not rebuilt: re-listing a long value vector against a
     ## long name vector to add one field is how a misalignment gets in.
     if (!is.null(.sm)) results$se_unresolved <- .sm
+    if (!is.null(.ft$se_at_bound)) results$se_at_bound <- .ft$se_at_bound
     return(results)
   }
   if (model_name == "FD") {
