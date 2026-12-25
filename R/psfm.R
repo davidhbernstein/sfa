@@ -2625,52 +2625,72 @@ psfm <- function(formula,
 
     ## nlminb leads the stack here (as in the PL80/BC92 branch): the profile
     ## likelihood is smooth.
-    opt_nlminb <- .opt_nlminb(
-      fn = like_tfe_greene, start_v = start_v, lower_nlminb = lower_g,
-      upper_nlminb = upper_g, maxit.nlminb = maxit.nlminb, nlminb_tf = TRUE,
-      verbose = verbose
-    )
-    start_v <- opt_nlminb$start_v
-
-    opt_bobyqa <- .opt_bobyqa(
-      fn = like_tfe_greene, start_v = start_v, lower_bobyqa = lower_g,
-      upper_bobyqa = upper_g, maxit.bobyqa = maxit.bobyqa,
-      bob_tf = TRUE, verbose = verbose
-    )
-    start_v <- opt_bobyqa$start_v
-    bob1 <- opt_bobyqa$bob1
-
-    upper_ps <- pmin(start_v + differ, upper_g)
-    opt_psoptim <- .opt_psoptim(
-      fn = like_tfe_greene, start_v,
-      lower_psoptim = c(
-        rep(.SFA_CONSTANTS$MIN_POSITIVE, 2),
-        start_v[-c(1:2)] - differ
-      ),
-      rand.psoptim = rand.psoptim,
-      upper_psoptim = upper_ps, maxit.psoptim = maxit.psoptim, psopt_tf = PSopt,
-      verbose = verbose
-    )
-    start_v <- opt_psoptim$start_v
-    opt00 <- opt_psoptim$opt00
-
-    upper_opt <- pmin(start_v + differ, upper_g)
-    opt_optim <- .opt_optim(
-      fn = like_tfe_greene, start_v = start_v, lower_optim = lower_g,
-      upper_optim = upper_opt, maxit.optim = maxit.optim, opt.TF = optHessian,
-      method = Method, optHessian = optHessian, verbose = verbose
-    )
-    start_v <- opt_optim$start_v
-    opt <- opt_optim$opt
+    ## The four-stage search, from `sv`.
+    .run_tfe <- function(sv) {
+      sv <- .opt_nlminb(
+        fn = like_tfe_greene, start_v = sv, lower_nlminb = lower_g,
+        upper_nlminb = upper_g, maxit.nlminb = maxit.nlminb, nlminb_tf = TRUE,
+        verbose = verbose
+      )$start_v
+      opt_bobyqa <- .opt_bobyqa(
+        fn = like_tfe_greene, start_v = sv, lower_bobyqa = lower_g,
+        upper_bobyqa = upper_g, maxit.bobyqa = maxit.bobyqa,
+        bob_tf = TRUE, verbose = verbose
+      )
+      sv <- opt_bobyqa$start_v
+      opt_psoptim <- .opt_psoptim(
+        fn = like_tfe_greene, sv,
+        lower_psoptim = c(
+          rep(.SFA_CONSTANTS$MIN_POSITIVE, 2),
+          sv[-c(1:2)] - differ
+        ),
+        rand.psoptim = rand.psoptim,
+        upper_psoptim = pmin(sv + differ, upper_g),
+        maxit.psoptim = maxit.psoptim, psopt_tf = PSopt, verbose = verbose
+      )
+      sv <- opt_psoptim$start_v
+      opt_optim <- .opt_optim(
+        fn = like_tfe_greene, start_v = sv, lower_optim = lower_g,
+        upper_optim = pmin(sv + differ, upper_g), maxit.optim = maxit.optim,
+        opt.TF = optHessian, method = Method, optHessian = optHessian,
+        verbose = verbose
+      )
+      opt <- opt_optim$opt
+      if (optHessian == FALSE && PSopt == FALSE) {
+        opt <- .as_optim(opt_bobyqa$bob1)
+      }
+      if (optHessian == FALSE && PSopt == TRUE) {
+        opt <- opt_psoptim$opt00
+      }
+      list(opt = opt, start_v = opt_optim$start_v)
+    }
+    .fit_tfe <- .run_tfe(start_v)
+    ## Stopped below the cap where the likelihood still rises in log lambda,
+    ## so not a maximum: rerun from the cap, keep it if better (#288).
+    .lam <- function(p1) if (gamma) .gamma_to_lambda(p1) else p1
+    .p1 <- function(l) if (gamma) l^2 / (1 + l^2) else l
+    .dll <- function(p) {
+      f <- function(t) {
+        q <- p
+        q[1] <- .p1(.lam(p[1]) * exp(t))
+        -like_tfe_greene(q)
+      }
+      (f(1e-3) - f(-1e-3)) / 2e-3
+    }
+    .p <- .fit_tfe$opt$par
+    if (!isTRUE(is.numeric(start_val)) &&
+      isTRUE(.lam(.p[1]) < tfe_lambda_max * (1 - 1e-6)) &&
+      isTRUE(.dll(.p) > 0.01)) {
+      .rc <- tryCatch(.run_tfe(c(gamma_cap, .p[-1])), error = function(e) NULL)
+      if (!is.null(.rc) && isTRUE(like_tfe_greene(.rc$opt$par) <
+        like_tfe_greene(.p) - 1e-6)) {
+        .fit_tfe <- .rc
+      }
+    }
+    opt <- .fit_tfe$opt
+    start_v <- .fit_tfe$start_v
 
     end_time <- .end_time(start_time)
-
-    if (optHessian == FALSE && PSopt == FALSE) {
-      opt <- .as_optim(bob1)
-    }
-    if (optHessian == FALSE && PSopt == TRUE) {
-      opt <- opt00
-    }
 
     beta <- opt$par[-c(1:2)]
     lamb <- if (gamma == FALSE) {
