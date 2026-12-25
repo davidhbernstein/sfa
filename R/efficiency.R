@@ -136,6 +136,12 @@ efficiency <- function(object,
                        logDepVar = TRUE,
                        newdata = NULL,
                        component = c("transient", "persistent")) {
+  if (inherits(object, "dfsfa")) {
+    return(.efficiency_dfsfa(
+      object, if (missing(type)) NULL else type, logDepVar, newdata,
+      identical(match.arg(component), "persistent")
+    ))
+  }
   if (inherits(object, "npsfareg")) {
     if (identical(match.arg(component), "persistent")) {
       stop("efficiency(component = \"persistent\"): an npsfm() fit has a ",
@@ -147,7 +153,9 @@ efficiency <- function(object,
     return(.efficiency_npsfm(object, match.arg(type), logDepVar, newdata))
   }
   if (!inherits(object, "sfareg")) {
-    stop("`object` must be an \"sfareg\" or \"npsfareg\" fit.", call. = FALSE)
+    stop("`object` must be an \"sfareg\", \"npsfareg\" or \"dfsfa\" fit.",
+      call. = FALSE
+    )
   }
   type <- match.arg(type)
   .component_given <- !missing(component)

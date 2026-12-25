@@ -57,6 +57,8 @@ reference:
   - copsfm
   - npsfm
   - esfm
+  - cmad
+  - tfa
 - title: Work with a fit
 - subtitle: Efficiency and marginal effects
   contents:
