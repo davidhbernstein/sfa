@@ -1347,7 +1347,9 @@ psfm <- function(formula,
       if (!isTRUE(is.finite(s) && s > 0)) s <- .uy
       2 * log(max(s, 0.05 * .uy))
     }
-    start_d <- if (is.na(beta_0_st)) {
+    start_d <- if (isTRUE(is.numeric(start_val))) {
+      NULL
+    } else if (is.na(beta_0_st)) {
       unname(c(
         sigma_v, sigma_r, beta_hat, .delta0(.Zu, .lv(sigma_u)),
         .delta0(.Zp, .lv(sigma_h))
