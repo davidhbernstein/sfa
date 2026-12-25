@@ -3467,6 +3467,7 @@ psfm <- function(formula,
     ## Per-observation predicted efficiency, E[exp(-B_it*u_i)|eps_i].
     resid_hat_all <- inefdec_n * (y_pl - as.vector(X_pl %*% beta_hat_pl))
     exp_u_hat <- rep(NA_real_, nrow(data))
+    u_hat <- exp_u_hat
     for (nm in names(idx_by_firm)) {
       idx <- idx_by_firm[[nm]]
       t_i <- time_by_firm[[nm]]
@@ -3482,6 +3483,7 @@ psfm <- function(formula,
       sigma_star <- sqrt(sigma_star2)
       mu_star <- -sigma_star2 * S1 / sigma_v_hat^2
       exp_u_hat[idx] <- .te_battese_coelli(B_it * mu_star, B_it * sigma_star)
+      u_hat[idx] <- .jlms_u(B_it * mu_star, B_it * sigma_star)
     }
 
     end_time <- .end_time(start_time)
@@ -3497,6 +3499,7 @@ psfm <- function(formula,
       "coefficients", "std.errors", "t.values", "call"
     )
     results$inefdec <- isTRUE(inefdec)
+    results$u_hat <- u_hat ## E[B_it u_i | e_i] (#255)
     ## The row keeps frontier's name "time"; this is the same row as "eta".
     if (model_name == "BC92") results$eta <- t(out)["time", ]
     ## The panel index as the likelihood read it, for
