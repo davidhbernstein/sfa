@@ -225,6 +225,15 @@
 ## alpha is bounded away from 0 rather than merely from below.
 .GL_ALPHA <- c(0.05, 20)
 
+## Student-t noise: v = delta_v * T_nu, with nu_v held in .T_NU. The lower end
+## keeps a finite variance; at the upper end t is numerically the normal.
+.T_NU <- c(2.05, 200)
+.T_NU0 <- 10
+## The shape slot `av` is alpha_v for the generalized logistic, nu_v for the t.
+.cop_av_bounds <- function(vdist) {
+  if (identical(vdist, "t")) .T_NU else .GL_ALPHA
+}
+
 ## (log density, CDF) of each marginal. Both take the SCALE parameter; the
 ## shape argument is ignored except by the generalized logistic.
 .cop_u_ld <- function(u, su, udist) {
@@ -259,6 +268,7 @@
   switch(vdist,
     normal = stats::dnorm(v, 0, sv, log = TRUE),
     laplace = -log(2 * sv) - abs(v) / sv,
+    t = stats::dt(v / sv, df = av, log = TRUE) - log(sv),
     .gl_ld(v, av, sv)
   )
 }
@@ -266,18 +276,15 @@
 ## (F_V, 1 - F_V), likewise: the smaller tail is computed, the other is its
 ## complement.
 .cop_v_pq <- function(v, sv, av, vdist) {
-  if (!(vdist %in% c("normal", "laplace"))) {
+  if (!(vdist %in% c("normal", "laplace", "t"))) {
     lp <- .gl_lp(v, av, sv)
     return(list(p = exp(lp), q = -expm1(lp)))
   }
-  r <- if (identical(
-    vdist,
-    "normal"
-  )) {
-    stats::pnorm(-abs(v) / sv)
-  } else {
+  r <- switch(vdist,
+    normal = stats::pnorm(-abs(v) / sv),
+    t = stats::pt(-abs(v) / sv, df = av),
     0.5 * exp(-abs(v) / sv)
-  }
+  )
   p <- r
   q <- 1 - r
   up <- which(v > 0)
@@ -321,10 +328,11 @@
     sqrt(2 / pi)
   }
 }
-.cop_v_v2 <- function(vdist) {
+.cop_v_v2 <- function(vdist, av = .T_NU0) {
   switch(vdist,
     normal = 1,
     laplace = 2,
+    t = av / (av - 2),
     pi^2 / 3
   )
 }
@@ -386,6 +394,8 @@
     normal = stats::pnorm(v / sv, log.p = TRUE) - stats::pnorm(-v / sv,
       log.p = TRUE
     ),
+    t = stats::pt(v / sv, df = av, log.p = TRUE) -
+      stats::pt(-v / sv, df = av, log.p = TRUE),
     laplace = {
       x <- -abs(v) / sv
       sign(v) * (log1p(-0.5 * exp(x)) - log(0.5) - x)
@@ -425,6 +435,9 @@
   switch(vdist,
     normal = sv * ifelse(b < 0, stats::qnorm(lp, log.p = TRUE),
       -stats::qnorm(lq, log.p = TRUE)
+    ),
+    t = sv * ifelse(b < 0, stats::qt(lp, df = av, log.p = TRUE),
+      -stats::qt(lq, df = av, log.p = TRUE)
     ),
     laplace = sv * ifelse(b < 0, log(2) + lp, ifelse(b == 0, 0,
       -(log(2) + lq)
@@ -663,7 +676,7 @@ copsfm <- function(formula,
                    ),
                    inefdec = TRUE,
                    udist = c("hnormal", "exponential"),
-                   vdist = c("normal", "logistic", "glogistic", "laplace"),
+                   vdist = c("normal", "logistic", "glogistic", "laplace", "t"),
                    n_nodes = 128,
                    maxit.bobyqa = 10000,
                    maxit.psoptim = 1000,
@@ -715,7 +728,7 @@ copsfm <- function(formula,
   X <- stats::model.matrix(stats::terms(mf), mf)
   n <- length(y)
   k <- ncol(X)
-  np <- k + 2L + (vdist == "glogistic") + has_cop
+  np <- k + 2L + (vdist %in% c("glogistic", "t")) + has_cop
   if (n <= np) {
     stop("copsfm(): ", n, " observations cannot identify ", np,
       " parameters.",
@@ -783,6 +796,14 @@ copsfm <- function(formula,
     lower1 <- c(lower1, log(.GL_ALPHA[1L]))
     upper1 <- c(upper1, log(.GL_ALPHA[2L]))
   }
+  if (identical(vdist, "t")) {
+    i_av <- length(start_v) + 1L
+    start_v <- c(start_v, log(.T_NU0)) # moderately heavy tails
+    par_names <- c(par_names, "nu_v")
+    lower1 <- c(lower1, log(.T_NU[1L]))
+    upper1 <- c(upper1, log(.T_NU[2L]))
+  }
+  av_lim <- log(.cop_av_bounds(vdist))
   if (has_cop) {
     i_c <- length(start_v) + 1L
     start_v <- c(start_v, cs$par0)
@@ -835,7 +856,7 @@ copsfm <- function(formula,
     av <- if (is.na(i_av)) {
       1
     } else {
-      exp(min(max(th[i_av], log(.GL_ALPHA[1L])), log(.GL_ALPHA[2L])))
+      exp(min(max(th[i_av], av_lim[1L]), av_lim[2L]))
     }
     ## CLAMPED, not rejected -- the same reasoning as alpha_v above.
     cpar <- if (has_cop) min(max(th[i_c], cs$lo), cs$hi) else NULL
