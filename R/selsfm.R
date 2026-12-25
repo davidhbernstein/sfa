@@ -5,6 +5,7 @@ selsfm <- function(selection,
                    model_name = c("greene", "kts"),
                    n_nodes = 64,
                    integration = c("simulate", "closed"),
+                   udist = c("hnormal", "tnormal"),
                    Nsim = "auto",
                    sim_type = c("halton", "sobol", "torus", "uniform"),
                    antithetics = FALSE,
@@ -29,6 +30,17 @@ selsfm <- function(selection,
   data_supplied <- if (!missing(data)) data
   model_name <- match.arg(model_name)
   integration <- match.arg(integration)
+  udist <- match.arg(udist)
+  ## Truncated-normal u (Lai 2015) has a closed form; the simulated path draws
+  ## half-normals only.
+  tn <- identical(udist, "tnormal")
+  if (tn && (!identical(model_name, "greene") ||
+    !identical(integration, "closed"))) {
+    stop("selsfm(udist = \"tnormal\"): truncated-normal inefficiency is ",
+      "available for model_name = \"greene\" with integration = \"closed\".",
+      call. = FALSE
+    )
+  }
   sim_type <- match.arg(sim_type)
   start_time <- Sys.time()
 
@@ -182,9 +194,9 @@ selsfm <- function(selection,
 
   n_sel <- length(y)
   n_beta <- ncol(X)
-  if (n_sel <= n_beta + 3L) {
+  if (n_sel <= n_beta + 3L + tn) {
     stop("selsfm(): ", n_sel, " selected observations cannot identify ",
-      n_beta + 3L, " parameters.",
+      n_beta + 3L + tn, " parameters.",
       call. = FALSE
     )
   }
@@ -247,9 +259,9 @@ selsfm <- function(selection,
   if (attr(stats::terms(mf_f), "intercept") == 1L) {
     b0[1L] <- b0[1L] + S * su0 * sqrt(2 / pi)
   }
-  start_v <- c(su0, sv0, 0, b0)
+  start_v <- c(su0, sv0, 0, if (tn) 0, b0)
 
-  par_names <- c("sigma_u", "sigma_v", "rho", colnames(X))
+  par_names <- c("sigma_u", "sigma_v", "rho", if (tn) "mu", colnames(X))
   if (isTRUE(start_val)) names(start_v) <- par_names
 
   ## ---- simulated log-likelihood -------------------------------------------
@@ -268,7 +280,8 @@ selsfm <- function(selection,
     su <- abs(theta[1L])
     sv <- abs(theta[2L])
     rho <- theta[3L]
-    beta <- theta[4L:length(theta)]
+    mu <- if (tn) theta[4L] else NULL
+    beta <- theta[(4L + tn):length(theta)]
 
     if (!all(is.finite(theta))) {
       return(.bail())
@@ -281,7 +294,7 @@ selsfm <- function(selection,
 
     r0 <- as.numeric(y - X %*% beta)
     if (closed) {
-      ll_i <- .selsfm_greene_closed_ll(r0, a_i, su, sv, rho, S)
+      ll_i <- .selsfm_greene_closed_ll(r0, a_i, su, sv, rho, S, mu)
       if (any(!is.finite(ll_i))) {
         return(.bail())
       }
@@ -315,10 +328,15 @@ selsfm <- function(selection,
   ## Bounds are built here rather than through .lower_start(), whose layout is
   ## keyed to model_name; rho is the only parameter with a natural box.
   b_span <- pmax(10 * abs(b0), 10)
-  lower1 <- c(1e-6, 1e-6, -0.995, b0 - b_span)
-  upper1 <- c(max(10 * su0, 10), max(10 * sv0, 10), 0.995, b0 + b_span)
+  mu_box <- if (tn) max(10 * su0, 10)
+  lower1 <- c(1e-6, 1e-6, -0.995, if (tn) -mu_box, b0 - b_span)
+  upper1 <- c(
+    max(10 * su0, 10), max(10 * sv0, 10), 0.995, mu_box, b0 + b_span
+  )
 
-  like_fn <- .with_units(like_fn, c(uy, uy, 1, .unit_beta(X, uy)))
+  like_fn <- .with_units(
+    like_fn, c(uy, uy, 1, if (tn) uy, .unit_beta(X, uy))
+  )
   stages <- .sfa_box_optimize(like_fn, start_v, lower1, upper1,
     maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
     maxit.psoptim = maxit.psoptim, PSopt = PSopt, maxit.optim = maxit.optim,
@@ -356,9 +374,10 @@ selsfm <- function(selection,
   su <- abs(opt$par[1L])
   sv <- abs(opt$par[2L])
   rho <- opt$par[3L]
-  beta <- opt$par[4L:length(opt$par)]
+  mu <- if (tn) opt$par[4L] else 0
+  beta <- opt$par[(4L + tn):length(opt$par)]
   r0 <- as.numeric(y - X %*% beta)
-  .post <- .selsfm_greene_posterior(r0, a_i, su, sv, rho, S)
+  .post <- .selsfm_greene_posterior(r0, a_i, su, sv, rho, S, mu = mu)
   jlms <- .post$u
   eff <- exp(-jlms)
   results <- list(
@@ -375,6 +394,7 @@ selsfm <- function(selection,
   )
   results$inefdec <- isTRUE(inefdec)
   if (closed) results$integration <- "closed"
+  if (tn) results$udist <- "tnormal"
   ## E[exp(-u) | e] under the same posterior as jlms, for
   ## efficiency(type = "bc"); `efficiency` is exp(-jlms) (A102).
   results$exp_u_hat <- .post$bc
@@ -390,7 +410,8 @@ selsfm <- function(selection,
 
 
 ## Posterior of u_i in Greene's (2010) selection frontier (A105).
-.selsfm_greene_posterior <- function(r0, a_i, su, sv, rho, S, n_nodes = 16L) {
+.selsfm_greene_posterior <- function(r0, a_i, su, sv, rho, S, n_nodes = 16L,
+                                     mu = 0) {
   n <- length(r0)
   s2 <- su^2 + sv^2
   ss <- su * sv / sqrt(s2)
@@ -398,16 +419,18 @@ selsfm <- function(selection,
   k <- rho * S / (sv * root) # the derivative of x in u
   xf <- function(u) (rho * (r0 + S * u) / sv + a_i) / root
   lk <- function(u) {
-    -u^2 / (2 * su^2) - (r0 + S * u)^2 / (2 * sv^2) +
+    -(u - mu)^2 / (2 * su^2) - (r0 + S * u)^2 / (2 * sv^2) +
       stats::pnorm(xf(u), log.p = TRUE)
   }
   ## mode
-  u <- pmax(-S * r0 * su^2 / s2, 0)
+  u <- pmax(
+    if (mu == 0) -S * r0 * su^2 / s2 else (mu * sv^2 - S * r0 * su^2) / s2, 0
+  )
   gu <- lk(u)
   for (it in 1:100) {
     x <- xf(u)
     M <- exp(stats::dnorm(x, log = TRUE) - stats::pnorm(x, log.p = TRUE))
-    g1 <- -u / su^2 - S * (r0 + S * u) / sv^2 + k * M
+    g1 <- -(u - mu) / su^2 - S * (r0 + S * u) / sv^2 + k * M
     g2 <- -1 / ss^2 - k^2 * .mills_curv(M, x)
     step <- -g1 / g2
     for (h in 1:60) {
@@ -425,7 +448,7 @@ selsfm <- function(selection,
   ## Local scale at the mode.
   x <- xf(u)
   M <- exp(stats::dnorm(x, log = TRUE) - stats::pnorm(x, log.p = TRUE))
-  g1 <- -u / su^2 - S * (r0 + S * u) / sv^2 + k * M
+  g1 <- -(u - mu) / su^2 - S * (r0 + S * u) / sv^2 + k * M
   g2 <- -1 / ss^2 - k^2 * .mills_curv(M, x)
   sl <- 1 / sqrt(-g2)
   sl <- ifelse(u <= 0 & g1 < 0, pmin(sl, 1 / abs(g1)), sl)
@@ -454,17 +477,27 @@ selsfm <- function(selection,
 }
 
 
-## Greene's (2010) per-observation log-likelihood in closed skew-normal form.
-.selsfm_greene_closed_ll <- function(r0, a_i, su, sv, rho, S) {
+## Greene's (2010) per-observation log-likelihood in closed skew-normal form;
+## with `tmu`, Lai's (2015) truncated-normal u of pre-truncation mean tmu.
+.selsfm_greene_closed_ll <- function(r0, a_i, su, sv, rho, S, tmu = NULL) {
   sig <- sqrt(su^2 + sv^2)
   ss <- su * sv / sig
   root <- sqrt(1 - rho^2)
-  mu <- -S * r0 * su^2 / sig^2
+  mu <- if (is.null(tmu)) {
+    -S * r0 * su^2 / sig^2
+  } else {
+    (tmu * sv^2 - S * r0 * su^2) / sig^2
+  }
   c1 <- rho * S / (sv * root)
   c0 <- (rho * r0 / sv + a_i) / root
   q <- sqrt(1 + (c1 * ss)^2)
-  log(2) - log(sig) + stats::dnorm(r0 / sig, log = TRUE) +
-    .log_pbvn(mu / ss, (c0 + c1 * mu) / q, c1 * ss / q)
+  lead <- if (is.null(tmu)) {
+    log(2) - log(sig) + stats::dnorm(r0 / sig, log = TRUE)
+  } else {
+    -stats::pnorm(tmu / su, log.p = TRUE) - log(sig) +
+      stats::dnorm((r0 + S * tmu) / sig, log = TRUE)
+  }
+  lead + .log_pbvn(mu / ss, (c0 + c1 * mu) / q, c1 * ss / q)
 }
 
 ## log P(X <= h, Y <= k) for a standard bivariate normal with scalar correlation
