@@ -19,6 +19,9 @@ hscore_select <- function(object,
     if (isTRUE(multistart) && !identical(warm, ref_start)) {
       fits[[2]] <- refit(cc, ref_start)
     }
+    ## The reference is the ML fit, itself in the sigma_u -> 0 corner when the
+    ## data call for robustness; sfm()'s own start escapes it (#266).
+    if (isTRUE(multistart)) fits[[length(fits) + 1L]] <- refit(cc, NULL)
     ok <- vapply(fits, function(f) isTRUE(f$ok), logical(1))
     if (!any(ok)) {
       return(list(fit = NULL, hs = NA_real_))
