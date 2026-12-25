@@ -53,8 +53,9 @@ S3method(print, sfa_hscore)
 ## INSTALLED package. Without it the methods are defined but unreachable --
 ## sandwich::estfun() on an "sfareg" fit failed with "no applicable method"
 ## while devtools::load_all() masked the problem by exporting everything.
-S3method(sandwich::bread, sfareg)
-S3method(sandwich::estfun, sfareg)
+## They answer on the scale coef() reports (#253).
+S3method(sandwich::bread, sfareg, bread_reported_sfareg)
+S3method(sandwich::estfun, sfareg, estfun_reported_sfareg)
 
 ## texreg::extract is NOT registered here. It is an S4 generic, and
 ## S3method() writes into the S3 methods table, which S4 dispatch never
