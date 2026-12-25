@@ -1556,13 +1556,13 @@ psfm <- function(formula,
       .ip <- match("(Intercept)", zp_vars)
       if (!is.null(.cs_coef) && !is.na(.ip) &&
         length(.cs_coef) + 1L + n_zp_vars == length(start0)) {
-        .mk <- function(sr, zp) c(.cs_coef[1], sr, .cs_coef[-1], zp)
+        .mkz <- function(sr, zp) c(.cs_coef[1], sr, .cs_coef[-1], zp)
         .zp0 <- replace(numeric(n_zp_vars), .ip, 2 * log(1e-3 * .uy))
         .rn <- .cs_nested_restart(stages$opt, fn, .run_gtre_z,
-          probe = .mk(.SFA_CONSTANTS$MIN_POSITIVE, .zp0),
+          probe = .mkz(.SFA_CONSTANTS$MIN_POSITIVE, .zp0),
           starts = list(
-            .mk(0.1 * abs(.cs_coef[1]), .zp0),
-            .mk(0.1 * abs(.cs_coef[1]), .zp0 / 2)
+            .mkz(0.1 * abs(.cs_coef[1]), .zp0),
+            .mkz(0.1 * abs(.cs_coef[1]), .zp0 / 2)
           )
         )
         if (!is.null(.rn)) stages <- .rn
