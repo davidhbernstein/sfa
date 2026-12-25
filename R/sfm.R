@@ -1958,9 +1958,10 @@ sfm <- function(formula,
       ## sigma_v on its boundary: lambda -> Inf is the supremum, so the fit is
       ## right but flat and has no standard errors. notes/code_history/sfm.md.
       ntn_sigma_v_at_bound <- isTRUE(sig_v / sqrt(sig_u^2 + sig_v^2) < 1e-3)
-      ## lambda also runs away when mu -> -Inf with sigma_v interior: that is
-      ## the exponential limit (NE), not a sigma_v collapse (#293).
-      ntn_exp_limit <- ntn_sigma_v_at_bound && isTRUE(mu / sig_u < -10)
+      ## lambda also runs away when mu -> -Inf with sigma_v interior (relative
+      ## to the exponential mean): the NE limit, not a collapse (#293).
+      ntn_exp_limit <- ntn_sigma_v_at_bound && isTRUE(mu / sig_u < -10) &&
+        isTRUE(sig_v / (sig_u^2 / abs(mu)) > 1e-3)
       if (ntn_exp_limit) {
         out[2:3, ] <- NA_real_
         warning("sfm(model_name = \"NTN\"): the fit has reached the ",
