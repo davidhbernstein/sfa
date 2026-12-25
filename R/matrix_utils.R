@@ -2412,50 +2412,32 @@
 
   a <- sig_v^2 + sig_u^2 ## Sig = a I + b 11'
   b <- sig_r^2 + sig_h^2
-  if (a <= 0 || a + BigT * b <= 0) {
-    return(NULL)
-  }
-
-  ## Sig^{-1} = (1/a) I - cc 11'   (Sherman-Morrison on the equicorrelated form)
-  cc <- b / (a * (a + BigT * b))
-
-  ## Lambda blocks, from V - (AV)' Sig^{-1} (AV) with AV = -[sig_h^2 1, sig_u^2
-  ## I]
+  ab <- a + BigT * b
   s2h <- sig_h^2
   s2u <- sig_u^2
-  p <- s2h - s2h^2 * (BigT / a - cc * BigT^2) ## element (1, 1) of Lambda
-  q <- -s2h * s2u * (1 / a - cc * BigT) ## element (1, j + 1) of Lambda
-  ## The T-block of Lambda is (d + e) on the diagonal and e off it.
-  d <- s2u - s2u^2 / a ## element (2, 2) of Lambda, less e
-  e <- s2u^2 * cc ## off-diagonal of the T-block
+
+  ## Lambda = V - V A' Sig^{-1} A V in closed form, with no differences of
+  ## near-equal terms: they lost every digit once sig_v / sig_u fell to 1e-7.
+  q <- -s2h * s2u / ab ## first row, off the diagonal
+  e <- s2u^2 * b / (a * ab) ## off-diagonal of the T-block
   if (!is.finite(e) || e <= 0) {
     return(NULL)
   }
-
   w <- c(q / sqrt(e), rep(sqrt(e), BigT))
-  D <- c(p - q^2 / e, rep(d, BigT))
+  D <- c(s2h * sig_r^2 / b, rep(s2u * sig_v^2 / a, BigT))
   if (any(!is.finite(D)) || any(D <= 0)) {
     return(NULL)
   }
 
-  ## R = Lambda A' Sigma^{-1}, still needed to form the CDF argument.
+  ## R = V A' Sig^{-1}: equal to Lambda A' Sigma^{-1}, without inverting the
+  ## noise covariance Sigma, which is singular as sig_v goes to zero.
   OneT <- matrix(1, BigT, 1)
   EyeT <- diag(BigT)
   A <- -cbind(OneT, EyeT)
   V <- diag(c(s2h, rep(s2u, BigT)))
-  Sigma <- sig_v^2 * EyeT + sig_r^2 * tcrossprod(OneT)
   Sig <- a * EyeT + b * tcrossprod(OneT)
-  sigma_i <- tryCatch(solve(Sigma), error = function(err) NULL)
-  if (is.null(sigma_i)) {
-    return(NULL)
-  }
-  ## Guard this the same way as solve(Sigma) directly above.
-  sig_i <- tryCatch(solve(Sig), error = function(err) NULL)
-  if (is.null(sig_i)) {
-    return(NULL)
-  }
-  lambda_ratio <- V - V %*% t(A) %*% sig_i %*% A %*% V
-  R <- lambda_ratio %*% t(A) %*% sigma_i
+  sig_i <- EyeT / a - (b / (a * ab)) * tcrossprod(OneT)
+  R <- V %*% t(A) %*% sig_i
 
   list(
     Sig = .safe_symmetrize(Sig), R = R, w = w, D = D,
@@ -2466,21 +2448,64 @@
 ## log Phi_q(z; 0, D + w w') for every firm at once, by the rank-one reduction:
 ## with X = sqrt(D) xi + w eta, Pr(X <= z) = E_eta[ prod_j Phi((z_j - w_j
 ## eta)/sqrt(D_j)) ].
-.log_csn_cdf_rank1 <- function(Z, w, D, gh) {
+##
+## Trapezoid rule on each firm's support. The integrand's log is concave with
+## curvature between 1 and K = 1 + sum(w^2 / D), so at spacing h the error is
+## about 2 exp(-2 pi^2 / (h^2 K)); h sqrt(K) = 0.85 puts it near 1e-11. NULL
+## when that takes more than `max_nodes`.
+.log_csn_cdf_rank1 <- function(Z, w, D, max_nodes = 400) {
   n <- nrow(Z)
-  SD <- rep(sqrt(D), each = n)
-  nodes <- sqrt(2) * gh$nodes
-  lw <- log(gh$weights) - 0.5 * log(pi)
-  acc <- matrix(NA_real_, n, length(nodes))
-  for (r in seq_along(nodes)) {
-    ## Shift each column by its node offset (rep(), not sweep(): same numbers,
-    ## no aperm), then sum log Phi along each row.
-    acc[, r] <- lw[r] + rowSums(pnorm((Z - rep(w * nodes[r], each = n)) / SD,
-      log.p = TRUE
-    ))
+  sd <- sqrt(D)
+  a <- w / sd
+  K <- 1 + sum(a * a)
+  if (!is.finite(K) || sqrt(K) > max_nodes) {
+    return(NULL)
   }
-  m <- acc[cbind(seq_len(n), max.col(acc, ties.method = "first"))]
-  m + log(rowSums(exp(acc - m)))
+  Zs <- Z / rep(sd, each = n)
+  g <- function(eta) {
+    x <- Zs - outer(eta, a)
+    lp <- stats::pnorm(x, log.p = TRUE)
+    M <- exp(stats::dnorm(x, log = TRUE) - lp)
+    list(
+      g0 = -0.5 * eta^2 + rowSums(lp), g1 = -eta - as.vector(M %*% a),
+      g2 = -1 - as.vector(.mills_curv(M, x) %*% (a * a))
+    )
+  }
+  ## The mode, roughly: it only places the support.
+  eta <- numeric(n)
+  for (it in 1:25) {
+    d <- g(eta)
+    step <- -d$g1 / d$g2
+    if (!all(is.finite(step))) {
+      return(NULL)
+    }
+    eta <- eta + step
+    if (max(abs(step) * sqrt(-d$g2)) < 0.05) break
+  }
+  top <- g(eta)$g0
+  ## Where the log falls 37 below the top. Curvature of at least 1 puts 8.7
+  ## outside that, and Newton on a concave function stays outside.
+  end <- function(side) {
+    e <- eta + side * 8.7
+    for (i in 1:3) {
+      d <- g(e)
+      s <- which(d$g0 < top - 37)
+      e[s] <- e[s] - ((d$g0 - top + 37) / d$g1)[s]
+    }
+    e
+  }
+  lo <- end(-1)
+  wd <- end(1) - lo
+  m <- ceiling(max(wd) * sqrt(K) / 0.85)
+  if (!is.finite(m) || m > max_nodes) {
+    return(NULL)
+  }
+  e <- lo + outer(wd, (0:m) / m)
+  L <- -0.5 * e * e - top
+  for (j in seq_along(a)) {
+    L <- L + stats::pnorm(Zs[, j] - a[j] * e, log.p = TRUE)
+  }
+  log(rowSums(exp(L))) + top + log(wd / m) - 0.5 * log(2 * pi)
 }
 
 ## The same probability for every firm by composite quadrature over eta, on the
@@ -2606,7 +2631,7 @@
 ## Negative summed log-likelihood. `gid` is an integer group id in 1..ngroups
 ## whose rows are already ordered within firm; the panel must be balanced.
 .csn_gtre_loglik <- function(
-  par, Y, X, gid, ngroups, BigT, gh, gh_check,
+  par, Y, X, gid, ngroups, BigT,
   per_obs = FALSE
 ) {
   ## The penalty keeps its length under per_obs: estfun() central-differences
@@ -2645,21 +2670,11 @@
 
   ## CDF term. Rank-one reduction, evaluated for all firms at once.
   Z <- E %*% t(P$R) ## ngroups x (T+1)
-  ## The 64-node rule stands where the 48-node rule agrees with it to 1e-8;
-  ## elsewhere (small sigma_v) the panels.
+  ## The panels where a small sigma_v would need too many nodes.
   lp <- tryCatch(
     {
-      l64 <- .log_csn_cdf_rank1(Z, P$w, P$D, gh)
-      off <- which(!(abs(l64 - .log_csn_cdf_rank1(
-        Z, P$w, P$D,
-        gh_check
-      )) < 1e-8))
-      if (length(off)) {
-        l64[off] <- .log_csn_cdf_rank1_panels(Z[off, ,
-          drop = FALSE
-        ], P$w, P$D)
-      }
-      l64
+      l <- .log_csn_cdf_rank1(Z, P$w, P$D)
+      if (is.null(l)) .log_csn_cdf_rank1_panels(Z, P$w, P$D) else l
     },
     error = function(e) NULL
   )
