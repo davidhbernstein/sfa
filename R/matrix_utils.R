@@ -4880,7 +4880,8 @@
 .psfm_fill_out <- function(
   out, opt, optHessian, model_name, unusable,
   inverse = .solve_hessian,
-  lower = NULL, units = attr(opt$hessian, "units"), collapsed = NULL
+  lower = NULL, units = attr(opt$hessian, "units"), collapsed = NULL,
+  capped = NULL
 ) {
   ## A coordinate within optim()'s Hessian stencil of its lower bound was
   ## differenced across the domain penalty: no SE for it, the rest conditional
@@ -4893,6 +4894,10 @@
   ## Scales the caller found on the zero boundary by the relative rule that
   ## sets $sigh_at_bound and $sigr_at_bound.
   if (!is.null(collapsed)) at_bound[collapsed] <- TRUE
+  ## Parameters pinned at an upper cap, such as TFE's lambda (#278).
+  at_cap <- rep(FALSE, length(opt$par))
+  if (!is.null(capped)) at_cap[capped] <- TRUE
+  at_bound <- at_bound | at_cap
   st_err <- if (unusable || optHessian == FALSE) {
     rep(NA, length(opt$par))
   } else {
@@ -4921,9 +4926,15 @@
   }
   if (!is.null(sm)) warning(sm$message, call. = FALSE)
   if (!is.null(se_at_bound)) {
-    warning(label, paste(se_at_bound, collapse = ", "), " lies on its lower ",
-      "bound, so it has no standard error. The other standard errors are ",
-      "conditional on it. Inspect $se_at_bound.",
+    .lo <- intersect(se_at_bound, colnames(out)[!at_cap])
+    .up <- intersect(se_at_bound, colnames(out)[at_cap])
+    .where <- c(
+      if (length(.lo)) paste(paste(.lo, collapse = ", "), "lies on its lower"),
+      if (length(.up)) paste(paste(.up, collapse = ", "), "lies on its upper")
+    )
+    warning(label, paste(.where, collapse = " bound and "), " bound, so it ",
+      "has no standard error. The other standard errors are conditional on ",
+      "it. Inspect $se_at_bound.",
       call. = FALSE
     )
   }
