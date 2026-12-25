@@ -1327,8 +1327,14 @@ psfm <- function(formula,
     ## Default starting values for variance equations
     .Zu <- .make_var_design(data, z_vars)
     .Zp <- .make_var_design(data, zp_vars)
-    delta <- .delta0(.Zu, 2 * log(.uy))
-    delta_p <- .delta0(.Zp, 2 * log(.uy))
+    ## The variance intercepts start at the decomposition's sigma_u and
+    ## sigma_h, not at the response's unit (#282).
+    .lv <- function(s) {
+      if (!isTRUE(is.finite(s) && s > 0)) s <- .uy
+      2 * log(max(s, 0.05 * .uy))
+    }
+    delta <- .delta0(.Zu, .lv(sigma_u))
+    delta_p <- .delta0(.Zp, .lv(sigma_h))
 
     ## Starting vector
     if (isTRUE(is.numeric(start_val))) {
