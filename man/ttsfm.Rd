@@ -55,11 +55,11 @@ Determinants of \eqn{u} and \eqn{w} enter through the second and third parts of 
 \subsection{\code{"TTNLS"}}{
 Nonlinear least squares makes no distributional assumption, and the price is that it identifies only the frontier slopes and a composite intercept. \eqn{E[y \mid x] = x'\beta - E[u] + E[w]}, so the sum of squares cannot separate \eqn{\sigma_u}, \eqn{\sigma_w} and the intercept. \code{ttsfm()} therefore:
 \itemize{
-\item reports an intercept that absorbs \eqn{E[w] - E[u]}, with standard errors for the intercept and slopes from the least-squares covariance \eqn{s^2 (X'X)^{-1}}. Without determinants TTNLS is ordinary least squares, and its coefficients and standard errors equal those of \code{lm()}; with determinants the standard errors are conditional on the fitted determinant coefficients;
-\item returns \code{NA} for \code{sigma_v}, \code{sigma_u} and \code{sigma_w}, and for any determinant coefficients, with a warning;
+\item reports an intercept that absorbs \eqn{E[w] - E[u]}, with standard errors for the intercept and slopes from the least-squares covariance \eqn{s^2 (X'X)^{-1}}. TTNLS is then ordinary least squares, and its coefficients and standard errors equal those of \code{lm()};
+\item returns \code{NA} for \code{sigma_v}, \code{sigma_u} and \code{sigma_w}, with a warning;
 \item returns \code{metrics} whose entries are all \code{NA}, since they are functions of those scales.
 }
-Use \code{"TTNE"} or \code{"TTHN"} when the individual scales are needed.
+Determinants of \eqn{\sigma_u} or \eqn{\sigma_w} are refused with an error: with them the mean \eqn{x'\beta - \sigma_u(z) + \sigma_w(z_w)} does not identify the intercept apart from the scales' constants. Use \code{"TTNE"} or \code{"TTHN"} when the individual scales or their determinants are needed.
 }
 
 \subsection{Boundary fits and \code{metrics}}{
