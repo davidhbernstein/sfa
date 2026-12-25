@@ -1218,11 +1218,11 @@ psfm <- function(formula,
     .ft <- .psfm_fill_out(out, opt, optHessian, model_name,
       unusable = .hessian_unusable(opt$hessian),
       ## layout (lambda, sigma, sigr, sigh, ...)
-      collapsed = if (model_name == "GTRE") {
-        2L + which(vapply(opt$par[3:4], function(s) {
-          isTRUE(.panel_scale_at_bound(s, opt$par[2]))
-        }, logical(1)))
-      }
+      ## TRE's sigr too: it got a standard error on its bound (#272).
+      collapsed = 2L + which(vapply(
+        opt$par[if (model_name == "GTRE") 3:4 else 3L],
+        function(s) isTRUE(.panel_scale_at_bound(s, opt$par[2])), logical(1)
+      ))
     )
     out <- .ft$out
     .sm <- .ft$sm
