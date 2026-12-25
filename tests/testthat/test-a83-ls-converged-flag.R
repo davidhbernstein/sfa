@@ -18,7 +18,7 @@ ls_setup <- function(seed = 4, N = 30, t = 5) {
     N = N, t = t, rand = seed, sig_u = 1, sig_v = .5,
     sig_r = .5, sig_h = .5, cons = .5, beta1 = .5, beta2 = .5
   )
-  .classical_panel_setup(y_ssfe ~ x1 + x2, d, "name", NULL, "y_ssfe", "LS")
+  .classical_panel_setup(y_ssfe ~ x1 + x2, d, "name", "year", "y_ssfe", "LS")
 }
 
 test_that("a converged LS fit reports converged and does not warn", {
@@ -58,7 +58,10 @@ test_that("the flag reaches the fitted object, under $ls_converged", {
     N = 30, t = 5, rand = 4, sig_u = 1, sig_v = .5, sig_r = .5,
     sig_h = .5, cons = .5, beta1 = .5, beta2 = .5
   )
-  f <- psfm(y_ssfe ~ x1 + x2, data = d, model_name = "LS", individual = "name")
+  f <- psfm(y_ssfe ~ x1 + x2,
+    data = d, model_name = "LS", individual = "name",
+    time = "year"
+  )
   expect_s3_class(f, "sfareg")
   ## `$ls_converged`, not `$converged` (R/psfm.R surfaces it under that name);
   ## asserted so the next reader does not look for the wrong slot, as this test

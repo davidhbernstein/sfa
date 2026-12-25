@@ -113,8 +113,14 @@ test_that("the sandwich methods are REGISTERED, not merely defined", {
   }
   ns <- paste(ns, collapse = "\n")
 
-  expect_match(ns, "S3method\\(sandwich::bread, *sfareg\\)")
-  expect_match(ns, "S3method\\(sandwich::estfun, *sfareg\\)")
+  expect_match(ns, paste0(
+    "S3method\\(sandwich::bread, *sfareg, *",
+    "bread_reported_sfareg\\)"
+  ))
+  expect_match(ns, paste0(
+    "S3method\\(sandwich::estfun, *sfareg, *",
+    "estfun_reported_sfareg\\)"
+  ))
 })
 
 ## ---------------------------------------------------------------------------
