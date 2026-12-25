@@ -3503,12 +3503,11 @@
       "the wrong "
     ),
     "way (", sf$moment, " ", signif(ws$m3, 3), " >= 0). ", sf$implies,
-    ", so there is no interior maximum and the ",
-    "boundary is the maximum likelihood estimate; this is the Type I failure ",
-    paste0(
-      "of Olson, Schmidt and Waldman (1980), not a numerical problem. ",
-      "Read it as "
-    ),
+    ", and sfm() found no interior point with a higher likelihood from its ",
+    "starts: the Type I failure of Olson, Schmidt and Waldman (1980). Wrong ",
+    "skew makes the boundary a local maximum, not necessarily the global ",
+    "one, so other starts (`start_val`) can still find a higher interior ",
+    "maximum. Read it as ",
     "no evidence of inefficiency in these data rather than as an estimate of ",
     "zero, and treat the efficiency scores as uninformative. Inspect ",
     "$wrong_skew and $sigma_u_at_bound.",

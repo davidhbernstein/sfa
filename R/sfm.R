@@ -1659,6 +1659,38 @@ sfm <- function(formula,
       }
     }
 
+    ## THT: heavy-tailed noise can absorb u, so a collapsed sigma_u may hide
+    ## a higher interior point; restart from inside with lighter tails.
+    .iu <- match(c("sigu", "a"), colnames(out))
+    .sd_e <- stats::sd(epsilon_hat)
+    if (model_name == "THT" && robust == "mle" && optHessian == TRUE &&
+      isFALSE(is.numeric(start_val)) && is.finite(opt$value) &&
+      !anyNA(.iu) && is.finite(.sd_e) && opt$par[.iu[1]] / .sd_e < 1e-2) {
+      .i0 <- match("(Intercept)", colnames(out))
+      for (.st in list(c(0.25, 10), c(1, 10), c(0.25, 30))) {
+        z <- opt$par
+        z[.iu] <- c(.st[1] * .sd_e, .st[2])
+        if (!is.na(.i0)) {
+          z[.i0] <- z[.i0] + inefdec_n * .st[1] * .sd_e * sqrt(2 / pi)
+        }
+        .lr <- .lower_start(z, model_name, differ = 0.5)
+        .or <- tryCatch(
+          .opt_optim(
+            fn = like_fn, start_v = z, lower_optim = .lr$lower1,
+            upper_optim = .lr$upper1_open, maxit.optim = maxit.optim,
+            opt.TF = optHessian, method = Method, optHessian = TRUE,
+            verbose = verbose
+          ),
+          error = function(e) NULL
+        )
+        if (!is.null(.or) && is.finite(.or$opt$value) &&
+          .or$opt$value < opt$value - 1e-6) {
+          opt <- .or$opt
+          start_v <- .or$start_v
+        }
+      }
+    }
+
     ## optim() can stop with code 0 short of a maximum on a flat ridge (A62).
     stationarity <- NULL
     if (optHessian == TRUE && robust == "mle" && !is.null(opt$hessian) &&
@@ -2465,8 +2497,8 @@ sfm <- function(formula,
       results$u_posterior <- u_post
     }
 
-    ## A one-sided scale on the zero boundary under wrong skew is the CORRECT
-    ## MLE.
+    ## A one-sided scale on the zero boundary under wrong skew is a local
+    ## maximum, usually but not always the MLE.
     pv <- out["par", ]
     scale_nm <- intersect(c("sigu", "lambda"), names(pv))
     ## The skew diagnostic is about the OLS residuals, exactly as the COLS path

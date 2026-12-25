@@ -118,9 +118,9 @@ test_that("the two boundary warnings stay distinguishable", {
   )
 
   expect_false(identical(a, b))
-  ## The old message's defining claim is that the boundary IS the estimate.
-  expect_match(a, "boundary is the maximum likelihood estimate", fixed = TRUE)
-  expect_false(grepl("boundary is the maximum likelihood estimate", b,
+  ## The old message's defining claim: no higher interior point was found.
+  expect_match(a, "no interior point with a higher likelihood", fixed = TRUE)
+  expect_false(grepl("no interior point with a higher likelihood", b,
     fixed = TRUE
   ))
   ## The new one's defining claim is the opposite.
