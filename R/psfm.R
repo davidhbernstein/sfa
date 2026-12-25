@@ -480,6 +480,11 @@ psfm <- function(formula,
     }
   }
 
+  ## The cross-section model a TRE-family fit nests, as a second start (#284).
+  .cs_coef <- if (model_name %in% c("TRE", "GTRE", "TRE_Z") && is.null(vhet) &&
+    !is.numeric(start_val) && identical(optimizer, "pipeline")) {
+    .cs_nested_coef(formula, data, model_name, inefdec)
+  }
   DR1 <- data_proc(formula, data, model_name, individual, inefdec)
 
   if (1 == 1) {
@@ -1178,6 +1183,19 @@ psfm <- function(formula,
       }
       start0 <- start_v
       .fit <- .run_pipe(start_v)
+      ## Below the nested NHN fit: rerun from it (#284).
+      if (!is.null(.cs_coef) && model_name %in% c("TRE", "GTRE")) {
+        .k <- if (model_name == "GTRE") 2L else 1L
+        .mk <- function(s) c(.cs_coef[1:2], s, .cs_coef[-(1:2)])
+        .rn <- .cs_nested_restart(.fit$opt, fn_1, .run_pipe,
+          probe = .mk(rep(.SFA_CONSTANTS$MIN_POSITIVE, .k)),
+          starts = list(
+            .mk(abs(start0[2L + seq_len(.k)])),
+            .mk(rep(0.1 * .cs_coef[2] / sqrt(1 + .cs_coef[1]^2), .k))
+          )
+        )
+        if (!is.null(.rn)) .fit <- .rn
+      }
       ## TRE's sigma_r (layout lambda, sigma, sigr, ...) collapsed to 0: restart
       ## off the boundary (A113). GTRE's two persistent scales are left alone.
       if (model_name == "TRE" && isFALSE(is.numeric(start_val))) {
@@ -1907,6 +1925,15 @@ psfm <- function(formula,
     }
     start0 <- start_v
     stages <- .run_tre_z(start_v)
+    ## Below the nested NHN_Z fit: rerun from it (#284).
+    if (!is.null(.cs_coef)) {
+      .mk <- function(s) c(.cs_coef[1], s, .cs_coef[-1])
+      .rn <- .cs_nested_restart(stages$opt, fn, .run_tre_z,
+        probe = .mk(.SFA_CONSTANTS$MIN_POSITIVE),
+        starts = list(.mk(abs(start0[2])), .mk(0.1 * abs(.cs_coef[1])))
+      )
+      if (!is.null(.rn)) stages <- .rn
+    }
     ## sigma_r collapsed to 0: restart off the boundary (A113).
     if (isFALSE(is.numeric(start_val))) {
       .rs <- .tre_sigr_restart(stages$opt, fn, .run_tre_z,
