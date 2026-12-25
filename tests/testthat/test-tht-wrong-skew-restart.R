@@ -1,6 +1,6 @@
 ## Nerlove's 1955 utilities (145 firms, as in Christensen and Greene 1976).
 ## Wrong skew, and THT's default start collapsed sigma_u although an
-## interior maximum is 0.46 higher (#ISSUE).
+## interior maximum is 0.46 higher (#291).
 nerlove_1955 <- function() {
   d <- data.frame(
   cost = c(

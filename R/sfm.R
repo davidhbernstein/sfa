@@ -1660,7 +1660,7 @@ sfm <- function(formula,
     }
 
     ## THT: heavy-tailed noise can absorb u, so a collapsed sigma_u may hide
-    ## a higher interior point; restart from inside with lighter tails.
+    ## a higher interior point; restart inside with lighter tails (#291).
     .iu <- match(c("sigu", "a"), colnames(out))
     .sd_e <- stats::sd(epsilon_hat)
     if (model_name == "THT" && robust == "mle" && optHessian == TRUE &&
