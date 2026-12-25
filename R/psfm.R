@@ -1358,6 +1358,26 @@ psfm <- function(formula,
         unname(c(sigma_v, sigma_r, beta_0, beta_hat, delta, delta_p))
       }
     }
+    ## A second start from the decomposition's own sigma_u and sigma_h, and
+    ## the persistent term's mean in the intercept: the flat start above puts
+    ## both scales near 1 whatever the data (#282).
+    .lv <- function(s) {
+      if (!isTRUE(is.finite(s) && s > 0)) s <- .uy
+      2 * log(max(s, 0.05 * .uy))
+    }
+    start_d <- if (isTRUE(is.numeric(start_val))) {
+      NULL
+    } else if (is.na(beta_0_st)) {
+      unname(c(
+        sigma_v, sigma_r, beta_hat, .delta0(.Zu, .lv(sigma_u)),
+        .delta0(.Zp, .lv(sigma_h))
+      ))
+    } else {
+      unname(c(
+        sigma_v, sigma_r, beta_0 + exp_eta, beta_hat,
+        .delta0(.Zu, .lv(sigma_u)), .delta0(.Zp, .lv(sigma_h))
+      ))
+    }
 
     ## Output label matrix
     out <- matrix(0, nrow = 3, ncol = length(start_v))
@@ -1482,16 +1502,56 @@ psfm <- function(formula,
     start_time <- .start_time()
 
     fn <- .with_units(fn, c(.uy, .uy, .ub, .unit_z(.Zu), .unit_z(.Zp)))
-    stages <- .sfa_staged_optimize(fn, start_v,
-      lower = function(s, differ) {
-        .generate_sfa_bounds(formula, prep,
-          inf_sub = if (is.null(differ)) -Inf else min(s[-c(1:2)]) - differ
+    .run_gtre_z <- function(sv) {
+      .sfa_staged_optimize(fn, sv,
+        lower = function(s, differ) {
+          .generate_sfa_bounds(formula, prep,
+            inf_sub = if (is.null(differ)) -Inf else min(s[-c(1:2)]) - differ
+          )
+        },
+        maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
+        maxit.psoptim = maxit.psoptim, PSopt = PSopt,
+        maxit.optim = maxit.optim, optHessian = optHessian, Method = Method,
+        verbose = verbose
+      )
+    }
+    start0 <- start_v
+    stages <- .run_gtre_z(start_v)
+    ## The second start, kept only if clearly better, so a fit the flat start
+    ## already gets right is unchanged. Then restarts for sigr on 0, or
+    ## sigma_v far below its start (#280, #282), each kept only if better.
+    if (isFALSE(is.numeric(start_val))) {
+      .alt <- tryCatch(.run_gtre_z(start_d), error = function(e) NULL)
+      if (!is.null(.alt) && isTRUE(fn(.alt$opt$par) < fn(stages$opt$par) -
+        1e-6)) {
+        stages <- .alt
+      }
+      ## With sigr on 0 the persistent term has absorbed the firm effect, so
+      ## raising sigr alone can slide back. Halve sigma_h^2 with it, and keep
+      ## the persistent term's mean in the frontier intercept.
+      .run_split <- function(z) {
+        ih <- length(z) - ncol(as.matrix(.Zp)) + 1L
+        sh <- sqrt(mean(exp(as.vector(as.matrix(.Zp) %*% z[ih:length(z)]))))
+        z[ih] <- z[ih] - log(2)
+        if (!is.na(beta_0_st)) {
+          z[3] <- z[3] - inefdec_n * sqrt(2 / pi) * sh * (1 - sqrt(0.5))
+        }
+        .run_gtre_z(z)
+      }
+      .rs <- .tre_sigr_restart(stages$opt, fn, .run_split,
+        idx = 2L, ref = abs(stages$opt$par[1]),
+        cands = c(
+          abs(start0[2]), 0.5 * abs(stages$opt$par[1]),
+          abs(stages$opt$par[1])
         )
-      },
-      maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
-      maxit.psoptim = maxit.psoptim, PSopt = PSopt, maxit.optim = maxit.optim,
-      optHessian = optHessian, Method = Method, verbose = verbose
-    )
+      )
+      if (!is.null(.rs)) stages <- .rs
+      .rv <- .tre_sigr_restart(stages$opt, fn, .run_gtre_z,
+        idx = 1L, ref = abs(start0[1]), cands = abs(start0[1]) * c(1, 0.5),
+        rel_tol = 0.25
+      )
+      if (!is.null(.rv)) stages <- .rv
+    }
     opt <- stages$opt
     start_v <- stages$start_v
     end_time <- .end_time(start_time)
