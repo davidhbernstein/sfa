@@ -14,7 +14,7 @@ copsfm(formula, data,
                   "gumbel", "gumbel90", "gumbel180", "gumbel270",
                   "joe", "joe90", "joe180", "joe270", "independent"),
        inefdec = TRUE,
-       udist = c("hnormal", "exponential"),
+       udist = c("hnormal", "exponential", "tnormal", "gamma"),
        vdist = c("normal", "logistic", "glogistic", "laplace"),
        n_nodes = 128, maxit.bobyqa = 10000, maxit.psoptim = 1000,
        maxit.optim = 1000, start_val = FALSE, PSopt = FALSE,
@@ -53,7 +53,12 @@ copsfm(formula, data,
 \item{inefdec}{\code{TRUE} for a production frontier, \code{FALSE} for cost.}
 \item{udist}{Marginal distribution of the inefficiency \eqn{u}.
   \code{"hnormal"} is half-normal with scale \eqn{\sigma_u};
-  \code{"exponential"} has mean and standard deviation \eqn{\sigma_u}.}
+  \code{"exponential"} has mean and standard deviation \eqn{\sigma_u}.
+  \code{"tnormal"} is \eqn{N(\mu, \sigma_u^2)} truncated to positive values
+  and reports \code{mu}; \eqn{\mu = 0} is the half-normal. \code{"gamma"} has
+  scale \eqn{\sigma_u} and reports its shape as \code{shape_u}, so its mean is
+  \code{shape_u * sigma_u}; a shape of 1 is the exponential. See \sQuote{How
+  well the inefficiency shape is estimated}.}
 \item{vdist}{Marginal distribution of the noise \eqn{v}. \code{"normal"} is
   \eqn{N(0, \sigma_v^2)}. \code{"logistic"} and \code{"glogistic"} are the
   generalized logistic of Bonanno and Domma (2022), centred so that
@@ -241,6 +246,36 @@ intercept, not against the two scales. Read a boundary \eqn{\hat\alpha_v} as
 against \code{vdist = "logistic"} rather than reporting the number.
 }
 
+\subsection{How well the inefficiency shape is estimated}{
+\code{udist = "tnormal"} and \code{"gamma"} add a shape parameter to \eqn{u}.
+Beside a copula, the shape, the dependence parameter and the level of
+inefficiency compete to explain the same skewness. The table gives the expected
+standard error of \eqn{E[u]} as a share of \eqn{E[u]}, from the information
+matrix at \eqn{n = 2000} and \eqn{\sigma_v = 0.4}, with \eqn{\sigma_u = 1} for
+the half-normal and truncated normal and a gamma of variance 1.
+The ranges run over \eqn{\mu} from -1 to 2.5 and over gamma shapes from 0.5
+to 4:
+
+\tabular{lrrr}{
+ \bold{copula} \tab \bold{hnormal} \tab \bold{tnormal} \tab \bold{gamma} \cr
+ independent \tab 0.04 \tab 0.08 to 0.18 \tab 0.07 to 0.21 \cr
+ joe180 (1.8) \tab 0.04 \tab 0.09 to 0.14 \tab 0.08 to 0.17 \cr
+ clayton (1) \tab 0.04 \tab 0.11 to 0.17 \tab 0.09 to 0.20 \cr
+ gumbel180 (1.5) \tab 0.06 \tab 0.13 to 0.20 \tab 0.12 to 0.20 \cr
+ frank (3) \tab 0.07 \tab 0.13 to 0.29 \tab 0.14 to 0.67 \cr
+ clayton90 (1) \tab 0.05 \tab 0.30 to 0.41 \tab 0.18 to 0.84 \cr
+ gaussian (0.5) \tab 0.21 \tab 1.91 to 7.21 \tab 1.90 to 5.32
+}
+
+So \code{copula = "gaussian"}, which is the default, is refused with these two
+marginals: name another family. \code{"independent"}, \code{"clayton"},
+\code{"gumbel180"} and \code{"joe180"} are accepted, and every other family
+gives a warning. The shape is less precise again: for a gamma shape of 2 without
+a copula its standard error is 0.22 of its value, against 0.12 for
+\eqn{E[u]}. Read the inefficiency through its mean and not through \code{mu}
+or the shape.
+}
+
 \subsection{Choosing a family}{
 The families differ in
 two things that matter: whether they admit negative dependence, and where they
@@ -364,7 +399,10 @@ formula cannot pass. The rotations are those same densities reflected.
 \value{
 An object of class \code{"sfareg"}, with \code{copula}, \code{copula_par}
 (\code{NA} when \code{copula = "independent"}), \code{udist}, \code{vdist} and
-\code{alpha_v} alongside the usual components. \code{jlms} is
+\code{alpha_v} alongside the usual components, and for \code{udist =
+"tnormal"} or \code{"gamma"} \code{shape_u} (\code{mu} or the shape) and
+\code{shape_u_at_bound}, which is \code{TRUE}, with a warning, when the data do
+not determine it. \code{jlms} is
 \eqn{E[u \mid \varepsilon]} and \code{exp_u_hat} is
 \eqn{E[e^{-u} \mid \varepsilon]}, both by the same quadrature the likelihood
 used; \code{efficiency} is \code{exp(-jlms)}, which is what this function has
