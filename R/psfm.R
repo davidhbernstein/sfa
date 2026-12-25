@@ -1464,16 +1464,29 @@ psfm <- function(formula,
     start_time <- .start_time()
 
     fn <- .with_units(fn, c(.uy, .uy, .ub, .unit_z(.Zu), .unit_z(.Zp)))
-    stages <- .sfa_staged_optimize(fn, start_v,
-      lower = function(s, differ) {
-        .generate_sfa_bounds(formula, prep,
-          inf_sub = if (is.null(differ)) -Inf else min(s[-c(1:2)]) - differ
-        )
-      },
-      maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
-      maxit.psoptim = maxit.psoptim, PSopt = PSopt, maxit.optim = maxit.optim,
-      optHessian = optHessian, Method = Method, verbose = verbose
-    )
+    .run_gtre_z <- function(sv) {
+      .sfa_staged_optimize(fn, sv,
+        lower = function(s, differ) {
+          .generate_sfa_bounds(formula, prep,
+            inf_sub = if (is.null(differ)) -Inf else min(s[-c(1:2)]) - differ
+          )
+        },
+        maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
+        maxit.psoptim = maxit.psoptim, PSopt = PSopt,
+        maxit.optim = maxit.optim, optHessian = optHessian, Method = Method,
+        verbose = verbose
+      )
+    }
+    start0 <- start_v
+    stages <- .run_gtre_z(start_v)
+    ## sigma_v far below its start, as in TRE_Z (#280).
+    if (isFALSE(is.numeric(start_val))) {
+      .rv <- .tre_sigr_restart(stages$opt, fn, .run_gtre_z,
+        idx = 1L, ref = abs(start0[1]), cands = abs(start0[1]) * c(1, 0.5),
+        rel_tol = 0.25
+      )
+      if (!is.null(.rv)) stages <- .rv
+    }
     opt <- stages$opt
     start_v <- stages$start_v
     end_time <- .end_time(start_time)
