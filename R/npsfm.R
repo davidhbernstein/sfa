@@ -631,6 +631,7 @@ plot.npsfareg <- function(x, ...) {
 
 
 ## MY: Martins-Filho and Yao. Iterative local likelihood.
+.MY_LAMBDA_LOWER <- 1e-4
 .my_local_nll <- function(par, yv, wm, K, lambda, sigma) {
   e <- yv - par[1] - as.numeric(wm %*% par[-1])
   val <- sum(.lnhn(e, lambda, sigma) * K)
@@ -695,7 +696,7 @@ plot.npsfareg <- function(x, ...) {
     new_theta <- tryCatch(
       stats::optim(theta, .my_global_nll,
         method = "L-BFGS-B",
-        lower = c(1e-4, 1e-4), upper = c(50, 50), e = e_opt
+        lower = c(.MY_LAMBDA_LOWER, 1e-4), upper = c(50, 50), e = e_opt
       )$par,
       error = function(e) theta
     )
@@ -707,6 +708,24 @@ plot.npsfareg <- function(x, ...) {
     step <- step + 1L
   }
   converged <- dif <= tol
+  ## Both ends were silent: an unconverged stop, and lambda on its lower bound.
+  if (!converged) {
+    warning("npsfm(method = \"MY\"): the outer iteration stopped after ",
+      "`iter` = ", iter, " rounds without meeting `tol`; the last squared ",
+      "change in (lambda, sigma) was ", signif(dif, 3), ". The estimates may ",
+      "still be moving: raise `iter` and compare.",
+      call. = FALSE
+    )
+  }
+  if (theta[1] <= .MY_LAMBDA_LOWER * (1 + 1e-6)) {
+    warning("npsfm(method = \"MY\"): lambda ended on its lower bound (",
+      .MY_LAMBDA_LOWER, "), so sigma_u is effectively 0 and every efficiency ",
+      "score is 1: the reported frontier is the conditional mean. The FLW ",
+      "start had lambda = ", signif(seed$lambda, 4), "; compare with ",
+      "method = \"FLW\".",
+      call. = FALSE
+    )
+  }
 
   lambda <- theta[1]
   sigma <- theta[2]

@@ -197,7 +197,17 @@ test_that("MY iterates and reports its convergence state", {
   skip_if_not_installed("np")
   skip_on_cran()
   g <- np_data(80, seed = 3)
-  f <- npsfm(y ~ x1 + x2, data = g$d, method = "MY", iter = 5)
+  w <- character(0)
+  f <- withCallingHandlers(
+    npsfm(y ~ x1 + x2, data = g$d, method = "MY", iter = 5),
+    warning = function(z) {
+      w <<- c(w, conditionMessage(z))
+      invokeRestart("muffleWarning")
+    }
+  )
+  ## A stop at `iter` short of `tol` is said, not only stored.
+  warned <- any(grepl("without meeting `tol`", w, fixed = TRUE))
+  expect_identical(warned, !f$converged)
   expect_length(f$sigma.u, 1L)
   expect_true(f$iterations >= 1L && f$iterations <= 5L)
   expect_type(f$converged, "logical")
