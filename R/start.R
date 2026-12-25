@@ -17,10 +17,10 @@ methods::setOldClass(c("esfm", "sfareg"))
 ## an optional package's generics work without depending on it.
 .onLoad <- function(libname, pkgname) {
   if (requireNamespace("sandwich", quietly = TRUE)) {
-    registerS3method("bread", "sfareg", bread.sfareg,
+    registerS3method("bread", "sfareg", bread_reported_sfareg,
       envir = asNamespace("sandwich")
     )
-    registerS3method("estfun", "sfareg", estfun.sfareg,
+    registerS3method("estfun", "sfareg", estfun_reported_sfareg,
       envir = asNamespace("sandwich")
     )
   }

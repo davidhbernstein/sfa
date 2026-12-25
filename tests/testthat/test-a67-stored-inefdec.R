@@ -64,7 +64,7 @@ test_that("an inefdec the formula's environment cannot see still resolves", {
   mm <- stats::model.matrix(~ x1 + x2, d)
   nm <- intersect(colnames(mm), names(b))
   fr <- as.numeric(mm[, nm, drop = FALSE] %*% b[nm])
-  uu <- -log(pmax(as.numeric(f$exp_u_hat), .SFA_CONSTANTS$MIN_POSITIVE))
+  uu <- .eff_jlms_u(f) ## E[u | e] on a level scale (#255)
   expect_equal(te, fr / (fr + uu), tolerance = 1e-10)
   expect_false(isTRUE(all.equal(te, 1 - uu / fr)))
 })
