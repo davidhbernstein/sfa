@@ -2,18 +2,17 @@
 
 ## tr[H(theta) I(theta)^-1], the Takeuchi penalty.
 .tic_penalty <- function(object) {
+  if (inherits(object, "esfm")) {
+    stop("TIC(): esfm() keeps no per-observation likelihood, so the ",
+      "Takeuchi penalty cannot be formed; compare esfm() fits with AIC() or ",
+      "BIC().",
+      call. = FALSE
+    )
+  }
   if (is.null(object$opt) || is.null(object$opt$hessian)) {
     stop("TIC(): this fit stores no Hessian, so the Takeuchi penalty cannot ",
       "be formed. ",
-      if (inherits(object, "esfm")) {
-        paste0(
-          "esfm() keeps neither its Hessian nor the per-observation ",
-          paste0(
-            "likelihood the penalty needs; compare esfm() fits with ",
-            "AIC() or BIC()."
-          )
-        )
-      } else if (identical(object$estimator, "cmle")) {
+      if (identical(object$estimator, "cmle")) {
         paste0(
           "sfm(estimator = \"cmle\") reports moment-constrained ",
           "standard errors and keeps no Hessian of the likelihood."

@@ -67,6 +67,27 @@
   out
 }
 
+## A pipe segment's stored design keeps no factor record, so rebuild one from
+## the formula segment and the data; groups are matched by column name (#270).
+.sfa_me_formula_groups <- function(object, part) {
+  fo <- object[["formula", exact = TRUE]]
+  dat <- object[["data", exact = TRUE]]
+  if (is.null(fo) || is.null(dat)) {
+    return(list())
+  }
+  ff <- tryCatch(Formula::Formula(fo), error = function(e) NULL)
+  if (is.null(ff) || length(ff)[2L] < part) {
+    return(list())
+  }
+  M <- tryCatch(
+    stats::model.matrix(stats::formula(ff, lhs = 0, rhs = part),
+      data = as.data.frame(dat)
+    ),
+    error = function(e) NULL
+  )
+  .sfa_me_factor_groups(M)
+}
+
 ## E[u] and Var[u] per observation with some columns of the designs SET to given
 ## values.
 .sfa_me_moments_at <- function(zs, ss, ms, mu_fixed, scaling, set = NULL) {
@@ -367,6 +388,13 @@ marginal_effects <- function(object, average = FALSE, component = c("u", "h"),
   for (M in designs) {
     for (g in .sfa_me_factor_groups(M)) {
       for (k in intersect(g, cols)) group[[k]] <- g
+    }
+  }
+  if (!scaling) {
+    part <- if (identical(zs, object$z_spec_h)) 3L else 2L
+    for (g in .sfa_me_formula_groups(object, part)) {
+      if (!all(g %in% colnames(zs[["Z"]]))) next
+      for (k in setdiff(intersect(g, cols), names(group))) group[[k]] <- g
     }
   }
   list(cols = cols, values = values, group = group)

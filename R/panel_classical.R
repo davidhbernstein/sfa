@@ -178,7 +178,8 @@
   }
 
   list(
-    beta = beta, se = se, df = df, alpha_it = alpha_it, theta = theta,
+    beta = beta, se = se, vc = vc, df = df, alpha_it = alpha_it,
+    theta = theta,
     sigma2 = s2, residuals = r - alpha_it
   )
 }
@@ -320,7 +321,7 @@
   names(b) <- colnames(X)
 
   list(
-    beta = b, se = se, df = df, alpha_it = as.numeric(alpha_it),
+    beta = b, se = se, vc = vc, df = df, alpha_it = as.numeric(alpha_it),
     alpha = alpha, delta = delta, sigma2 = s2, residuals = resid,
     iterations = it, converged = converged, ssr = ssr_old
   )
