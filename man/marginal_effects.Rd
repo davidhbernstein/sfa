@@ -154,12 +154,14 @@ named ordinal column \eqn{z_k} with observed range \eqn{[a, b]} the effect is
 for a one-unit step, computed for every observation. For a class coded 1 to 3
 this is \eqn{(E[u \mid 3] - E[u \mid 1])/2}.
 
-When the design records that several dummies come from one \code{factor()}
-(designs built from \code{uhet}, \code{muhet} or \code{scaling}), each level
-is compared with the reference level, with that factor's other dummies held at
-zero, so no impossible combination is evaluated. A pipe segment's design
-(\code{y ~ x | z}) does not keep that information, and each 0/1 column is
-then switched on its own, holding the others at their observed values.
+When several dummies come from one \code{factor()}, each level is compared
+with the reference level, with that factor's other dummies held at zero, so no
+impossible combination is evaluated. Designs built from \code{uhet},
+\code{muhet} or \code{scaling} record which dummies belong together. A pipe
+segment's design (\code{y ~ x | z}) does not, so the record is rebuilt from
+the fit's formula and stored data; if that is not possible (no data stored on
+the fit), each 0/1 column is switched on its own, holding the others at their
+observed values.
 Discrete columns are named \code{DeltaE_u.<z>} and \code{DeltaVar_u.<z>}
 rather than \code{dE_u.d<z>}, and the \code{"effect_type"} attribute says
 which kind each column is.

@@ -180,6 +180,8 @@ esfm <- function(formula, data, dist = c("halfnormal", "exponential"),
     if (!is.null(V)) se <- .sfa_se_from_var(diag(V))
   }
   out <- cbind(par = par, st_err = se, "t-val" = par / se)
+  ## vcov() reads the Hessian from opt; without it the covariances came out 0.
+  if (!is.null(H)) best$hessian <- H
 
   ## The restricted (gamma = 0) fit is OLS with the ML variance.
   ll0 <- sum(stats::dnorm(e0, 0, sqrt(mean(e0^2)), log = TRUE))
