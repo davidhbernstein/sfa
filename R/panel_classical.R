@@ -44,6 +44,27 @@
   as.numeric(match(lab, u))
 }
 
+## Without `time`, a row's period is its position within its unit, as psfm()
+## already warns for BC92 and K1990.
+.warn_row_period <- function(model_name, individual, id) {
+  n_i <- tabulate(id)
+  short <- sum(n_i < max(n_i))
+  extra <- ""
+  if (short > 0L) {
+    extra <- paste0(
+      " Here ", short, " of ", length(n_i), " units have fewer rows than ",
+      "the longest, and each is taken to start in the first period."
+    )
+  }
+  warning("psfm(): no `time` given, so model_name = \"", model_name,
+    "\" takes each row's period from its position within its `", individual,
+    "` group. The fit is wrong if rows are not in chronological order within ",
+    "each unit, a unit has a gap, or a unit starts after the first period.",
+    extra, " Pass `time = \"<period column>\"` or a plm::pdata.frame.",
+    call. = FALSE
+  )
+}
+
 ## Shared setup: the response, the regressors with any intercept removed, and
 ## a firm/period index. The intercept goes because both estimators absorb it
 ## into the firm effect, exactly as psfm()'s SSFE does.
@@ -61,6 +82,7 @@
   y <- as.numeric(data[[y_var]])
   id <- droplevels(as.factor(data[[individual]]))
   tv <- if (is.null(time)) {
+    .warn_row_period(model_name, individual, id)
     stats::ave(seq_len(nrow(data)), id, FUN = seq_along)
   } else {
     .panel_time_numeric(data[[time]])

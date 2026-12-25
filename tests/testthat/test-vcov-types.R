@@ -2,7 +2,9 @@
 ## "clustered". The last two are computed in the package rather than left to
 ## sandwich::sandwich(), because that function composes bread and meat itself
 ## and knows nothing about par_index/par_scale -- the map from the ESTIMATION
-## scale the scores live on to the REPORTED scale coef() returns.
+## scale the scores live on to the REPORTED scale coef() returns. From #253 the
+## registered bread() and estfun() answer on the reported scale, so the two
+## routes agree; the package's own callers use the estimation-scale ones.
 ##
 ## Composing a reported-scale bread with an estimation-scale meat gave finite,
 ## plausible, WRONG numbers on every model whose two scales differ: on
@@ -57,7 +59,7 @@ test_that(paste0(
     data = .vt_cs(), keep_objective = TRUE
   ))
 
-  G <- sandwich::estfun(f)
+  G <- estfun.sfareg(f)
   J <- as.numeric(attr(G, "par_scale"))
   expect_true(any(abs(J - 1) > 1e-8)) # otherwise this tests nothing
   Hi <- solve(f$opt$hessian)
@@ -75,6 +77,12 @@ test_that(paste0(
     unname(mixed),
     tolerance = 1e-6
   )))
+  ## And the sandwich package, through the registered methods, gives the same
+  ## reported-scale matrix (#253).
+  expect_equal(unname(sandwich::sandwich(f)),
+    unname(vcov(f, type = "sandwich")),
+    tolerance = 1e-8
+  )
 })
 
 test_that(paste0(
@@ -101,7 +109,7 @@ test_that(paste0(
   skip_if(is.null(f$opt) || is.null(f$objective))
 
   p <- length(coef(f))
-  G <- sandwich::estfun(f)
+  G <- estfun.sfareg(f)
   skip_if(ncol(G) == p) # only meaningful when they differ
 
   for (ty in c("hessian", "bhhh", "sandwich")) {
@@ -112,9 +120,9 @@ test_that(paste0(
   V <- vcov(f, type = "clustered", cluster = rep_len(seq_len(6L), nrow(G)))
   expect_equal(dim(V), c(p, p))
 
-  ## sandwich::sandwich() is now internally consistent -- estimation scale on
-  ## both sides -- where before the dimensions did not conform at all.
-  expect_equal(dim(sandwich::sandwich(f)), c(ncol(G), ncol(G)))
+  ## The scores have no form on a reported scale of fewer parameters, so the
+  ## sandwich package's route refuses rather than answer for 11 (#253).
+  expect_error(sandwich::sandwich(f), "reported scale")
 })
 
 test_that("every type returns a symmetric p x p matrix named as coef()", {

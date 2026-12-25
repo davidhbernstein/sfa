@@ -12,10 +12,12 @@ bound}.
 \arguments{
 \item{object}{An \code{"sfareg"} fit. It must retain its likelihood, so fit
 with \code{keep_objective = TRUE}; the score matrix cannot otherwise be built. For \code{\link{psfm}} panel fits (\code{"GTRE"} (\code{estimator = "sml"}), \code{"TRE"}, \code{"GTRE_Z"}, \code{"TRE_Z"}, \code{"GTRE_FML"}, \code{"TFE_WMLE"}, \code{"FD"}, \code{"PL80"}, \code{"PL80_MVTN"}, \code{"BC92"}, \code{"K1990"} and \code{"K1990modified"}) the rows are firms, not observations, so the diagnostics measure the influence of deleting a whole firm. From 1.3.0 \code{\link{zsfm}}, \code{\link{lcsfm}}, \code{\link{ttsfm}} (\code{"TTNE"}, \code{"TTHN"}), \code{\link{copsfm}}, \code{\link{ivsfm}} (\code{"IVLIML"}, \code{"IVCF"}) and \code{\link{selsfm}} can supply scores too; for those the influence is reported on the scale \code{coef} uses, which is not the scale they estimate on. For \code{\link{selsfm}} the rows are the selected observations only.}
-\item{scale}{Multiply the influence function by \eqn{n}, so that
-\code{influence[i, ]} approximates the effect on the estimate of deleting
-observation \eqn{i} and is therefore on the same scale as the coefficients.
-Default \code{TRUE}.}
+\item{scale}{\code{TRUE} (the default) returns the empirical influence
+function \eqn{n V s_i}, about \eqn{n} times the change in the estimate that
+observation \eqn{i} brings, \eqn{n(\hat\theta - \hat\theta_{(-i)})}.
+\code{FALSE} returns \eqn{V s_i}, about \eqn{\hat\theta - \hat\theta_{(-i)}}
+itself, on the same scale as the coefficients: subtract it from
+\code{coef()} to approximate the fit without observation \eqn{i}.}
 }
 \value{
 An object of class \code{"sfa_influence"}:
