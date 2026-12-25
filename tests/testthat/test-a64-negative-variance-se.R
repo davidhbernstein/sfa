@@ -86,7 +86,7 @@ test_that("vcov()'s diagonal fallback carries NA, not a zero variance", {
     ),
     class = "sfareg"
   )
-  V <- vcov(x)
+  expect_warning(V <- vcov(x), "diagonal matrix")
   expect_equal(dim(V), c(3L, 3L))
   expect_identical(dimnames(V), list(
     names(x$coefficients),

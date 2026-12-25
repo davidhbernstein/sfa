@@ -266,5 +266,7 @@ test_that("esfm() refuses a formula it cannot fit, and prints a fit (#178)", {
   )
   f <- esfm(y ~ lx1 + lx2, data = d)
   expect_output(print(f), "Extended stochastic frontier", fixed = TRUE)
-  expect_error(TIC(f), "esfm() keeps neither its Hessian", fixed = TRUE)
+  expect_error(TIC(f), "esfm() keeps no per-observation likelihood",
+    fixed = TRUE
+  )
 })

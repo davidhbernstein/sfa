@@ -236,7 +236,7 @@
   ## to the order the rows arrived in.
   ord <- cbind(as.integer(idf), as.integer(tf))
   list(
-    beta = b, se = se, df = df, sigma2 = s2,
+    beta = b, se = se, vc = vc, df = df, sigma2 = s2,
     alpha_it = alpha[ord],
     residuals = matrix(resid, n, Tn)[ord],
     basis = G, loadings = theta, L = L, kappa = kappa,
