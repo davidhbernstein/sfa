@@ -33,6 +33,7 @@
       call. = FALSE
     )
   }
+  .stop_if_aliased(X, paste0("`", label, "`"), paste0(caller, "()"))
   X
 }
 

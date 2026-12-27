@@ -713,6 +713,7 @@ copsfm <- function(formula,
   mf <- stats::model.frame(formula, data = data, na.action = stats::na.omit)
   y <- as.numeric(stats::model.response(mf))
   X <- stats::model.matrix(stats::terms(mf), mf)
+  .stop_if_aliased(X, "the frontier", "copsfm()")
   n <- length(y)
   k <- ncol(X)
   np <- k + 2L + (vdist == "glogistic") + has_cop
