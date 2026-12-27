@@ -1,6 +1,6 @@
 ## sigma_u on the zero boundary under wrong skew.
 ##
-## This is the CORRECT maximum likelihood estimate, not a numerical failure
+## Usually the maximum likelihood estimate, not a numerical failure
 ## (Waldman 1982; Olson, Schmidt and Waldman 1980 call it the Type I failure),
 ## so the package must report it rather than bound sigma_u away from zero. A
 ## bound would corrupt precisely the samples where the boundary is the answer.
@@ -54,7 +54,7 @@ test_that("the warning fires on the boundary case and stays quiet otherwise", {
   expect_true(isTRUE(bad$fit$sigma_u_at_bound))
   expect_true(any(grepl("Olson, Schmidt and Waldman", bad$warns)))
   expect_true(any(grepl(
-    "boundary is the maximum likelihood estimate",
+    "no interior point with a higher likelihood",
     bad$warns
   )))
 
