@@ -1767,7 +1767,7 @@
   ## = 2 parts, 2 pipes = 3 parts, 0 pipes = 1 part
   max_parts_map <- c(
     # --- 0 Pipes Allowed (1 Part) ---
-    "TFE" = 1, "TFE_WMLE" = 1, "GTRE_SEQ1" = 1,
+    "TFE" = 1, "TFE_WMLE" = 1, "TFE_IL" = 1, "GTRE_SEQ1" = 1,
     "GTRE_SEQ2" = 1, "SSFE" = 1, "PL80" = 1,
     "BC92" = 1, "K1990" = 1, "K1990modified" = 1,
     "PL80_MVTN" = 1,
@@ -5078,4 +5078,149 @@
     ll[!is.finite(ll)] <- -cap(x)
     -sum(ll)
   }
+}
+
+
+## psfm("TFE_IL"): the integrated likelihood (Bellio and Grassetti 2024).
+
+## Log density of eps = v - u for "TFE_IL", with its first two eps-derivatives
+## and the posterior E[exp(-u) | eps], E[u | eps]. p = (lambda, sigma) or
+## (sigma_u, sigma_v).
+.tfe_il_dens <- function(udist, p) {
+  mills <- function(z) {
+    exp(stats::dnorm(z, log = TRUE) - stats::pnorm(z, log.p = TRUE))
+  }
+  if (identical(udist, "hnormal")) {
+    lam <- p[1]
+    sig <- p[2]
+    su <- lam * sig / sqrt(1 + lam^2)
+    sv <- su / lam
+    list(
+      lf = function(e) {
+        log(2 / sig) + stats::dnorm(e / sig, log = TRUE) +
+          stats::pnorm(-lam * e / sig, log.p = TRUE)
+      },
+      d1 = function(e) -e / sig^2 - (lam / sig) * mills(-lam * e / sig),
+      d2 = function(e) {
+        z <- -lam * e / sig
+        -1 / sig^2 - (lam / sig)^2 * .mills_curv(mills(z), z)
+      },
+      post = function(e) {
+        list(mu = -e * su^2 / sig^2, s = rep(su * sv / sig, length(e)))
+      }
+    )
+  } else {
+    su <- p[1]
+    sv <- p[2]
+    ## Below z = -40 the Mills ratio's asymptotic series replaces
+    ## e / su + sv^2 / (2 su^2) + log Phi(z), which cancels there, so that
+    ## sigma_u -> 0 reaches the normal density.
+    ser <- function(z) log1p(-1 / z^2 + 3 / z^4 - 15 / z^6 + 105 / z^8)
+    mz <- function(z) -1 / z + 2 / z^3 - 10 / z^5 + 74 / z^7 - 706 / z^9
+    list(
+      lf = function(e) {
+        z <- -e / sv - sv / su
+        ifelse(z > -40,
+          -log(su) + e / su + sv^2 / (2 * su^2) +
+            stats::pnorm(z, log.p = TRUE),
+          -log(abs(su * e / sv + sv)) + ser(pmin(z, -40)) - e^2 / (2 * sv^2) -
+            0.5 * log(2 * pi)
+        )
+      },
+      d1 = function(e) {
+        z <- -e / sv - sv / su
+        ifelse(z > -40,
+          1 / su - mills(z) / sv,
+          -e / sv^2 - mz(pmin(z, -40)) / sv
+        )
+      },
+      d2 = function(e) {
+        z <- -e / sv - sv / su
+        d <- mz(pmin(z, -40))
+        -ifelse(
+          z > -40, .mills_curv(mills(z), z), pmin(pmax((d - z) * d, 0), 1)
+        ) / sv^2
+      },
+      post = function(e) list(mu = -e - sv^2 / su, s = rep(sv, length(e)))
+    )
+  }
+}
+
+## Per-firm log of the integral over alpha_i of prod_t f(e_it - alpha_i), by
+## Gauss-Legendre on panels doubling in width out from each firm's mode; with
+## posterior = TRUE also the E[exp(-u_it) | y_i], E[u_it | y_i] and
+## E[alpha_i | y_i] that the flat measure implies.
+.tfe_il_loglik <- function(e, gid, N, dens, gl, posterior = FALSE) {
+  rs <- function(v) unname(rowsum(v, gid, reorder = FALSE)[, 1])
+  h <- function(a) rs(dens$lf(e - a[gid]))
+  a <- rs(e) / rs(rep(1, length(e)))
+  ha <- h(a)
+  for (it in 1:100) {
+    g1 <- -rs(dens$d1(e - a[gid]))
+    g2 <- rs(dens$d2(e - a[gid]))
+    step <- -g1 / g2
+    step[!is.finite(step)] <- 0
+    ## Damped: never step downhill.
+    for (k in 1:40) {
+      an <- a + step
+      hn <- h(an)
+      bad <- !(hn >= ha - 1e-12 * abs(ha))
+      bad[is.na(bad)] <- TRUE
+      if (!any(bad)) break
+      step[bad] <- step[bad] / 2
+    }
+    a <- an
+    ha <- hn
+    if (max(abs(step)) < 1e-10) break
+  }
+  sd_a <- 1 / sqrt(-rs(dens$d2(e - a[gid])))
+  sd_a[!is.finite(sd_a) | sd_a <= 0] <- 1
+  ## Each side ends at the first panel edge 35 log units below the mode (the
+  ## integrand is log-concave).
+  J <- matrix(60L, N, 2L)
+  for (sd in 1:2) {
+    open <- rep(TRUE, N)
+    for (j in 1:60) {
+      drop <- !(h(a + c(-1, 1)[sd] * sd_a * (2^j - 1)) > ha - 35) & open
+      J[drop, sd] <- j
+      open <- open & !drop
+      if (!any(open)) break
+    }
+  }
+  pos <- list()
+  L <- NULL
+  for (sd in 1:2) {
+    for (j in seq_len(max(J[, sd]))) {
+      w <- sd_a * 2^(j - 1)
+      P <- outer(
+        a + c(-1, 1)[sd] * (w - sd_a), c(-1, 1)[sd] * gl$nodes,
+        function(b, x) b + x * w
+      )
+      live <- j <= J[, sd]
+      Lj <- matrix(-Inf, N, length(gl$nodes))
+      ro <- live[gid]
+      E <- e[ro] - P[gid[ro], , drop = FALSE]
+      Lj[live, ] <- unname(rowsum(
+        matrix(dens$lf(E), nrow = sum(ro)), gid[ro],
+        reorder = FALSE
+      )) + outer(log(w[live]), log(gl$weights), "+")
+      L <- cbind(L, Lj)
+      pos[[length(pos) + 1L]] <- P
+    }
+  }
+  P <- do.call(cbind, pos)
+  mx <- apply(L, 1L, max)
+  ll <- mx + log(rowSums(exp(L - mx)))
+  if (!isTRUE(posterior)) {
+    return(ll)
+  }
+  W <- exp(L - mx)
+  W <- W / rowSums(W)
+  U <- u <- numeric(length(e))
+  for (k in seq_len(ncol(P))) {
+    pk <- dens$post(e - P[gid, k])
+    U <- U + W[gid, k] * .te_battese_coelli(pk$mu, pk$s)
+    u <- u + W[gid, k] * .jlms_u(pk$mu, pk$s)
+  }
+  list(ll = ll, U = U, u = u, alpha = rowSums(W * P))
 }

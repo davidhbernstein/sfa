@@ -54,7 +54,8 @@
 )
 
 .cm_psfm <- c(
-  TFE = "y_tfe", TFE_WMLE = "y_tfe", SSFE = "y_ssfe", FD = "y_fd",
+  TFE = "y_tfe", TFE_WMLE = "y_tfe", TFE_IL = "y_tfe", SSFE = "y_ssfe",
+  FD = "y_fd",
   TRE = "y_tre", GTRE = "y_gtre", GTRE_FML = "y_gtre", PL80 = "y_ssfe",
   PL80_MVTN = "y_pl_mvtn", BC92 = "y_bc92", K1990 = "y_bc92",
   K1990modified = "y_bc92", TRE_Z = "y_tre_z", GTRE_Z = "y_gtre_z",
@@ -101,7 +102,9 @@ test_that("every model_name has a cost check in this file", {
 }
 
 .cm_sfm_slow <- c("NGB2", "NLN", "NW", "tHN", "NG")
-.cm_psfm_slow <- c("FD", "GTRE", "GTRE_FML", "GTRE_Z", "TFE_WMLE")
+.cm_psfm_slow <- c(
+  "FD", "GTRE", "GTRE_FML", "GTRE_Z", "TFE_WMLE", "TFE_IL"
+)
 
 test_that("sfm(): a cost fit mirrors the production fit", {
   skip_on_cran()
@@ -154,7 +157,7 @@ test_that("psfm(): the slow models' likelihoods mirror exactly", {
   d <- panel_small(t = 5, N = 30)
   rhs <- c(
     FD = "~ x_fd | z_fd", GTRE_Z = "~ x1 + x2 | z_gtre",
-    TFE_WMLE = "~ x1_w + x2_w"
+    TFE_WMLE = "~ x1_w + x2_w", TFE_IL = "~ x1_w + x2_w"
   )
   for (m in setdiff(.cm_psfm_slow, "GTRE")) {
     r <- if (m %in% names(rhs)) rhs[[m]] else "~ x1 + x2"
