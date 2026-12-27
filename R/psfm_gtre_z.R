@@ -176,6 +176,18 @@
   ## Restarts for sigr on 0, or sigma_v far below its start (#280, #282),
   ## each kept only if better.
   if (isFALSE(is.numeric(start_val))) {
+    ## There can be several maxima. Also run from both inefficiency scales at
+    ## the total spread, which reaches some that the start above misses (#309).
+    ## Not .uy: that is 1 for most data, so the fit would depend on y's units.
+    .flat <- unname(c(
+      .s0[1:2], if (!is.na(beta_0_st)) beta_0, beta_hat,
+      .delta0(.Zu, 2 * log(.stot)), .delta0(.Zp, 2 * log(.stot))
+    ))
+    .alt <- tryCatch(.run_gtre_z(.flat), error = function(e) NULL)
+    if (!is.null(.alt) &&
+      isTRUE(fn(.alt$opt$par) < fn(stages$opt$par) - 1e-6)) {
+      stages <- .alt
+    }
     ## With sigr on 0 the persistent term has absorbed the firm effect, so
     ## raising sigr alone can slide back. Halve sigma_h^2 with it, and keep
     ## the persistent term's mean in the frontier intercept.
