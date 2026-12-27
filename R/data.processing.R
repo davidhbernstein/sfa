@@ -416,7 +416,7 @@ summary.sfareg <- function(object, ...) {
   # Perform specific summary calculations and formatting
   cat("--- SFA Regression Model Summary ---\n")
   cat("Formula:", deparse(object$formula), "\n")
-  cat("Total time:", object$total_time, "\n")
+  cat("Total time:", .format_time(object$total_time), "\n")
   cat("Model Output:\n")
   print(object$out)
   if (is.numeric(object$opt$value)) {
@@ -437,7 +437,7 @@ print.sfareg <- function(x, ...) {
   cat("--- SFA Regression Model Summary ---\n")
   if (length(x$model_name)) cat("Model:", x$model_name[1L], "\n")
   cat("Formula:", deparse(x$formula), "\n")
-  cat("Total time:", x$total_time, "\n")
+  cat("Total time:", .format_time(x$total_time), "\n")
   cat("Model Output:\n")
 
   print(x$out)

@@ -317,7 +317,7 @@ npsfm <- function(formula, data, method = c(
     ),
     SZ = .npsfm_sz(xdat, ydat, bw.sel, bw, cost, rts, prior.fit, log.form)
   )
-  total_time <- Sys.time() - start_time
+  total_time <- .end_time(start_time)
 
   ## Observation-level inefficiency predictions. The composed residual is
   ## measured against the corrected frontier, so eps = y - frontier.

@@ -843,8 +843,16 @@ start_panel <- function(
   start_time
 }
 
+## In seconds whatever the length: a bare difference picks its own unit (#314).
 .end_time <- function(start_time) {
-  end_time <- Sys.time()
-  total_time <- end_time - start_time
-  total_time
+  difftime(Sys.time(), start_time, units = "secs")
+}
+
+## For print() and summary(). A fit saved by an older version may be in
+## minutes.
+.format_time <- function(x) {
+  if (!inherits(x, "difftime")) {
+    return(format(x))
+  }
+  paste(format(round(as.numeric(x, units = "secs"), 2)), "seconds")
 }

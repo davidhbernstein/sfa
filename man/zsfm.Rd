@@ -107,7 +107,7 @@ An object of class \code{"sfareg"} containing the following components:
 
 \item{out}{A matrix with parameter estimates, standard errors, and t-values. Rows are \code{gamma}, \code{sigv}, \code{sigu} and the frontier coefficients for \code{"ZISF"}; \code{sigv}, \code{sigu}, the frontier coefficients and then the \eqn{\gamma} coefficients for \code{"ZISF_Z"}.}
 \item{opt}{A list containing the optimization results from the final optimization procedure.}
-\item{total_time}{The total computation time for model estimation.}
+\item{total_time}{The total computation time for model estimation, in seconds.}
 \item{start_v}{The parameter vector at the end of the optimization, which for most models equals the first column of \code{out}. The name is historical: it is not the vector the optimization started from.}
 \item{model_name}{\code{"ZISF"} or \code{"ZISF_Z"}.}
 \item{formula}{The formula used in the model specification.}
