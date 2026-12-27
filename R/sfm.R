@@ -1579,6 +1579,47 @@ sfm <- function(formula,
       }
     }
 
+    ## NNAK: bobyqa's first step is set by the largest parameter, so a constant
+    ## added to y could change the maximum reached. When the intercept is the
+    ## largest, rerun from the same start with the step set without it (#297).
+    .i0 <- match("(Intercept)", colnames(out))
+    if (model_name == "NNAK" && robust == "mle" && optHessian == TRUE &&
+      isTRUE(use.bobyqa) && isFALSE(is.numeric(start_val)) &&
+      is.finite(opt$value) && !is.na(.i0)) {
+      .u <- .units(like_fn, length(.start_ref))
+      .z <- abs(.start_ref / if (is.null(.u)) 1 else .u)
+      .step <- function(z) min(0.95, 0.2 * max(z))
+      if (.step(.z[-.i0]) < .step(.z)) {
+        .rb <- tryCatch(
+          .opt_bobyqa(
+            fn = like_fn, start_v = .start_ref, lower_bobyqa = lower_bob,
+            maxit.bobyqa = maxit.bobyqa, bob_tf = TRUE,
+            rhobeg = .step(.z[-.i0]), rhoend = 1e-6 * .step(.z[-.i0]),
+            verbose = verbose
+          ),
+          error = function(e) NULL
+        )
+        if (!is.null(.rb) && is.finite(.rb$start_feval) &&
+          .rb$start_feval < opt$value - 1e-6) {
+          .lr <- .lower_start(.rb$start_v, model_name, differ = 0.5)
+          .or <- tryCatch(
+            .opt_optim(
+              fn = like_fn, start_v = .rb$start_v, lower_optim = .lr$lower1,
+              upper_optim = .lr$upper1_open, maxit.optim = maxit.optim,
+              opt.TF = optHessian, method = Method, optHessian = TRUE,
+              verbose = verbose
+            ),
+            error = function(e) NULL
+          )
+          if (!is.null(.or) && is.finite(.or$opt$value) &&
+            .or$opt$value < opt$value - 1e-6) {
+            opt <- .or$opt
+            start_v <- .or$start_v
+          }
+        }
+      }
+    }
+
     ## NR: the single moment start can land in the basin of the sigma_v -> 0
     ## corner while a higher interior maximum exists, so try a few splits of
     ## the residual variance between v and u, as NTN's seeds do, and keep the
