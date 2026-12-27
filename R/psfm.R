@@ -739,13 +739,13 @@ psfm <- function(formula,
       )
     ), call. = FALSE)
   }
-  .psfm_fit(fitter, inputs)
+  .call_with(fitter, inputs)
 }
 
-## Fit with the model function named `fitter`, giving it the elements of
-## `inputs` its arguments name. The call holds names, not values, so a message
+## Call the function named `fitter`, giving it the elements of `inputs` that
+## its arguments name. The call holds names, not values, so a message
 ## or traceback stays readable.
-.psfm_fit <- function(fitter, inputs) {
+.call_with <- function(fitter, inputs) {
   nm <- names(formals(fitter))
   eval(
     as.call(c(as.name(fitter), stats::setNames(lapply(nm, as.name), nm))),
