@@ -197,11 +197,21 @@
 
 .opt_bobyqa <- function(
   fn, start_v, lower_bobyqa, upper_bobyqa = Inf,
-  maxit.bobyqa, bob_tf, rhobeg = NA, rhoend = NA, verbose = verbose
+  maxit.bobyqa, bob_tf, rhobeg = NA, rhoend = NA, verbose = verbose,
+  scale = NULL
 ) {
   u <- .units(fn, length(start_v))
   lower_bobyqa <- .unit_box(lower_bobyqa, start_v, u)
   upper_bobyqa <- .unit_box(upper_bobyqa, start_v, u)
+  ## bobyqa moves a start closer than `rhobeg` to a bound out to `rhobeg`, and
+  ## its default step is up to 0.95: small scales were replaced by 0.95 before
+  ## the search began (#299). Given a natural `scale` for each parameter, it
+  ## steps by half of that instead.
+  if (!is.null(scale)) {
+    u <- scale
+    rhobeg <- 0.5
+    if (is.na(rhoend)) rhoend <- 1e-6 * rhobeg
+  }
   if (isTRUE(bob_tf == TRUE)) {
     ## bobyqa() stops on a start outside its bounds, and a boundary
     ## random-effects start can put a scale below its 1e-7 bound on some

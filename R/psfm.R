@@ -1349,39 +1349,37 @@ psfm <- function(formula,
     ## Default starting values for variance equations
     .Zu <- .make_var_design(data, z_vars)
     .Zp <- .make_var_design(data, zp_vars)
-    delta <- .delta0(.Zu, 2 * log(.uy))
-    delta_p <- .delta0(.Zp, 2 * log(.uy))
 
-    ## Starting vector
-    if (isTRUE(is.numeric(start_val))) {
-      start_v <- start_val
+    ## Start from the decomposition's own scales, with the persistent term's
+    ## mean in the intercept (#282).
+    .user_start <- isTRUE(is.numeric(start_val))
+    .s0 <- if (.user_start) {
+      c(start_val[1:2], .uy, .uy)
     } else {
-      start_v <- if (is.na(beta_0_st)) {
-        unname(c(sigma_v, sigma_r, beta_hat, delta, delta_p))
-      } else {
-        unname(c(sigma_v, sigma_r, beta_0, beta_hat, delta, delta_p))
-      }
+      c(sigma_v, sigma_r, sigma_u, sigma_h)
     }
-    ## A second start from the decomposition's own sigma_u and sigma_h, and
-    ## the persistent term's mean in the intercept: the flat start above puts
-    ## both scales near 1 whatever the data (#282).
-    .lv <- function(s) {
-      if (!isTRUE(is.finite(s) && s > 0)) s <- .uy
-      2 * log(max(s, 0.05 * .uy))
-    }
-    start_d <- if (isTRUE(is.numeric(start_val))) {
-      NULL
-    } else if (is.na(beta_0_st)) {
-      unname(c(
-        sigma_v, sigma_r, beta_hat, .delta0(.Zu, .lv(sigma_u)),
-        .delta0(.Zp, .lv(sigma_h))
-      ))
+    .s0 <- replace(.s0, !is.finite(.s0) | .s0 < 0, 0)
+    .stot <- sqrt(sum(.s0^2))
+    if (!(.stot > 0)) .stot <- .uy
+    .s0 <- pmax(.s0, 0.05 * .stot)
+    start_v <- if (.user_start) {
+      start_val
     } else {
       unname(c(
-        sigma_v, sigma_r, beta_0 + exp_eta, beta_hat,
-        .delta0(.Zu, .lv(sigma_u)), .delta0(.Zp, .lv(sigma_h))
+        .s0[1:2], if (!is.na(beta_0_st)) beta_0 + exp_eta, beta_hat,
+        .delta0(.Zu, 2 * log(.s0[3])), .delta0(.Zp, 2 * log(.s0[4]))
       ))
     }
+    ## The size of a natural step in each parameter, for bobyqa.
+    .zsc <- function(Z) {
+      sd_z <- apply(as.matrix(Z), 2L, stats::sd)
+      unname(ifelse(is.finite(sd_z) & sd_z > 0, 1 / sd_z, 1))
+    }
+    .xsd <- apply(as.matrix(.Xu), 2L, stats::sd)
+    .xsd <- ifelse(is.finite(.xsd) & .xsd > 0, .xsd, 1)
+    .step_scale <- unname(c(
+      .s0[1:2], .stot / .xsd, .zsc(.Zu), .zsc(.Zp)
+    ))
 
     ## Output label matrix
     out <- matrix(0, nrow = 3, ncol = length(start_v))
@@ -1508,20 +1506,14 @@ psfm <- function(formula,
         maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
         maxit.psoptim = maxit.psoptim, PSopt = PSopt,
         maxit.optim = maxit.optim, optHessian = optHessian, Method = Method,
-        verbose = verbose
+        verbose = verbose, scale = .step_scale
       )
     }
     start0 <- start_v
     stages <- .run_gtre_z(start_v)
-    ## The second start, kept only if clearly better, so a fit the flat start
-    ## already gets right is unchanged. Then restarts for sigr on 0, or
-    ## sigma_v far below its start (#280, #282), each kept only if better.
+    ## Restarts for sigr on 0, or sigma_v far below its start (#280, #282),
+    ## each kept only if better.
     if (isFALSE(is.numeric(start_val))) {
-      .alt <- tryCatch(.run_gtre_z(start_d), error = function(e) NULL)
-      if (!is.null(.alt) && isTRUE(fn(.alt$opt$par) < fn(stages$opt$par) -
-        1e-6)) {
-        stages <- .alt
-      }
       ## With sigr on 0 the persistent term has absorbed the firm effect, so
       ## raising sigr alone can slide back. Halve sigma_h^2 with it, and keep
       ## the persistent term's mean in the frontier intercept.

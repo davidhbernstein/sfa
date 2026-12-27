@@ -4815,11 +4815,12 @@
   fn, start_v, lower, maxit.bobyqa, rand.psoptim,
   maxit.psoptim,
   PSopt, maxit.optim, optHessian, Method,
-  verbose
+  verbose, scale = NULL
 ) {
   bob <- .opt_bobyqa(
     fn = fn, start_v = start_v, lower_bobyqa = lower,
-    maxit.bobyqa = maxit.bobyqa, bob_tf = TRUE, verbose = verbose
+    maxit.bobyqa = maxit.bobyqa, bob_tf = TRUE, verbose = verbose,
+    scale = scale
   )
   s <- bob$start_v
   box <- .search_box(s, .SFA_CONSTANTS$BOX_WIDE_PANEL_Z, lower)
