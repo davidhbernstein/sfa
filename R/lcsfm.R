@@ -194,7 +194,7 @@ lcsfm <- function(formula,
     bob1 <- opt_bobyqa$bob1
 
     attr(start_v, "lcm_pos") <- .lcm_pos
-    lower_start <- .lower_start(start_v, "LCM", differ = 1)
+    lower_start <- .lower_start(start_v, "LCM", width = .SFA_CONSTANTS$BOX_WIDE)
     opt_psoptim <- .opt_psoptim(
       fn = like_fn, start_v, lower_psoptim = lower_start$lower1,
       rand.psoptim = rand.psoptim, upper_psoptim = lower_start$upper1,
@@ -204,7 +204,9 @@ lcsfm <- function(formula,
     opt00 <- opt_psoptim$opt00
 
     attr(start_v, "lcm_pos") <- .lcm_pos
-    lower_start <- .lower_start(start_v, "LCM", differ = 0.5)
+    lower_start <- .lower_start(start_v, "LCM",
+      width = .SFA_CONSTANTS$BOX_FINAL
+    )
     opt_optim <- .opt_optim(
       fn = like_fn, start_v = start_v, lower_optim = lower_start$lower1,
       upper_optim = lower_start$upper1_open, maxit.optim = maxit.optim,
@@ -397,7 +399,9 @@ lcsfm <- function(formula,
       ## return a bare numeric and drop attributes, so re-attach it at each
       ## call.
       attr(sv, "lcm_pos") <- .lcm_pos
-      lower_start <- .lower_start(sv, model_name, differ = 1)
+      lower_start <- .lower_start(sv, model_name,
+        width = .SFA_CONSTANTS$BOX_WIDE
+      )
       opt_psoptim <- .opt_psoptim(
         fn = like_fn, sv, lower_psoptim = lower_start$lower1,
         rand.psoptim = rand.psoptim, upper_psoptim = lower_start$upper1,
@@ -405,7 +409,9 @@ lcsfm <- function(formula,
       )
       sv <- opt_psoptim$start_v
       attr(sv, "lcm_pos") <- .lcm_pos
-      lower_start <- .lower_start(sv, model_name, differ = 0.5)
+      lower_start <- .lower_start(sv, model_name,
+        width = .SFA_CONSTANTS$BOX_FINAL
+      )
       opt_optim <- .opt_optim(
         fn = like_fn, start_v = sv, lower_optim = lower_start$lower1,
         upper_optim = lower_start$upper1_open, maxit.optim = maxit.optim,

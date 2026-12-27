@@ -1521,7 +1521,9 @@ sfm <- function(formula,
     start_v <- opt_bobyqa$start_v
     bob1 <- opt_bobyqa$bob1
 
-    lower_start <- .lower_start(start_v, model_name, differ = 1)
+    lower_start <- .lower_start(start_v, model_name,
+      width = .SFA_CONSTANTS$BOX_WIDE
+    )
 
     opt_psoptim <- .opt_psoptim(
       fn = like_fn, start_v, lower_psoptim = lower_start$lower1,
@@ -1532,7 +1534,9 @@ sfm <- function(formula,
     start_v <- opt_psoptim$start_v
     opt00 <- opt_psoptim$opt00
 
-    lower_start <- .lower_start(start_v, model_name, differ = 0.5)
+    lower_start <- .lower_start(start_v, model_name,
+      width = .SFA_CONSTANTS$BOX_FINAL
+    )
     opt_optim <- .opt_optim(
       fn = like_fn, start_v = start_v, lower_optim = lower_start$lower1,
       upper_optim = lower_start$upper1_open, maxit.optim = maxit.optim,
@@ -1563,7 +1567,9 @@ sfm <- function(formula,
         .ref_val <- tryCatch(like_fn(.ref), error = function(e) NA_real_)
         if (is.finite(.ref_val) && (!is.finite(opt$value) || opt$value >
           .ref_val + 1e-6)) {
-          .lr <- .lower_start(.ref, model_name, differ = 0.5)
+          .lr <- .lower_start(.ref, model_name,
+            width = .SFA_CONSTANTS$BOX_FINAL
+          )
           .or <- .opt_optim(
             fn = like_fn, start_v = .ref, lower_optim = .lr$lower1,
             upper_optim = .lr$upper1_open, maxit.optim = maxit.optim,
@@ -1601,7 +1607,9 @@ sfm <- function(formula,
         )
         if (!is.null(.rb) && is.finite(.rb$start_feval) &&
           .rb$start_feval < opt$value - 1e-6) {
-          .lr <- .lower_start(.rb$start_v, model_name, differ = 0.5)
+          .lr <- .lower_start(.rb$start_v, model_name,
+            width = .SFA_CONSTANTS$BOX_FINAL
+          )
           .or <- tryCatch(
             .opt_optim(
               fn = like_fn, start_v = .rb$start_v, lower_optim = .lr$lower1,
@@ -1659,7 +1667,9 @@ sfm <- function(formula,
           numeric(1)
         ))]]
         if (.nb$value < opt$value - 1e-6) {
-          .lr <- .lower_start(.nb$par, model_name, differ = 0.5)
+          .lr <- .lower_start(.nb$par, model_name,
+            width = .SFA_CONSTANTS$BOX_FINAL
+          )
           .or <- .opt_optim(
             fn = like_fn, start_v = .nb$par, lower_optim = .lr$lower1,
             upper_optim = .lr$upper1_open, maxit.optim = maxit.optim,
@@ -1748,7 +1758,7 @@ sfm <- function(formula,
         if (!is.na(.i0)) {
           z[.i0] <- z[.i0] + inefdec_n * .st[1] * .sd_e * sqrt(2 / pi)
         }
-        .lr <- .lower_start(z, model_name, differ = 0.5)
+        .lr <- .lower_start(z, model_name, width = .SFA_CONSTANTS$BOX_FINAL)
         .or <- tryCatch(
           .opt_optim(
             fn = like_fn, start_v = z, lower_optim = .lr$lower1,
@@ -1794,7 +1804,7 @@ sfm <- function(formula,
       if (!is.null(.nh0) && is.finite(.nh0$value) &&
         .nh0$value < opt$value - 1e-6) {
         .lr <- .lower_start(append(.nh0$par, 1e7, after = 2L), model_name,
-          differ = 0.5
+          width = .SFA_CONSTANTS$BOX_FINAL
         )
         .or <- tryCatch(
           .opt_optim(

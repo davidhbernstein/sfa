@@ -18,7 +18,15 @@
   ## Per-observation penalty when a parameter leaves its domain: decisively
   ## worse than any optimum, small enough to keep optim()'s gradient usable.
   ## Swept; see the note in notes/code_history/data.processing.md.
-  DOMAIN_PENALTY_PER_OBS = 1e4
+  DOMAIN_PENALTY_PER_OBS = 1e4,
+  ## Half-widths of the box .search_box() draws around the current point, for
+  ## the psoptim stage (WIDE) and the final optim() stage (FINAL).
+  BOX_WIDE = 1,
+  BOX_FINAL = 0.5,
+  BOX_WIDE_PANEL_Z = 10,
+  BOX_FINAL_PANEL_Z = 1,
+  BOX_BOBYQA_GTRE = 3,
+  BOX_PANEL = 2
 )
 
 ## Second data cleaning for missing values

@@ -46,7 +46,7 @@
   unname(ifelse(is.finite(s) & s > 0, .unit_of(1 / s), 1))
 }
 
-## A start_v +/- differ box, widened in units above 1; a small positive floor
+## A .search_box(), widened in units above 1; a small positive floor
 ## shrinks in units below 1.
 .unit_box <- function(bound, start, u) {
   if (is.null(u)) {
@@ -58,6 +58,33 @@
   fl <- is.finite(b) & u < 1 & b > 0 & b <= 1e-5
   b[fl] <- b[fl] * u[fl]
   b
+}
+
+## The box an optimizer stage searches: `width` either side of `start`, except
+## that a parameter with a true bound (`lower`, `upper`) keeps that bound. The
+## box only stops a stage from jumping far away, so a fit must not END on it:
+## each side carries the true bounds as its "domain" attribute, and .opt_optim()
+## goes on within those when a fit does. `open` marks parameters with no upper
+## side; `below = FALSE` drops the lower side altogether.
+.search_box <- function(start, width, lower = -Inf, upper = Inf,
+                        open = FALSE, below = TRUE) {
+  start <- as.numeric(start)
+  np <- length(start)
+  lower <- rep_len(as.numeric(lower), np)
+  upper <- rep_len(as.numeric(upper), np)
+  lo <- if (below) ifelse(is.finite(lower), lower, start - width) else lower
+  up <- pmin(ifelse(rep_len(open, np), Inf, start + width), upper)
+  list(
+    lower = structure(lo, domain = lower),
+    upper = structure(up, domain = upper)
+  )
+}
+
+## Does `par` lie on a side of the box that is not a true bound?
+.on_search_box <- function(par, lower, upper, dom_lower, dom_upper) {
+  tol <- 1e-6 * pmax(1, abs(par))
+  any((abs(par - lower) < tol & lower > dom_lower + tol) |
+    (abs(par - upper) < tol & upper < dom_upper - tol), na.rm = TRUE)
 }
 
 ## Does this point look like a real optimum, or like a boundary collapse?
@@ -267,6 +294,8 @@
   start_feval <- fn(start_v)
   opt <- NULL
   u <- .units(fn, length(start_v))
+  dom_lower <- attr(lower_optim, "domain", exact = TRUE)
+  dom_upper <- attr(upper_optim, "domain", exact = TRUE)
   lower_optim <- .unit_box(lower_optim, start_v, u)
   upper_optim <- .unit_box(upper_optim, start_v, u)
   if (isTRUE(opt.TF == TRUE)) {
@@ -385,6 +414,28 @@
         opt$par <- start_v
         opt$value <- start_feval
         if (isTRUE(optHessian)) opt$hessian <- h
+      }
+    }
+
+    ## Stopped by the search box rather than by a maximum: go on from there
+    ## within the parameters' true bounds, and keep that only if it is better.
+    ## (panel89's "ZISF_Z" example stopped 169 log-likelihood units short.)
+    if (!is.null(dom_lower) && !is.null(dom_upper) && is.finite(opt$value) &&
+      .on_search_box(opt$par, lower_optim, upper_optim, dom_lower, dom_upper)) {
+      ob <- tryCatch(
+        .opt_optim(
+          fn = fn,
+          start_v = pmax(opt$par, .unit_box(dom_lower, opt$par, u)),
+          lower_optim = dom_lower, upper_optim = dom_upper,
+          maxit.optim = maxit.optim, opt.TF = TRUE, method = method,
+          optHessian = optHessian, verbose = verbose, gr = gr,
+          hess_fn = hess_fn
+        ),
+        error = function(e) NULL
+      )
+      if (!is.null(ob) && is.finite(ob$opt$value) &&
+        ob$opt$value < opt$value - 1e-6) {
+        return(ob)
       }
     }
   }
@@ -555,33 +606,4 @@
   )
   o$par <- o$par * units
   o
-}
-
-## The final optim() stage of zsfm() and lcsfm() is boxed at +/- `differ`
-## around the previous stage's result (.lower_start()). Where that stage stopped
-## short, a parameter ends on the box and the fit was reported as converged
-## below its maximum. Polish once more from there within the parameters' own
-## bounds `lower`, and keep the result only if it is better. A fit that ends
-## inside the box is returned unchanged, so ordinary fits do not move.
-.polish_off_box <- function(opt, box, lower, fn, maxit.optim, method, verbose) {
-  if (is.null(opt) || !is.finite(opt$value)) {
-    return(NULL)
-  }
-  tol <- 1e-6 * pmax(1, abs(opt$par))
-  on_box <- (abs(opt$par - box$lower1) < tol & box$lower1 > lower + tol) |
-    abs(opt$par - box$upper1_open) < tol
-  if (!any(on_box %in% TRUE)) {
-    return(NULL)
-  }
-  ob <- .opt_optim(
-    fn = fn, start_v = pmax(opt$par, lower), lower_optim = lower,
-    upper_optim = rep(Inf, length(opt$par)), maxit.optim = maxit.optim,
-    opt.TF = TRUE, method = method, optHessian = TRUE, verbose = verbose
-  )
-  if (!is.null(ob$opt) && is.finite(ob$opt$value) && ob$opt$value <
-    opt$value) {
-    ob
-  } else {
-    NULL
-  }
 }
