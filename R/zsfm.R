@@ -329,19 +329,19 @@ zsfm <- function(formula,
     ## .lower_start() lays its bound vectors out from the HOMOSKEDASTIC
     ## parameter
     ## order.
-    .ls_het <- function(differ) {
-      lo <- start_v - differ
-      lo[.i_su] <- .0000001
-      up <- start_v + differ
+    .ls_het <- function(width) {
+      bx <- .search_box(start_v, width,
+        lower = replace(rep(-Inf, length(start_v)), .i_su, .0000001),
+        open = seq_along(start_v) %in% .i_su
+      )
       list(
-        lower1 = lo, upper1 = up,
-        upper1_open = replace(up, .i_su, Inf)
+        lower1 = bx$lower, upper1 = start_v + width, upper1_open = bx$upper
       )
     }
     lower_start <- if (is.null(vhet)) {
-      .lower_start(start_v, model_name, differ = 1)
+      .lower_start(start_v, model_name, width = .SFA_CONSTANTS$BOX_WIDE)
     } else {
-      .ls_het(1)
+      .ls_het(.SFA_CONSTANTS$BOX_WIDE)
     }
 
     opt_psoptim <- .opt_psoptim(
@@ -354,9 +354,9 @@ zsfm <- function(formula,
     opt00 <- opt_psoptim$opt00
 
     lower_start <- if (is.null(vhet)) {
-      .lower_start(start_v, model_name, differ = 0.5)
+      .lower_start(start_v, model_name, width = .SFA_CONSTANTS$BOX_FINAL)
     } else {
-      .ls_het(0.5)
+      .ls_het(.SFA_CONSTANTS$BOX_FINAL)
     }
     opt_optim <- .opt_optim(
       fn = like_fn, start_v = start_v, lower_optim = lower_start$lower1,
@@ -365,19 +365,6 @@ zsfm <- function(formula,
     )
     start_v <- opt_optim$start_v
     opt <- .polish_fit(like_fn, opt_optim$opt, lower_bob, optHessian)
-
-    ## The panel89 "ZISF_Z" example stopped 169 log-likelihood units short on
-    ## this box, with an uncentred z.
-    if (optHessian == TRUE) {
-      .ob <- .polish_off_box(
-        opt, lower_start, lower_bob, like_fn, maxit.optim,
-        Method, verbose
-      )
-      if (!is.null(.ob)) {
-        opt <- .ob$opt
-        start_v <- .ob$start_v
-      }
-    }
 
     end_time <- .end_time(start_time)
     if (optHessian == FALSE && PSopt == FALSE) {

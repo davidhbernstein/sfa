@@ -528,8 +528,7 @@ ttsfm <- function(formula,
     start_time <- .start_time()
 
     fn <- .with_units(fn, .tt_units)
-    stages <- .tt_optimize(fn, start_v, formula, n_x_vars, n_z_vars, n_zp_vars,
-      n_zv_vars,
+    stages <- .tt_optimize(fn, start_v,
       maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
       maxit.psoptim = maxit.psoptim, PSopt = PSopt, maxit.optim = maxit.optim,
       optHessian = optHessian, Method = Method, verbose = verbose
@@ -721,8 +720,7 @@ ttsfm <- function(formula,
     start_time <- .start_time()
 
     fn <- .with_units(fn, .tt_units)
-    stages <- .tt_optimize(fn, start_v, formula, n_x_vars, n_z_vars, n_zp_vars,
-      n_zv_vars,
+    stages <- .tt_optimize(fn, start_v,
       maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
       maxit.psoptim = maxit.psoptim, PSopt = PSopt, maxit.optim = maxit.optim,
       optHessian = optHessian, Method = Method, verbose = verbose
@@ -936,8 +934,7 @@ ttsfm <- function(formula,
     start_time <- .start_time()
 
     fn <- .with_units(fn, .tt_units)
-    stages <- .tt_optimize(fn, start_v, formula, n_x_vars, n_z_vars, n_zp_vars,
-      n_zv_vars,
+    stages <- .tt_optimize(fn, start_v,
       maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
       maxit.psoptim = maxit.psoptim, PSopt = PSopt, maxit.optim = maxit.optim,
       optHessian = optHessian, Method = Method, verbose = verbose
@@ -1049,24 +1046,10 @@ ttsfm <- function(formula,
   }
 }
 
-## The three optimizer stages of every ttsfm() model. Each slot outside the
-## sigma_v block takes the window [min(those slots) - differ, start_v[j] +
-## differ].
-.tt_optimize <- function(
-  fn, start_v, formula, n_x_vars, n_z_vars, n_zp_vars,
-  n_zv_vars, ...
-) {
-  prep <- list(n_x_vars = n_x_vars, n_z_vars = n_z_vars, n_zp_vars = n_zp_vars)
-  iv <- n_x_vars + seq_len(n_zv_vars)
-  .sfa_staged_optimize(fn, start_v, lower = function(s, differ) {
-    ## .generate_sfa_bounds() leads with two slots for sigma_v and sigma_r.
-    base <- .generate_sfa_bounds(formula, prep,
-      inf_sub = if (is.null(differ)) -Inf else min(s[-iv]) - differ
-    )[-c(1:2)]
-    append(base, if (is.null(differ)) rep(-Inf, n_zv_vars) else s[iv] - differ,
-      after = n_x_vars
-    )
-  }, ...)
+## The three optimizer stages of every ttsfm() model.
+.tt_optimize <- function(fn, start_v, ...) {
+  ## Every scale is on the log scale, so no parameter has a true bound.
+  .sfa_staged_optimize(fn, start_v, lower = rep(-Inf, length(start_v)), ...)
 }
 
 ## A non-zero code is reported, not a reason to discard the fit: .opt_optim()

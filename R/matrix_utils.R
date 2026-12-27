@@ -513,10 +513,9 @@
   )
   start_v <- opt_bobyqa$start_v
 
-  differ <- 2
+  box <- .search_box(start_v, .SFA_CONSTANTS$BOX_PANEL, lower_v)
   opt_psoptim <- .opt_psoptim(
-    fn = like_fn, start_v, lower_psoptim = c(lower_v[1:2], start_v[3] - differ),
-    upper_psoptim = c(start_v[1:2] + differ, start_v[3] + differ),
+    fn = like_fn, start_v, lower_psoptim = box$lower, upper_psoptim = box$upper,
     maxit.psoptim = maxit.psoptim, psopt_tf = PSopt, verbose = verbose
   )
   start_v <- opt_psoptim$start_v
@@ -1548,40 +1547,6 @@
     formula[[2L]] <- as.name(".sfa_y")
   }
   formula
-}
-
-
-## function to handle gtre lower bounds for sigmas
-.generate_sfa_bounds <- function(input_formula, prep, inf_sub = -Inf) {
-  # 1. Split formula into parts
-  f_char <- paste(format(input_formula), collapse = "")
-  parts <- trimws(strsplit(f_char, "\\|")[[1]])
-  while (length(parts) < 3) parts <- c(parts, "1")
-  parts[parts == ""] <- "1"
-
-  # 2. Start with Variance Components (2 params)
-  lower_bounds <- rep(.SFA_CONSTANTS$MIN_POSITIVE, 2)
-
-  # 3. Beta Section (prep$n_x_vars params)
-  lower_bounds <- c(lower_bounds, rep(inf_sub, prep$n_x_vars))
-
-  # 4. Delta Section
-  # If "1", it's 1 param. If variables, it's n_z_eff params.
-  if (parts[2] == "1") {
-    lower_bounds <- c(lower_bounds, inf_sub)
-  } else {
-    lower_bounds <- c(lower_bounds, rep(inf_sub, prep$n_z_vars))
-  }
-
-  # 5. Delta_p Section
-  # If "1", it's 1 param. If variables, it's n_zp_eff params.
-  if (parts[3] == "1") {
-    lower_bounds <- c(lower_bounds, inf_sub)
-  } else {
-    lower_bounds <- c(lower_bounds, rep(inf_sub, prep$n_zp_vars))
-  }
-
-  lower_bounds
 }
 
 
@@ -3943,9 +3908,31 @@
   if (best$value > opt$value - 1e-4) NULL else best
 }
 
+## Continue a fit with nlminb from where the last stage stopped, kept only if
+## better. Unlike .polish_fit() it needs no Hessian, which on a flat ridge can
+## be unusable on one platform and not on another.
+.climb_fit <- function(fn, opt, lower, optHessian) {
+  if (!isTRUE(optHessian) || !is.finite(opt$value)) {
+    return(opt)
+  }
+  r <- .opt_nlminb(fn, opt$par, rep_len(lower, length(opt$par)))
+  if (!isTRUE(r$start_feval < opt$value)) {
+    return(opt)
+  }
+  opt$par <- r$start_v
+  opt$value <- r$start_feval
+  if (identical(as.integer(r$nlm1$convergence), 0L)) opt$convergence <- 0L
+  u <- .units(fn, length(opt$par))
+  hess <- if (is.null(u)) stats::optimHess else .hess_u
+  opt$hessian <- tryCatch(hess(opt$par, fn), error = function(e) {
+    matrix(NA_real_, length(opt$par), length(opt$par))
+  })
+  opt
+}
+
 ## .stationarity_polish() for the fitters outside sfm(): the fit is returned
 ## untouched unless a Newton step still predicts a gain.
-.polish_fit <- function(fn, opt, lower, optHessian) {
+.polish_fit <- function(fn, opt, lower, optHessian, tol = 1e-4) {
   if (!isTRUE(optHessian) || .hessian_unusable(opt$hessian) ||
     !is.finite(opt$value)) {
     return(opt)
@@ -3954,7 +3941,7 @@
     suppressWarnings(.stationarity_polish(fn, opt, rep_len(
       lower,
       length(opt$par)
-    ))),
+    ), tol = tol)),
     error = function(e) NULL
   )
   if (is.null(r) || !isTRUE(r$info$polished) ||
@@ -4845,27 +4832,29 @@
 ## ---- shared by psfm()'s TRE / TRE_Z / GTRE / GTRE_Z branches --------------
 
 ## The bobyqa -> psoptim -> optim stages of psfm()'s "_Z" models and ttsfm().
-## The function `lower(s, differ)` gives the lower bounds around s; differ =
-## NULL means unbounded slopes.
+## `lower` holds the parameters' true lower bounds.
 .sfa_staged_optimize <- function(
   fn, start_v, lower, maxit.bobyqa, rand.psoptim,
   maxit.psoptim,
   PSopt, maxit.optim, optHessian, Method,
-  verbose
+  verbose, scale = NULL
 ) {
   bob <- .opt_bobyqa(
-    fn = fn, start_v = start_v, lower_bobyqa = lower(start_v, NULL),
-    maxit.bobyqa = maxit.bobyqa, bob_tf = TRUE, verbose = verbose
+    fn = fn, start_v = start_v, lower_bobyqa = lower,
+    maxit.bobyqa = maxit.bobyqa, bob_tf = TRUE, verbose = verbose,
+    scale = scale
   )
   s <- bob$start_v
+  box <- .search_box(s, .SFA_CONSTANTS$BOX_WIDE_PANEL_Z, lower)
   pso <- .opt_psoptim(
-    fn = fn, s, lower_psoptim = lower(s, 10), upper_psoptim = c(s + 10),
+    fn = fn, s, lower_psoptim = box$lower, upper_psoptim = box$upper,
     rand.psoptim = rand.psoptim, maxit.psoptim = maxit.psoptim,
     psopt_tf = PSopt, verbose = verbose
   )
   s <- pso$start_v
+  box <- .search_box(s, .SFA_CONSTANTS$BOX_FINAL_PANEL_Z, lower)
   fin <- .opt_optim(
-    fn = fn, start_v = s, lower_optim = lower(s, 1), upper_optim = c(s + 1),
+    fn = fn, start_v = s, lower_optim = box$lower, upper_optim = box$upper,
     maxit.optim = maxit.optim, opt.TF = optHessian, method = Method,
     optHessian = optHessian, verbose = verbose
   )

@@ -765,37 +765,37 @@ start_panel <- function(
   results
 }
 
-.lower_start <- function(start_v, model_name, differ) {
+.lower_start <- function(start_v, model_name, width) {
   if (model_name == "TRE") {
-    lower1 <- c(rep(.0000001, 3), start_v[-c(1:3)] - differ)
+    lower1 <- c(rep(.0000001, 3), start_v[-c(1:3)] - width)
   }
   if (model_name == "GTRE") {
-    lower1 <- c(rep(.0000001, 4), start_v[-c(1:4)] - differ)
+    lower1 <- c(rep(.0000001, 4), start_v[-c(1:4)] - width)
   }
   if (model_name %in% c("NHN", "NE", "NR", "NTN", "NU", "NGE")) {
-    lower1 <- c(rep(.0000001, 2), start_v[-c(1:2)] - differ)
+    lower1 <- c(rep(.0000001, 2), start_v[-c(1:2)] - width)
   }
   ## THT: the third parameter is degrees of freedom, not a scale.
   if (model_name == "THT") {
-    lower1 <- c(rep(.0000001, 2), 2.05, start_v[-c(1:3)] - differ)
+    lower1 <- c(rep(.0000001, 2), 2.05, start_v[-c(1:3)] - width)
   }
   if (model_name == "tHN") {
-    lower1 <- c(rep(.0000001, 2), 2.05, start_v[-c(1:3)] - differ)
+    lower1 <- c(rep(.0000001, 2), 2.05, start_v[-c(1:3)] - width)
   }
   if (model_name %in% c("NG", "NNAK", "NW", "TSL")) {
-    lower1 <- c(rep(.0000001, 3), start_v[-c(1:3)] - differ)
+    lower1 <- c(rep(.0000001, 3), start_v[-c(1:3)] - width)
   }
   ## NGB2: two scales and three shapes, all strictly positive. Being marked
   ## positive is what gives them an OPEN upper bound in the final optim()
   ## stage, which nu needs -- its generalized-gamma limit is at infinity.
   if (model_name == "NGB2") {
-    lower1 <- c(rep(.0000001, 5), start_v[-c(1:5)] - differ)
+    lower1 <- c(rep(.0000001, 5), start_v[-c(1:5)] - width)
   }
   ## NLN's third parameter is a meanlog and is genuinely unbounded below.
   if (model_name == "NLN") {
     lower1 <- c(
-      rep(.0000001, 2), start_v[3] - differ,
-      start_v[-c(1:3)] - differ
+      rep(.0000001, 2), start_v[3] - width,
+      start_v[-c(1:3)] - width
     )
   }
   ## LCM's layout is variable-length, so the positivity pattern is derived from
@@ -808,25 +808,30 @@ start_panel <- function(
         call. = FALSE
       )
     }
-    lower1 <- ifelse(pos, .0000001, start_v - differ)
+    lower1 <- ifelse(pos, .0000001, start_v - width)
   }
   if (model_name %in% c("ZISF")) {
     lower1 <- c(
-      start_v[1] - differ, rep(.0000001, 2),
-      start_v[-c(1:3)] - differ
+      start_v[1] - width, rep(.0000001, 2),
+      start_v[-c(1:3)] - width
     )
   }
   if (model_name %in% c("ZISF_Z")) {
-    lower1 <- c(rep(.0000001, 2), start_v[-c(1:2)] - differ)
+    lower1 <- c(rep(.0000001, 2), start_v[-c(1:2)] - width)
   }
   if (model_name %in% c("NHN_Z", "NE_Z")) {
-    lower1 <- c(rep(.0000001, 1), start_v[-c(1)] - differ)
+    lower1 <- c(rep(.0000001, 1), start_v[-c(1)] - width)
   }
-  ## Two upper-bound vectors, because the optimizer stages need different
+  ## Two upper-bound vectors, because the optimizer stages need widthent
   ## things.
   is_pos <- abs(lower1 - .0000001) < 1e-12
-  upper1 <- c(start_v + differ)
-  upper1_open <- ifelse(is_pos, Inf, start_v + differ)
+  upper1 <- c(start_v + width)
+  upper1_open <- ifelse(is_pos, Inf, start_v + width)
+
+  ## The true bounds, for .opt_optim() (see .search_box()): a slope has none.
+  dom <- ifelse(lower1 == start_v - width, -Inf, lower1)
+  attr(lower1, "domain") <- as.numeric(dom)
+  attr(upper1_open, "domain") <- rep(Inf, length(start_v))
 
   results <- list(upper1, lower1, upper1_open)
   names(results) <- c("upper1", "lower1", "upper1_open")
