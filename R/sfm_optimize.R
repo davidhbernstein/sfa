@@ -286,12 +286,15 @@
   }
 
   ## NGB2: the stages above stall on the ridge between its three shapes, so
-  ## climb from the fit with the exact gradient, and from the default start
-  ## (#305).
+  ## climb from the fit with the exact gradient, from the default start, and
+  ## from that start with a heavy tail, nu = 4 (#305).
   if (model_name == "NGB2" && robust == "mle" && optHessian == TRUE &&
     is.finite(opt$value)) {
-    .z0 <- list(opt$par, if (isFALSE(is.numeric(start_val))) .start_ref)
-    for (.st in Filter(Negate(is.null), .z0)) {
+    .z0 <- list(opt$par)
+    if (isFALSE(is.numeric(start_val))) {
+      .z0 <- c(.z0, list(.start_ref, replace(.start_ref, 3L, 4)))
+    }
+    for (.st in .z0) {
       z <- tryCatch(
         .gb2_climb(.st, data_i_vars, Y, inefdec_n, .wts),
         error = function(e) NULL
