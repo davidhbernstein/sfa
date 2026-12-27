@@ -480,6 +480,12 @@ psfm <- function(formula,
     }
   }
 
+  ## The cross-section model a TRE-family fit nests, as a second start (#284).
+  .cs_coef <- if (model_name %in% c("TRE", "GTRE", "TRE_Z", "GTRE_Z") &&
+    is.null(vhet) &&
+    !is.numeric(start_val) && identical(optimizer, "pipeline")) {
+    .cs_nested_coef(formula, data, model_name, inefdec)
+  }
   DR1 <- data_proc(formula, data, model_name, individual, inefdec)
 
   if (1 == 1) {
@@ -1178,6 +1184,19 @@ psfm <- function(formula,
       }
       start0 <- start_v
       .fit <- .run_pipe(start_v)
+      ## Below the nested NHN fit: rerun from it (#284).
+      if (!is.null(.cs_coef) && model_name %in% c("TRE", "GTRE")) {
+        .k <- if (model_name == "GTRE") 2L else 1L
+        .mk <- function(s) c(.cs_coef[1:2], s, .cs_coef[-(1:2)])
+        .rn <- .cs_nested_restart(.fit$opt, fn_1, .run_pipe,
+          probe = .mk(rep(.SFA_CONSTANTS$MIN_POSITIVE, .k)),
+          starts = list(
+            .mk(abs(start0[2L + seq_len(.k)])),
+            .mk(rep(0.1 * .cs_coef[2] / sqrt(1 + .cs_coef[1]^2), .k))
+          )
+        )
+        if (!is.null(.rn)) .fit <- .rn
+      }
       ## TRE's sigma_r (layout lambda, sigma, sigr, ...) collapsed to 0: restart
       ## off the boundary (A113). GTRE's two persistent scales are left alone.
       if (model_name == "TRE" && isFALSE(is.numeric(start_val))) {
@@ -1340,6 +1359,26 @@ psfm <- function(formula,
         unname(c(sigma_v, sigma_r, beta_0, beta_hat, delta, delta_p))
       }
     }
+    ## A second start from the decomposition's own sigma_u and sigma_h, and
+    ## the persistent term's mean in the intercept: the flat start above puts
+    ## both scales near 1 whatever the data (#282).
+    .lv <- function(s) {
+      if (!isTRUE(is.finite(s) && s > 0)) s <- .uy
+      2 * log(max(s, 0.05 * .uy))
+    }
+    start_d <- if (isTRUE(is.numeric(start_val))) {
+      NULL
+    } else if (is.na(beta_0_st)) {
+      unname(c(
+        sigma_v, sigma_r, beta_hat, .delta0(.Zu, .lv(sigma_u)),
+        .delta0(.Zp, .lv(sigma_h))
+      ))
+    } else {
+      unname(c(
+        sigma_v, sigma_r, beta_0 + exp_eta, beta_hat,
+        .delta0(.Zu, .lv(sigma_u)), .delta0(.Zp, .lv(sigma_h))
+      ))
+    }
 
     ## Output label matrix
     out <- matrix(0, nrow = 3, ncol = length(start_v))
@@ -1464,16 +1503,71 @@ psfm <- function(formula,
     start_time <- .start_time()
 
     fn <- .with_units(fn, c(.uy, .uy, .ub, .unit_z(.Zu), .unit_z(.Zp)))
-    stages <- .sfa_staged_optimize(fn, start_v,
-      lower = function(s, differ) {
-        .generate_sfa_bounds(formula, prep,
-          inf_sub = if (is.null(differ)) -Inf else min(s[-c(1:2)]) - differ
+    .run_gtre_z <- function(sv) {
+      .sfa_staged_optimize(fn, sv,
+        lower = function(s, differ) {
+          .generate_sfa_bounds(formula, prep,
+            inf_sub = if (is.null(differ)) -Inf else min(s[-c(1:2)]) - differ
+          )
+        },
+        maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
+        maxit.psoptim = maxit.psoptim, PSopt = PSopt,
+        maxit.optim = maxit.optim, optHessian = optHessian, Method = Method,
+        verbose = verbose
+      )
+    }
+    start0 <- start_v
+    stages <- .run_gtre_z(start_v)
+    ## The second start, kept only if clearly better, so a fit the flat start
+    ## already gets right is unchanged. Then restarts for sigr on 0, or
+    ## sigma_v far below its start (#280, #282), each kept only if better.
+    if (isFALSE(is.numeric(start_val))) {
+      .alt <- tryCatch(.run_gtre_z(start_d), error = function(e) NULL)
+      if (!is.null(.alt) && isTRUE(fn(.alt$opt$par) < fn(stages$opt$par) -
+        1e-6)) {
+        stages <- .alt
+      }
+      ## With sigr on 0 the persistent term has absorbed the firm effect, so
+      ## raising sigr alone can slide back. Halve sigma_h^2 with it, and keep
+      ## the persistent term's mean in the frontier intercept.
+      .run_split <- function(z) {
+        ih <- length(z) - ncol(as.matrix(.Zp)) + 1L
+        sh <- sqrt(mean(exp(as.vector(as.matrix(.Zp) %*% z[ih:length(z)]))))
+        z[ih] <- z[ih] - log(2)
+        if (!is.na(beta_0_st)) {
+          z[3] <- z[3] - inefdec_n * sqrt(2 / pi) * sh * (1 - sqrt(0.5))
+        }
+        .run_gtre_z(z)
+      }
+      .rs <- .tre_sigr_restart(stages$opt, fn, .run_split,
+        idx = 2L, ref = abs(stages$opt$par[1]),
+        cands = c(
+          abs(start0[2]), 0.5 * abs(stages$opt$par[1]),
+          abs(stages$opt$par[1])
         )
-      },
-      maxit.bobyqa = maxit.bobyqa, rand.psoptim = rand.psoptim,
-      maxit.psoptim = maxit.psoptim, PSopt = PSopt, maxit.optim = maxit.optim,
-      optHessian = optHessian, Method = Method, verbose = verbose
-    )
+      )
+      if (!is.null(.rs)) stages <- .rs
+      .rv <- .tre_sigr_restart(stages$opt, fn, .run_gtre_z,
+        idx = 1L, ref = abs(start0[1]), cands = abs(start0[1]) * c(1, 0.5),
+        rel_tol = 0.25
+      )
+      if (!is.null(.rv)) stages <- .rv
+      ## Below the nested NHN_Z fit (sigr = sigma_h = 0): rerun from it (#284).
+      .ip <- match("(Intercept)", zp_vars)
+      if (!is.null(.cs_coef) && !is.na(.ip) &&
+        length(.cs_coef) + 1L + n_zp_vars == length(start0)) {
+        .mkz <- function(sr, zp) c(.cs_coef[1], sr, .cs_coef[-1], zp)
+        .zp0 <- replace(numeric(n_zp_vars), .ip, 2 * log(1e-3 * .uy))
+        .rn <- .cs_nested_restart(stages$opt, fn, .run_gtre_z,
+          probe = .mkz(.SFA_CONSTANTS$MIN_POSITIVE, .zp0),
+          starts = list(
+            .mkz(0.1 * abs(.cs_coef[1]), .zp0),
+            .mkz(0.1 * abs(.cs_coef[1]), .zp0 / 2)
+          )
+        )
+        if (!is.null(.rn)) stages <- .rn
+      }
+    }
     opt <- stages$opt
     start_v <- stages$start_v
     end_time <- .end_time(start_time)
@@ -1907,6 +2001,15 @@ psfm <- function(formula,
     }
     start0 <- start_v
     stages <- .run_tre_z(start_v)
+    ## Below the nested NHN_Z fit: rerun from it (#284).
+    if (!is.null(.cs_coef)) {
+      .mk <- function(s) c(.cs_coef[1], s, .cs_coef[-1])
+      .rn <- .cs_nested_restart(stages$opt, fn, .run_tre_z,
+        probe = .mk(.SFA_CONSTANTS$MIN_POSITIVE),
+        starts = list(.mk(abs(start0[2])), .mk(0.1 * abs(.cs_coef[1])))
+      )
+      if (!is.null(.rn)) stages <- .rn
+    }
     ## sigma_r collapsed to 0: restart off the boundary (A113).
     if (isFALSE(is.numeric(start_val))) {
       .rs <- .tre_sigr_restart(stages$opt, fn, .run_tre_z,
@@ -1917,6 +2020,13 @@ psfm <- function(formula,
         )
       )
       if (!is.null(.rs)) stages <- .rs
+      ## sigma_v far below its start: a worse local maximum the search can
+      ## end in (#280). Kept only if strictly better.
+      .rv <- .tre_sigr_restart(stages$opt, fn, .run_tre_z,
+        idx = 1L, ref = abs(start0[1]), cands = abs(start0[1]) * c(1, 0.5),
+        rel_tol = 0.25
+      )
+      if (!is.null(.rv)) stages <- .rv
     }
     opt <- stages$opt
     start_v <- stages$start_v
@@ -2531,52 +2641,72 @@ psfm <- function(formula,
 
     ## nlminb leads the stack here (as in the PL80/BC92 branch): the profile
     ## likelihood is smooth.
-    opt_nlminb <- .opt_nlminb(
-      fn = like_tfe_greene, start_v = start_v, lower_nlminb = lower_g,
-      upper_nlminb = upper_g, maxit.nlminb = maxit.nlminb, nlminb_tf = TRUE,
-      verbose = verbose
-    )
-    start_v <- opt_nlminb$start_v
-
-    opt_bobyqa <- .opt_bobyqa(
-      fn = like_tfe_greene, start_v = start_v, lower_bobyqa = lower_g,
-      upper_bobyqa = upper_g, maxit.bobyqa = maxit.bobyqa,
-      bob_tf = TRUE, verbose = verbose
-    )
-    start_v <- opt_bobyqa$start_v
-    bob1 <- opt_bobyqa$bob1
-
-    upper_ps <- pmin(start_v + differ, upper_g)
-    opt_psoptim <- .opt_psoptim(
-      fn = like_tfe_greene, start_v,
-      lower_psoptim = c(
-        rep(.SFA_CONSTANTS$MIN_POSITIVE, 2),
-        start_v[-c(1:2)] - differ
-      ),
-      rand.psoptim = rand.psoptim,
-      upper_psoptim = upper_ps, maxit.psoptim = maxit.psoptim, psopt_tf = PSopt,
-      verbose = verbose
-    )
-    start_v <- opt_psoptim$start_v
-    opt00 <- opt_psoptim$opt00
-
-    upper_opt <- pmin(start_v + differ, upper_g)
-    opt_optim <- .opt_optim(
-      fn = like_tfe_greene, start_v = start_v, lower_optim = lower_g,
-      upper_optim = upper_opt, maxit.optim = maxit.optim, opt.TF = optHessian,
-      method = Method, optHessian = optHessian, verbose = verbose
-    )
-    start_v <- opt_optim$start_v
-    opt <- opt_optim$opt
+    ## The four-stage search, from `sv`.
+    .run_tfe <- function(sv) {
+      sv <- .opt_nlminb(
+        fn = like_tfe_greene, start_v = sv, lower_nlminb = lower_g,
+        upper_nlminb = upper_g, maxit.nlminb = maxit.nlminb, nlminb_tf = TRUE,
+        verbose = verbose
+      )$start_v
+      opt_bobyqa <- .opt_bobyqa(
+        fn = like_tfe_greene, start_v = sv, lower_bobyqa = lower_g,
+        upper_bobyqa = upper_g, maxit.bobyqa = maxit.bobyqa,
+        bob_tf = TRUE, verbose = verbose
+      )
+      sv <- opt_bobyqa$start_v
+      opt_psoptim <- .opt_psoptim(
+        fn = like_tfe_greene, sv,
+        lower_psoptim = c(
+          rep(.SFA_CONSTANTS$MIN_POSITIVE, 2),
+          sv[-c(1:2)] - differ
+        ),
+        rand.psoptim = rand.psoptim,
+        upper_psoptim = pmin(sv + differ, upper_g),
+        maxit.psoptim = maxit.psoptim, psopt_tf = PSopt, verbose = verbose
+      )
+      sv <- opt_psoptim$start_v
+      opt_optim <- .opt_optim(
+        fn = like_tfe_greene, start_v = sv, lower_optim = lower_g,
+        upper_optim = pmin(sv + differ, upper_g), maxit.optim = maxit.optim,
+        opt.TF = optHessian, method = Method, optHessian = optHessian,
+        verbose = verbose
+      )
+      opt <- opt_optim$opt
+      if (optHessian == FALSE && PSopt == FALSE) {
+        opt <- .as_optim(opt_bobyqa$bob1)
+      }
+      if (optHessian == FALSE && PSopt == TRUE) {
+        opt <- opt_psoptim$opt00
+      }
+      list(opt = opt, start_v = opt_optim$start_v)
+    }
+    .fit_tfe <- .run_tfe(start_v)
+    ## Stopped below the cap where the likelihood still rises in log lambda,
+    ## so not a maximum: rerun from the cap, keep it if better (#288).
+    .lam <- function(p1) if (gamma) .gamma_to_lambda(p1) else p1
+    .p1 <- function(l) if (gamma) l^2 / (1 + l^2) else l
+    .dll <- function(p) {
+      f <- function(t) {
+        q <- p
+        q[1] <- .p1(.lam(p[1]) * exp(t))
+        -like_tfe_greene(q)
+      }
+      (f(1e-3) - f(-1e-3)) / 2e-3
+    }
+    .p <- .fit_tfe$opt$par
+    if (!isTRUE(is.numeric(start_val)) &&
+      isTRUE(.lam(.p[1]) < tfe_lambda_max * (1 - 1e-6)) &&
+      isTRUE(.dll(.p) > 0.01)) {
+      .rc <- tryCatch(.run_tfe(c(gamma_cap, .p[-1])), error = function(e) NULL)
+      if (!is.null(.rc) && isTRUE(like_tfe_greene(.rc$opt$par) <
+        like_tfe_greene(.p) - 1e-6)) {
+        .fit_tfe <- .rc
+      }
+    }
+    opt <- .fit_tfe$opt
+    start_v <- .fit_tfe$start_v
 
     end_time <- .end_time(start_time)
-
-    if (optHessian == FALSE && PSopt == FALSE) {
-      opt <- .as_optim(bob1)
-    }
-    if (optHessian == FALSE && PSopt == TRUE) {
-      opt <- opt00
-    }
 
     beta <- opt$par[-c(1:2)]
     lamb <- if (gamma == FALSE) {
@@ -2622,7 +2752,8 @@ psfm <- function(formula,
     )
 
     .ft <- .psfm_fill_out(out, opt, optHessian, model_name,
-      unusable = .hessian_unusable(opt$hessian)
+      unusable = .hessian_unusable(opt$hessian),
+      capped = if (isTRUE(lamb >= tfe_lambda_max * (1 - 1e-6))) 1L
     )
     out <- .ft$out
     .sm <- .ft$sm
@@ -2642,6 +2773,7 @@ psfm <- function(formula,
     ## Appended, not rebuilt: re-listing a long value vector against a
     ## long name vector to add one field is how a misalignment gets in.
     if (!is.null(.sm)) results$se_unresolved <- .sm
+    if (!is.null(.ft$se_at_bound)) results$se_at_bound <- .ft$se_at_bound
     return(results)
   }
   if (model_name == "FD") {
@@ -3386,48 +3518,69 @@ psfm <- function(formula,
       rep(-Inf, n_par - 2)
     )
 
-    ## nlminb first.
-    opt_nlminb <- .opt_nlminb(
-      fn = like_pl, start_v = start_v, lower_nlminb = lower_pl,
-      maxit.nlminb = maxit.nlminb, nlminb_tf = TRUE, verbose = verbose
-    )
-    start_v <- opt_nlminb$start_v
-
-    opt_bobyqa <- .opt_bobyqa(
-      fn = like_pl, start_v = start_v, lower_bobyqa = lower_pl,
-      maxit.bobyqa = maxit.bobyqa, bob_tf = TRUE, verbose = verbose
-    )
-    start_v <- opt_bobyqa$start_v
-    bob1 <- opt_bobyqa$bob1
-
-    differ <- 2
-    opt_psoptim <- .opt_psoptim(
-      fn = like_pl, start_v, lower_psoptim = c(rep(
-        .SFA_CONSTANTS$MIN_POSITIVE,
-        2
-      ), start_v[-c(1:2)] - differ),
-      rand.psoptim = rand.psoptim,
-      upper_psoptim = c(start_v + differ), maxit.psoptim = maxit.psoptim,
-      psopt_tf = PSopt, verbose = verbose
-    )
-    start_v <- opt_psoptim$start_v
-    opt00 <- opt_psoptim$opt00
-
-    opt_optim <- .opt_optim(
-      fn = like_pl, start_v = start_v, lower_optim = lower_pl,
-      upper_optim = rep(Inf, n_par),
-      maxit.optim = maxit.optim, opt.TF = TRUE, method = Method,
-      optHessian = optHessian, verbose = verbose
-    )
-    start_v <- opt_optim$start_v
-    opt <- opt_optim$opt
-
-    if (optHessian == FALSE && PSopt == FALSE) {
-      opt <- .as_optim(bob1)
+    ## The four-stage search, from `sv` on objective `fn`.
+    .run_pl <- function(fn, sv) {
+      lo <- lower_pl[seq_along(sv)]
+      sv <- .opt_nlminb(
+        fn = fn, start_v = sv, lower_nlminb = lo,
+        maxit.nlminb = maxit.nlminb, nlminb_tf = TRUE, verbose = verbose
+      )$start_v
+      opt_bobyqa <- .opt_bobyqa(
+        fn = fn, start_v = sv, lower_bobyqa = lo,
+        maxit.bobyqa = maxit.bobyqa, bob_tf = TRUE, verbose = verbose
+      )
+      sv <- opt_bobyqa$start_v
+      differ <- 2
+      opt_psoptim <- .opt_psoptim(
+        fn = fn, sv, lower_psoptim = c(rep(
+          .SFA_CONSTANTS$MIN_POSITIVE,
+          2
+        ), sv[-c(1:2)] - differ),
+        rand.psoptim = rand.psoptim,
+        upper_psoptim = c(sv + differ), maxit.psoptim = maxit.psoptim,
+        psopt_tf = PSopt, verbose = verbose
+      )
+      sv <- opt_psoptim$start_v
+      opt_optim <- .opt_optim(
+        fn = fn, start_v = sv, lower_optim = lo,
+        upper_optim = rep(Inf, length(sv)),
+        maxit.optim = maxit.optim, opt.TF = TRUE, method = Method,
+        optHessian = optHessian, verbose = verbose
+      )
+      opt <- opt_optim$opt
+      if (optHessian == FALSE && PSopt == FALSE) {
+        opt <- .as_optim(opt_bobyqa$bob1)
+      }
+      if (optHessian == FALSE && PSopt == TRUE) {
+        opt <- opt_psoptim$opt00
+      }
+      list(opt = opt, start_v = opt_optim$start_v)
     }
-    if (optHessian == FALSE && PSopt == TRUE) {
-      opt <- opt00
+    .fit_pl <- .run_pl(like_pl, start_v)
+    ## The decay models nest PL80 (B_it constant): fit it and rerun from it,
+    ## keeping that fit only if better (#286).
+    if (n_decay > 0 && !isTRUE(is.numeric(start_val))) {
+      .null <- rep(0, n_decay)
+      .b0 <- .build_bit(model_name, 1, Tref_pl, .null)
+      .fn0 <- .with_units(
+        function(x, ...) like_pl(c(x, .null), ...),
+        .units(like_pl, n_par)[seq_len(n_par - n_decay)]
+      )
+      .p0 <- tryCatch(.run_pl(.fn0, start_v[seq_len(n_par - n_decay)]),
+        error = function(e) NULL
+      )
+      if (!is.null(.p0)) {
+        .q <- .p0$opt$par
+        .s0 <- c(.q[1], .q[2] / .b0, .q[-(1:2)], .null)
+        .f2 <- tryCatch(.run_pl(like_pl, .s0), error = function(e) NULL)
+        if (!is.null(.f2) && isTRUE(like_pl(.f2$opt$par) <
+          like_pl(.fit_pl$opt$par) - 1e-6)) {
+          .fit_pl <- .f2
+        }
+      }
     }
+    opt <- .fit_pl$opt
+    start_v <- .fit_pl$start_v
 
     par_hat <- opt$par
     sigma_v_hat <- par_hat[1]
