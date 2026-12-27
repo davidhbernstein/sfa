@@ -390,8 +390,12 @@
     !isTRUE(results$ntn_sigma_v_at_bound)) {
     results$se_at_bound <- colnames(out)[.se_bound]
     warning("sfm(model_name = \"", model_name, "\"): ",
-      paste(results$se_at_bound, collapse = ", "), " lies on its lower ",
-      "bound, ",
+      paste(results$se_at_bound, collapse = ", "),
+      if (model_name == "NGB2" && any(.se_bound[3:4])) {
+        " is at a limit of its range, "
+      } else {
+        " lies on its lower bound, "
+      },
       paste0(
         "so it has no standard error. The other standard errors are ",
         "conditional "

@@ -563,7 +563,8 @@ wrong result came without an error or a warning.
   2017). `?sfa-wrongskew` says when to use it, `acols`, `cmle` and `esfm()`.
 
 * **`sfm(model_name = "NGB2")`**, generalized beta of the second kind
-  inefficiency (Makiela and Mazur 2022).
+  inefficiency (Makiela and Mazur 2022). It warns when `nu` or `psi` runs to
+  its limit, where neither is an estimate.
 
 * **`sfm(model_name = "NB", estimator = "cols")`**, Carree's (2002) binomial
   inefficiency, which can be skewed either way.

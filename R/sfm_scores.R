@@ -14,6 +14,11 @@
       .se_bound <- .hessian_stencil_at_bound(opt$par, lower_bob,
         units = .units(like_fn, length(opt$par))
       )
+      ## NGB2's nu and psi at their limits: no SE, the rest conditional on
+      ## them, or the flat direction can cost every parameter its SE.
+      if (model_name == "NGB2") {
+        .se_bound[3:4] <- opt$par[3:4] > c(1e4, 0.99 * .GB2_PSI_MAX)
+      }
       .free <- which(!.se_bound)
       se <- rep(NA_real_, length(opt$par))
       vc <- tryCatch(
@@ -271,6 +276,17 @@
       call. = FALSE
       )
     }
+  }
+
+  if (identical(model_name, "NGB2") && is.finite(opt$par[4]) &&
+    opt$par[4] > 0.99 * .GB2_PSI_MAX) {
+    warning("sfm(model_name = \"NGB2\"): psi reached ", signif(opt$par[4], 4),
+      ", the largest value searched. The likelihood is nearly flat there, on ",
+      "its way to a limit in which inefficiency has a hard upper bound near ",
+      "sigma_u, so psi is not an estimate and it is given no ",
+      "standard error. See ?sfm.",
+      call. = FALSE
+    )
   }
 
   if (model_name == "NGB2") {
