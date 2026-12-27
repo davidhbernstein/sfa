@@ -8,4 +8,6 @@ test_that("TSL ends no lower than the NE fit it nests", {
   ts <- suppressWarnings(sfm(f, model_name = "TSL", data = d, inefdec = FALSE))
   ## main: -22.2049 against NE's -22.1544
   expect_gt(as.numeric(logLik(ts)), as.numeric(logLik(ne)) - 1e-6)
+  ## The polish reruns at the new point, so no stale "not a maximum" warning.
+  expect_lt(abs(ts$stationarity$decrement), 1e-4)
 })

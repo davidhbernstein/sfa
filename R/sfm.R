@@ -1867,9 +1867,13 @@ sfm <- function(formula,
           error = function(e) NULL
         )
         if (!is.null(.or) && is.finite(.or$opt$value) &&
-          .or$opt$value < opt$value - 1e-6) {
+          .or$opt$value < opt$value - 1e-6 &&
+          !is.null(.or$opt$hessian) && all(is.finite(.or$opt$hessian))) {
           opt <- .or$opt
           start_v <- .or$start_v
+          .sp <- .stationarity_polish(like_fn, opt, lower_bob)
+          opt <- .sp$opt
+          stationarity <- .sp$info
         }
       }
     }
