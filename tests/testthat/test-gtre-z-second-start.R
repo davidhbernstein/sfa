@@ -1,9 +1,10 @@
-## From the decomposition's scales alone, GTRE_Z stopped at -109.99 on this
-## panel; a second run, from both scales at the total spread, reaches -108.12
-## (#309).
+## From the decomposition's scales alone, GTRE_Z stopped at -130.60 on this
+## panel; a second run, from both scales at the total spread, reaches -129.68
+## (#309). The sample is one where both fits hold when y is rescaled or
+## perturbed: on others the maximum reached differs by platform.
 test_that("psfm(\"GTRE_Z\") also finds the maximum its first start misses", {
   skip_on_cran()
-  set.seed(30047)
+  set.seed(30115)
   id <- rep(1:50, each = 10)
   x <- rnorm(500)
   z <- rnorm(500)
@@ -18,5 +19,5 @@ test_that("psfm(\"GTRE_Z\") also finds the maximum its first start misses", {
   f <- psfm(y ~ x | z | w,
     model_name = "GTRE_Z", data = d, individual = "id", time = "tt"
   )
-  expect_gt(as.numeric(logLik(f)), -108.5)
+  expect_gt(as.numeric(logLik(f)), -130.1)
 })
