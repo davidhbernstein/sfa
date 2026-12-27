@@ -681,6 +681,9 @@ wrong result came without an error or a warning.
   without saying so. For `sfm()` it now covers the whole search, reruns
   included.
 
+* **`psfm("GTRE")` and `"GTRE_FML"` no longer print "Error in chol.default"**
+  during a fit that succeeds.
+
 * **`start_val` is used or refused, never silently ignored.** `psfm()`'s
   `"PL80"`, `"BC92"`, `"K1990"` and `"K1990modified"`, `copsfm()`, and
   `sfm()` with `vhet`, `uhet`, `muhet`, `scaling` or `shapehet` ignored it;
