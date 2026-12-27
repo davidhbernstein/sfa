@@ -224,6 +224,17 @@ test_that("psfm() names the parameters when start_val has the wrong length", {
       info = m
     )
   }
+  ## Too short for TRE's own quadrature start, and GTRE named as typed (#307).
+  for (m in c("TRE", "GTRE")) {
+    expect_error(
+      psfm(y_tre ~ x1 + x2, m, dp,
+        individual = "name",
+        time = "year", start_val = c(.5, .5)
+      ),
+      paste0("model_name = \"", m, "\".*`start_val` has length 2, but"),
+      info = m
+    )
+  }
 })
 
 test_that(paste0(
