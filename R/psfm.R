@@ -1557,9 +1557,8 @@ psfm <- function(formula,
     }
     ## The likelihood can be nearly flat in the sigma_h equation, where optim()
     ## stops up to 0.1 short of the maximum.
-    opt <- .polish_fit(fn, stages$opt, .lo_z(stages$opt$par), optHessian,
-      tol = 1e-7
-    )
+    opt <- .climb_fit(fn, stages$opt, .lo_z(stages$opt$par), optHessian)
+    opt <- .polish_fit(fn, opt, .lo_z(opt$par), optHessian, tol = 1e-7)
     start_v <- stages$start_v
     end_time <- .end_time(start_time)
 

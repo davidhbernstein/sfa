@@ -3908,6 +3908,28 @@
   if (best$value > opt$value - 1e-4) NULL else best
 }
 
+## Continue a fit with nlminb from where the last stage stopped, kept only if
+## better. Unlike .polish_fit() it needs no Hessian, which on a flat ridge can
+## be unusable on one platform and not on another.
+.climb_fit <- function(fn, opt, lower, optHessian) {
+  if (!isTRUE(optHessian) || !is.finite(opt$value)) {
+    return(opt)
+  }
+  r <- .opt_nlminb(fn, opt$par, rep_len(lower, length(opt$par)))
+  if (!isTRUE(r$start_feval < opt$value)) {
+    return(opt)
+  }
+  opt$par <- r$start_v
+  opt$value <- r$start_feval
+  if (identical(as.integer(r$nlm1$convergence), 0L)) opt$convergence <- 0L
+  u <- .units(fn, length(opt$par))
+  hess <- if (is.null(u)) stats::optimHess else .hess_u
+  opt$hessian <- tryCatch(hess(opt$par, fn), error = function(e) {
+    matrix(NA_real_, length(opt$par), length(opt$par))
+  })
+  opt
+}
+
 ## .stationarity_polish() for the fitters outside sfm(): the fit is returned
 ## untouched unless a Newton step still predicts a gain.
 .polish_fit <- function(fn, opt, lower, optHessian, tol = 1e-4) {
