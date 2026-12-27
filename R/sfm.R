@@ -1883,6 +1883,43 @@ sfm <- function(formula,
       }
     }
 
+    ## TSL nests NE at lambda = 0; rerun from that fit when higher (#300).
+    if (model_name == "TSL" && robust == "mle" && optHessian == TRUE &&
+      !het_on && isFALSE(is.numeric(start_val)) && is.finite(opt$value) &&
+      length(starts_cs$start_v_ne) == length(opt$par) - 1L) {
+      .z0 <- pmax(starts_cs$start_v_ne, lower_bob[-3] + 1e-10)
+      .ne0 <- tryCatch(
+        suppressWarnings(.optim_u(.z0, .drop3(1e-7),
+          method = "L-BFGS-B", lower = lower_bob[-3] + 1e-10,
+          control = list(maxit = 500)
+        )),
+        error = function(e) NULL
+      )
+      if (!is.null(.ne0) && is.finite(.ne0$value) &&
+        .ne0$value < opt$value - 1e-6) {
+        .np <- length(opt$par)
+        .or <- tryCatch(
+          .opt_optim(
+            fn = like_fn, start_v = append(.ne0$par, 1e-3, after = 2L),
+            lower_optim = c(rep(1e-7, 3), rep(-Inf, .np - 3)),
+            upper_optim = rep(Inf, .np), maxit.optim = maxit.optim,
+            opt.TF = optHessian, method = Method, optHessian = TRUE,
+            verbose = verbose
+          ),
+          error = function(e) NULL
+        )
+        if (!is.null(.or) && is.finite(.or$opt$value) &&
+          .or$opt$value < opt$value - 1e-6 &&
+          !is.null(.or$opt$hessian) && all(is.finite(.or$opt$hessian))) {
+          opt <- .or$opt
+          start_v <- .or$start_v
+          .sp <- .stationarity_polish(like_fn, opt, lower_bob)
+          opt <- .sp$opt
+          stationarity <- .sp$info
+        }
+      }
+    }
+
     ## A Hessian that cannot be inverted. A coordinate within optim()'s
     ## differencing step of its bound was differenced across the domain
     ## penalty: no SE for it, the rest conditional on it (A56).
