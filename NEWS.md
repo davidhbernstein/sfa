@@ -265,6 +265,12 @@ wrong result came without an error or a warning.
 * **`ivsfm(inefdec = FALSE)` reported `rho` with the wrong sign.** Other
   results move only within optimizer tolerance.
 
+* **`efficiency(logDepVar = FALSE)` was too high under the default `type =
+  "bc"`**: it scored with `-log E[exp(-u) | e]`, which is below `E[u | e]`
+  when `y` is in levels (0.945 against 0.869 in one example). It now uses
+  `E[u | e]`. `"NG"`, `"NNAK"`, `esfm()` and the GTRE family store none and
+  refuse. Scores for a logged `y` are unchanged (#255).
+
 * **`efficiency(logDepVar = FALSE)` applied `1 - u/f` to cost frontiers.** It
   now reports `f / (f + u)` (issue #2).
 
