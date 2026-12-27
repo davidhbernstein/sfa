@@ -121,6 +121,7 @@ selsfm <- function(selection,
   mf_s <- stats::model.frame(selection, data = data, na.action = stats::na.omit)
   d_raw <- stats::model.response(mf_s)
   Z <- stats::model.matrix(stats::terms(mf_s), mf_s)
+  .stop_if_aliased(Z, "the selection equation", "selsfm()")
 
   d_num <- if (is.logical(d_raw)) {
     as.numeric(d_raw)
@@ -173,6 +174,7 @@ selsfm <- function(selection,
   )
   y <- as.numeric(stats::model.response(mf_f))
   X <- stats::model.matrix(stats::terms(mf_f), mf_f)
+  .stop_if_aliased(X, "the frontier", "selsfm()")
 
   ## Rows the frontier lost to missing x line up back to the selection index.
   f_rows <- sel_rows[.kept_rows(mf_f, length(sel_rows))]
