@@ -888,7 +888,9 @@ psfm <- function(formula,
     sv <- get0("start_val", envir = pf, inherits = FALSE)
     mn <- get0("model_name", envir = pf, inherits = FALSE)
     if (is.numeric(sv) && length(sv) != length(value)) {
-      stop("psfm(model_name = \"", mn, "\"): `start_val` has length ",
+      fml <- identical(mn, "GTRE_FML")
+      stop("psfm(model_name = \"", if (fml) "GTRE" else mn, "\"",
+        if (fml) ", estimator = \"fiml\"", "): `start_val` has length ",
         length(sv), ", but this model has ", length(value), " parameters: ",
         paste(value, collapse = ", "), ". Give one value per parameter, in ",
         "that order.",

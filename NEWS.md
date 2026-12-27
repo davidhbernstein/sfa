@@ -42,6 +42,17 @@ results**.
     variable but not listed in `endogenous`, such as `I(x2^2)` or `x1:x2`
     beside `endogenous = ~ x2`. It was used as its own instrument, which makes
     the estimates inconsistent.
+  - Every fitting function refuses a frontier or determinant column that is a
+    linear combination of the others, and names it. Most stopped with an
+    unrelated error, `sfm("NHN")` returned its starting values, and
+    `sfm("NHN_Z")`, `psfm("TRE")` and `ivsfm()` returned an arbitrary split
+    between the collinear coefficients (#276).
+  - `psfm()` refuses a unit with more than one row in the same period, and
+    names the unit, the period and the rows. `"SSRE"` fitted the extra row
+    (#274).
+  - `ttsfm(model_name = "TTNLS")` refuses determinants of `sigma_u` and
+    `sigma_w`. They left its intercept unidentified, and `fitted()` and
+    `predict()` ignored them. Use `"TTNE"` or `"TTHN"` (#263).
   - `offset()` terms, and `weights` with `estimator = "cols"`, are refused.
     Both were ignored. A data column named `offset` is still a regressor.
 
@@ -69,8 +80,8 @@ results**.
   residuals with a standard deviation near 1. With `y` in thousands,
   `sfm("NHN")` stopped short of the maximum in 8 of 10 samples, and in
   thousandths most models lost their standard errors. Each parameter is now
-  measured in units read off the data, in powers of ten. Fits on data whose
-  spreads lie between 0.1 and 10 are unchanged, bit for bit.
+  measured in units read off the data, in powers of ten. On data whose
+  spreads lie between 0.1 and 10 that change alone moves nothing.
 
 * **A fit whose `sigma_v` collapses to zero now reaches the best point at that
   corner.** `sfm()`'s `"THT"`, `"TSL"`, `"NU"`, `"NHN"`, `"NE"` and the `_Z`
@@ -86,6 +97,9 @@ results**.
 
 * **`zsfm()` and `lcsfm()` continue a fit that stopped short of a maximum**,
   as `sfm()` does. A fit already at a maximum is unchanged.
+
+* **A fit that stops at the edge of its search window continues to the
+  maximum**, for every model (#299).
 
 * **`psfm_bootstrap()` gave wrong standard errors, without a warning:**
   - Its workers loaded sfa from the default library, so with sfa attached from
@@ -251,6 +265,12 @@ wrong result came without an error or a warning.
 * **`ivsfm(inefdec = FALSE)` reported `rho` with the wrong sign.** Other
   results move only within optimizer tolerance.
 
+* **`efficiency(logDepVar = FALSE)` was too high under the default `type =
+  "bc"`**: it scored with `-log E[exp(-u) | e]`, which is below `E[u | e]`
+  when `y` is in levels (0.945 against 0.869 in one example). It now uses
+  `E[u | e]`. `"NG"`, `"NNAK"`, `esfm()` and the GTRE family store none and
+  refuse. Scores for a logged `y` are unchanged (#255).
+
 * **`efficiency(logDepVar = FALSE)` applied `1 - u/f` to cost frontiers.** It
   now reports `f / (f + u)` (issue #2).
 
@@ -308,6 +328,18 @@ wrong result came without an error or a warning.
   below the `"NHN"` fit it nests. Its likelihood is now exact and each fit is
   checked against `mu = 0` (#55).
 
+* **`"NHN"` also starts from the scale of the OLS residuals** and keeps the
+  better fit. Rescaled data could end at the OLS boundary, up to 7.6
+  log-likelihood units below the maximum on the 1970 Nerlove sample (#296).
+
+* **`"THT"` and `"TSL"` no longer end below the model they contain.** `"THT"`
+  reruns from the `"NHN"` fit and `"TSL"` from the `"NE"` fit when that is
+  higher (#300, #302). `"THT"` also restarts when `sigma_u` collapses to zero,
+  because heavy-tailed noise can absorb the inefficiency (#291).
+
+* **`"NNAK"` runs once more when the intercept set the optimizer's first
+  step**, so adding a constant to `y` matters less (#297).
+
 * **`"NHN_Z"` and `"NE_Z"` could stop far short of the maximum**, and
   `"NE_Z"` stored no efficiency scores. Both are fixed.
 
@@ -343,6 +375,28 @@ wrong result came without an error or a warning.
 * **`"TRE"` and `"TRE_Z"` could stop at `sigr` = 0 below an interior
   maximum**, with an `NA` standard error; `"TRE_Z"` could report a negative
   `sigma_r`. Fits near zero now rerun from three interior values.
+
+* **`"TRE"`, `"TRE_Z"`, `"GTRE_Z"` and `"GTRE"` by `"sml"` could end below the
+  cross-section fit they contain** (`sigr` = 0), by up to 115 log-likelihood
+  units, when the noise is small next to the inefficiency. Such a fit is now
+  rerun from the cross-section estimates (#284). `"TRE_Z"` also restarts when
+  `sigma_v` ends far below its start, where it could stop 10 to 20 units short
+  (#280).
+
+* **`"GTRE_Z"` could stop well short of a maximum**, up to 41 log-likelihood
+  units below the `"GTRE"` fit it contains, and where it stopped depended on
+  the units of `y`. It now runs from two starts in the scale of the data and
+  restarts when `sigr` or `sigma_v` ends near zero, and the units of `y`
+  matter far less. Several maxima can remain; see `?psfm` (#280, #282, #299,
+  #309).
+
+* **`"BC92"`, `"K1990"` and `"K1990modified"` could end below the `"PL80"` fit
+  they contain**, by up to 56 log-likelihood units, depending on the units of
+  `y`. They now also start from it, which takes about twice as long (#286).
+
+* **`"TFE"` could stop where its likelihood was still rising toward the cap on
+  lambda**, and report that point with standard errors. It now continues to
+  the cap and gives the existing warning (#288).
 
 * **`"GTRE"` fixes.** The default `"fiml"` could stop short on a flat ridge
   (results differed by platform), and now runs `sfm()`'s stationarity check;
@@ -442,12 +496,24 @@ wrong result came without an error or a warning.
   below 0.** Refit exponential fits with gamma within about 1e-3 of 0 from
   below.
 
+* **`hscore_select()` could select the wrong tuning value** when the
+  maximum-likelihood fit passed to it has `sigma_u` at its bound, as is common
+  on contaminated data. Each candidate is then also fitted from `sfm()`'s own
+  default start (#266).
+
 * **`gof_test()`'s bootstrap refits with the fit's own `estimator`, `robust`
   and `weights`**, not plain maximum likelihood.
 
 * **`pcomposed()`, `pcomposed_model()` and `composed_cdf()` are accurate when
   the noise is much narrower than the inefficiency** (they were off by 5% at
-  lambda = 30). `gof_test()` uses the same code.
+  lambda = 30). `gof_test()` uses the same code. They are also accurate for
+  `"NNAK"` with shape below 1/2 and for `"NG"` and `"NW"` with shape below 1,
+  where the inefficiency density is infinite at zero (#265).
+
+* **`marginal_effects()` compares each level of a factor in a pipe segment
+  (`y ~ x | g`) with the reference level.** With three or more levels, each
+  dummy was switched on by itself, which gave some observations two levels at
+  once (#270).
 
 * `uhet_test()`: the corrected two-step test no longer under-rejects. Its
   first-step term now uses the part of the Jacobian explained by the frontier
@@ -697,6 +763,16 @@ wrong result came without an error or a warning.
   standard error**, so `confint()` returned an interval of width 1e-8. The
   scale now has none, and `$se_at_bound` names it (#209).
 
+* **`psfm("TRE")` and `"GTRE_Z"` give no standard error to `sigr` on its lower
+  bound**, with a warning, as the other random-effects models do (#272), and
+  `"TFE"` gives none to lambda on its cap (#278). `$se_at_bound` names the
+  parameter.
+
+* **`vcov()` returned zero covariances for `esfm()`** and for `psfm()`'s
+  `"CSS"`, `"LS"`, `"KSS"`, `"SSRE"`, `"SSCRE"` and `"SSFE"`, which did not
+  keep the matrix they computed. For a fit that stores standard errors only,
+  such as `"GTRE_SEQ1"`, `vcov()` warns that it has no covariances (#258).
+
 * **`vcov(type = "bhhh")` leaves out a parameter at its bound**, as the
   default and `"sandwich"` types do, instead of reporting variances of order
   1e8 for the others (#248).
@@ -896,7 +972,17 @@ wrong result came without an error or a warning.
   and `"TFE_WMLE"`, and `keep_objective` without a likelihood.
 
 * **A collapsed `sigma_u` under correct skew is no longer called "the correct
-  MLE"**, and `sfm("NTN")` warns when `sigma_v` collapses.
+  MLE"**, and `sfm("NTN")` warns when `sigma_v` collapses. A fit that has
+  instead reached its exponential limit (`mu` far below zero) says so, points
+  to `"NE"` and sets `$ntn_exponential_limit` (#293).
+
+* **The wrong-skew warning no longer says that the boundary is the maximum
+  likelihood estimate.** Wrong skew makes it a local maximum only; `"NHN"` and
+  `"NE"` can find a higher interior one (#291).
+
+* **`npsfm(method = "MY")` warns when it stops at `iter` without meeting
+  `tol`**, and when lambda ends on its lower bound, where every efficiency
+  score is 1 (#262).
 
 * **`print.sfma()` reports how many requested models were fitted** ("2 of
   3") and names those dropped. The request is kept as `$models_requested`.
@@ -962,6 +1048,10 @@ wrong result came without an error or a warning.
   - `?efficiency`: `type = "mode"` is 1 where `mu_star` is negative.
   - `?predict.sfareg`: `type = "response"` is each frontier less its own
     E[u | e].
+  - `?influence_sfa`: what each `scale` setting returns; the page had the two
+    the wrong way round (#260).
+  - `?cw_test`: `tau` is in units of 1/y, so the test depends on the units of
+    the response.
   - `?sfm`, `?psfm`, `?ttsfm`, `?zsfm`: `$start_v` is the final parameter
     vector, not the starting values.
   - `?sfm`: `"NHN"` COLS fits report Coelli's analytic standard errors without

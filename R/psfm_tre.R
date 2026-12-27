@@ -181,6 +181,15 @@
     }
   }
 
+  ## Before the search: this also refuses a `start_val` of the wrong length.
+  out <- matrix(0, nrow = 3, ncol = length(start_v))
+  rownames(out) <- c("par", "st_err", "t-val")
+  .out_cols(out) <- if (model_name == "GTRE") {
+    c("lambda", "sigma", "sigr", "sigh", colnames(data_x))
+  } else {
+    c("lambda", "sigma", "sigr", colnames(data_x))
+  }
+
   fn_1 <- .with_units(fn_1, c(
     1, rep(.uy, if (model_name == "GTRE") 3 else 2),
     .ub
@@ -319,14 +328,6 @@
         .h64
       }
     }
-  }
-
-  out <- matrix(0, nrow = 3, ncol = length(start_v))
-  rownames(out) <- c("par", "st_err", "t-val")
-  .out_cols(out) <- if (model_name == "GTRE") {
-    c("lambda", "sigma", "sigr", "sigh", colnames(data_x))
-  } else {
-    c("lambda", "sigma", "sigr", colnames(data_x))
   }
 
   .ft <- .psfm_fill_out(out, opt, optHessian, model_name,
