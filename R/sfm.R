@@ -1734,6 +1734,48 @@ sfm <- function(formula,
       stationarity <- .sp$info
     }
 
+    ## THT nests NHN as a -> Inf; rerun from that fit when higher (#302).
+    if (model_name == "THT" && robust == "mle" && optHessian == TRUE &&
+      !het_on && isFALSE(is.numeric(start_val)) && is.finite(opt$value) &&
+      length(start_v_nhn) == length(opt$par) - 1L &&
+      all(is.finite(start_v_nhn[1:2])) && all(start_v_nhn[1:2] > 0)) {
+      .lh <- start_v_nhn[1:2]
+      .sg <- .lh[2] / sqrt(1 + .lh[1]^2)
+      .z0 <- c(.lh[1] * .sg, .sg, start_v_nhn[-(1:2)])
+      .z0 <- pmax(.z0, lower_bob[-3] + 1e-10)
+      .nh0 <- tryCatch(
+        suppressWarnings(.optim_u(.z0, .drop3(1e7),
+          method = "L-BFGS-B", lower = lower_bob[-3] + 1e-10,
+          control = list(maxit = 500)
+        )),
+        error = function(e) NULL
+      )
+      if (!is.null(.nh0) && is.finite(.nh0$value) &&
+        .nh0$value < opt$value - 1e-6) {
+        .lr <- .lower_start(append(.nh0$par, 1e7, after = 2L), model_name,
+          differ = 0.5
+        )
+        .or <- tryCatch(
+          .opt_optim(
+            fn = like_fn, start_v = append(.nh0$par, 1e7, after = 2L),
+            lower_optim = .lr$lower1, upper_optim = .lr$upper1_open,
+            maxit.optim = maxit.optim, opt.TF = optHessian, method = Method,
+            optHessian = TRUE, verbose = verbose
+          ),
+          error = function(e) NULL
+        )
+        if (!is.null(.or) && is.finite(.or$opt$value) &&
+          .or$opt$value < opt$value - 1e-6 &&
+          !is.null(.or$opt$hessian) && all(is.finite(.or$opt$hessian))) {
+          opt <- .or$opt
+          start_v <- .or$start_v
+          .sp <- .stationarity_polish(like_fn, opt, lower_bob)
+          opt <- .sp$opt
+          stationarity <- .sp$info
+        }
+      }
+    }
+
     ## sigma_v collapsed: walk sigma_v down and keep the better point. With
     ## corner = "always", an interior fit also gets a probe and a walk.
     .corner_info <- NULL
