@@ -216,6 +216,19 @@
       )
       if (!is.null(.rn)) stages <- .rn
     }
+    ## There can be several maxima. Also run from both inefficiency scales at
+    ## the total spread, which reaches some that the runs above miss (#309).
+    ## Last, so the fit is never below theirs. Not .uy: that is 1 for most data,
+    ## so the start would depend on y's units.
+    .flat <- unname(c(
+      .s0[1:2], if (!is.na(beta_0_st)) beta_0, beta_hat,
+      .delta0(.Zu, 2 * log(.stot)), .delta0(.Zp, 2 * log(.stot))
+    ))
+    .alt <- tryCatch(.run_gtre_z(.flat), error = function(e) NULL)
+    if (!is.null(.alt) &&
+      isTRUE(fn(.alt$opt$par) < fn(stages$opt$par) - 1e-6)) {
+      stages <- .alt
+    }
   }
   ## The likelihood can be nearly flat in the sigma_h equation, where optim()
   ## stops up to 0.1 short of the maximum.
