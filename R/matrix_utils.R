@@ -3910,7 +3910,7 @@
 
 ## .stationarity_polish() for the fitters outside sfm(): the fit is returned
 ## untouched unless a Newton step still predicts a gain.
-.polish_fit <- function(fn, opt, lower, optHessian) {
+.polish_fit <- function(fn, opt, lower, optHessian, tol = 1e-4) {
   if (!isTRUE(optHessian) || .hessian_unusable(opt$hessian) ||
     !is.finite(opt$value)) {
     return(opt)
@@ -3919,7 +3919,7 @@
     suppressWarnings(.stationarity_polish(fn, opt, rep_len(
       lower,
       length(opt$par)
-    ))),
+    ), tol = tol)),
     error = function(e) NULL
   )
   if (is.null(r) || !isTRUE(r$info$polished) ||
