@@ -1676,6 +1676,40 @@ sfm <- function(formula,
       }
     }
 
+    ## NHN's flat start is in fixed units, so a rescaled y could end at OLS;
+    ## also start from the residual scale and keep the better fit (#296).
+    .i0 <- match("(Intercept)", colnames(out))
+    if (model_name == "NHN" && robust == "mle" && optHessian == TRUE &&
+      !het_on && isFALSE(is.numeric(start_val)) && is.finite(opt$value) &&
+      ncol(out) == length(opt$par)) {
+      .sd_e <- stats::sd(epsilon_hat)
+      z <- c(1, sqrt(2) * .sd_e / sqrt(1 + (1 - 2 / pi)), opt$par[-(1:2)])
+      if (!is.na(.i0)) {
+        z[.i0] <- unname(beta_0_st) + inefdec_n * z[2] / sqrt(pi)
+        z[-c(1:2, .i0)] <- unname(beta_hat)
+      } else {
+        z[-(1:2)] <- unname(beta_hat)
+      }
+      .np <- length(z)
+      .or <- if (all(is.finite(z)) && z[2] > 0) {
+        tryCatch(
+          .opt_optim(
+            fn = like_fn, start_v = z,
+            lower_optim = c(rep(1e-7, 2), rep(-Inf, .np - 2)),
+            upper_optim = rep(Inf, .np), maxit.optim = maxit.optim,
+            opt.TF = optHessian, method = Method, optHessian = TRUE,
+            verbose = verbose, gr = grad_fn
+          ),
+          error = function(e) NULL
+        )
+      }
+      if (!is.null(.or) && is.finite(.or$opt$value) &&
+        .or$opt$value < opt$value - 1e-6) {
+        opt <- .or$opt
+        start_v <- .or$start_v
+      }
+    }
+
     ## THT: heavy-tailed noise can absorb u, so a collapsed sigma_u may hide
     ## a higher interior point; restart inside with lighter tails (#291).
     .iu <- match(c("sigu", "a"), colnames(out))
