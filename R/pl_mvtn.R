@@ -424,7 +424,7 @@
       control = list(maxit = 1L)
     )
   }
-  total_time <- .start_time() - start_time
+  total_time <- .end_time(start_time)
 
   par_names <- c("sigv", "sigu", "rho", xn)
   out <- matrix(NA_real_, 3, np, dimnames = list(

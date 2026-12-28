@@ -2641,6 +2641,15 @@
 
   ## Density term: same covariance for every firm, so evaluate all at once on
   ## the centred residuals rather than once per firm.
+  ## dmnorm() prints the error of its own chol() even inside tryCatch(), so
+  ## the same factorization is tried quietly first (#316).
+  pd <- tryCatch(
+    is.matrix(chol((P$Sig + t(P$Sig)) / 2)),
+    error = function(e) FALSE
+  )
+  if (!pd) {
+    return(.bail())
+  }
   ld <- tryCatch(
     mnormt::dmnorm(E,
       mean = rep(0, BigT), varcov = P$Sig,

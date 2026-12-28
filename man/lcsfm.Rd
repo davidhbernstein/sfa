@@ -104,7 +104,7 @@ An object of class \code{"sfareg"} containing the following components:
 
 \item{out}{A matrix with parameter estimates, standard errors, and t-values, one row per parameter. Under \code{"LCM"} and \code{"LCM_Z"} the class blocks are named \code{<par>_class<j>} (\code{sigv_class1}, \code{sigu_class1}, \code{x1_class1}, \ldots). Under \code{"LCM_CN"} they are \code{sigv_class1}, \ldots, \code{sigv_class<J>}, then \code{sigu} and the frontier coefficients unsuffixed. The class-probability coefficients are \code{logit_<var>_class<j>} for \eqn{j < J}.}
 \item{opt}{A list containing the optimization results from the final optimization procedure. With \code{penalty_c > 0}, \code{opt$value} is the penalised objective.}
-\item{total_time}{The total computation time for model estimation.}
+\item{total_time}{The total computation time for model estimation, in seconds.}
 \item{start_v}{The final parameter vector, in the order of the rows of \code{out}.}
 \item{model_name}{The specification fitted: \code{"LCM"}, \code{"LCM_Z"} or \code{"LCM_CN"}.}
 \item{formula}{The formula used in the model specification.}

@@ -54,8 +54,6 @@
   start_v <- opt_optim$start_v
   opt <- opt_optim$opt
 
-  end_time <- .end_time(start_time)
-
   if (optHessian == FALSE && PSopt == FALSE) {
     ## Exactly one of nlminb and bobyqa runs.
     opt <- .as_optim(if (!is.null(bob1)) bob1 else opt_nlminb$nlm1)
@@ -511,7 +509,8 @@
   }
 
   list(
-    start_v = start_v, opt = opt, end_time = end_time, st_err = st_err,
+    start_v = start_v, opt = opt, end_time = .end_time(start_time),
+    st_err = st_err,
     .corner_adopted = .corner_adopted, stationarity = stationarity,
     .corner_info = .corner_info, .su_of = .su_of
   )
