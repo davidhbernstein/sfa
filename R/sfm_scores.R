@@ -280,8 +280,8 @@
 
   if (identical(model_name, "NGB2") && is.finite(opt$par[4]) &&
     opt$par[4] > 0.99 * .GB2_PSI_MAX) {
-    warning("sfm(model_name = \"NGB2\"): psi reached ", signif(opt$par[4], 4),
-      ", the largest value searched. The likelihood is nearly flat there, on ",
+    warning("sfm(model_name = \"NGB2\"): psi ended at ", signif(opt$par[4], 4),
+      ". The likelihood is nearly flat in psi when it is this large, on ",
       "its way to a limit in which inefficiency has a hard upper bound near ",
       "sigma_u, so psi is not an estimate and it is given no ",
       "standard error. See ?sfm.",
