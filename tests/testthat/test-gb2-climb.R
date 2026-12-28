@@ -88,3 +88,21 @@ test_that("NGB2 fits reach the maximum in any units, with standard errors", {
   g <- fit(transform(d, y = 100 * y))
   expect_equal(as.numeric(logLik(g)) + n * log(100), ll, tolerance = 1e-5)
 })
+
+test_that("the psi warning reports where psi ended, not a search limit", {
+  skip_on_cran()
+  set.seed(2)
+  n <- 60
+  d <- data.frame(x = rnorm(n))
+  d$y <- 1 + 0.5 * d$x + rnorm(n, 0, 0.2) - runif(n, 0, 1.5)
+  w <- capture_warnings(f <- sfm(y ~ x,
+    model_name = "NGB2", data = d, PSopt = FALSE,
+    start_val = c(0.2, 1.4, 30, 2000, 0.8, 1, 0.5),
+    maxit.bobyqa = 100, maxit.optim = 10
+  ))
+  psi <- f$opt$par[4]
+  expect_gt(psi, 99)
+  expect_match(w, paste("psi ended at", signif(psi, 4)), all = FALSE, fixed = TRUE)
+  expect_false(any(grepl("largest value searched", w)))
+  expect_true(is.na(f$out["psi", "st_err"]))
+})
