@@ -102,7 +102,9 @@ test_that("the psi warning reports where psi ended, not a search limit", {
   ))
   psi <- f$opt$par[4]
   expect_gt(psi, 99)
-  expect_match(w, paste("psi ended at", signif(psi, 4)), all = FALSE, fixed = TRUE)
+  expect_true(any(grepl(paste("psi ended at", signif(psi, 4)), w,
+    fixed = TRUE
+  )))
   expect_false(any(grepl("largest value searched", w)))
   expect_true(is.na(f$out["psi", "st_err"]))
 })
