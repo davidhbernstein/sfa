@@ -3142,10 +3142,19 @@
 }
 
 ## Generalized beta of the second kind.
-.gb2_ld <- function(u, sigma, nu, psi, tau) {
-  lz <- log(u) - log(sigma)
+.gb2_ld <- function(u, sigma, nu, psi, tau, log_u = log(u)) {
+  lz <- log_u - log(sigma)
   log(psi) - log(sigma) - lbeta(tau / psi, nu / psi) - (tau / psi) * log(nu) +
     (tau - 1) * lz - ((tau + nu) / psi) * .log1pexp(psi * lz - log(nu))
+}
+
+## log(qbeta(p, a, b)) far in the lower tail, from p = w^a / (a B(a, b)), and
+## NA elsewhere. qbeta() itself loses digits there and then underflows, though
+## w^(1 / psi) need not be small (#305).
+.log_qbeta_low <- function(p, a, b) {
+  lw <- (log(p) + log(a) + lbeta(a, b)) / a
+  lw[!(lw < -40 - log1p(b))] <- NA
+  lw
 }
 
 ## The quantile, through the beta.
@@ -3153,19 +3162,37 @@
   ## 1 - w is taken from the MIRRORED beta rather than by subtracting w from 1.
   a <- tau / psi
   b <- nu / psi
-  lo <- p <= 0.5
+  ## Split where w reaches 1/2, not where p does: with the beta piled up at 0,
+  ## 1 - (1 - w) left few digits of w and the likelihood was jagged (#305).
+  lo <- p <= stats::pbeta(0.5, a, b)
   ## Keep p's dimensions: the simulated path passes a matrix of draws.
   w <- p
   omw <- p
   if (any(lo)) {
-    w[lo] <- stats::qbeta(p[lo], a, b)
+    w[lo] <- suppressWarnings(stats::qbeta(p[lo], a, b))
     omw[lo] <- 1 - w[lo]
   }
   if (any(!lo)) {
-    omw[!lo] <- stats::qbeta(p[!lo], b, a, lower.tail = FALSE)
+    omw[!lo] <- suppressWarnings(
+      stats::qbeta(p[!lo], b, a, lower.tail = FALSE)
+    )
     w[!lo] <- 1 - omw[!lo]
   }
-  sigma * (nu * w / omw)^(1 / psi)
+  out <- sigma * (nu * w / omw)^(1 / psi)
+  ## Far down the lower tail qbeta() warns and is not used.
+  lw <- .log_qbeta_low(p, a, b)
+  z <- which(!is.na(lw))
+  out[z] <- sigma * exp((log(nu) + lw[z]) / psi)
+  out
+}
+
+## Its log, which stays finite where the quantile itself underflows.
+.gb2_log_q <- function(p, sigma, nu, psi, tau) {
+  out <- log(.gb2_q(p, sigma, nu, psi, tau))
+  lw <- .log_qbeta_low(p, tau / psi, nu / psi)
+  z <- which(!is.na(lw))
+  out[z] <- log(sigma) + (log(nu) + lw[z]) / psi
+  out
 }
 
 .gb2_p <- function(q, sigma, nu, psi, tau) {
@@ -3185,6 +3212,10 @@
 ## Nodes per proposal.
 .GB2_NODES <- 512L
 
+## Where the climb stops raising psi. Its limit is a density cut off at
+## sigma_u, and the likelihood is nearly flat well before this.
+.GB2_PSI_MAX <- 100
+
 ## The pieces shared by the density and the efficiency predictor, so the two
 ## cannot come to disagree about the model. Returns the per-node log terms,
 ## whose row log-sum-exp is log f, and the u they sit at.
@@ -3198,7 +3229,9 @@
   ## f_U is evaluated m times and not n*m times -- which is most of the cost,
   ## since .gb2_ld() carries an lbeta and a log1pexp.
   u_av <- .gb2_q(gl$nodes, sigma_u, nu, psi, tau)
-  la_av <- .gb2_ld(u_av, sigma_u, nu, psi, tau)
+  ## On the log scale, so a node whose u underflows keeps its mass (#305).
+  lu_av <- .gb2_log_q(gl$nodes, sigma_u, nu, psi, tau)
+  la_av <- .gb2_ld(u_av, sigma_u, nu, psi, tau, log_u = lu_av)
   u_a <- matrix(rep(u_av, each = n), n, m)
   la_a <- matrix(rep(la_av, each = n), n, m)
 
@@ -3207,7 +3240,8 @@
   Tm <- stats::qnorm(l_c + matrix(rep(log1p(-gl$nodes), each = n), n, m),
     lower.tail = FALSE, log.p = TRUE
   )
-  u_b <- sigma_v * Tm - e
+  ## Rounding can leave this just below 0.
+  u_b <- pmax(sigma_v * Tm - e, 0)
 
   u <- cbind(u_a, u_b)
   la <- cbind(la_a, .gb2_ld(u_b, sigma_u, nu, psi, tau)) # log a(u) = log f_U
@@ -3218,7 +3252,7 @@
   lterm <- la + lphi - (mx + log1p(exp(-abs(la - lb))))
   lterm <- lterm + rep(c(lw, lw), each = n)
   lterm[!is.finite(lterm)] <- -Inf
-  list(u = u, lterm = lterm)
+  list(u = u, lterm = lterm, log_u_a = lu_av)
 }
 
 .log_d_gb2 <- function(e, sigma_v, sigma_u, nu, psi, tau) {
@@ -3241,6 +3275,91 @@
     exp_u_hat = pmin(pmax(rowSums(W * exp(-uu)), 0), 1),
     u_hat = pmax(rowSums(W * uu), 0)
   )
+}
+
+## Minus the log-likelihood of an NGB2 fit and its gradient, at z = (logs of
+## the five positive parameters, beta). Each score is a posterior mean over
+## the likelihood's own nodes (Fisher's identity).
+.gb2_value_grad <- function(z, X, Y, inefdec_n, wts = NULL) {
+  p <- exp(z[1:5])
+  sv <- p[1]
+  a <- p[5] / p[4]
+  b <- p[3] / p[4]
+  e <- as.numeric(inefdec_n * (Y - X %*% z[-(1:5)]))
+  q <- suppressWarnings(.gb2_parts(e, sv, p[2], p[3], p[4], p[5]))
+  lf <- .log_row_sum_exp(q$lterm)
+  if (!all(is.finite(lf))) {
+    return(list(value = 1e12, grad = rep(0, length(z))))
+  }
+  W <- exp(q$lterm - lf)
+  u <- q$u
+  lz <- cbind(
+    matrix(rep(q$log_u_a, each = nrow(u)), nrow(u)),
+    suppressWarnings(log(u[, -seq_along(q$log_u_a), drop = FALSE]))
+  ) - log(p[2])
+  off <- W == 0 | !is.finite(u) | !is.finite(lz)
+  W[off] <- 0
+  u[off] <- 0
+  lz[off] <- 0
+  L <- p[4] * lz - log(p[3])
+  pl <- stats::plogis(L)
+  E <- function(M) rowSums(W * M)
+  e_l1 <- E(.log1pexp(L))
+  e_pl <- E(pl)
+  dg <- digamma(a + b)
+  da <- digamma(a) - dg
+  db <- digamma(b) - dg
+  score <- cbind(
+    E((e + u)^2) / sv^2 - 1,
+    (p[5] + p[3]) * e_pl - p[5],
+    (a + b) * e_pl - b * db - a - b * e_l1,
+    1 + a * da + b * db + a * log(p[3]) + (a + b) * (e_l1 - p[4] * E(lz * pl)),
+    p[5] * E(lz) - a * (da + log(p[3]) + e_l1),
+    X * (inefdec_n * E(e + u) / sv^2)
+  )
+  w <- if (is.null(wts)) 1 else wts
+  g <- -colSums(w * score)
+  list(value = -sum(w * lf), grad = if (all(is.finite(g))) g else 0 * g)
+}
+
+## Climb the NGB2 likelihood from `par` with that gradient. The coefficients
+## are searched in units of sigma_v over the size of their column, so the path
+## does not depend on the units of y or x.
+.gb2_climb <- function(par, X, Y, inefdec_n, wts = NULL, rounds = 4L) {
+  X <- as.matrix(X)
+  unit <- c(rep(1, 5), par[1] / sqrt(colMeans(X^2)))
+  z <- c(log(par[1:5]), par[-(1:5)]) / unit
+  if (!all(is.finite(z))) {
+    return(NULL)
+  }
+  last <- list(z = NULL)
+  at <- function(z) {
+    if (!identical(z, last$z)) {
+      last <<- c(
+        list(z = z),
+        .gb2_value_grad(z * unit, X, Y, inefdec_n, wts)
+      )
+    }
+    last
+  }
+  k <- ncol(X)
+  s <- log(par[1:5])
+  lo <- pmin(c(s[1:2] - 20, log(c(1e-2, 1e-2, 1e-3))), s)
+  hi <- pmax(c(s[1:2] + 20, log(c(1e8, .GB2_PSI_MAX, 100))), s)
+  best <- NULL
+  for (r in seq_len(rounds)) {
+    o <- stats::nlminb(z,
+      objective = function(z) at(z)$value,
+      gradient = function(z) at(z)$grad * unit,
+      lower = c(lo, rep(-Inf, k)), upper = c(hi, rep(Inf, k)),
+      control = list(iter.max = 200, eval.max = 400)
+    )
+    if (!is.null(best) && o$objective > best$objective - 1e-6) break
+    best <- o
+    z <- o$par
+  }
+  z <- best$par * unit
+  c(exp(z[1:5]), z[-(1:5)])
 }
 
 ## Helpers: the inefficiency density and quantile for the simulated-ML models

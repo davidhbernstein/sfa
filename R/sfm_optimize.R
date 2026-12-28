@@ -6,7 +6,7 @@
   verbose, rand.psoptim, corner, .z_sigma, het_on, inefdec_n, n_x_vars,
   n_z_vars, starts_cs, beta_0_st, beta_hat, epsilon_hat, lower_bob, out,
   start_v, start_v_nhn, Y, data_i_vars, start_time, .Zz, like_fn, grad_fn,
-  .drop3, .ne_ref, .nhn_ref
+  .drop3, .ne_ref, .nhn_ref, .wts
 ) {
   st_err <- NULL
   .su_of <- NULL
@@ -285,10 +285,40 @@
     }
   }
 
+  ## NGB2: the stages above stall on the ridge between its three shapes, so
+  ## climb from the fit with the exact gradient, from the default start, and
+  ## from that start with a heavy tail, nu = 4 (#305).
+  if (model_name == "NGB2" && robust == "mle" && optHessian == TRUE &&
+    is.finite(opt$value)) {
+    .z0 <- list(opt$par)
+    if (isFALSE(is.numeric(start_val))) {
+      .z0 <- c(.z0, list(.start_ref, replace(.start_ref, 3L, 4)))
+    }
+    for (.st in .z0) {
+      z <- tryCatch(
+        .gb2_climb(.st, data_i_vars, Y, inefdec_n, .wts),
+        error = function(e) NULL
+      )
+      .val <- if (is.null(z)) NA_real_ else like_fn(z)
+      if (is.finite(.val) && .val < opt$value - 1e-6) {
+        .h <- tryCatch(.hess_u(z, like_fn), error = function(e) NULL)
+        if (!is.null(.h) && all(is.finite(.h))) {
+          opt$par <- z
+          opt$value <- .val
+          opt$hessian <- .h
+          opt$convergence <- 0L
+          opt$message <- "climbed with the exact gradient"
+          start_v <- z
+        }
+      }
+    }
+  }
+
   ## optim() can stop with code 0 short of a maximum on a flat ridge (A62).
   stationarity <- NULL
   if (optHessian == TRUE && robust == "mle" && !is.null(opt$hessian) &&
-    all(is.finite(opt$hessian)) && !.corner_adopted) {
+    all(is.finite(opt$hessian)) && !.corner_adopted &&
+    !(model_name == "NGB2" && opt$par[4] > 0.99 * .GB2_PSI_MAX)) {
     .sp <- .stationarity_polish(like_fn, opt, lower_bob)
     opt <- .sp$opt
     stationarity <- .sp$info

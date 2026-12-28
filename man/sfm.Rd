@@ -228,6 +228,10 @@ Caveats:
   meaningless, and read \eqn{\psi_u} and \eqn{\tau}. Starts are at the
   half-normal point (\eqn{\tau = 1}, \eqn{\psi_u = 2}, \eqn{\nu_u = 30}), so
   a fit that moves away from it has moved for a reason.
+  \item \bold{Nor is a very large \eqn{\psi_u}.} As \eqn{\psi_u} grows the
+  density approaches one that is cut off near \eqn{\sigma_u}, and the
+  likelihood can keep rising slightly on the way. The search stops at 100
+  and \code{sfm()} warns there and gives \eqn{\psi_u} no standard error.
   \item \bold{It is the slowest \code{sfm()} model}: a fit takes minutes, not seconds.
 }
 
