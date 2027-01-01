@@ -11,7 +11,7 @@ efficiency(object, type = c("bc", "jlms", "mode"), logDepVar = TRUE,
            newdata = NULL, component = c("transient", "persistent"))
 }
 \arguments{
-\item{object}{An \code{"sfareg"} fit, or an \code{"npsfareg"} fit from \code{\link{npsfm}}. For the latter, \code{type = "bc"} and \code{"jlms"} return its stored \code{exp_u_hat} and \code{exp(-u_hat)}, which exist where it was fitted with \code{eff = TRUE} and \code{dist = "hn"} or \code{"exp"}; \code{type = "mode"} and \code{newdata} are not available. New in 1.3.0.}
+\item{object}{An \code{"sfareg"} fit, or an \code{"npsfareg"} fit from \code{\link{npsfm}}. For the latter, \code{type = "bc"} and \code{"jlms"} return its stored \code{exp_u_hat} and \code{exp(-u_hat)}, which exist where it was fitted with \code{eff = TRUE} and \code{dist = "hn"} or \code{"exp"}; \code{type = "mode"} and \code{newdata} are not available. New in 1.3.0. A \code{"dfsfa"} fit is also accepted: from \code{\link{cmad}} it returns \code{exp(-u_hat)} and takes no \code{type}; from \code{\link{tfa}} it needs \code{type = "group"}.}
 \item{type}{Which predictor of \eqn{u_i} to use. \code{"bc"} (the default) is
   Battese--Coelli, \eqn{E[\exp(-u_i) \mid \varepsilon_i]}; \code{"jlms"} is
   Jondrow \emph{et al.}, \eqn{\exp(-E[u_i \mid \varepsilon_i])}; \code{"mode"}
