@@ -19,7 +19,8 @@ integral over \eqn{u} done by Gauss--Legendre quadrature.
 }
 \usage{
 selsfm(selection, frontier, data, model_name = c("greene", "kts"),
-       n_nodes = 64, integration = c("simulate", "closed"), Nsim = "auto",
+       n_nodes = 64, integration = c("simulate", "closed"),
+       udist = c("hnormal", "tnormal"), Nsim = "auto",
        sim_type = c("halton", "sobol", "torus", "uniform"),
        antithetics = FALSE, seed = NULL, inefdec = TRUE,
        maxit.bobyqa = 10000, maxit.psoptim = 1000, maxit.optim = 1000,
@@ -46,6 +47,10 @@ selsfm(selection, frontier, data, model_name = c("greene", "kts"),
   \code{"closed"} maximises the same likelihood in closed form (Lai 2015), with
   no draws: see \sQuote{Details}. \code{Nsim}, \code{sim_type},
   \code{antithetics} and \code{seed} are then refused rather than ignored.}
+\item{udist}{\code{"hnormal"} (the default) is Greene's half-normal inefficiency.
+  \code{"tnormal"} is Lai's (2015) truncated normal, \eqn{u \sim N^+(\mu, \sigma_U^2)},
+  which adds a row \code{mu} after \code{rho}; it needs \code{model_name = "greene"}
+  and \code{integration = "closed"}, and the fit records \code{$udist}.}
 \item{data}{A \code{data.frame} containing both equations' variables, with the
   unselected rows present. Unlike the rest of the package neither formula takes
   a \code{|} segment (the two equations are separate arguments) and a pipe
@@ -120,7 +125,10 @@ frontier \eqn{u} enters with the opposite sign, and \eqn{\mu_*} and \eqn{c_1}
 change sign). \eqn{\Phi_2} is evaluated by Genz's (2004) algorithm, accurate to
 about \eqn{10^{-16}}, and in the far tail, where that algorithm loses relative
 accuracy, by quadrature in logs. At \eqn{\rho = 0} it reduces to the normal-half
-normal density times the probit probability. It agrees with adaptive
+normal density times the probit probability. With \code{udist = "tnormal"}, \eqn{\mu_{*i} = (\mu\sigma_V^2 - r_i\sigma_U^2)/\sigma^2},
+and the leading factor \eqn{(2/\sigma)\,\phi(r_i/\sigma)} becomes
+\eqn{\phi((r_i + \mu)/\sigma) / (\sigma\,\Phi(\mu/\sigma_U))}; at \eqn{\mu = 0} it is the
+half-normal form. The posterior of \eqn{u} behind \code{jlms} and \code{exp_u_hat} uses the same prior. It agrees with adaptive
 integration over \eqn{u} to about \eqn{10^{-15}} per observation, so the fit has
 no simulation error and \code{\link{simulation_se}} does not apply to it; in
 timing it is about 30 times faster than the default at the default \code{Nsim} (n = 800).
