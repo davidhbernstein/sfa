@@ -49,6 +49,7 @@ test_that("sfm('NHN') rescales with y and with a regressor, SEs included", {
 })
 
 test_that("rescaling y leaves ZISF, NE_Z and TTNE fits invariant", {
+  skip_on_cran()
   d <- .dcs(rand = 2, n = 500)
   specs <- list(
     list(fn = zsfm, f = y ~ x1 + x2, m = "ZISF", col = "y_zisf"),
@@ -98,6 +99,7 @@ test_that("psfm('PL80') rescales with y and uses start_val", {
 })
 
 test_that("a sigma_v -> 0 THT fit reaches the corner's best point", {
+  skip_on_cran()
   d <- data_gen_cs(
     N = 400, rand = 2, sig_u = 1, sig_v = 0.02, cons = 0.5,
     beta1 = 0.5, beta2 = 0.5, a = 5, mu = 0.1

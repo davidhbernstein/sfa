@@ -100,6 +100,7 @@ test_that("efficiency() refuses a newdata that is not the estimation sample", {
 })
 
 test_that("efficiency() refuses a short newdata on a panel fit", {
+  skip_on_cran()
   d <- .rp2_panel()
   f <- suppressWarnings(psfm(y ~ x,
     data = d, model_name = "TRE",

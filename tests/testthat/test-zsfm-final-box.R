@@ -5,6 +5,7 @@
 ## against -22.1 at the maximum.
 
 test_that("a ZISF_Z fit does not stop on the final optimizer's box", {
+  skip_on_cran()
   set.seed(4)
   n <- 800
   x <- rnorm(n)

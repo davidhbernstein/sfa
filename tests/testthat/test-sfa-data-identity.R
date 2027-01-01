@@ -162,6 +162,7 @@ test_that("nobs() does not take its count from a same-named decoy", {
 ## nonsense.
 
 test_that("rebuilt vectors use the rows the fit used, not the rows supplied", {
+  skip_on_cran()
   base <- data_gen_cs(
     N = 120, rand = 11, sig_u = 0.5, sig_v = 0.2, cons = 5,
     beta1 = 1.5, beta2 = 2.0, a = 5, mu = 0.1

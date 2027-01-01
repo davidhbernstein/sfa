@@ -12,6 +12,7 @@ test_that(paste0(
   "corner = \"collapsed\" is the default and leaves the fit ",
   "unchanged"
 ), {
+  skip_on_cran()
   d <- .corner_data(2)
   for (m in c("NHN", "NE")) {
     fo <- if (m == "NHN") y_pcs ~ x1 + x2 else y_pcs_e ~ x1 + x2

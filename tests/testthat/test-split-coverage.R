@@ -80,6 +80,7 @@ test_that("psfm(\"GTRE_Z\") fits with no frontier or sigma_u intercept", {
 })
 
 test_that("psfm(\"TRE_Z\", vhet =) takes start_val and keeps its objective", {
+  skip_on_cran()
   d <- sc_panel(40, 4, 1)
   expect_error(
     psfm(y ~ x | z,
@@ -99,6 +100,7 @@ test_that("psfm(\"TRE_Z\", vhet =) takes start_val and keeps its objective", {
 })
 
 test_that("psfm() PL80 and BC92 with PSopt and no Hessian", {
+  skip_on_cran()
   d <- sc_panel(40, 4, 1)
   for (m in c("PL80", "BC92")) {
     f <- suppressWarnings(psfm(y ~ x,

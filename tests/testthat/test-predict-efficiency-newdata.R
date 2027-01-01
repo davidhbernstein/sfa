@@ -49,6 +49,7 @@ test_that(paste0(
   "newdata = the estimation data reproduces the stored ",
   "scores (closed forms)"
 ), {
+  skip_on_cran()
   for (m in c("NHN", "NE", "NTN", "NR", "NHN_Z", "NE_Z")) {
     b3_identity(m, inefdec = TRUE)
     b3_identity(m, inefdec = FALSE)
@@ -200,6 +201,7 @@ test_that(paste0(
   "panel fits: newdata = the estimation data reproduces the ",
   "stored scores"
 ), {
+  skip_on_cran()
   d <- b3p_data()
   for (m in c("PL80", "BC92", "K1990", "K1990modified")) {
     for (ie in c(TRUE, FALSE)) {
@@ -251,6 +253,7 @@ test_that("panel fits: a firm's score uses only its rows in newdata", {
 })
 
 test_that("panel fits: firms or periods that cannot be placed are refused", {
+  skip_on_cran()
   d <- b3p_data()
   fit <- b3p_fit("K1990", d)
   ## psfm() keeps its data as a pdata.frame with factor columns; the user's

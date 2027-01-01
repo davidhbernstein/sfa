@@ -153,6 +153,7 @@ test_that(".gtre_two_step_se() returns NA at the wrong-skew boundary", {
 })
 
 test_that("models that do not use the RE starting regression never run it", {
+  skip_on_cran()
   ## Reported from the FilippiniGreene2016 replication: PL80, BC92, K1990,
   ## K1990modified and SSFE all build their own starting values, but
   ## start_panel() still ran plm(model = "random") for them -- outside the

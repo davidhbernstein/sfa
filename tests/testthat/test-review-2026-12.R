@@ -60,6 +60,7 @@ test_that("missing values in transformed terms drop the same rows everywhere", {
 })
 
 test_that("selsfm() and ivsfm() do not read row names as positions", {
+  skip_on_cran()
   set.seed(2)
   n <- 400
   w <- rnorm(n)
@@ -95,6 +96,7 @@ test_that(paste0(
   "shapehet scores use the observation's shape and the ",
   "frontier slopes alone"
 ), {
+  skip_on_cran()
   set.seed(5)
   n <- 300
   x <- rnorm(n)
@@ -204,6 +206,7 @@ test_that(paste0(
   "panel fits: gamma scores, names, intercepts, balance ",
   "check, empty units"
 ), {
+  skip_on_cran()
   set.seed(3)
   N <- 60
   Tt <- 6
@@ -265,6 +268,7 @@ test_that("TTNLS has no log-likelihood", {
 })
 
 test_that("a transformed or factor third segment is built", {
+  skip_on_cran()
   d <- rv_data()
   a <- suppressWarnings(ttsfm(y ~ x | 1 | log(px), "TTNE", d,
     optHessian = FALSE
@@ -284,6 +288,7 @@ test_that("a factor level seen only in dropped rows is not in the design", {
 })
 
 test_that("refitting tools use the data on the fit", {
+  skip_on_cran()
   g <- function() {
     D <- rv_data()
     sfm(as.formula("y ~ x + f", env = globalenv()), D, model_name = "NHN")
@@ -363,6 +368,7 @@ test_that(paste0(
   "collinear_action = \"warn_drop\" keeps the variance ",
   "segment and the frontier's -1"
 ), {
+  skip_on_cran()
   d <- rv_panel(N = 40)
   e <- rnorm(nrow(d))
   d$x2 <- d$x + e - ave(e, d$id)

@@ -5,6 +5,7 @@
 ## named the CSW estimator -- so the rename itself is worth pinning down.
 
 test_that("model_name = \"TFE\" warns that its meaning changed in 1.1.3", {
+  skip_on_cran()
   d <- panel_small(t = 5, N = 30)
   expect_warning(
     psfm(y_tfe ~ x1_w + x2_w,

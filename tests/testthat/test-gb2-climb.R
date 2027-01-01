@@ -30,6 +30,7 @@ test_that("a node that rounds below 0 leaks no warning", {
 })
 
 test_that("the exact NGB2 gradient matches a numerical one", {
+  skip_on_cran()
   skip_if_not_installed("numDeriv")
   set.seed(306)
   n <- 40

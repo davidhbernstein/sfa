@@ -151,6 +151,7 @@ test_that(paste0(
   "PL80_MVTN takes transformed and factor regressors from ",
   "the design matrix (B13)"
 ), {
+  skip_on_cran()
   d <- .rpc_b()
   d$ex1 <- exp(d$x1)
   a <- psfm(y_pl_mvtn ~ x1 + x2,

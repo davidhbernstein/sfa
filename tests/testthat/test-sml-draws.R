@@ -240,6 +240,7 @@ test_that("the density/quantile helpers select the right distribution", {
 })
 
 test_that(".sml_mis stays accurate whichever density is the narrow one", {
+  skip_on_cran()
   ## Drawing only the noise fails where the inefficiency density is the narrow
   ## one; drawing only the inefficiency fails where the noise is. The cells
   ## below straddle both regimes.
@@ -282,6 +283,7 @@ test_that(paste0(
   "the two-proposal estimator is never badly wrong, unlike ",
   "either alone"
 ), {
+  skip_on_cran()
   ## The property is robustness, NOT universal dominance: in a cell that suits
   ## one proposal, that proposal alone is a little better than the hedge. What
   ## must never happen is the large error a single proposal shows off its own

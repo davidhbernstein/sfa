@@ -82,6 +82,7 @@ test_that("npsfm() fits score the level scale by E[u | e] too", {
 })
 
 test_that("BC92 scores the level scale by E[B_it u_i | e_i]", {
+  skip_on_cran()
   set.seed(4)
   n_firm <- 40
   n_t <- 5
