@@ -16,6 +16,7 @@
   switch(vdist,
     normal = sv * stats::qnorm(b),
     laplace = ifelse(b < 0.5, sv * log(2 * b), -sv * log(2 * (1 - b))),
+    t = sv * stats::qt(b, df = av),
     .gl_q(b, av, sv)
   )
 }
@@ -30,7 +31,10 @@
   )
 }
 .sd_v_moments <- function(sv, av, vdist) {
-  m3 <- if (vdist %in% c("normal", "laplace")) {
+  ## Student-t noise has a third moment only for nu_v > 3.
+  m3 <- if (identical(vdist, "t") && !(av > 3)) {
+    NA_real_
+  } else if (vdist %in% c("normal", "laplace", "t")) {
     0
   } else {
     sv^3 * (psigamma(av, 2L) - psigamma(1, 2L))
@@ -41,6 +45,7 @@
   vr <- switch(vdist,
     normal = sv^2,
     laplace = 2 * sv^2,
+    t = sv^2 * av / (av - 2),
     sv^2 * (trigamma(av) + trigamma(1))
   )
   list(mean = 0, var = vr, m3 = m3)
@@ -119,7 +124,7 @@ skewness_decomp <- function(object, nodes = 160L) {
     vdist <- object$vdist
     su <- unname(p[["sigma_u"]])
     sv <- unname(p[[if (identical(vdist, "normal")) "sigma_v" else "delta_v"]])
-    av <- if (identical(vdist, "glogistic")) unname(object$alpha_v) else 1
+    av <- if (vdist %in% c("glogistic", "t")) unname(object$alpha_v) else 1
     cop <- object$copula
     cpar <- object$copula_par
   } else if (mn %in% c("NHN", "NE")) {
@@ -168,6 +173,14 @@ skewness_decomp <- function(object, nodes = 160L) {
 
   um <- .sd_u_moments(su, udist)
   vm <- .sd_v_moments(sv, av, vdist)
+  if (identical(vdist, "t") && !(av > 3)) {
+    message(
+      "skewness_decomp(): the Student-t noise has nu_v = ",
+      format(av, digits = 4), ", and its third moment exists only for ",
+      "nu_v > 3. The noise component, the total, the shares and the ",
+      "median-based measure are NA."
+    )
+  }
   gg <- .sd_grid(su, sv, av, udist, vdist, cop, cpar, nodes)
   cr <- .sd_cross(gg)
 
@@ -223,7 +236,7 @@ print.sfa_skew_decomp <- function(x, ...) {
     "  Var[eps] ", format(x$variance, digits = 5), "\n",
     sep = ""
   )
-  if (sign(x$total) != sign(x$median_based)) {
+  if (isTRUE(sign(x$total) != sign(x$median_based))) {
     cat("\n  NOTE: the third central moment and the median-based measure ",
       "disagree in\n  sign. The mean-based measure is the misleading one ",
       "here; see the paper.\n",
