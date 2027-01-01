@@ -98,6 +98,7 @@ test_that(paste0(
   "psfm(\"FD\")'s objective penalises a failed firm instead ",
   "of dropping it"
 ), {
+  skip_on_cran()
   d <- .rp2_panel()
   f <- suppressWarnings(psfm(y ~ x | z,
     data = d, model_name = "FD", individual = "id",

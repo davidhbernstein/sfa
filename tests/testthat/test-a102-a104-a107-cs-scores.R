@@ -62,6 +62,7 @@ test_that(paste0(
   "ivsfm() and selsfm() report E[exp(-u) | e] under type = ",
   "'bc' (A102)"
 ), {
+  skip_on_cran()
   set.seed(1)
   n <- 600
   w1 <- rnorm(n)

@@ -114,6 +114,7 @@ test_that(paste0(
 })
 
 test_that("a closed-form fit records itself and refuses what it does not use", {
+  skip_on_cran()
   dat <- sel_data()
   f <- selsfm(d ~ z1, y ~ x1, data = dat, integration = "closed")
   expect_identical(f$integration, "closed")

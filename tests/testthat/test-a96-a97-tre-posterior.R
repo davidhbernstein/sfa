@@ -61,6 +61,7 @@ test_that(".tre_posterior_te equals the integrated TRE posterior (A96, A97)", {
 })
 
 test_that("a long firm and a tight posterior are still integrated accurately", {
+  skip_on_cran()
   set.seed(2)
   e <- rnorm(60, 1.5, 0.4) # alpha far from 0, posterior sd ~ 0.05
   got <- .tre_posterior_te(e, rep(1, 60), 0.4, 0.2, sig_r = 3)

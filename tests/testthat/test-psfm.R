@@ -327,6 +327,7 @@ test_that("TRE_Z and FD read an omitted variance segment as `| 1` (A71)", {
 })
 
 test_that("psfm(\"FD\") warns when no scaling variable varies within a firm", {
+  skip_on_cran()
   d <- .rp2_panel()
   msg <- "no scaling variable varies within"
   for (fm in list(y ~ x, y ~ x | 1, y ~ x | zi)) {
@@ -358,6 +359,7 @@ test_that("psfm(\"FD\") warns when no scaling variable varies within a firm", {
 })
 
 test_that("K1990 gives the same fit for calendar years as for 1..T (B6)", {
+  skip_on_cran()
   d <- .rpc_b(t = 6, N = 40)
   d$name <- as.numeric(as.character(d$name))
   d$year <- as.numeric(as.character(d$year))

@@ -61,6 +61,7 @@ test_that("NTN reaches its lambda -> 0 limit instead of cancelling (#55)", {
 })
 
 test_that("NTN cannot beat OLS at the lambda floor (#55)", {
+  skip_on_cran()
   ## The lam -> 0 limit is a Gaussian log-likelihood at a (beta, sigma) that
   ## OLS maximises over, so near the floor NTN is bounded above by OLS. The old
   ## form reported 1.21 ABOVE it on this sample.
@@ -174,6 +175,7 @@ test_that("mu = 0 is interior for NTN, which is what makes NHN a floor (#55)", {
 })
 
 test_that("NTN does not end below the nested NHN (#55)", {
+  skip_on_cran()
   for (cs in list(
     list(seed = 1018875, col = "y_pcs_ge"),
     list(seed = 1005038, col = "y_pcs_tsl"),
@@ -210,6 +212,7 @@ test_that("the mu = 0 reference is a real NHN fit, not just a start (#55)", {
 })
 
 test_that("the mu = 0 reference copes with every NTN parameter layout (#55)", {
+  skip_on_cran()
   ## .nhn_ref is built by inserting mu = 0 into a vector whose length varies
   ## with uhet/muhet and with the intercept, and one of its seeds comes from
   ## start_v_nhn, which carries no het coefficients at all. Each of these fits

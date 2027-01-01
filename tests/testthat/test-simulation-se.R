@@ -66,6 +66,7 @@ test_that("more draws mean less simulation noise", {
 })
 
 test_that("it refuses fits that do no simulation", {
+  skip_on_cran()
   d <- ss_data()
   g <- sfm(y_pcs ~ x1 + x2, model_name = "NHN", data = d)
   ## A closed-form fit has no simulation variance. Reporting a column of zeros

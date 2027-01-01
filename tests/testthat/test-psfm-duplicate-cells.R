@@ -28,6 +28,7 @@ test_that("a pdata.frame with a duplicated cell is refused too", {
 })
 
 test_that("without `time` the check does not apply", {
+  skip_on_cran()
   f <- fit_dup(dup_panel()[-81, ], "TRE", individual = "id")
   expect_equal(nobs(f), 80L)
 })

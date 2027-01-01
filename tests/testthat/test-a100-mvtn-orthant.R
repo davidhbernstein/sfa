@@ -63,6 +63,7 @@ test_that(paste0(
 }
 
 test_that("q < 0 (rho < 0) is exact, up to the edge of positive-definiteness", {
+  skip_on_cran()
   for (frac in c(0.05, 0.5, 0.9, 0.99)) {
     r <- 0.8
     q <- -frac * r / 2

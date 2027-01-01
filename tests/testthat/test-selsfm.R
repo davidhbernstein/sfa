@@ -79,6 +79,7 @@ test_that("the sfareg generics use the SELECTED count, not the rows supplied", {
 })
 
 test_that("selsfm recovers the parameters it was simulated from", {
+  skip_on_cran()
   f <- sel_fit(d ~ z1 + z2, y ~ x1 + x2, sel_data(7, n = 2000),
     Nsim = 200, seed = 7
   )
@@ -99,6 +100,7 @@ test_that("selsfm recovers the parameters it was simulated from", {
 })
 
 test_that("a cost frontier flips the sign of the inefficiency term", {
+  skip_on_cran()
   dd <- sel_data(3, n = 1200, cost = TRUE)
   fc <- sel_fit(d ~ z1 + z2, y ~ x1 + x2, dd,
     Nsim = 100, seed = 3,
@@ -122,6 +124,7 @@ test_that(paste0(
   "the same seed gives the same fit, and the caller's RNG is ",
   "untouched"
 ), {
+  skip_on_cran()
   dat <- sel_data(11, n = 400)
   a <- sel_fit(d ~ z1 + z2, y ~ x1 + x2, dat, Nsim = 50, seed = 99)
   b <- sel_fit(d ~ z1 + z2, y ~ x1 + x2, dat, Nsim = 50, seed = 99)
@@ -182,6 +185,7 @@ test_that("too few draws warns rather than failing quietly", {
 })
 
 test_that("a binary factor or logical selector is accepted", {
+  skip_on_cran()
   dat <- sel_data(13, n = 400)
   num <- sel_fit(d ~ z1 + z2, y ~ x1 + x2, dat, Nsim = 50, seed = 4)
 

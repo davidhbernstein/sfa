@@ -78,6 +78,7 @@ test_that(paste0(
 })
 
 test_that("predict() on a latent class fit says why it cannot", {
+  skip_on_cran()
   d <- .rp_data()
   f <- suppressWarnings(lcsfm(y ~ x1 + x2, data = d, model_name = "LCM"))
   expect_error(predict(f), "latent class")
@@ -85,6 +86,7 @@ test_that("predict() on a latent class fit says why it cannot", {
 })
 
 test_that("NG and NNAK fits leak no NaN warning from the Hessian's probes", {
+  skip_on_cran()
   d <- .rp_data()
   for (m in c("NG", "NNAK")) {
     msgs <- character(0)

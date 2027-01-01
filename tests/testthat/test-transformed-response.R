@@ -135,6 +135,7 @@ test_that("gof_test() bootstraps a log-response fit on the fitted scale", {
 })
 
 test_that("an I() response fits as the same column made by hand (B12)", {
+  skip_on_cran()
   d <- .rpc_b()
   d$ny_tfe <- -d$y_tfe
   d$ny_ssfe <- -d$y_ssfe

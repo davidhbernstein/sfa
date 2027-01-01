@@ -71,6 +71,7 @@ test_that("an indexed panel whose columns exist is passed through untouched", {
 })
 
 test_that("a pdata.frame's own index is used when `time` is left NULL (B5)", {
+  skip_on_cran()
   pd <- data_gen_p(
     t = 6, N = 40, rand = 7, sig_u = 1, sig_v = 0.3, sig_r = 0.2,
     sig_h = 0.4, cons = 0.5, beta1 = 0.5, beta2 = 0.5
@@ -313,6 +314,7 @@ test_that("psfm(y ~ .) does not take the panel index columns as regressors", {
 })
 
 test_that("the time-path models warn when the period comes from row order", {
+  skip_on_cran()
   fit <- function(data, m, ...) {
     psfm(y_bc92 ~ x1 + x2,
       model_name = m, data = data, optHessian = FALSE,
