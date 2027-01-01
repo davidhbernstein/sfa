@@ -4080,6 +4080,88 @@
   }
 }
 
+## Newton steps for a fit .polish_fit() left short of its maximum. On a narrow
+## ridge the gradient-only optimizers meet their stopping rules far from the
+## top: the panel89 "ZISF_Z" example stopped 30 log-likelihood units low on one
+## platform (#322). Only a step that raises the likelihood is taken, and a fit
+## within `tol` of a maximum is returned untouched. `info` says where it ended.
+.newton_finish <- function(fn, opt, lower, tol = 1e-4, maxit = 50L) {
+  np <- length(opt$par)
+  u <- .units(fn, np)
+  if (is.null(u)) u <- rep(1, np)
+  lo <- rep_len(lower, np) / u
+  f <- function(z) fn(z * u)
+  ## Half the squared Newton step length over the coordinates clear of a bound:
+  ## the gain a quadratic predicts. `step` uses |eigenvalues|, so that it still
+  ## climbs where the Hessian is not positive definite.
+  look <- function(z, h) {
+    free <- !(is.finite(lo) & (z - lo) <= 1e-4 * abs(z) + 1e-4)
+    g <- tryCatch(numDeriv::grad(f, z, side = ifelse(free, NA, 1)),
+      error = function(e) NULL
+    )
+    if (is.null(g) || !all(is.finite(g)) || !any(free) ||
+      .hessian_unusable(h)) {
+      return(NULL)
+    }
+    e <- eigen((h + t(h))[free, free, drop = FALSE] / 2, symmetric = TRUE)
+    d <- pmax(abs(e$values), 1e-10 * max(abs(e$values)))
+    w <- drop(crossprod(e$vectors, g[free]))
+    step <- numeric(np)
+    step[free] <- -drop(e$vectors %*% (w / d))
+    list(step = step, gain = 0.5 * sum(w^2 / d), pd = all(e$values > 0))
+  }
+  z <- opt$par / u
+  v <- opt$value
+  h <- as.matrix(opt$hessian) * outer(u, u)
+  start <- v
+  at <- look(z, h)
+  status <- if (is.null(at)) "unknown" else "short"
+  for (i in seq_len(maxit)) {
+    if (is.null(at) || at$gain <= tol) break
+    moved <- FALSE
+    ## 40 halvings: along a nearly flat direction the step can be 1e9 long.
+    for (k in 0:40) {
+      zn <- pmax(z + at$step / 2^k, lo)
+      vn <- tryCatch(f(zn), error = function(e) NA_real_)
+      if (is.finite(vn) && vn < v - 1e-9) {
+        moved <- TRUE
+        break
+      }
+    }
+    if (!moved) {
+      ## No fraction of the step delivers the predicted gain: the direction is
+      ## flat to working precision, as when the regime link separates.
+      status <- "flat"
+      break
+    }
+    ## A point whose Hessian or gradient cannot be read is not moved to, so
+    ## `at` always describes the last point reached.
+    hn <- tryCatch(stats::optimHess(zn, f), error = function(e) NULL)
+    an <- look(zn, hn)
+    if (is.null(an)) break
+    z <- zn
+    v <- vn
+    h <- hn
+    at <- an
+  }
+  if (!is.null(at) && at$gain <= tol) status <- "maximum"
+  ## A gain within `tol` is not worth a move: along a flat direction it buys
+  ## nothing and can cost the standard errors.
+  if (start - v > tol) {
+    opt$par <- replace(opt$par, seq_len(np), z * u)
+    opt$value <- v
+    opt$hessian <- structure(h / outer(u, u),
+      units = if (!is.null(.units(fn, np))) u
+    )
+    opt$convergence <- if (status == "short") 1L else 0L
+    opt$message <- "finished by Newton steps after a non-stationary stop"
+  }
+  list(opt = opt, info = list(
+    status = status, gain = start - opt$value,
+    decrement = if (is.null(at)) NA_real_ else at$gain
+  ))
+}
+
 ## NTN: profile lambda upward from the fit, at fixed lambda (A59). Each rung
 ## starts from the last rung, the fit, and (given X, Y) the fit moved onto the
 ## deterministic frontier, and keeps the best; a failed start skips, not stops.
