@@ -38,6 +38,8 @@ what to re-run:
 `pracma`, `MASS` and `tmvtnorm` are no longer used. `tmvtnorm` is replaced by
 `mvtnorm`, on which it was built; `tmvtnorm::ptmvnorm()` over an orthant is
 exactly `mvtnorm::pmvnorm()`, and the efficiency scores are bitwise identical.
+The one output that changes is a simulated column of `data_gen_p()`
+(`y_pl_mvtn`) for a given seed, which `NEWS.md` lists as a breaking change.
 `erfinv()` and `ginv()` are internal copies of the same computation, verified
 bitwise identical.
 
@@ -53,6 +55,12 @@ runs its DEA step through `DEA::dea()`, which the maintainer of this package
 also maintains. The code path is guarded by `requireNamespace()`, and the two
 implementations agreed to 6e-12 across every returns-to-scale setting before
 the swap.
+
+`torch` joins `Suggests`, used only by `psfm(sim_backend = "torch")` and guarded
+by `requireNamespace()`. Without it every fit is unchanged.
+
+`randtoolbox` now needs version 1.31.1 or later, the first whose `halton()` has
+the `start` argument this package uses.
 
 ## R CMD check results
 
@@ -75,7 +83,7 @@ runs the `\donttest{}` examples, as a separate `checking examples with
 --run-donttest` stage. Passing `--run-donttest` explicitly *in addition* folds
 them into `checking examples` instead, which then exceeds the 5-second
 guideline and raises a second note. That note is an artefact of the redundant
-flag, measured on 1.2.1; the command above is the one reported.
+flag, measured on an earlier build of 1.3.0; the command above is the one reported.
 
 ## Check time
 
@@ -110,10 +118,12 @@ Lovell, Meeusen, Broeck, Colombi, Kumbhakar, Vittadini, Amsler, Prokhorov) and
   with `--run-donttest` before submission, as above.
 
 * Tests needing a statistically meaningful sample size are behind
-  `skip_on_cran()`. One model, `ttsfm(model_name = "TTHN")`, is skipped unless
-  `SFA_TEST_SLOW` is set, because a single fit can take an hour.
+  `skip_on_cran()`. A few tests whose fits take minutes to an hour (the
+  `"TTHN"` and `"KTS"` models, a large `"ZISF"` fit, and the latent-class
+  bootstrap) are skipped unless `SFA_TEST_SLOW` is set.
 
-* Every example using `PSopt = TRUE` passes `rand.psoptim`. The particle-swarm
+* Every example using `PSopt = TRUE` passes `rand.psoptim` or follows a seeded
+  call to `data_gen_cs()` or `data_gen_p()`. The particle-swarm
   stage draws from the session RNG, so without a seed the printed results
   change between builds.
 
