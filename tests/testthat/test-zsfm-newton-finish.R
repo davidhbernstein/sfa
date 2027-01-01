@@ -71,6 +71,16 @@ test_that("a separated regime link keeps its fit and is not called short", {
   expect_true(all(is.finite(f$out[, "st_err"])))
 })
 
+test_that(".newton_finish() climbs a slope with no curvature", {
+  ## The Newton step is about 1e9 long here; 20 halvings left it 0.5 short and
+  ## called the fit flat.
+  fn <- function(p) (p[1] - 1)^2 - 0.1 * p[2] + 1e-4 * p[2]^4
+  best <- (0.1 / 4e-4)^(1 / 3)
+  r <- sfa:::.newton_finish(fn, as_opt(fn, c(0, 0)), c(-Inf, -Inf))
+  expect_equal(r$info$status, "maximum")
+  expect_equal(r$opt$value, fn(c(1, best)), tolerance = 1e-3)
+})
+
 test_that(".newton_finish() respects a lower bound", {
   fn <- function(p) (p[1] + 1)^2 + (p[2] - 3)^2
   r <- sfa:::.newton_finish(fn, as_opt(fn, c(0.5, 0)), c(0, -Inf))

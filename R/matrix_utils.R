@@ -4119,7 +4119,8 @@
   for (i in seq_len(maxit)) {
     if (is.null(at) || at$gain <= tol) break
     moved <- FALSE
-    for (k in 0:20) {
+    ## 40 halvings: along a nearly flat direction the step can be 1e9 long.
+    for (k in 0:40) {
       zn <- pmax(z + at$step / 2^k, lo)
       vn <- tryCatch(f(zn), error = function(e) NA_real_)
       if (is.finite(vn) && vn < v - 1e-9) {
@@ -4134,7 +4135,7 @@
       break
     }
     ## A point whose Hessian or gradient cannot be read is not moved to, so
-    ## `at` always describes the point returned.
+    ## `at` always describes the last point reached.
     hn <- tryCatch(stats::optimHess(zn, f), error = function(e) NULL)
     an <- look(zn, hn)
     if (is.null(an)) break
