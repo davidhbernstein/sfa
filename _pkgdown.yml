@@ -81,6 +81,7 @@ reference:
   contents:
   - inefficiency_test
   - uhet_test
+  - uhet_lm_test
   - lr_test
   - endogeneity_test
   - lcsfm_homogeneity
