@@ -59,6 +59,12 @@ sine \tab 500 \tab 0.092 \tab 0.064 \tab 0.042 \cr
 sine \tab 2000 \tab 0.068 \tab 0.062 \tab 0.064
 }
 
+These use equal noise and inefficiency scales. With the noise scale half the
+inefficiency scale, 2000 replications at \eqn{\tau = 1} give 0.077, 0.064 and
+0.074 for the cosine test at \eqn{n = 500}, 1000 and 2000, and 0.131, 0.127 and
+0.117 for the sine test, so the cosine test is slightly oversized there and the
+sine test clearly so.
+
 Against exponential inefficiency the cosine test's power at \eqn{\tau = 1} is
 0.231 at \eqn{n = 500} and 0.952 at \eqn{n = 2000}, against 0.108 and 0.706
 for the sine test. Both of Chen and Wang's conclusions reproduce: the cosine

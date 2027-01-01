@@ -679,7 +679,7 @@ including `npsfm()`'s `"FLW"` and `"SVKZ"`.
 
 | Data set | Description |
 |---|---|
-| `USUtilities` | Panel of US investor-owned fossil-fuel steam electric utilities, 1986-1999 |
+| `USUtilities` | Panel of US investor-owned fossil-fuel steam electric utilities, 1986-1997 |
 | `FinnishElec` | Cross-section of Finnish electricity distribution firms, averaged over a four-year regulatory period |
 | `Indian` | Panel of 14 paddy farmers in Aurepalle, India, 1975-76 to 1984-85 |
 | `panel89` | Cross-section of US commercial banks, 1989 (Kumbhakar, Parmeter and Tsionas 2013) |
