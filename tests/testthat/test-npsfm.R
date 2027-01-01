@@ -21,6 +21,7 @@ np_data <- function(n = 120, seed = 42, su = 0.6, sv = 0.25) {
 }
 
 test_that("npsfm() rejects bad input before doing any work", {
+  skip_if_not_installed("np")
   g <- np_data(30)
   ## a pipe formula is an error, not silently ignored
   expect_error(
@@ -319,6 +320,7 @@ test_that("SVKZ reports a score for every observation, floored or not", {
 })
 
 test_that("efficiency() and plot() work on an npsfm fit", {
+  skip_if_not_installed("np")
   set.seed(5)
   n <- 200
   x <- runif(n, 1, 5)
@@ -338,6 +340,7 @@ test_that("efficiency() and plot() work on an npsfm fit", {
 ## ---- plot.npsfareg() ------------------------------------------------------
 
 test_that("plot.npsfareg() plots the transformed response on the rows kept", {
+  skip_if_not_installed("np")
   set.seed(12)
   n <- 120
   x <- runif(n, 1, 4)
