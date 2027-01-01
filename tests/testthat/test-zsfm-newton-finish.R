@@ -63,12 +63,27 @@ test_that("a separated regime link keeps its fit and is not called short", {
   zv <- rnorm(n)
   u <- abs(rnorm(n, 0, 0.3)) * (runif(n) > plogis(-20 + 5 * z))
   d <- data.frame(y = 1 + 0.5 * x + rnorm(n, 0, 0.2) * exp(0.2 * zv) - u, x, z)
-  expect_silent(
+  ## Whether the Hessian there is positive definite is down to rounding, so the
+  ## existing standard-error warning can come or go between platforms. What must
+  ## hold everywhere: no "not a maximum" warning, and a fit that gains nothing
+  ## is returned as it came in.
+  finish <- sfa:::.newton_finish
+  seen <- NULL
+  testthat::local_mocked_bindings(
+    .newton_finish = function(fn, opt, lower, ...) {
+      r <- finish(fn, opt, lower, ...)
+      seen <<- list(before = opt, after = r$opt, gain = r$info$gain)
+      r
+    },
+    .package = "sfa"
+  )
+  w <- testthat::capture_warnings(
     f <- zsfm(y ~ x | z, model_name = "ZISF_Z", data = d, logit = FALSE)
   )
+  expect_false(any(grepl("stopped at a point that is not a maximum", w)))
+  expect_false(identical(f$stationarity$status, "short"))
   expect_equal(as.numeric(logLik(f)), -28.0748, tolerance = 1e-5)
-  expect_true(f$stationarity$status %in% c("flat", "maximum"))
-  expect_true(all(is.finite(f$out[, "st_err"])))
+  expect_true(seen$gain > 1e-4 || identical(seen$before, seen$after))
 })
 
 test_that(".newton_finish() climbs a slope with no curvature", {
