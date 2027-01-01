@@ -48,25 +48,32 @@ variance then has to correct for two nuisances: estimating the scale
 parameters, and the centring itself. Omitting the second understates the
 variance and oversizes the test.
 
-\bold{Use one frequency, not several.} Measured here over 500 replications at
-a nominal 5\%, half-normal data:
+\bold{Use one frequency, not several.} Rejection rates at a nominal 5\% over
+2000 samples, with half-normal inefficiency and equal noise and inefficiency
+scales:
 
 \tabular{lrrrr}{
 test \tab \eqn{n} \tab \eqn{\tau=1} \tab \eqn{\tau=1.5} \tab \eqn{\tau=2} \cr
-cosine \tab 500 \tab 0.070 \tab 0.054 \tab 0.050 \cr
-cosine \tab 2000 \tab 0.046 \tab 0.044 \tab 0.050 \cr
-sine \tab 500 \tab 0.092 \tab 0.064 \tab 0.042 \cr
-sine \tab 2000 \tab 0.068 \tab 0.062 \tab 0.064
+cosine \tab 500 \tab 0.083 \tab 0.064 \tab 0.054 \cr
+cosine \tab 2000 \tab 0.050 \tab 0.047 \tab 0.051 \cr
+sine \tab 500 \tab 0.048 \tab 0.051 \tab 0.046 \cr
+sine \tab 2000 \tab 0.055 \tab 0.053 \tab 0.050
 }
 
+The moment equations had no solution in 11\% of the samples at \eqn{n = 500} and
+1\% at \eqn{n = 2000}; those samples are left out. With the noise scale half the
+inefficiency scale, the rates at \eqn{\tau = 1} for \eqn{n = 500}, 1000 and 2000
+are 0.077, 0.064 and 0.074 for the cosine test and 0.131, 0.127 and 0.117 for the
+sine test. The cosine test is therefore slightly oversized in some designs and the
+sine test clearly oversized in that one.
+
 Against exponential inefficiency the cosine test's power at \eqn{\tau = 1} is
-0.231 at \eqn{n = 500} and 0.952 at \eqn{n = 2000}, against 0.108 and 0.706
-for the sine test. Both of Chen and Wang's conclusions reproduce: the cosine
-test is the less sensitive to the choice of \eqn{\tau}, and the more powerful.
-Passing several frequencies at once gives rejection rates of 0.09 to 0.15 at a
+0.267 at \eqn{n = 500} and 0.941 at \eqn{n = 2000}, against 0.083 and 0.684
+for the sine test. Chen and Wang also find the cosine test the more powerful.
+Passing three frequencies at once gives rejection rates of 0.13 to 0.14 at a
 nominal 5\%, because the cosine moments at nearby frequencies are close to
 collinear and the covariance matrix is then near-singular; the authors report
-the same for their combined \eqn{\tau}.
+slight oversizing for their combined \eqn{\tau}.
 
 The moment estimator solves the second- and third-moment equations, which for
 \code{"NHN"} and \code{"NE"} is the closed form of the paper's equation (32)
