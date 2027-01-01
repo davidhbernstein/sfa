@@ -123,6 +123,7 @@ An object of class \code{"sfareg"} containing the following components:
 \item{inefdec}{The orientation this fit used, as a scalar logical: \code{TRUE} for a production frontier, \code{FALSE} for a cost one. Recorded at fit time so that post-estimation functions (\code{\link{efficiency}} with \code{logDepVar = FALSE}, the robust accessors, the composed CDF) do not have to re-evaluate the \code{inefdec} argument of the recorded call, which fails when it was passed as a variable that is no longer in scope.}
 \item{nobs}{The number of observations used in the fit.}
 \item{objective}{The likelihood closure, when \code{keep_objective = TRUE}.}
+\item{stationarity}{List, present when \code{optHessian = TRUE} and the Hessian could be computed. It says whether the returned point is a maximum. \code{decrement} is the gain in log-likelihood that one more Newton step predicts, near zero at a maximum; parameters on a lower bound are left out. \code{gain} is how much the closing Newton steps raised the log-likelihood, zero when none were needed. \code{positive_definite} says whether the Hessian of the negative log-likelihood is positive definite there. \code{zsfm()} warns when \code{decrement} exceeds \code{1e-4}.}
 }
 \examples{
 \donttest{

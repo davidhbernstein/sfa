@@ -365,6 +365,13 @@ zsfm <- function(formula,
     )
     start_v <- opt_optim$start_v
     opt <- .polish_fit(like_fn, opt_optim$opt, lower_bob, optHessian)
+    .st <- NULL
+    if (isTRUE(optHessian) && !.hessian_unusable(opt$hessian) &&
+      is.finite(opt$value)) {
+      .nf <- .newton_finish(like_fn, opt, lower_bob)
+      opt <- .nf$opt
+      .st <- .nf$info
+    }
 
     end_time <- .end_time(start_time)
     if (optHessian == FALSE && PSopt == FALSE) {
@@ -404,6 +411,15 @@ zsfm <- function(formula,
       NULL
     }
     if (!is.null(.sm)) warning(.sm$message, call. = FALSE)
+    if (is.null(.sm) && isTRUE(.st$decrement > 1e-4)) {
+      warning("zsfm(model_name = \"", model_name, "\"): the optimizer stopped ",
+        "at a point that is not a maximum; a Newton step from it still ",
+        "predicts a gain of ", signif(.st$decrement, 3), " in log-likelihood. ",
+        "Refit from other starting values via `start_val`, and inspect ",
+        "$stationarity.",
+        call. = FALSE
+      )
+    }
 
     ## JLMS
     if (model_name %in% c("ZISF", "ZISF_Z")) {
@@ -487,6 +503,7 @@ zsfm <- function(formula,
       ## Appended, not rebuilt: re-listing twelve values against twelve names
       ## to add one field is how a misalignment gets introduced.
       if (!is.null(.sm)) results$se_unresolved <- .sm
+      if (!is.null(.st)) results$stationarity <- .st
       results$u_hat <- u_hat
       results$exp_u_hat <- exp_u_hat
       ## Rows actually used, not rows supplied: bread() scales by this.

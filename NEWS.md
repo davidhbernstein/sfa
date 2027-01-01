@@ -98,6 +98,11 @@ results**.
 * **`zsfm()` and `lcsfm()` continue a fit that stopped short of a maximum**,
   as `sfm()` does. A fit already at a maximum is unchanged.
 
+* **`zsfm()` now finishes a fit that stopped on a ridge, and warns if it
+  cannot** (#322). On some R builds the `panel89` example in `?zsfm` stopped
+  30 log-likelihood units below its maximum without a warning. Newton steps now
+  take it to the same maximum everywhere. See `$stationarity`.
+
 * **A fit that stops at the edge of its search window continues to the
   maximum**, for every model (#299).
 
