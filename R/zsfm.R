@@ -411,7 +411,7 @@ zsfm <- function(formula,
       NULL
     }
     if (!is.null(.sm)) warning(.sm$message, call. = FALSE)
-    if (is.null(.sm) && isTRUE(.st$decrement > 1e-4)) {
+    if (is.null(.sm) && identical(.st$status, "short")) {
       warning("zsfm(model_name = \"", model_name, "\"): the optimizer stopped ",
         "at a point that is not a maximum; a Newton step from it still ",
         "predicts a gain of ", signif(.st$decrement, 3), " in log-likelihood. ",

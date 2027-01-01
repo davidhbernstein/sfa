@@ -20,7 +20,7 @@ test_that(".newton_finish() climbs a ridge and leaves a maximum alone", {
   expect_equal(r$opt$par, c(1, 1), tolerance = 0.02)
   expect_lt(r$opt$value, 1e-4)
   expect_lt(r$info$decrement, 1e-4)
-  expect_true(r$info$positive_definite)
+  expect_equal(r$info$status, "maximum")
   expect_equal(r$opt$convergence, 0L)
   expect_equal(r$info$gain, ridge(c(-1.2, 1)) - r$opt$value)
 
@@ -36,6 +36,39 @@ test_that(".newton_finish() reports a climb that runs out of steps", {
   expect_gt(r$info$gain, 0)
   expect_gt(r$info$decrement, 1e-4)
   expect_equal(r$opt$convergence, 1L)
+  expect_equal(r$info$status, "short")
+})
+
+test_that(".newton_finish() does not move a fit for a negligible gain", {
+  ## The first decrement is above `tol` because the Hessian is understated.
+  ## Moving for a gain like this one cost a fit its standard errors.
+  fn <- function(p) sum((p - 1)^2)
+  o <- list(
+    par = c(1, 1 + 5e-3), value = 2.5e-5, hessian = diag(0.1, 2),
+    convergence = 0L, message = ""
+  )
+  r <- sfa:::.newton_finish(fn, o, c(-Inf, -Inf))
+  expect_identical(r$opt, o)
+  expect_equal(r$info$gain, 0)
+  expect_equal(r$info$status, "maximum")
+})
+
+test_that("a separated regime link keeps its fit and is not called short", {
+  skip_on_cran()
+  ## The link runs off to -1e5, where the likelihood is flat.
+  set.seed(3)
+  n <- 400
+  x <- rnorm(n)
+  z <- rnorm(n, 3.8)
+  zv <- rnorm(n)
+  u <- abs(rnorm(n, 0, 0.3)) * (runif(n) > plogis(-20 + 5 * z))
+  d <- data.frame(y = 1 + 0.5 * x + rnorm(n, 0, 0.2) * exp(0.2 * zv) - u, x, z)
+  expect_silent(
+    f <- zsfm(y ~ x | z, model_name = "ZISF_Z", data = d, logit = FALSE)
+  )
+  expect_equal(as.numeric(logLik(f)), -28.0748, tolerance = 1e-5)
+  expect_true(f$stationarity$status %in% c("flat", "maximum"))
+  expect_true(all(is.finite(f$out[, "st_err"])))
 })
 
 test_that(".newton_finish() respects a lower bound", {
@@ -68,7 +101,7 @@ test_that("zsfm() warns when the fit it returns is not a maximum", {
   testthat::local_mocked_bindings(
     .newton_finish = function(fn, opt, lower, ...) {
       list(opt = opt, info = list(
-        gain = 0, decrement = 17.8, positive_definite = TRUE
+        status = "short", gain = 0, decrement = 17.8
       ))
     },
     .package = "sfa"

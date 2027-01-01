@@ -4084,7 +4084,7 @@
 ## ridge the gradient-only optimizers meet their stopping rules far from the
 ## top: the panel89 "ZISF_Z" example stopped 30 log-likelihood units low on one
 ## platform (#322). Only a step that raises the likelihood is taken, and a fit
-## already at a maximum is returned untouched. `info` says where it ended.
+## within `tol` of a maximum is returned untouched. `info` says where it ended.
 .newton_finish <- function(fn, opt, lower, tol = 1e-4, maxit = 50L) {
   np <- length(opt$par)
   u <- .units(fn, np)
@@ -4115,6 +4115,7 @@
   h <- as.matrix(opt$hessian) * outer(u, u)
   start <- v
   at <- look(z, h)
+  status <- if (is.null(at)) "unknown" else "short"
   for (i in seq_len(maxit)) {
     if (is.null(at) || at$gain <= tol) break
     moved <- FALSE
@@ -4126,7 +4127,12 @@
         break
       }
     }
-    if (!moved) break
+    if (!moved) {
+      ## No fraction of the step delivers the predicted gain: the direction is
+      ## flat to working precision, as when the regime link separates.
+      status <- "flat"
+      break
+    }
     ## A point whose Hessian or gradient cannot be read is not moved to, so
     ## `at` always describes the point returned.
     hn <- tryCatch(stats::optimHess(zn, f), error = function(e) NULL)
@@ -4137,19 +4143,21 @@
     h <- hn
     at <- an
   }
-  if (v < start) {
+  if (!is.null(at) && at$gain <= tol) status <- "maximum"
+  ## A gain within `tol` is not worth a move: along a flat direction it buys
+  ## nothing and can cost the standard errors.
+  if (start - v > tol) {
     opt$par <- replace(opt$par, seq_len(np), z * u)
     opt$value <- v
     opt$hessian <- structure(h / outer(u, u),
       units = if (!is.null(.units(fn, np))) u
     )
-    opt$convergence <- if (at$gain <= tol) 0L else 1L
+    opt$convergence <- if (status == "short") 1L else 0L
     opt$message <- "finished by Newton steps after a non-stationary stop"
   }
   list(opt = opt, info = list(
-    gain = start - opt$value,
-    decrement = if (is.null(at)) NA_real_ else at$gain,
-    positive_definite = if (is.null(at)) NA else at$pd
+    status = status, gain = start - opt$value,
+    decrement = if (is.null(at)) NA_real_ else at$gain
   ))
 }
 
