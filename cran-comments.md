@@ -103,6 +103,7 @@ expectation.
 * local: R 4.5.2, macOS (aarch64)
 * GitHub Actions: ubuntu-latest (release, devel, oldrel-1), macos-latest,
   windows-latest
+* Ubuntu 24.04: R 4.3.3, and R 4.0.0, the oldest version the package supports
 * win-builder (R-devel and R-release)
 
 win-builder reports 1 NOTE, `CRAN incoming feasibility`: possibly misspelled

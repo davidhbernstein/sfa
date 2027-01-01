@@ -691,12 +691,13 @@ wrong result came without an error or a warning.
   during a fit that succeeds.
 
 * **`start_val` is used or refused, never silently ignored.** `psfm()`'s
-  `"PL80"`, `"BC92"`, `"K1990"` and `"K1990modified"`, `copsfm()`, and
-  `sfm()` with `vhet`, `uhet`, `muhet`, `scaling` or `shapehet` ignored it;
-  they now use it (for `copsfm()`, in the order of `$out`). `psfm()` warns for the models that never read it. A vector
-  of the wrong length is an error naming the expected parameters in `sfm()`,
-  `psfm()`, `ttsfm()`, `zsfm()`, `lcsfm()` and `selsfm("kts")`. `start_from`
-  is refused with the four variance-determinant options.
+  `"PL80"`, `"BC92"`, `"K1990"` and `"K1990modified"`, `copsfm()`, and `sfm()`
+  with `vhet`, `uhet`, `muhet`, `scaling` or `shapehet` ignored it; they now use
+  it (for `copsfm()`, in the order of `$out`). `psfm()` warns for the models
+  that never read it. A vector of the wrong length is an error naming the
+  expected parameters in `sfm()`, `psfm()`, `ttsfm()`, `zsfm()`, `lcsfm()` and
+  `selsfm("kts")`. `start_from` is refused with the four variance-determinant
+  options.
 
 * **`psfm("TRE_Z")`, `"TFE_WMLE"` and `"FD"` penalise a failed firm** instead
   of dropping it from the likelihood, and give no standard error to a
